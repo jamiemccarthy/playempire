@@ -1,0 +1,87 @@
+# database_consistency — audits agreement between the Postgres schema and the
+# Active Record models on top of it.
+#
+#   bundle exec database_consistency                     # report
+#   bundle exec database_consistency -g                  # write/refresh the todo file
+#   bundle exec database_consistency -f --only-checkers=NullConstraintChecker
+#
+# CI runs this against the test database (see .github/workflows/ci.yml). It
+# exits non-zero on any finding that isn't silenced here or in
+# `.database_consistency.todo.yml`.
+#
+# Two ways to silence something:
+#
+#   - It's wrong for this project everywhere → turn the checker off below, with
+#     a comment saying why.
+#   - It's a real finding you aren't fixing today → leave the checker on and
+#     regenerate the todo file with `-g`. That keeps the check live for new
+#     code while the backlog stays quiet.
+
+# ── Schemas this project doesn't own ─────────────────────────────────────────
+# Tables created by a gem's own migrations. Findings here can't be acted on
+# without diverging from the gem, and a fork inherits every one of them on day
+# one. Wildcards are supported; `*` matches any run of characters.
+ActionText::RichText:
+  enabled: false
+ActiveStorage::Attachment:
+  enabled: false
+ActiveStorage::Blob:
+  enabled: false
+ActiveStorage::VariantRecord:
+  enabled: false
+SolidQueue::*:
+  enabled: false
+SolidCache::*:
+  enabled: false
+SolidCable::*:
+  enabled: false
+Flipper::*:
+  enabled: false
+# Ahoy's models live in app/models/ahoy/ but the schema is Ahoy's design, and
+# its wide nullable-column style is deliberate.
+Ahoy::*:
+  enabled: false
+
+DatabaseConsistencyCheckers:
+  # ── Off: opinionated rather than defect-finding ────────────────────────────
+
+  # Wants `implicit_order_column` declared on every model. Rails already orders
+  # by primary key, which is what these models want.
+  ImplicitOrderingChecker:
+    enabled: false
+
+  # Flags every `find_by` whose columns lack an index. Which lookups deserve an
+  # index is a question for a query plan, not for static analysis, and this
+  # fires on one-off lookups in seeds and rake tasks.
+  MissingIndexFindByChecker:
+    enabled: false
+
+  # Wants `on_delete:` on every foreign key. Handling it in Rails with
+  # `dependent:` is a legitimate choice — it runs callbacks, which the database
+  # can't.
+  ForeignKeyCascadeChecker:
+    enabled: false
+
+  # Flags `has_many` without `dependent:`. Leaving children behind is often
+  # what you want (audit logs, soft-deleted rows), and the checker can't tell.
+  MissingDependentDestroyChecker:
+    enabled: false
+
+  # ── Everything else stays on ───────────────────────────────────────────────
+  # The ones that earn the job's runtime, roughly in order of how much trouble
+  # they save:
+  #
+  #   MissingUniqueIndexChecker    `validates uniqueness` with no unique index.
+  #                                Two concurrent requests both pass the
+  #                                validation and both insert.
+  #   NullConstraintChecker        `validates presence` on a nullable column —
+  #                                anything bypassing validations writes NULL.
+  #   ColumnPresenceChecker        The reverse: NOT NULL with no validation, so
+  #                                a bad save raises instead of returning false.
+  #   ForeignKeyTypeChecker        FK column type doesn't match the primary key
+  #                                it points at. Silently wrong above 2^31.
+  #   ForeignKeyChecker            `belongs_to` with no foreign key constraint.
+  #   CaseSensitiveUniqueValidationChecker
+  #                                Uniqueness on a case-sensitive column, the
+  #                                usual way two accounts end up sharing an
+  #                                email address.

@@ -1,0 +1,12 @@
+# Append this stanza to config/storage.yml (keep the existing test/local
+# Disk entries as-is). Do NOT replace `region: auto` with an env var —
+# the AWS SDK validates the region before honoring `endpoint`, and an
+# unset env var causes MissingRegionError at boot.
+cloudflare:
+  service: S3
+  access_key_id: <%= ENV['AWS_ACCESS_KEY_ID'] %>
+  secret_access_key: <%= ENV['AWS_SECRET_ACCESS_KEY'] %>
+  region: auto
+  bucket: <%= ENV['AWS_BUCKET'] %>
+  endpoint: https://<%= ENV['CLOUDFLARE_ACCOUNT_ID'] %>.r2.cloudflarestorage.com
+  force_path_style: true

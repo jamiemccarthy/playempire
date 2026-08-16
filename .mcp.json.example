@@ -1,0 +1,13 @@
+{
+  "_comment": "Project-scoped MCP servers. Copy to .mcp.json (gitignored) and fill in your org/project. Used by the rails-setup and deploy-and-verify skills.",
+  "mcpServers": {
+    "sentry": {
+      "type": "http",
+      "url": "https://mcp.sentry.dev/mcp/<your-org-slug>/<your-project-slug>"
+    },
+    "cloudflare-docs": {
+      "type": "http",
+      "url": "https://docs.mcp.cloudflare.com/sse"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+#!/bin/bash -e
+
+# If running the rails server then create or migrate existing database
+if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+  ./bin/rails db:prepare
+fi
+
+# Merge stderr into stdout so background-thread exceptions (notably gems that
+# use Thread.report_on_exception = true, like SolidCable's listener) reach the
+# log pipeline. Without this, a dying background thread leaves no trace.
+# See .claude/skills/rails-setup/references/dockerfile_patches.md § 3.
+exec "${@}" 2>&1

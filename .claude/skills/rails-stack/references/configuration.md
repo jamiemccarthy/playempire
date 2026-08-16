@@ -1,0 +1,122 @@
+# Configuration facts that bite
+
+Settings in this app that are non-obvious, load-bearing, or both. Each one has
+cost someone a debugging session. They stay true for the life of the project —
+this is the "why is it like that" reference, not a setup checklist.
+
+Read before changing anything in `config/`, the `Dockerfile`, or the Kamal
+deploy configuration.
+
+## Active Storage and R2
+
+**`region: auto` is hardcoded in `config/storage.yml`, not read from an env
+var.** The AWS SDK validates the region *before* it honors a custom
+`endpoint`, so an empty `AWS_REGION` raises `MissingRegionError` at boot
+rather than at first upload.
+
+**`force_path_style: true` is required for R2.** Without it the SDK builds
+virtual-host-style bucket URLs that R2 doesn't serve.
+
+For building asset URLs, see the `r2-upload` skill — the short version is that
+`ActiveStorage.asset_host` isn't a real reader and you want
+`Rails.application.config.active_storage.asset_host`.
+
+## Assets and the Docker build
+
+**The `.gitignore` entry for built assets must be the glob form**,
+`/app/assets/builds/*`. Without the trailing `/*`, the `!.keep` exception below
+it is inert, the directory doesn't exist in a fresh clone, and the Docker build
+fails somewhere much less obvious.
+
+**The stylesheet entry point is `application.scss`**, not `.css`. dartsass
+compiles from the `.scss`; a `.css` file of the same name silently wins in
+Propshaft's load path and your styles stop updating.
+
+**`assets:precompile` in the Dockerfile runs under a row of dummy env vars, and
+the list grows as you add gems.** Precompilation boots Rails in production
+mode, which eager-loads the whole app — every initializer, and
+`config/storage.yml`. Any gem that validates its configuration at boot fails
+here, even though the build has no real credentials: the master key is
+deliberately not a build argument, and everything else lives in
+`.kamal/secrets` and only exists at runtime.
+
+The current set is `DATABASE_URL`, `SECRET_KEY_BASE_DUMMY`, `AWS_BUCKET`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `CLOUDFLARE_ACCOUNT_ID`, with
+`dartsass:build` named explicitly ahead of `assets:precompile` so a Sass error
+fails the build loudly instead of yielding a missing stylesheet at runtime. The
+`rails-setup` skill's `references/dockerfile_patches.md` explains what each one
+prevents.
+
+**The rule to carry forward:** a new gem that reads an env var at boot needs a
+dummy value added here, or the next image build breaks — usually with an error
+from deep inside the gem that doesn't mention Docker. The
+`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` pair is the instructive case: it
+isn't there for correctness but for speed, because `aws-sdk-s3` otherwise falls
+back to EC2 instance-metadata lookup and spends 60+ seconds timing out.
+
+`SECRET_KEY_BASE_DUMMY` has a second consequence: **any initializer that reads
+`Rails.application.credentials` must guard on
+`ENV["SECRET_KEY_BASE_DUMMY"].blank?`**, or it raises during the image build.
+
+## Background jobs
+
+**`SOLID_QUEUE_IN_PUMA: true` must be in Kamal's `env.clear`.** `config/puma.rb`
+gates `plugin :solid_queue` on that variable. Without it jobs enqueue normally
+and never run — no error, just a queue that grows.
+
+**Solid Queue's and Solid Cache's `connects_to :primary` belongs in
+`config/application.rb`, never in `config/environments/*.rb`.** Environment
+files load *after* application.rb and re-override the setting, which is
+confusing precisely because putting it there looks more correct.
+
+## HTTPS, hosts, and the health check
+
+**`config.assume_ssl = true` is required behind Cloudflare.** Cloudflare
+terminates TLS and forwards plain HTTP; without this, `force_ssl` sees an
+insecure request and redirects forever.
+
+**`/up` must be excluded from both `force_ssl` and `host_authorization`.**
+Kamal's health check sends no `Host` header and speaks plain HTTP. Excluding it
+from only one of the two produces a container that deploys, passes locally, and
+fails health checks in production.
+
+**`config.hosts` needs the regex form for subdomains**:
+`/.*\.yourdomain\.com/`. The string form matches one exact host.
+
+## Cloudflare and the firewall
+
+**Cloudflare SSL mode must be Full (strict).** Not Flexible, not Full.
+Flexible makes Cloudflare talk plain HTTP to the origin, which combined with
+`assume_ssl` above means the app believes every request is secure when it
+isn't.
+
+**The Hetzner firewall rule limiting 443 to Cloudflare's IP ranges is
+load-bearing security, not tidiness.** The `CloudflareRealIp` middleware trusts
+the `CF-Connecting-IP` header unconditionally. If 443 is open to the world,
+anyone can set that header to whatever they like, and every rate limit keyed on
+`request.remote_ip` — including rack-attack's login throttles — collapses.
+
+## Secrets
+
+**`.kamal/secrets` must name every key listed under `env: secret`**, even ones
+whose value is blank. `kamal setup` fails on a missing name rather than
+skipping it. This is the step people forget when adding a *new* secret months
+later.
+
+**The GitHub Actions deploy job needs `environment: production`** as a
+top-level key on the job. Without it, environment-scoped secrets are invisible
+and the deploy fails with empty credentials rather than a missing-secret error.
+
+## Logging
+
+**The `semantic_logger.rb` initializer must replace exceptions, not mutate
+them.** Exceptions are frozen in current Rubies, so `set_backtrace(nil)` on an
+existing exception raises `FrozenError` — turning a logging concern into a
+crash.
+
+The working shape is: build a new exception of the same class with the same
+message, `set_backtrace` on *that*, and assign it back to `log.exception`.
+`config/initializers/semantic_logger.rb` in this repo already does it that way
+— read the file rather than reconstructing it from this description. (The
+`rails-setup` skill carries the same code as a starting template, but that
+skill is deleted after launch; the app's own initializer is the lasting copy.)

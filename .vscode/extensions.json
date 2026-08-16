@@ -1,0 +1,15 @@
+{
+  "recommendations": [
+    "Shopify.ruby-lsp",
+    "mikestead.dotenv",
+    "redhat.vscode-yaml",
+    "editorconfig.editorconfig",
+    "anthropic.claude-code",
+    "GitHub.vscode-github-actions",
+
+    "ms-azuretools.vscode-docker",
+    "aki77.rails-test-runner",
+    "mbessey.vscode-erb",
+    "eamodio.gitlens"
+  ]
+}

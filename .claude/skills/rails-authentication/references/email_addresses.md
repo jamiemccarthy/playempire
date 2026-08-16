@@ -1,0 +1,116 @@
+# Centralized `EmailAddress` identity table
+
+The skill's default: a user's email lives in its own `email_addresses` table, not in a plaintext `users.email_address` column. `User` points at an `EmailAddress` row and exposes `email_address` as a delegated getter/setter, so every controller/view/mailer/factory that reads `user.email_address` keeps working unchanged.
+
+Why centralize instead of a plain column:
+
+- **Email is PII/GDPR-weighted** — it belongs encrypted at rest, in one place, not duplicated across every table that references a person.
+- **Verify/disable state lives with the address**, once, rather than being re-implemented per referencing table. A bounce/complaint webhook (see `references/webhooks.md`) disables the `EmailAddress`, and every code path that routes through it is gated in one shot.
+- **Lookup is HMAC-keyed**, so an equality search never requires decrypting the column or storing a plaintext copy.
+
+## The model
+
+```ruby
+class EmailAddress < ApplicationRecord
+  encrypts :address
+
+  has_many :users   # one has_many per table that references an email identity
+
+  validates :hmac, presence: true, uniqueness: true
+
+  def self.for(email)
+    find_or_create_by!(hmac: EmailIdentity.hmac(email)) { |ea| ea.address = EmailIdentity.canonicalize(email) }
+  end
+
+  def self.lookup(email)
+    find_by(hmac: EmailIdentity.hmac(email))
+  end
+
+  def verified? = verified_at.present?
+  def verify!   = update!(verified_at: Time.current) unless verified?
+
+  def disabled? = disabled_at.present?
+  def disable!(reason:) = update!(disabled_at: Time.current, disabled_reason: reason) unless disabled?
+  def reenable!         = update!(disabled_at: nil, disabled_reason: nil)
+end
+```
+
+Table: `hmac` (string, unique index, not null), `address` (text, encrypted), `verified_at`, `disabled_at`, `disabled_reason`, timestamps. See `references/migrations.md`.
+
+`has_many :users` is written for symmetry with any other table that references an email identity, but in this skill an email maps to **at most one account** — `users.email_address_id` carries a unique index (`references/migrations.md`), so `ea.users` returns zero or one row. That unique index is also the duplicate-signup race guard (`RecordNotUnique` on the second concurrent account).
+
+`EmailIdentity` is a tiny standalone module (`app/lib/email_identity.rb`):
+
+```ruby
+module EmailIdentity
+  module_function
+
+  def canonicalize(email) = email.to_s.strip.downcase
+
+  def hmac(email)
+    OpenSSL::HMAC.hexdigest("SHA256", Rails.application.credentials.fetch(:email_hmac_key),
+                            canonicalize(email))
+  end
+end
+```
+
+`email_hmac_key` is a credential (`SecureRandom.hex(32)`, stored via `bin/rails credentials:edit`). Add it to the boot-time check in `references/configuration.md`.
+
+## The three design decisions worth internalizing
+
+**HMAC-keyed lookup, not a plain digest.** A plain `SHA256(canonicalized_email)` lookup key is a rainbow-table target: anyone who reads the `hmac` column (a DB leak, a support tool, a careless log) can test candidate addresses offline against it. Keying the digest with a credential makes that infeasible without the key.
+
+**HMAC lookup independent of the encryption.** Rails' `encrypts :address, deterministic: true` would also give an equality-searchable encrypted column, but then lookup is coupled to the encryption scheme — a future key rotation or library change breaks lookups too. Keeping the HMAC and the encryption independent lets you rotate either one without touching the other.
+
+**`.for` (find_or_create) vs `.lookup` (find-only) is the anti-enumeration boundary.** This is the load-bearing rule, not just two convenience methods:
+
+- Every **gating** check — "does this address already have an account?", "is signin allowed?" — must use `.lookup`. Merely *checking whether an address exists* must never create a permanent row, or an attacker enumerating addresses via the signup form silently populates the table.
+- Only an action that actually **uses** the address — creating a `User`, materializing the identity for a real account — should call `.for`.
+
+The two methods look almost interchangeable, so state the rule wherever they appear: reach for `.lookup` by default; `.for` only when you're committing to a real account.
+
+## The gotcha: association name shadows the column
+
+Do **not** name the association `email_address` — Rails' association-generated reader/writer silently wins over any accessor of the same name. `user.email_address` would return the association object (or `nil`) instead of the string, `EmailIdentity.hmac(nil)` produces the same HMAC for every row, and the unique index trips on the *second* row a backfill touches. No error, invisible until volume exposes it.
+
+Name the association `email_address_record` and hand-write the public `email_address` getter/setter as thin delegates:
+
+```ruby
+belongs_to :email_address_record, class_name: "EmailAddress", foreign_key: :email_address_id
+
+def email_address = email_address_record&.address
+
+def email_address=(value)
+  value = value.to_s.strip.downcase
+  self.email_address_record = value.present? ? EmailAddress.for(value) : nil
+end
+```
+
+The delegate is the whole seam. Because `user.email_address` and `user.email_address = "x@y.com"` still work, every existing controller, view, mailer, and factory keeps working unchanged — including `User.create!(email_address: session.email_address, ...)`, whose setter transparently routes through `EmailAddress.for`. One factory consequence: because the setter calls `.for` (a `find_or_create_by!`), even `FactoryBot.build(:user)` / `build_stubbed(:user)` creates an `EmailAddress` row — the User factory can't be fully DB-free while it assigns an email. Uniqueness of an address is enforced by `validates :hmac, uniqueness: true` on `EmailAddress`; one-account-per-address by `validates :email_address_id, uniqueness: true` on `User`. Validate the real FK column (`email_address_id`), not the delegated `email_address` attribute — the built-in uniqueness validator needs a backing column. See `references/models.md`.
+
+## Where the identity is materialized
+
+`User` is the identity holder: `users.email_address_id` is `NOT NULL` and points at an `EmailAddress` from the first migration. The `EmailAddress` row is created exactly when the `User` is — via the setter's `.for` call inside `User.create!` at signup step 3.
+
+`SignupSession` deliberately keeps its own plain `email_address` **string** column (the transient candidate email) rather than an FK. Reasoning: a `SignupSession` is ephemeral (24 h) pre-account state, and routing it through `.for` would litter the identity table with rows for abandoned or spammed signup attempts. The identity is materialized only when a real account is created. The signup gate still checks disable/existing-account state through `EmailAddress.lookup` (find-only) — see `references/controllers.md`. If a project later needs verify/disable state on pre-account records, add the FK then; it's a pure addition.
+
+## Greenfield build order (the default)
+
+1. `rails generate authentication` as normal, but before running its migration, add the `email_addresses` migration, the `EmailAddress` model, and `EmailIdentity` alongside it.
+2. Point `users.email_address_id` at it with `null: false` from the first migration — no backfill, no dual-write, no check-constraint dance.
+3. Use `email_address_record` + the delegate getter/setter from day one, even with no legacy column to collide with — it's what makes adding another email-referencing table later a pure addition instead of a refactor.
+4. Signup/signin/password-reset controllers read via `EmailAddress.lookup` and write via the `User` setter's `.for` from the start.
+
+One migration, one deploy, no rollout risk. This is the whole reason to build it in rather than retrofit.
+
+## Retrofitting onto an existing `users.email_address` column (live app)
+
+Only relevant if you're adding this to an app that already shipped a plaintext column. Three deploys, each independently deployable and rollback-safe through the second. This is the error-prone path — get the deploy boundaries wrong and you get a brief outage.
+
+**0a — expand (additive, no behavior change).** Ship the `email_addresses` table/model, the `email_hmac_key` credential, and a **nullable** `users.email_address_id` FK + unique index (`add_foreign_key ..., validate: false` then a separate `validate_foreign_key` migration — see `strong-migrations-pg18` for why the split is required on a populated table). Dual-write: every write to `user.email_address=` also creates/looks-up the `EmailAddress` and sets the FK, but reads and auth still come from the plaintext column. Backfill existing rows in a batched, idempotent rake task run *after* the deploy (`find_each(batch_size: 500)`, re-querying the nil-FK scope per batch), never inside the migration.
+
+**0b — switch (behavior change, still rollback-safe).** Flip signin/password-reset/signup to read via `EmailAddress.lookup` (HMAC lookup, disabled-address rejection, anti-enumeration uniformity). Keep dual-writing the plaintext column so a rollback to 0a's code is still valid. Watch this deploy closely — it's the one that changes auth behavior.
+
+**0c — contract (cleanup, only once 0b is proven).** Add `NOT NULL` to `users.email_address_id` (via strong_migrations' add-constraint-`validate: false` → validate → `change_column_null` → drop-constraint dance). Stop dual-writing, remove the dead `normalizes :email_address` / sync callbacks, and drop the plaintext column.
+
+**Never collapse 0b and 0c into one deploy.** Kamal's rolling restart runs old and new code side-by-side for several seconds. If an old container is still dual-writing the plaintext column and that column is already gone, in-flight requests error. The column drop and the switch-over cannot share a deploy — it's tempting because it "saves a deploy," and it's the mistake to avoid.

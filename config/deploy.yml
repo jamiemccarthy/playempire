@@ -1,0 +1,31 @@
+service: my-new-project
+image: ghcr.io/your-github-username/my-new-project
+
+servers:
+  web:
+    - 192.168.1.100  # Your Hetzner VM IP
+
+registry:
+  server: ghcr.io
+  username: your-github-username
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  secret:
+    - RAILS_MASTER_KEY
+    - DATABASE_URL
+    - SENTRY_DSN
+    - RESEND_API_KEY
+    - AWS_ACCESS_KEY_ID
+    - AWS_SECRET_ACCESS_KEY
+    # LLM access, only if the project has AI features. Calls route through
+    # Cloudflare AI Gateway; these two are needed either way.
+    - CLOUDFLARE_ACCOUNT_ID
+    - CLOUDFLARE_GATEWAY_ID
+    # Then EITHER the provider key (app holds it) …
+    - ANTHROPIC_API_KEY
+    # … OR the BYOK pair (Cloudflare holds it). Swap the comments to switch.
+    # Every name listed here must also exist in .kamal/secrets, even if blank.
+    # - CF_AIG_TOKEN
+    # - CF_AIG_BYOK_ALIAS

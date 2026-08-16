@@ -1,0 +1,40 @@
+# Template for config/deploy.yml. Replace MYAPP, GITHUB_USERNAME, IP, and DOMAIN.
+#
+# Auth: GHA uses the built-in GITHUB_TOKEN via the workflow's `packages: write`
+# permission. The laptop uses a classic PAT (read:packages for steady state;
+# write:packages briefly for the first `kamal setup` push). See
+# `services_signup.md` § ghcr.io.
+
+service: MYAPP
+image: GITHUB_USERNAME/MYAPP
+
+builder:
+  arch: amd64  # Hetzner VMs are x86_64; building from Apple Silicon requires this
+
+servers:
+  web:
+    - IP
+
+registry:
+  server: ghcr.io
+  username: GITHUB_USERNAME
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  clear:
+    AWS_BUCKET: MYAPP-production-1
+    SOLID_QUEUE_IN_PUMA: true   # required: config/puma.rb gates `plugin :solid_queue` on this
+  secret:
+    - RAILS_MASTER_KEY
+    - DATABASE_URL
+    - DATABASE_URL_NEON_UNPOOLED  # used only by bin/docker-entrypoint for db:prepare; bypasses PgBouncer to keep advisory locks session-stable
+    - SENTRY_DSN
+    - RESEND_API_KEY
+    - AWS_ACCESS_KEY_ID
+    - AWS_SECRET_ACCESS_KEY
+    - CLOUDFLARE_ACCOUNT_ID
+
+proxy:
+  host: DOMAIN
+  ssl: true   # kamal-proxy fetches a Let's Encrypt cert via HTTP-01

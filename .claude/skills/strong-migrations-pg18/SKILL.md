@@ -1,0 +1,290 @@
+---
+name: strong-migrations-pg18
+description: Writing or fixing a Rails migration in this Postgres 18 + `strong_migrations` codebase. Load whenever creating a migration (`rails g migration`, hand-writing one under `db/migrate/`), debugging a `StrongMigrations::UnsafeMigration` error, adding an index or a NOT NULL column, batch-changing schema with `change_table`, or troubleshooting `assets:precompile` failures during `docker build`. Use for blocked migrations or when strong_migrations complains.
+---
+
+# strong_migrations on Postgres 18
+
+`strong_migrations` blocks migrations that take long locks, rewrite tables, or otherwise stall production. This skill catches the rejections that come up repeatedly in this codebase and gives you the safe form for each.
+
+## How to think about it
+
+`strong_migrations` does not understand intent — it pattern-matches against the migration source. If a pattern *could* be unsafe (even if your specific use is fine), it rejects. The fix is almost always to rewrite in a more explicit, more surgical form that the linter can prove is safe — not to bypass with `safety_assured`.
+
+`safety_assured` is a real escape hatch, but it should be the last resort. The Postgres-18 era has safe forms for almost every common operation; if you're reaching for `safety_assured`, you've probably missed a simpler rewrite.
+
+The configured target is **PG 18**, set in `config/initializers/strong_migrations.rb`. That unlocks the "safe in PG 11+" optimizations like adding a NOT NULL column with a default in one statement — but it doesn't relax the rules about index locking or `change_table` introspection.
+
+## Rejection #1: bulk `change_table` for adding columns or indexes
+
+`strong_migrations` can't introspect inside a `change_table do |t| ... end` block and so cannot verify the operations are safe. **It rejects the whole block.**
+
+```ruby
+# ❌ rejected
+change_table :widgets do |t|
+  t.jsonb :metadata, default: {}, null: false
+  t.index :metadata, using: :gin
+end
+```
+
+### Safe forms
+
+For column additions, write each as a top-level `add_column`:
+
+```ruby
+# ✅ accepted
+add_column :widgets, :metadata, :jsonb, default: {}, null: false
+add_column :gadgets, :metadata, :jsonb, default: {}, null: false
+add_column :items,   :metadata, :jsonb, default: {}, null: false
+```
+
+If you have many tables, list them. Repetition is fine — `strong_migrations` reads each line.
+
+In PG 18 with `target_version: 18` set, `add_column :foo, :bar, :type, default: X, null: false` on a non-empty table is safe — Postgres stores the default as metadata, not by rewriting every row.
+
+## Rejection #2: plain `add_index` (blocks writes)
+
+`add_index` takes an `ACCESS EXCLUSIVE` lock on the table, which blocks reads AND writes for the duration of the build. On any table with meaningful traffic, this is a production outage.
+
+```ruby
+# ❌ rejected
+add_index :widgets, :metadata, using: :gin
+```
+
+### Safe form: concurrent index in a transaction-less migration
+
+```ruby
+# ✅ accepted
+class AddMetadataIndexToWidgets < ActiveRecord::Migration[8.1]
+  disable_ddl_transaction!
+
+  def change
+    add_index :widgets, :metadata, using: :gin, algorithm: :concurrently
+  end
+end
+```
+
+Two requirements, both needed:
+
+- `disable_ddl_transaction!` at the migration class level. Postgres does not allow `CREATE INDEX CONCURRENTLY` inside a transaction, and Rails wraps each migration in one by default.
+- `algorithm: :concurrently` on the `add_index` call. This tells Postgres to build the index without blocking writes (it scans the table in two passes and merges).
+
+If you're adding the same index across multiple tables, each migration must use this pattern. Don't try to combine them into one — `disable_ddl_transaction!` is per-migration, and you'd lose atomicity.
+
+**Gotcha:** `CREATE INDEX CONCURRENTLY` can fail partway and leave an invalid index in place. If a concurrent migration fails, drop the partial index manually before retrying:
+
+```sql
+DROP INDEX CONCURRENTLY IF EXISTS index_widgets_on_metadata;
+```
+
+## Rejection #3: adding a NOT NULL column to a populated table
+
+In older Postgres, adding a NOT NULL column required either a default (which rewrote the whole table) or a multi-step backfill. PG 11+ made `ALTER TABLE ADD COLUMN ... DEFAULT ... NOT NULL` safe (the default is stored as metadata for existing rows).
+
+With `target_version: 18` set, `strong_migrations` allows the one-shot form:
+
+```ruby
+# ✅ accepted (PG 11+ with target_version configured)
+add_column :widgets, :status, :string, default: "active", null: false
+```
+
+If `target_version` were missing or set to a version < 11, `strong_migrations` would force you into the three-step backfill dance. **Confirm** `config/initializers/strong_migrations.rb` has `config.target_version = 18` before adopting this pattern.
+
+## Rejection #4: renaming or removing a column in use
+
+Rails caches column metadata. If you rename a column the app is reading from, the running deploy crashes before the new code rolls out. `strong_migrations` rejects bare renames.
+
+The safe pattern is multi-deploy:
+1. **Deploy 1:** add the new column and a task to backfill it, write to both old and new, read from old.
+2. Run the backfill task.
+3. **Deploy 2:** switch reads to the new column.
+4. **Deploy 3:** stop writing the old column and add it to `ignored_columns`.
+5. **Deploy 4:** drop the old column.
+
+For low-traffic / personal-project speed, `safety_assured` is acceptable here if downtime is OK — but be explicit in the migration's comment that you've accepted the trade-off.
+
+A worked variant of this dance — replacing a plaintext `users.email_address` column with a `NOT NULL` FK to a new `email_addresses` table (add the FK `validate: false` → backfill → validate → `change_column_null`), across three rollback-safe deploys — is in the `rails-authentication` skill's `references/email_addresses.md` § Retrofitting. The load-bearing rule there is the same as below: never bundle the column drop into the same deploy as the read/write switch-over.
+
+### Dropping (not renaming) a column: `ignored_columns` first
+
+Rails reads a table's columns at boot and treats every one as a model
+attribute, then references them in the SQL ActiveRecord generates for the model
+(`SELECT "widgets"."old_col", ...`, inserts, updates). The instant a migration
+drops a column the still-running app is emitting that column name in its SQL,
+which Postgres now rejects — every query against the model errors until Rails
+restarts. Declaring `ignored_columns` makes Rails behave as if the column
+already doesn't exist, so it stops naming it in SQL:
+
+```ruby
+class Widget < ApplicationRecord
+  self.ignored_columns += %w[old_col]
+end
+```
+
+This is the **two-deploy** dance for a column drop:
+
+- **Deploy 1:** add `ignored_columns` for the columns to be removed (code only,
+  no migration). The running app stops emitting SQL that references them.
+- **Deploy 2:** the migration drops the columns. Safe now — no running code
+  references them, so the drop can't invalidate in-flight SQL.
+- **Any later deploy:** once the columns are gone in every environment, the
+  `ignored_columns` line can be removed.
+
+This is the column-level instance of the general rule in "Ordered deploys"
+below — gate Deploy 2 on Deploy 1 actually being live in production, not just
+committed.
+
+## Rejection #5: `add_foreign_key` as a standalone statement
+
+A standalone `add_foreign_key` acquires a `SHARE ROW EXCLUSIVE` lock on **both**
+tables and validates existing child rows. `strong_migrations` flags it — and it
+can't introspect row counts, so it fires even when the child table was just
+created in the same migration and is provably empty.
+
+### Safe form: declare the FK inline in `create_table`
+
+A foreign key declared *inside* `create_table` is part of creating a brand-new
+table, so `strong_migrations` accepts it without complaint — no `safety_assured`:
+
+```ruby
+# ✅ accepted — FK is part of the CREATE
+create_table :post_deliveries do |t|
+  t.references :user, null: true, foreign_key: { on_delete: :nullify }
+  # ... other columns ...
+end
+```
+
+Reach for this first. It covers the common nullable-FK / `on_delete:` cases.
+
+### When the standalone `add_foreign_key` is unavoidable
+
+Sometimes you can't declare it inline — e.g. a circular reference, or the
+referenced table is created later in the same migration. If the child table was
+just created here (empty), `safety_assured` is the right call: the canonical
+`validate: false` + separate `validate_foreign_key` two-step exists to avoid a
+long validation scan, which is pointless against zero rows.
+
+```ruby
+create_table :post_deliveries do |t|
+  t.bigint :user_id
+end
+
+# safe: table was just created in this migration, no existing rows to validate or lock
+safety_assured { add_foreign_key :post_deliveries, :users, on_delete: :nullify }
+```
+
+For a standalone FK on an **already-populated** table, don't use
+`safety_assured` — use the real safe rewrite:
+
+```ruby
+# migration 1
+add_foreign_key :post_deliveries, :users, validate: false
+# migration 2 (separate)
+validate_foreign_key :post_deliveries, :users
+```
+
+## The `assets:precompile` failure during `docker build`
+
+Not a `strong_migrations` issue per se, but it bites in adjacent territory and the fix lives in the same neighborhood. During `docker build`, the Dockerfile's `assets:precompile` step runs in a context without database credentials. Rails 8 needs to determine the adapter before it can boot the application, and without `DATABASE_URL` it aborts.
+
+The fix is to provide a dummy `DATABASE_URL` *and* the standard `SECRET_KEY_BASE_DUMMY=1` flag during precompile:
+
+```dockerfile
+RUN SECRET_KEY_BASE_DUMMY=1 DATABASE_URL=postgresql://dummy bin/rails assets:precompile
+```
+
+Both vars are required. `SECRET_KEY_BASE_DUMMY` tells Rails not to demand a real key; `DATABASE_URL=postgresql://dummy` gives it enough of a URL to resolve the adapter (the URL is never connected to). Without `DATABASE_URL` the build fails with `ActiveRecord::AdapterNotSpecified`.
+
+This is already in place in this project's Dockerfile; the note is here so you recognize the failure mode if it ever resurfaces.
+
+## When `safety_assured` is justified
+
+A short list of cases where `safety_assured` is the right answer:
+
+- The table is **empty** (a fresh migration in early development).
+- The change is **only run in test/dev** (a fixture-setup migration).
+- The operation is genuinely safe in your specific case and the lint is a false positive — and you can articulate *why* in a comment.
+
+Wrap the unsafe statement, not the whole migration:
+
+```ruby
+def change
+  safety_assured do
+    execute "ALTER TABLE ..."  # the specific thing strong_migrations flagged
+  end
+end
+```
+
+Add a comment explaining the reasoning. A bare `safety_assured` with no justification is a foot-gun for the next person reading the file.
+
+## Never reference an ActiveRecord model class inside a migration
+
+A migration runs against the schema as it was at migration time, but it loads
+model classes as they exist in the *current* working tree. If a model is later
+renamed, removed, or its table diverges, re-running `db:migrate` (fresh clone,
+new developer, CI, production deploy) raises `NameError` or — worse — runs a
+silent wrong-table query. Use raw SQL, which is immune to model lifecycle:
+
+```ruby
+# ❌ fragile — breaks if Widget is later renamed/deleted
+def up
+  Widget.delete_all
+  change_column :widgets, :weight, :decimal, precision: 4, scale: 1
+end
+
+# ✅ safe — raw SQL doesn't depend on the model class
+def up
+  execute "DELETE FROM widgets"
+  safety_assured { change_column :widgets, :weight, :decimal, precision: 4, scale: 1 }
+end
+```
+
+Reach for `execute "DELETE FROM ..."` or `connection.truncate(:widgets)`. The
+same applies to *any* model method call in a migration — scopes, callbacks,
+validations all evolve independently of the migration and can't be trusted.
+
+## Ordered deploys: gate on deploy confirmation, not just commit
+
+Some changes need two sequential production deploys because migration B depends
+on migration A already being live. The canonical case is removing a model and
+its table:
+
+- **Deploy 1:** migration removes all references from application code; the
+  model class still exists; no schema change.
+- **Deploy 2:** migration drops the table; the model class is deleted.
+
+When work falls into this pattern, write and commit step 1, then **stop and use
+`AskUserQuestion`** to confirm the first deploy actually reached production
+before writing step 2. Don't bundle both migrations into one changeset — the
+second fails on any environment that skips the first (fresh clone, CI,
+rollback). The mirror image applies when *adding* a model: don't reference the
+new class in a migration until the migration that creates its table has been
+deployed and the model file exists in the deployed codebase.
+
+## Quick reference — what to reach for
+
+| You want to | Use |
+|---|---|
+| Add a JSONB column with a default | `add_column :table, :col, :jsonb, default: {}, null: false` (PG 18 safe) |
+| Add a GIN index | `disable_ddl_transaction!` + `add_index ..., algorithm: :concurrently` |
+| Add the same column to multiple tables | One top-level `add_column` per table, no `change_table` block |
+| Add NOT NULL to a populated table | `add_column ..., default: X, null: false` (PG 18 safe) |
+| Rename a column on a running app | Multi-deploy: add → dual-write → switch reads → drop |
+| Add a foreign key on a new table | Declare inline in `create_table` (`t.references ..., foreign_key: {...}`) — no `safety_assured` |
+| Standalone `add_foreign_key`, empty table | `safety_assured { add_foreign_key ... }` (validation is moot on zero rows) |
+| Standalone `add_foreign_key`, populated table | `add_foreign_key ..., validate: false`, then `validate_foreign_key` in a later migration |
+| Drop an index | `remove_index :table, name: "..."` (cheap; no special form) |
+| Drop a column on a running app | Two deploys: add `ignored_columns` first, drop the column second |
+| Delete/truncate rows in a migration | `execute "DELETE FROM table"` — never `Model.delete_all` |
+| Drop a model + its table | Two deploys: remove code refs first, drop table second; confirm deploy 1 is live before writing deploy 2 |
+
+## Verifying the migration before committing
+
+1. Run `bin/rails db:migrate` locally and confirm it applies cleanly.
+2. Run `bin/rails db:rollback` and confirm `down` works (or that `change` is reversible).
+3. Re-apply with `bundle exec rails db:migrate`.
+4. **Migrate the test env too**: `bundle exec rails db:migrate RAILS_ENV=test`. Skipping this leaves the test DB on the old schema; specs blow up with missing columns or run against stale validators. The `rspec:claude` rake task does NOT auto-migrate. **Discipline: migrate both envs whenever migration work pauses, regardless of whether you're about to run specs.**
+5. **Refresh the schema cache**: `bundle exec rails db:schema:cache:dump`. Writes `db/schema_cache.yml`, which Rails consults at boot to skip per-class introspection queries. Stale cache after a migration causes confusing column-not-found errors at app boot or in specs.
+6. Run the spec suite — schema changes can break factories, fixtures, and serializers in non-obvious ways.
+
+If you're touching a large table (>100k rows in production), also test on a dump of production data locally before deploying. The "safe in PG 11+" optimizations are about lock behavior, not about query plans — a new index can still take minutes to build concurrently on a 50M-row table, and you want to know that before kicking it off in production.

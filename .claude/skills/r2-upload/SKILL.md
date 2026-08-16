@@ -1,0 +1,102 @@
+---
+name: r2-upload
+description: >
+  Uploading static binary assets to Cloudflare R2 in this project (one bucket per environment,
+  served via a custom assets subdomain). Load when adding images/fonts to R2, asking about
+  the CDN, or referencing either bucket.
+---
+
+# Uploading Static Assets to Cloudflare R2
+
+This project uses two R2 buckets, one per environment. After `rails-setup` Phase 6, the placeholders below should be rewritten with the actual bucket names and assets subdomain for this project. Until then, treat the values in `<angle brackets>` as fill-in slots.
+
+- **Dev:** `<app>-development-1` — endpoint from `AWS_ENDPOINT` env var, accessed locally
+- **Prod:** `<app>-production-1` — same endpoint pattern, different bucket name
+
+Assets are served via a custom domain (typically `assets.<your-domain>`). Static images live under the `/images/` prefix in the bucket.
+
+## When and why
+
+Assets that are editable like CSS and JS live in the GitHub repo. Assets that are large and usually rarely-edited don't belong in git since they increase the repo's disk footprint forever: put those in R2.
+
+## Environment Variables
+
+All credentials come from `.env` (development) or Kamal's `env.secret` (production):
+
+```
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_ENDPOINT=https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com
+AWS_BUCKET=<app>-development-1   # or <app>-production-1 in prod
+CLOUDFLARE_ACCOUNT_ID=...
+```
+
+## Uploading with the AWS CLI
+
+R2 is S3-compatible. Use the `aws` CLI with `--endpoint-url`:
+
+```bash
+# Upload a single file to the images path
+aws s3 cp path/to/local-file.jpg \
+  s3://${AWS_BUCKET}/images/filename.jpg \
+  --endpoint-url "${AWS_ENDPOINT}"
+
+# Upload to production bucket explicitly
+aws s3 cp path/to/local-file.jpg \
+  s3://<app>-production-1/images/filename.jpg \
+  --endpoint-url "${AWS_ENDPOINT}"
+```
+
+The endpoint URL is the same for both buckets — only the bucket name in the S3 URI changes.
+
+## Accessing Uploaded Files
+
+After upload, files are available at:
+```
+https://assets.<your-domain>/images/filename.jpg
+```
+
+In development (before custom domain is configured), use the R2 public bucket URL or the endpoint directly.
+
+## Referencing static R2 assets in views
+
+Build URLs from `config.active_storage.asset_host` — the environment-aware host rails-setup configures (dev: the bucket's `pub-<hash>.r2.dev` URL; prod: `assets.<your-domain>`). Reading the config rather than hardcoding a host makes dev and prod just work:
+
+```ruby
+# app/helpers/application_helper.rb
+def r2_asset_url(path) # e.g. r2_asset_url("images/avatars/face.png")
+  "#{Rails.application.config.active_storage.asset_host}/#{path}"
+end
+```
+
+(Read it via `Rails.application.config.active_storage.asset_host`; the module reader `ActiveStorage.asset_host` does not exist.)
+
+**Test-env gotcha:** in `test`, `config.active_storage.asset_host` is unset (`nil`), so these URLs come out **relative** (`/images/...`) and the assets won't load in system specs — images render blank. This is expected, not a helper bug. If an example genuinely needs the image to render, set the host for that example and restore it:
+
+```ruby
+around do |ex|
+  Rails.application.config.active_storage.asset_host = "https://pub-<hash>.r2.dev"
+  ex.run
+ensure
+  Rails.application.config.active_storage.asset_host = nil
+end
+```
+
+## CORS Considerations
+
+The R2 bucket has a CORS policy allowing GET requests from the production origin (`https://<your-domain>`) and `http://localhost:3000`. Whether CORS matters depends on *how* the browser loads the asset, and the failure mode is silent:
+
+- **No CORS needed** (no-cors load): plain `<img src>` and CSS `background-image`. These always display regardless of CORS policy.
+- **CORS required** (bucket must allow the page origin, or it fails *silently*):
+  - `fetch()` of the asset — e.g. copying an image to the clipboard via `ClipboardItem`
+  - reading pixels from a `<canvas>` the image was drawn into (cross-origin taint)
+  - JavaScript loaders like Three.js `TextureLoader`
+  - **CSS `mask-image: url(<cross-origin>)`** — without CORS the mask is treated as failed and the masked element renders **completely invisible**, with no console error. Easy to misread as "my element disappeared" rather than "the mask was blocked."
+
+**Rule of thumb:** for mask / canvas / fetch-of-bytes uses, either confirm the bucket CORS allows the origin, or serve that asset **same-origin** via Propshaft (`app/assets/images`, referenced with `asset_path`). Same-origin is the robust default for those; reserve R2 for `<img>`/background display and large, rarely-edited binaries.
+
+If adding a new origin that fetches assets via JavaScript, update the CORS policy in the R2 dashboard (Cloudflare → R2 → bucket → Settings → CORS Policy). This is a manual step — document it in CLAUDE.md under Infrastructure State if it changes.
+
+## Active Storage vs. Direct Upload
+
+R2 may also be configured as the Active Storage backend (`storage.yml`). Do **not** use the AWS CLI to manage Active Storage blobs — those paths are managed by Rails. Only use this workflow for static assets that you're referencing directly by URL.

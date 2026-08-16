@@ -1,0 +1,406 @@
+# Configuration: env, third-party services, infrastructure
+
+Everything outside `app/` and `db/`: where secrets live, how third-party accounts get registered, and how the Cloudflare real-IP middleware fits in.
+
+## Table of contents
+
+- Required configuration values
+- Where each value lives (env vars vs. credentials vs. GitHub Actions secrets)
+- Local development setup (`.env` or development credentials)
+- Boot-time validation initializer
+- Log filter initializer
+- reCAPTCHA v3 setup
+- Resend + DNS setup on `mail.<root-domain>`
+- Cloudflare in front: DNS, firewall, real-IP middleware (the most easily missed item in the build)
+- Logging (rails_semantic_logger)
+- Sentry recommendations
+- GitHub Actions secrets — checklist
+
+---
+
+## Required configuration values
+
+The skill needs the following, regardless of where you store them:
+
+| Value | Notes |
+|---|---|
+| `SIGNUP_SHARED_SECRET` | The "secret word" the gate form checks. Pick something memorable to the project owner. |
+| `email_hmac_key` | Key for `EmailIdentity.hmac` — the lookup digest for the `EmailAddress` table. `SecureRandom.hex(32)`. **Must not change once rows exist** — rotating it orphans every existing lookup. Credential, not a public env var. See `references/email_addresses.md`. |
+| `RECAPTCHA_SITE_KEY` | Public-ish (it ships to the browser). Can live in `env.clear` or credentials. |
+| `RECAPTCHA_SECRET_KEY` | Server-side only. |
+| `RESEND_API_KEY` | Server-side. |
+| App host (`APP_HOST` or similar) | The production hostname for mailer URL options, e.g. `app.example.com`. |
+| Mail-from address | e.g. `"App Name <noreply@mail.example.com>"`. |
+| `RAILS_MASTER_KEY` | Required at deploy/build time so the running container can decrypt `credentials.yml.enc`. |
+| Sentry DSN | Assumed already wired by the project. |
+
+## Where each value lives
+
+Rule of thumb:
+
+- **Build/deploy-time values → GitHub Actions secrets + `.kamal/secrets`.** These are needed by the Dockerfile (for `assets:precompile`), by the GHA workflow itself, by Kamal proxy config, or for registry login. They include the registry password, the SSH key, and `RAILS_MASTER_KEY`. Rails encrypted credentials are NOT readable in those contexts.
+- **App-runtime secrets → either credentials OR env vars.** The skill takes no strong position. reCAPTCHA secret, signup shared secret, Resend API key, Sentry DSN. Pick one accessor pattern and stay consistent within the project.
+- **Public-ish runtime values** (`APP_HOST`, mail FQDN, etc.) are fine in `env.clear:` in `config/deploy.yml` or in credentials — author's choice.
+
+The single point everyone gets wrong: **boot-time guards that read `Rails.application.credentials` must wrap with `ENV["SECRET_KEY_BASE_DUMMY"].blank?`**. During the Docker `assets:precompile` step the master key isn't a build ARG, so credential reads return `nil` and any boot-time `raise` crashes the build.
+
+## Local development setup
+
+The skill needs values to be readable from the running app in dev (and from CI in test). There are two parallel mechanisms; **the two patterns aren't interchangeable in the way they look — one feeds `ENV[...]`, the other feeds `Rails.application.credentials.dig(...)`**, and your accessor pattern in code has to match.
+
+### Pattern A — `.env` file with `dotenv-rails`
+
+`dotenv-rails` auto-loads `.env` (and `.env.development`, `.env.test`) into `ENV` at boot in dev and test. App code reads via `ENV["FOO"]`.
+
+```ruby
+# Gemfile
+group :development, :test do
+  gem "dotenv-rails"
+end
+```
+
+Commit `.env.example` listing every key the project needs. Gitignore `.env`.
+
+In production, **`.env` is not used** — env vars come from `config/deploy.yml` (`env.clear:` and `env.secret:`), populated by GitHub Actions secrets at deploy time. Same `ENV[...]` reads in app code; different source per environment.
+
+### Pattern B — Rails encrypted credentials, with per-environment files
+
+`rails credentials:edit` writes to **`config/credentials.yml.enc`** by default — that's the **shared** file applied to every environment. App code reads via `Rails.application.credentials.dig(:foo, :bar)`. Useful for genuinely cross-environment secrets, but it does NOT give you different values in dev vs. prod.
+
+To get dev-only values (the parallel to a `.env` file), use the per-environment form, which writes to a separate encrypted file Rails picks up only in that env:
+
+```sh
+EDITOR=vim rails credentials:edit --environment development
+EDITOR=vim rails credentials:edit --environment production
+```
+
+This produces `config/credentials/development.yml.enc` and `config/credentials/production.yml.enc`, each with its own master key (`config/credentials/development.key`, `config/credentials/production.key`). Rails layers per-environment values **on top of** the shared file — same `Rails.application.credentials.dig(...)` accessor in app code, different values per env. Gitignore the `.key` files; commit the `.enc` files.
+
+```yaml
+# config/credentials/development.yml.enc — sample structure (decrypted view)
+recaptcha:
+  site_key:   "..."
+  secret_key: "..."
+signup:
+  shared_secret: "..."
+resend:
+  api_key: "..."
+app:
+  host: "localhost:3000"
+mail:
+  from: "App Name <noreply@mail.example.com>"
+```
+
+In production the master key for the production credentials file lives in `RAILS_MASTER_KEY` in GitHub Actions secrets (or `config/credentials/production.key` locally for whoever edits production secrets).
+
+### Either way
+
+The reCAPTCHA wrapper bypasses the network call entirely when `config.x.enable_recaptcha` is unset (dev/test default), so neither pattern requires reCAPTCHA to be registered before forms can be tested. See `references/controllers.md` § reCAPTCHA wrapper.
+
+Pick one accessor pattern (`ENV[...]` or `Rails.application.credentials.dig(...)`) and stay consistent within a project. Mixing both works but makes the source noisy and easy to forget when someone adds a new value.
+
+The reCAPTCHA **site key** matters most here: it's only read client-side, so a blank or misconfigured value produces no server error — `RecaptchaVerifier` fails closed on the resulting blank token by design. Keep the accessor uniform across every controller that reads it, and let the boot-time check below cover **both** halves of the pair (site key and secret) so a missing value fails at boot rather than silently at request time.
+
+## Boot-time validation initializer
+
+```ruby
+# config/initializers/auth_env.rb
+return if ENV["SECRET_KEY_BASE_DUMMY"].present?  # Docker assets:precompile — credentials unreadable
+return unless Rails.env.production?
+
+required = {
+  "RECAPTCHA site key"   => Rails.application.credentials.dig(:recaptcha, :site_key),
+  "RECAPTCHA secret"     => Rails.application.credentials.dig(:recaptcha, :secret_key),
+  "Signup shared secret" => Rails.application.credentials.dig(:signup, :shared_secret),
+  "Resend API key"       => Rails.application.credentials.dig(:resend, :api_key),
+  "Email HMAC key"       => Rails.application.credentials.dig(:email_hmac_key),
+}
+
+missing = required.select { |_, v| v.blank? }.keys
+raise "Missing required production credentials: #{missing.join(', ')}" if missing.any?
+
+unless Rails.application.config.x.enable_recaptcha == true
+  raise "config.x.enable_recaptcha must be true in production (set in config/environments/production.rb)"
+end
+```
+
+Adjust the source (credentials vs. ENV) to match your accessor pattern. The point is: a misconfigured deploy fails immediately at boot, not on the first user request.
+
+This initializer is the single place where production prerequisites are enforced. There is no separate `config/initializers/recaptcha.rb` — folding the captcha check in here keeps the failure modes in one file.
+
+The `config.x.enable_recaptcha` flag itself is set in `config/environments/production.rb`:
+
+```ruby
+# config/environments/production.rb
+config.x.enable_recaptcha = true
+```
+
+Dev and test leave it unset, and the `RecaptchaVerifier` wrapper returns `true` immediately without calling Google. Note: in Rails 8, `config.x` auto-vivifies any unset key as an empty `OrderedOptions` object (truthy), so the check must be `== true` — a bare truthiness test won't work. See `references/controllers.md` § reCAPTCHA wrapper for the rationale (decouples "feature is on" from "credential happens to be set").
+
+## Log filter initializer
+
+Bearer tokens (`secret_token`) appear in `/signup/verify?secret_token=...` and `/password_reset/edit?secret_token=...`. Anyone with read access to your logs could replay those URLs within the 24-hour window.
+
+```ruby
+# config/initializers/filter_parameter_logging.rb
+Rails.application.config.filter_parameters += [
+  :passw,         # catches password, password_confirmation, etc.
+  :secret_token,
+  :token,
+  :_key,
+  :crypt,
+  :salt,
+  :certificate,
+  :otp,
+  :ssn,
+]
+```
+
+The Rails default already includes `:passw` and a few others; add `:secret_token` explicitly. Rails 7.1+ filters these from query-string params in the "Started GET ..." log line as well as the "Parameters:" line — that's why we use a query string and not a path segment. Path segments are NOT filtered out of access log URLs.
+
+A spec must assert this end-to-end (see `references/specs.md`).
+
+---
+
+## reCAPTCHA v3 setup
+
+1. Register at https://www.google.com/recaptcha/admin/create
+2. **Pick reCAPTCHA v3 specifically.** Not v2. Not Enterprise. They are not interchangeable.
+3. Add the production hostname AND `localhost` as allowed domains.
+4. Copy the site key and secret key.
+5. Site key → `RECAPTCHA_SITE_KEY` (or `credentials.recaptcha.site_key`). It's safe to embed in HTML.
+6. Secret key → `RECAPTCHA_SECRET_KEY` (or `credentials.recaptcha.secret_key`). Server-side only — never ship to JS.
+7. Score threshold is 0.5 by default in the wrapper service. v3 returns 0.0–1.0; below 0.5 generally indicates bot activity. Tune later if false positives are annoying.
+
+The wrapper service (see `references/controllers.md` § reCAPTCHA wrapper) fails closed in production and is bypassed in dev/test via the `config.x.enable_recaptcha` flag. You can defer registering reCAPTCHA until you're actually ready to test the captcha flow — even then, you control whether your test environment exercises it by toggling the flag, not by setting or unsetting credentials.
+
+---
+
+## Resend + DNS setup on `mail.<root-domain>`
+
+### Why a separate `mail.` subdomain
+
+- Deliverability isolation: bad reputation on email doesn't affect web traffic
+- DMARC alignment is cleaner with a dedicated mail subdomain
+- Cookies don't bleed: app cookies on `app.example.com` are not shared with `mail.example.com`
+
+### DNS records
+
+Add at the registrar / Cloudflare:
+
+| Record | Host | Value | Cloudflare proxy |
+|---|---|---|---|
+| TXT (SPF) | `mail.example.com` | `v=spf1 include:_spf.resend.com -all` | OFF (DNS only) |
+| CNAME (DKIM) | (Resend gives you the host + value) | (Resend gives you) | OFF |
+| TXT (DMARC) | `_dmarc.example.com` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com` | OFF |
+| MX | `mail.example.com` | Optional — only if you want bounces routed back to you | OFF |
+
+**Cloudflare specifics:** the proxy ("orange cloud") MUST be off for these records. They are DNS only. Proxying breaks SPF/DKIM lookup and Resend's deliverability.
+
+### Resend dashboard
+
+1. Sign up at resend.com.
+2. Add a domain — use `mail.example.com`, not the apex.
+3. Verify the domain (Resend will check the DNS records exist).
+4. Generate an API key. Store as `RESEND_API_KEY`.
+
+### Action Mailer config
+
+```ruby
+# config/environments/production.rb
+config.action_mailer.delivery_method = :resend     # via the resend gem
+config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
+```
+
+```ruby
+# config/environments/development.rb
+config.action_mailer.delivery_method = :letter_opener
+config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
+```
+
+```ruby
+# config/environments/test.rb
+config.action_mailer.default_url_options = { host: "www.example.com" }  # Rails default; leave alone
+```
+
+Default sender (in `ApplicationMailer`) uses the from-address value. Subject lines must NOT leak account state — "Welcome back" vs. "Welcome" is enumeration-adjacent. Keep them neutral.
+
+---
+
+## Cloudflare in front — the most easily missed item in the build
+
+If this isn't right, **rack-attack throttles on Cloudflare's edge IPs, not the user's**. A single bot exhausts the throttle for every real user. You will not notice this until you are under attack.
+
+It is also tempting to "fix" it in a `before_action` — for example `Current.ip_address = request.env["HTTP_CF_CONNECTING_IP"]`. **That is wrong.** rack-attack runs as Rack middleware *before* the controller stack, so anything done in a `before_action` is too late. The fix MUST happen at the middleware layer.
+
+### DNS
+
+App subdomain (`app.example.com`): A/AAAA → server, proxy ON ("orange cloud").
+
+`mail.example.com` records: proxy OFF, as above.
+
+### Firewall
+
+On the app server (Hetzner, DigitalOcean, etc.):
+
+- Port 443: restrict to Cloudflare's published IP ranges (https://www.cloudflare.com/ips/). This restriction is what makes the header trust below safe.
+- Port 80: also restrict to Cloudflare's IP ranges. Let's Encrypt HTTP-01 challenges arrive *via* Cloudflare since DNS is proxied; you don't need direct LE access.
+- Caveat: flipping any A record to DNS-only ("grey cloud") will break LE renewal until the firewall is loosened — LE doesn't publish a stable IP allowlist.
+- Cloudflare's IP list rotates occasionally; plan a periodic refresh (calendar reminder, or automated sync).
+
+### Middleware
+
+`app/middleware/cloudflare_real_ip.rb`:
+
+```ruby
+class CloudflareRealIp
+  HEADER = "HTTP_CF_CONNECTING_IP".freeze
+
+  def initialize(app)
+    @app = app
+  end
+
+  def call(env)
+    if (real_ip = env[HEADER]) && !real_ip.empty?
+      env["REMOTE_ADDR"] = real_ip
+    end
+    @app.call(env)
+  end
+end
+```
+
+Wire it in `config/application.rb`:
+
+```ruby
+require "rails/all"
+require_relative "../app/middleware/cloudflare_real_ip"
+
+module App
+  class Application < Rails::Application
+    config.load_defaults 8.1
+
+    # Trust Cloudflare's CF-Connecting-IP as the real client IP. Must run before
+    # ActionDispatch::RemoteIp so request.remote_ip and rack-attack's req.ip both
+    # see the user's IP, not Cloudflare's edge. Safe because port 443 on the app
+    # server is firewalled to Cloudflare's published ranges only.
+    config.middleware.insert_before ActionDispatch::RemoteIp, CloudflareRealIp
+  end
+end
+```
+
+The `require_relative` is necessary because `app/middleware/` files aren't autoloaded early enough for the middleware stack build. After this, `request.remote_ip`, `req.ip` (rack-attack), and access logs all show the real client IP — no `before_action` patch needed anywhere.
+
+### Spec
+
+```ruby
+# spec/requests/cloudflare_real_ip_spec.rb
+require "rails_helper"
+
+RSpec.describe CloudflareRealIp do
+  let(:downstream) { ->(env) { [ 200, {}, [ env["REMOTE_ADDR"] ] ] } }
+  let(:middleware) { described_class.new(downstream) }
+
+  it "rewrites REMOTE_ADDR from CF-Connecting-IP when present" do
+    env = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_CF_CONNECTING_IP" => "203.0.113.42" }
+    _, _, body = middleware.call(env)
+    expect(body.first).to eq("203.0.113.42")
+  end
+
+  it "leaves REMOTE_ADDR untouched when the header is absent" do
+    env = { "REMOTE_ADDR" => "127.0.0.1" }
+    _, _, body = middleware.call(env)
+    expect(body.first).to eq("127.0.0.1")
+  end
+
+  it "ignores an empty CF-Connecting-IP header" do
+    env = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_CF_CONNECTING_IP" => "" }
+    _, _, body = middleware.call(env)
+    expect(body.first).to eq("127.0.0.1")
+  end
+end
+
+RSpec.describe "Cloudflare real-IP middleware order" do
+  it "runs before ActionDispatch::RemoteIp" do
+    stack      = Rails.application.middleware.middlewares.map { |m| m.klass.to_s }
+    cf_idx     = stack.index("CloudflareRealIp")
+    remote_idx = stack.index("ActionDispatch::RemoteIp")
+
+    expect(cf_idx).not_to be_nil, "CloudflareRealIp middleware not in stack"
+    expect(remote_idx).not_to be_nil
+    expect(cf_idx).to be < remote_idx
+  end
+end
+```
+
+The order assertion is what saves you when someone reorders the middleware stack later.
+
+---
+
+## Logging (rails_semantic_logger)
+
+This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — lives in the `rails-setup` skill's `references/semantic_logger_setup.md`. Do that first; this section covers only what the **auth** layer depends on.
+
+### `secret_token` redaction must survive the log pipeline
+
+The point of filtering `secret_token` (§ Log filter initializer) is to keep bearer tokens out of logs — and that guarantee can silently break at the log-shipping layer. `filter_parameters` redacts the value in Rails' `Parameters: { ... }` hash, but a plain-text pipeline (Vector / Logstash / Fluentd with regex parsers) that re-parses the log line and reassembles the URL from its path or query string undoes that redaction downstream.
+
+JSON appenders sidestep this: each line is already structured, every field is its own value, and `filter_parameters` redaction happens before JSON serialization — whatever the aggregator ingests is already filtered. That's the auth-specific reason to insist on JSON in production, not merely "a log aggregator."
+
+`rails_semantic_logger` honors `filter_parameters` for the controller request payload (the `params:` field). URL query strings are filtered separately — by Rails' `Rails::Rack::Logger` middleware (the "Started GET ..." line), since Rails 7.1. Both layers filter before the value reaches an appender; the spec pyramid in `references/specs.md` covers both (an `ActiveSupport::ParameterFilter` unit test for semantic regressions, a SemanticLogger end-to-end test for plumbing regressions).
+
+### Capturing logs in specs
+
+Integration tests that assert on log output (this skill has them — see `references/specs.md`) attach a per-test sink with `SemanticLogger.add_appender(io: StringIO.new, formatter: :json)`, then `SemanticLogger.flush` to drain the async queue. Don't enable a stdout appender in test config — the per-test appender is more controllable, and test otherwise logs to `log/test.log` as Rails defaults.
+
+---
+
+## Sentry recommendations
+
+The skill assumes Sentry is already configured by the project. Two recommendations:
+
+### 1. Filter sensitive params in Sentry breadcrumbs
+
+`filter_parameters` covers Rails logs, but Sentry breadcrumbs are a separate code path. Add a `before_send` hook that scrubs the same param names from Sentry event payloads:
+
+```ruby
+# config/initializers/sentry.rb (add to existing)
+Sentry.init do |config|
+  # ... existing config ...
+  config.before_send = ->(event, _hint) {
+    # Scrub bearer tokens and passwords from any structured fields the breadcrumbs picked up.
+    Sentry::Utils::CustomInspection.deep_filter(event, %w[secret_token password password_confirmation])
+    event
+  }
+end
+```
+
+(API varies by sentry-ruby version; the principle is "scrub in `before_send`.")
+
+### 2. Suppress garbage-in errors at the rescue site, not via Sentry filters
+
+Public-internet noise (bad email format hitting the mailer, bot probes hitting controllers) should be `rescue`'d where it's raised, with a warn log and a comment explaining why. Don't let it propagate to Sentry just to filter it later.
+
+The skill ships one such rescue out of the gate — `Resend::Error::InvalidRequestError` in `ApplicationMailer` (see `references/mailer_and_views.md`). Document the rescue in your project's `CLAUDE.md` (or equivalent) so the rationale doesn't get lost. Don't broaden any existing rescue to swallow more than its specific cause; that hides real bugs.
+
+---
+
+## GitHub Actions secrets — checklist
+
+Click path: **repo → Settings → Secrets and variables → Actions → New repository secret**.
+
+Add at minimum:
+
+- `RAILS_MASTER_KEY` — so the deployed container can decrypt credentials
+- `KAMAL_REGISTRY_PASSWORD` — for the deploy
+- `SSH_PRIVATE_KEY` — for Kamal's SSH access to the app server
+- `RECAPTCHA_SECRET_KEY` (if you're storing it in env, not credentials)
+- `RECAPTCHA_SITE_KEY` (same caveat — public, but easier to keep alongside)
+- `RESEND_API_KEY` (if env)
+- `SIGNUP_SHARED_SECRET` (if env)
+- `SENTRY_DSN` (if env)
+- Anything else needed during the GHA build (e.g. by the Dockerfile precompile step)
+
+Reminders:
+- Secrets are not visible to PR builds from forks — fine for deploy, can bite tests.
+- A rolling Kamal deploy picks up new env on the next push. To rotate without downtime, update the secret, then trigger a deploy.
+- Match your project's actual access control: if multiple people deploy, use environment-scoped secrets in GHA so production secrets are gated by an environment review step.
