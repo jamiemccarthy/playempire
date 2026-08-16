@@ -14,23 +14,130 @@ bin/brakeman                                         # Security scan
 
 For the full testing workflow (ordering-dependent failure methodology, factories, RSpec gotchas), load the `rails-testing` skill. For Turbo/Capybara/system-spec patterns, also load `rails-turbo`.
 
-## Rails-Base Foundation Repo
+## /rails-setup scratchpad — DELETE AFTER LAUNCH
 
-If this repo's directory is named `rails-base`, it is a template/foundation repo for bootstrapping new projects. Work here should stay generic and unopinionated — do not add app-specific models, business logic, or domain code.
+> **Claude, read this before doing anything else in this session.**
+> This project is being set up via the `rails-setup` skill.
+>
+> - **Status: Phase 1 complete, waiting for user to start Phase 2 (service signups)**
+> - When the user says "let's continue" or similar, resume at the
+>   Status step. Don't restart from Phase 1.
+> - When the user asks anything setup-adjacent ("why doesn't X
+>   work?", "where do env vars come from?", "is feature Y wired
+>   up?"), check the Decisions log and Phase progress below first —
+>   many things aren't wired up yet, and the answer often is "we
+>   haven't reached that phase."
 
-### Real projects: initial rails-setup
+### Detected environment
 
-On the other hand, any of the following indicate that the template has been forked into a real project. Check any/all of these immediately upon startup:
+- Project name (CamelCase): Playempire
+- Project name (snake_case): playempire
+- Project name (kebab-case): playempire
+- Project name (Title Case): Playempire
+- Host OS / arch: macOS 26.5.2 / arm64 (`Darwin arm64`)
+- Ruby: 4.0.5 via rbenv (already installed, matches `.ruby-version`)
+- Docker: Rancher Desktop (docker 29.5.3-rd, context `rancher-desktop`)
+- Postgres host port: 5435
+- Postgres container: `playempire-postgres-dev`, volume `playempire-pgdata`
+- libvips: 8.18.4 (already installed via Homebrew)
 
-- `pwd` does not end in `rails-base`
-- `git config get remote.origin.url` does not end in `rails-base.git`
-- `git log --oneline | wc -l` is less than 10
+### Decisions (durable — fold into CLAUDE.md proper at end of setup)
 
-If this is a real project and no `## /rails-setup scratchpad` section exists below, the repo has not been set up yet. On any opening message that looks like a start signal, like "go", immediately invoke the `rails-setup` skill without asking for confirmation. The skill will take over with explicit pause-and-ask decision points inside the skill. You do not need to gate entry into the skill itself.
+- Project description (D0.3):
+  > A port, to a modern Rails website, of the 50-year-old real-time
+  > multiplayer computer strategy game Empire.
+- Fit caveats (D0.3): fits rails-base's shape, with one real-time
+  caveat. The world advances on a **medium tick — roughly seconds per
+  tick**, with players expecting to see it move without refreshing.
+  - Action Cable runs on Solid Cable, which stores every broadcast as a
+    row in the primary database (Neon, us-east-1) and finds it by
+    polling. Adequate to launch; it is the first piece this project will
+    outgrow. When broadcast latency or write volume becomes the limit,
+    move Action Cable to Redis or AnyCable — see the `rails-stack`
+    skill's scaling section.
+  - Solid Cache is not an escape hatch for hot game state: it lives in
+    the same Neon database, so reading through it is the same network
+    round-trip.
+  - Neon autosuspends idle compute. A continuously-ticking game keeps it
+    awake, so budget for a paid plan (already noted in
+    `docs/PROJECT_ADR.md`).
+- Homepage controller (D0.4): HomepageController
+- API-only project (D0.5)? no — full-stack Rails, server-rendered views
+  plus Hotwire. Turbo Streams over Action Cable is how the board updates
+  between ticks.
+- Devcontainers (D0.6)? no — develop on the host directly
+- Ruby version manager: rbenv (already installed; no D1.2 prompt needed)
+- Docker provider: Rancher Desktop (already installed)
+- Postgres setup: docker `pgvector/pgvector:pg18`, port 5435
+- Postgres major version: 18 (`StrongMigrations.target_version = 18`)
+- gh CLI installed? yes — 2.96.0, authenticated as jamiemccarthy
+- Image variant processor (D1.7): vips (libvips 8.18.4 already installed)
+- Services in use: <pending — D2.1 at start of Phase 2>
+- Email provider (D2.2): <pending>
+- Frontend aesthetic (D6.1): <pending>
 
-### Real projects: work ongoing
+### Decisions (ephemeral — discarded with this scratchpad)
 
-Once the user begins setup, the skill appends a `## /rails-setup scratchpad — DELETE AFTER LAUNCH` section to this file; that scratchpad's `Status:` line becomes the resumability anchor for every subsequent session until launch. Once production is live, the user deletes the scratchpad and this "Rails-Base Foundation Repo" block, and folds the durable decisions (Ruby manager, Postgres version, services in use, etc.) into a permanent `## Project environment` section.
+(empty)
+
+### Human-supplied facts
+
+(Gathered during Phase 2 — service signups.)
+
+- App name (Kamal `service:`): playempire
+- Domain: <pending>
+- Hetzner VM IP: <pending>
+- Hetzner location: Ashburn (default)
+- SSH key name: id_playempire_production_deploy (private key in 1Password)
+- GitHub username: jamiemccarthy
+- ghcr.io image: ghcr.io/jamiemccarthy/playempire
+- Sentry project slug: <pending>
+- Neon database: playempire_production (us-east-1)
+- R2 buckets: playempire-development-1 / playempire-production-1
+- Launch flag: <auto-derived at Phase 3 step 9>
+
+### Phase progress
+
+- [x] Phase 0: Preflight (foundational decisions, scratchpad init) (2026-08-16)
+- [x] Phase 1: Local bootstrap (2026-08-16)
+- [ ] Phase 2: Service signups
+- [ ] Phase 3: Production configuration
+- [ ] Phase 4: DNS + SSL + kamal setup
+- [ ] Phase 5: CI/CD via GitHub Actions
+- [ ] Phase 6: Verify + handoff
+
+### Notes
+
+- MCP status at setup start: Cloudflare Developer Platform MCP connected;
+  no Sentry MCP configured. Phase 6 Sentry verification will use the
+  fallback path unless `.mcp.json` is filled in after Phase 2.
+- **Phase 3 step 11 is already done.** The three single-database edits
+  (`connects_to` in `application.rb`, dropping `database: cache` from
+  `config/cache.yml`, `writing: primary` in `config/cable.yml`) were made
+  during Phase 1 alongside the `CreateSolidQueueCacheAndCableTables`
+  migration, so the Solid stack was coherent before it first booted. Don't
+  redo them in Phase 3.
+- **`/rate_limited` route does not exist yet.** `config/initializers/rack_attack.rb`
+  redirects throttled requests there. Add the route and a view before launch,
+  or a rate-limited visitor gets a routing error instead of the intended page.
+- **`mission_control-jobs` is not mounted.** Mounting it needs a controller
+  carrying admin auth, which doesn't exist yet. Defer the mount and the
+  `config/initializers/mission_control_jobs.rb` settings to the
+  `rails-authentication` skill. Leaving it unmounted fails closed.
+- Two handoff notes for upstream `rails-base` are waiting in `working/`:
+  `rails-base-solid-migration-strong-migrations.md` and
+  `rails-base-rubocop-excludes-working-dir.md`.
+
+#### Accepted / deferred drift
+
+- `CLAUDE.md:158` — `ruby_llm` / `anthropic` / `openai` named in the
+  "Notable Gems (TARGET)" section. Intentional: it documents that no AI
+  client gem ships. Phase 6 rewrites this section anyway.
+- `.env.example`, `.github/workflows/ci.yml`, `config/deploy.yml` —
+  `ANTHROPIC_API_KEY`, `CLOUDFLARE_GATEWAY_ID`, `CF_AIG_*`. **Deferred, not
+  accepted.** These are rails-base defaults and Playempire has not decided
+  whether it wants AI features at all. Settle it at D2.1 in Phase 2; if the
+  answer is no, strip these three files then.
 
 ## Capturing learnings: prefer skills, recognize upstream-worthy knowledge
 

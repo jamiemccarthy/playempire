@@ -57,3 +57,6 @@
 # database_consistency drops a crash report in the repo root when a checker
 # raises. `.database_consistency.yml` and the `-g` todo file are both tracked.
 /database_consistency_*.txt
+
+# Ignore key files for decrypting credentials and more.
+/config/*.key

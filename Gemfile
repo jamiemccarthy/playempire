@@ -72,6 +72,10 @@ gem "rack-protection"
 gem "rails-pg-extras"
 gem "refrigerator"
 
+# Active Storage backend for Cloudflare R2. require: false because Active
+# Storage loads it on demand — eager-loading only slows boot.
+gem "aws-sdk-s3", require: false
+
 # others
 gem "ahoy_matey"
 gem "pagy"

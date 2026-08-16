@@ -28,14 +28,18 @@ default: &default
 
 development:
   <<: *default
-  database: my_new_project_1_development
+  database: playempire_development
+  # Per-block, never in `default:` — production connects to Neon on 5432
+  # and would inherit a wrong port from there.
+  port: 5435
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
 # Do not set this db to the same as development or production.
 test:
   <<: *default
-  database: my_new_project_1_test
+  database: playempire_test
+  port: 5435
 
 # As with config/credentials.yml, you never want to store sensitive information,
 # like your database password, in your source code. If your source code is
@@ -63,21 +67,12 @@ test:
 # Read https://guides.rubyonrails.org/configuring.html#configuring-a-database
 # for a full overview on how database connection configuration can be specified.
 #
+# Solid Queue, Solid Cache, and Solid Cable all share this one database.
+# config/application.rb pins them to :primary, and their tables are created
+# by the CreateSolidQueueCacheAndCableTables migration.
 production:
-  primary: &primary_production
+  primary:
     <<: *default
-    database: my_new_project_1_production
-    username: my_new_project_1
-    password: <%= ENV["MY_NEW_PROJECT_1_DATABASE_PASSWORD"] %>
-  cache:
-    <<: *primary_production
-    database: my_new_project_1_production_cache
-    migrations_paths: db/cache_migrate
-  queue:
-    <<: *primary_production
-    database: my_new_project_1_production_queue
-    migrations_paths: db/queue_migrate
-  cable:
-    <<: *primary_production
-    database: my_new_project_1_production_cable
-    migrations_paths: db/cable_migrate
+    database: playempire_production
+    username: playempire
+    password: <%= ENV["PLAYEMPIRE_DATABASE_PASSWORD"] %>

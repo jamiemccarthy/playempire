@@ -6,7 +6,7 @@ require "rails/all"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
-module MyNewProject1
+module Playempire
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
@@ -23,5 +23,24 @@ module MyNewProject1
     #
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
+
+    # Solid Queue and Solid Cache share the primary database. This must live
+    # in application.rb — environment files load later and the gem defaults
+    # would win there.
+    config.solid_queue.connects_to = { database: { writing: :primary, reading: :primary } }
+    config.solid_cache.connects_to = { database: { writing: :primary, reading: :primary } }
+
+    config.semantic_logger.application = "playempire"
+    config.semantic_logger.environment = Rails.env
+    config.rails_semantic_logger.appenders do |appenders|
+      if Rails.env.local?
+        # Only created while serving requests, so rspec and rake stay quiet.
+        appenders.add_server(io: $stdout, formatter: :color)
+      else
+        # Created in every context, so Solid Queue jobs and rake tasks reach
+        # Vector and BetterStack too.
+        appenders.add(io: $stdout, formatter: :json)
+      end
+    end
   end
 end

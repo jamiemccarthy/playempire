@@ -1,4 +1,11 @@
 # This file is copied to spec/ when you run 'rails generate rspec:install'
+
+# Must come before anything else is required, or coverage misses the files
+# loaded during boot. Starts at 0 because a fresh fork has almost no project
+# code; raise it as real models and controllers accumulate.
+require "simplecov"
+SimpleCov.start("rails") { minimum_coverage 0 }
+
 require 'spec_helper'
 ENV['RAILS_ENV'] ||= 'test'
 require_relative '../config/environment'
@@ -9,6 +16,12 @@ abort("The Rails environment is running in production mode!") if Rails.env.produ
 # return unless Rails.env.test?
 require 'rspec/rails'
 # Add additional requires below this line. Rails is not loaded until this point!
+
+require "webmock/rspec"
+WebMock.disable_net_connect!(allow_localhost: true)
+
+require "email_spec"
+require "email_spec/rspec"
 
 # Requires supporting ruby files with custom matchers and macros, etc, in
 # spec/support/ and its subdirectories. Files matching `spec/**/*_spec.rb` are
