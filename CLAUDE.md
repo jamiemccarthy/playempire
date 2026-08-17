@@ -19,8 +19,12 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 > **Claude, read this before doing anything else in this session.**
 > This project is being set up via the `rails-setup` skill.
 >
-> - **Status: Phase 2, at the Sentry step.** See "Phase 2 walkthrough
->   progress" below for exactly what is done and what remains.
+> - **Status: Phase 2 complete. Ready for Phase 3 (production
+>   configuration).** Phase 3 has a few carried-over obligations recorded
+>   below: pull `SENTRY_DSN` into `.kamal/secrets`, fix Active Storage,
+>   add the ghcr.io VM re-login to the post-deploy hook, and skip step 12
+>   (OTel polling intervals) since OTel was declined. Step 11 was already
+>   done in Phase 1.
 > - When the user says "let's continue" or similar, resume at the
 >   Status step. Don't restart from Phase 1.
 > - When the user asks anything setup-adjacent ("why doesn't X
@@ -80,6 +84,18 @@ For the full testing workflow (ordering-dependent failure methodology, factories
   `BREVO_SMTP_KEY` and `BREVO_SMTP_LOGIN` (the login is an auto-assigned
   `<numeric-id>@smtp-brevo.com`, not the signup email). `production.rb` gets
   the `smtp_settings` block in Phase 3.
+- OpenTelemetry (Phase 3 step 10): **skipped** — logs only, one
+  BetterStack source. The free tier is 1 GB/month and this project polls
+  continuously (Solid Queue for jobs, Solid Cable for broadcasts, on a
+  fixed interval, even with zero players), so polling spans alone would
+  exhaust it in days. Two consequences:
+  - **Phase 3 step 12 does not apply.** Leave the `config/queue.yml`
+    polling intervals at the Rails defaults. That step only exists to fit
+    OTel volume under the free tier, and slowing the pollers with no spans
+    to save just adds job latency.
+  - The drift-audit row for "Skip BetterStack" still does not apply —
+    BetterStack itself is in use, only its OTel half is not. Grep for
+    `OTEL_` / `opentelemetry` leftovers, not `betterstack`.
 - AI features: none. The `ANTHROPIC_API_KEY` / `CLOUDFLARE_GATEWAY_ID` /
   `CF_AIG_*` plumbing was stripped from `.env.example`, `ci.yml`, and
   `deploy.yml`. `CLOUDFLARE_ACCOUNT_ID` stays — R2 needs it.
@@ -135,7 +151,48 @@ For the full testing workflow (ordering-dependent failure methodology, factories
   notifications would blow through it.
 - GitHub username: jamiemccarthy
 - ghcr.io image: ghcr.io/jamiemccarthy/playempire
-- Sentry project slug: <pending>
+- ghcr.io tokens: **two classic PATs**, not one rotated in place.
+  - **Laptop, 30-day**, `write:packages` + `read:packages` → pasted into
+    `.kamal/secrets` as `KAMAL_REGISTRY_PASSWORD`. Drives the Phase 4
+    first push and the `kamal app logs / exec / console` commands. When it
+    expires those commands fail at their pre-flight `docker login` with a
+    `denied` that says nothing about expiry — worth a calendar reminder.
+  - **VM, 1-year**, `read:packages` → logged in **directly on the VM**, so
+    it persists in `/root/.docker/config.json`. This is the mechanism, not
+    one option among several: the VM's ability to pull is a property of the
+    VM, so the credential belongs on the VM.
+    - Kamal has no slot for a VM-only pull credential. Whichever context
+      runs `kamal` supplies `KAMAL_REGISTRY_PASSWORD` and Kamal uses that
+      same value to `docker login` on each host; `ci.yml` supplies the
+      ephemeral `GITHUB_TOKEN`, so between deploys the VM's stored
+      credential is dead.
+    - **What this protects is a pull that is not part of a deploy** —
+      image pruned by Docker cleanup, `kamal app boot` on a rebuilt host,
+      disaster recovery. A plain reboot is usually fine on its own: Docker
+      restarts existing containers from the local image and needs no
+      registry auth. These are all recovery situations, which is why the
+      missing credential is expensive — it surfaces mid-outage as a
+      registry `denied` that reads like a permissions bug.
+    - Kamal's per-deploy login overwrites the stored credential, so a
+      one-time SSH login silently degrades after the next deploy.
+      **Phase 3 must add the re-login to `.kamal/hooks/post-deploy`**,
+      which runs after deploy — per the skill's sustainability rule,
+      anything not reapplied every deploy is lost. Phase 4 does the
+      initial login. The hook runs in the deploying context, so the token
+      must be in `.kamal/secrets` locally and a GitHub Actions environment
+      secret for CI. It does **not** go in `env.secret` — the app
+      container never needs it, only the host does.
+    - Rejected: overriding `KAMAL_REGISTRY_PASSWORD` in `ci.yml` with a
+      long-lived PAT (a security downgrade that still ties the VM's
+      credential lifetime to deploy frequency), and doing nothing.
+  - Both must be **classic** PATs. Fine-grained tokens do not authenticate
+    against ghcr.io at all, whatever their permissions, and fail without a
+    useful error.
+- Sentry: org slug `mccarthy-consulting`, project slug `playempire`.
+  `SENTRY_DSN` is in `.env` (Type-A — it ships in client code). The DSN's
+  host carries the numeric org **ID** (`o4511257660096512`), which is not
+  the org slug `.mcp.json` needs; the slug is the one in the dashboard URL.
+  No test event has been sent yet — that is Phase 6.
 - Neon: project `playempire`, database `playempire_production`,
   **aws-eu-central-1 (Frankfurt)**, **Postgres 18** — matching the dev
   container, so `StrongMigrations.target_version = 18` is correct as
@@ -182,6 +239,9 @@ For the full testing workflow (ordering-dependent failure methodology, factories
   restriction). Both key pairs in 1Password. The dev pair also lives in
   `.env`; the prod pair goes to `.kamal/secrets` and GitHub Actions
   secrets, never to `.env`.
+  - Dev pair verified working 2026-08-17 by listing the dev bucket
+    through `aws-sdk-s3` with the `.env` values — key pair, endpoint,
+    and bucket name all agree.
 - **Phase 3 must fix Active Storage.** `config/storage.yml` is still stock
   (no `cloudflare:` stanza) and `config/environments/production.rb:25` sets
   `config.active_storage.service = :local`, which writes uploads to the
@@ -204,30 +264,103 @@ Done and verified:
 - [x] R2: `-2` buckets created, **confirmed WEUR**; Public Development
       URLs enabled; both API tokens in 1Password
 
-Not yet confirmed:
+- [x] **Cloudflare zone** added on the Free plan (user-confirmed
+      2026-08-17). The registrar's nameservers are **not** repointed yet
+      — that is Phase 4, after `kamal setup` has a certificate, so the
+      zone is staged but not yet serving.
 
-- [ ] **Cloudflare zone.** The user was walked through adding
-      `playempire.org` on the Free plan but never confirmed doing it, and
-      the available Cloudflare MCP tools cover R2/D1/KV/Workers only — there
-      is no zone-listing tool, so this cannot be checked from here. Ask.
-      When it is added: set both A records to **grey cloud (DNS-only)**,
-      confirm the six records imported (apex A, `www` A, apex SPF TXT,
-      `mail` brevo-code TXT, `_dmarc.mail` TXT, and both
-      `brevo{1,2}._domainkey` CNAMEs — the DKIM CNAMEs must be grey or
-      Cloudflare rewrites them to its edge and DKIM breaks), and
-      **do not repoint the registrar's nameservers** — that is Phase 4,
-      after `kamal setup` has a certificate.
+- [x] **Cloudflare zone records** — all seven verified 2026-08-17 by
+      querying the zone's assigned nameservers directly, which reads
+      what Cloudflare will serve after cutover without waiting for it:
+      apex A, `www` A, apex SPF TXT, `mail` brevo-code TXT,
+      `_dmarc.mail` TXT, and `brevo{1,2}._domainkey.mail` CNAMEs.
+      Assigned nameservers: `elinore.ns.cloudflare.com`,
+      `lars.ns.cloudflare.com`.
+      - Both DKIM selectors live under **`mail.playempire.org`**, not the
+        apex — `brevo1._domainkey.mail.playempire.org`. Querying the apex
+        form returns nothing and looks like a missing record.
+      - Both A records answer with the VM IP and both DKIM CNAMEs answer
+        with Brevo's hostname verbatim, which is what proves they are
+        grey cloud (DNS-only). An orange-clouded record answers with a
+        Cloudflare edge address instead; for the DKIM CNAMEs that breaks
+        signing, so they must stay grey permanently. The A records flip
+        to orange in Phase 4.
+      - The Cloudflare MCP tools cover R2/D1/KV/Workers only — there is
+        no zone-listing tool, so the nameserver names have to come from
+        the user.
+      - `dig <name> ANY` against Cloudflare returns `HINFO "RFC8482"`
+        rather than the records; query the specific type instead.
+
+- [x] **Sentry**: project created, DSN in `.env`, `.mcp.json` written
+      with both slugs. The MCP does not load until the session restarts
+      — Phase 6 needs it to verify events, so restart before then or use
+      the fallback path.
 
 Remaining, in order:
 
-- [ ] **Sentry** (current step). Create a Rails project in the existing
-      org; set Allowed Domains to `playempire.org`, enable SCM Source
-      Context and Verify TLS/SSL; collect the DSN into `.env` (Type-A —
-      it ships in client code). Then create `.mcp.json` from
-      `.mcp.json.example` with the org and project slugs, so Phase 6 can
-      verify events through the MCP rather than by hand. It is gitignored
-      and needs a session restart to load.
-- [ ] **BetterStack.** Telemetry → Sources → New source → Logs & Metrics
+- [x] **BetterStack**: Vector source created (logs only, no OTel source).
+      The first source, created via the collector flow, was deleted — that
+      invalidated the collector secret that had been exposed in a chat
+      transcript.
+      - Source name `playempire-production`, source id
+        `playempire_production`
+      - Ingesting host **`s2684633.eu-central-1a.betterstackdata.com`**
+        (Type-A). Note this replaced `s2684472...` when the source was
+        recreated — the host is per-source, not per-account.
+      - Source token in `.kamal/secrets` and 1Password (Type-B, 24 chars)
+      - **Vector is offered in the dashboard** under Platform → Logs →
+        Vector. The collector is a separate, more prominent choice; see
+        the Vector-vs-collector note below for why Vector is right here.
+      - Verified 2026-08-17 from the laptop before installing anything: an
+        authenticated POST to `https://<ingesting-host>/` returned **202**,
+        and a deliberately wrong token returned **401**, so the 202 proves
+        authentication rather than a permissive endpoint:
+        ```
+        TOKEN=$(grep '^BETTERSTACK_SOURCE_TOKEN=' .kamal/secrets | cut -d= -f2-)
+        curl -sS -X POST "https://$HOST/" \
+          -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+          -d '{"dt":"<UTC stamp>","message":"smoke test"}'
+        ```
+      Uptime monitor on `https://playempire.org/up` still to add — it will
+      report down until Phase 4, so mute it or defer it.
+
+      **Use Vector, not the Better Stack collector.** BetterStack offers
+      both, and the dashboard's "Connect source" flow leads to the
+      collector by default — an observability agent doing eBPF-based
+      auto-instrumentation, needing kernel 5.14+, installed by Docker
+      Compose with a **collector secret** (a different credential from the
+      source token). Vector is still current and supported; verified
+      2026-08-17 that `setup-vector/{docker,ubuntu,linux}/$SOURCE_TOKEN`
+      and the `vector-yaml` endpoint all still return 200, so Phase 4
+      step 4 works as shipped.
+      Why Vector here:
+      - `.kamal/hooks/post-deploy` drops kamal-proxy's constant port-80
+        noise by editing `/etc/vector/vector.yaml` **by path**. Under the
+        collector that file does not exist, the hook still exits cleanly,
+        and the only symptom is the 1 GB/month allowance filling fast with
+        nothing to connect it to.
+      - Auto-instrumentation is exactly the trace and metric volume the
+        logs-only decision above was made to avoid, on an app that polls
+        forever at zero traffic.
+      **Phase 4 must use the `docker` platform, not `ubuntu`** — despite
+      the VM being Ubuntu. Verified 2026-08-17 by fetching both configs:
+      - `vector-yaml/docker` (512 lines) collects container logs, Docker
+        metrics, and host metrics. Exactly what a Kamal VM produces.
+      - `vector-yaml/ubuntu` (1075 lines) adds file tailers for Apache,
+        Nginx, PostgreSQL, MySQL, MongoDB, Redis, auth.log, and UFW, plus
+        `apache_metrics` and `nginx_metrics` scrapers pointed at
+        `127.0.0.1` every 30s. None of those services run here (Postgres
+        is Neon, remote), so the two scrapers would fail ~5,700 times a
+        day and Vector would forward its own failure noise to BetterStack,
+        spending the 1 GB/month allowance on nothing.
+      - `docker` is absent from the platform list at
+        `https://betterstack.com/docs/logs/vector/`, but is genuinely
+        valid: `vector-yaml/<invalid>` returns a "Not found" HTML page,
+        while `vector-yaml/docker` returns a real config.
+      - **The setup script does not validate the platform name** — it is a
+        generic template. A typo downloads that HTML error page to
+        `/etc/vector/vector.yaml` and Vector fails to start on unparseable
+        config. Telemetry → Sources → New source → Logs & Metrics
       → Docker (this picks Vector as the forwarder). Source token is
       Type-B; the ingesting host is Type-A. Add an uptime monitor on
       `https://playempire.org/up`.
@@ -240,7 +373,10 @@ Remaining, in order:
 
 - [x] Phase 0: Preflight (foundational decisions, scratchpad init) (2026-08-16)
 - [x] Phase 1: Local bootstrap (2026-08-16)
-- [ ] Phase 2: Service signups
+- [x] Phase 2: Service signups (2026-08-17). Drift audit clean at close.
+      One item deferred: the BetterStack uptime monitor on
+      `https://playempire.org/up`, which cannot pass until Phase 4 puts a
+      site there. Add it at the end of Phase 4.
 - [ ] Phase 3: Production configuration
 - [ ] Phase 4: DNS + SSL + kamal setup
 - [ ] Phase 5: CI/CD via GitHub Actions
@@ -287,12 +423,16 @@ Remaining, in order:
   Rack, and `config.filter_parameters` never applies to it — sentry-rails uses
   that filter only in its log subscribers. Anything sensitive added later needs
   scrubbing here, not in `filter_parameter_logging.rb`.
-- Five handoff notes for upstream `rails-base` are waiting in `working/`:
+- Seven handoff notes for upstream `rails-base` are waiting in `working/`:
   `rails-base-solid-migration-strong-migrations.md`,
   `rails-base-rubocop-excludes-working-dir.md`,
   `rails-base-sentry-pii-scrubbing.md`,
-  `rails-base-hetzner-ashburn-default.md`, and
-  `rails-base-r2-bucket-location-pinning.md`.
+  `rails-base-hetzner-ashburn-default.md`,
+  `rails-base-r2-bucket-location-pinning.md`,
+  `rails-base-verify-dns-before-cutover.md`,
+  `rails-base-r2-credential-smoke-test.md`,
+  `rails-base-betterstack-collector-replaces-vector.md`, and
+  `rails-base-ghcr-vm-pull-credential.md`.
 
 #### Accepted / deferred drift
 
