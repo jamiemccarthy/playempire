@@ -222,28 +222,20 @@ jobs:
           RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          BREVO_SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
+          BREVO_SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_GATEWAY_ID: ${{ secrets.CLOUDFLARE_GATEWAY_ID }}
-          # LLM access: either the provider key below, or the BYOK pair.
-          # Keep this list, the echo lines, and config/deploy.yml in agreement.
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # CF_AIG_TOKEN: ${{ secrets.CF_AIG_TOKEN }}
-          # CF_AIG_BYOK_ALIAS: ${{ secrets.CF_AIG_BYOK_ALIAS }}
         run: |
           mkdir -p .kamal
           echo "KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD" > .kamal/secrets
           echo "RAILS_MASTER_KEY=$RAILS_MASTER_KEY" >> .kamal/secrets
           echo "DATABASE_URL=$DATABASE_URL" >> .kamal/secrets
           echo "SENTRY_DSN=$SENTRY_DSN" >> .kamal/secrets
-          echo "RESEND_API_KEY=$RESEND_API_KEY" >> .kamal/secrets
+          echo "BREVO_SMTP_LOGIN=$BREVO_SMTP_LOGIN" >> .kamal/secrets
+          echo "BREVO_SMTP_KEY=$BREVO_SMTP_KEY" >> .kamal/secrets
           echo "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID" >> .kamal/secrets
           echo "AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY" >> .kamal/secrets
           echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID" >> .kamal/secrets
-          echo "CLOUDFLARE_GATEWAY_ID=$CLOUDFLARE_GATEWAY_ID" >> .kamal/secrets
-          echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" >> .kamal/secrets
-          # echo "CF_AIG_TOKEN=$CF_AIG_TOKEN" >> .kamal/secrets
-          # echo "CF_AIG_BYOK_ALIAS=$CF_AIG_BYOK_ALIAS" >> .kamal/secrets
           kamal deploy

@@ -19,7 +19,8 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 > **Claude, read this before doing anything else in this session.**
 > This project is being set up via the `rails-setup` skill.
 >
-> - **Status: Phase 1 complete, waiting for user to start Phase 2 (service signups)**
+> - **Status: Phase 2, at the Sentry step.** See "Phase 2 walkthrough
+>   progress" below for exactly what is done and what remains.
 > - When the user says "let's continue" or similar, resume at the
 >   Status step. Don't restart from Phase 1.
 > - When the user asks anything setup-adjacent ("why doesn't X
@@ -72,8 +73,16 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 - Postgres major version: 18 (`StrongMigrations.target_version = 18`)
 - gh CLI installed? yes — 2.96.0, authenticated as jamiemccarthy
 - Image variant processor (D1.7): vips (libvips 8.18.4 already installed)
-- Services in use: <pending — D2.1 at start of Phase 2>
-- Email provider (D2.2): <pending>
+- Services in use (D2.1): all eight defaults — Hetzner, Neon, Cloudflare,
+  Sentry, BetterStack, Brevo, R2, ghcr.io. No opt-outs.
+- Email provider (D2.2): **Brevo**, not Resend. `gem "resend"` and its
+  initializer are removed; Action Mailer talks SMTP natively. Secrets are
+  `BREVO_SMTP_KEY` and `BREVO_SMTP_LOGIN` (the login is an auto-assigned
+  `<numeric-id>@smtp-brevo.com`, not the signup email). `production.rb` gets
+  the `smtp_settings` block in Phase 3.
+- AI features: none. The `ANTHROPIC_API_KEY` / `CLOUDFLARE_GATEWAY_ID` /
+  `CF_AIG_*` plumbing was stripped from `.env.example`, `ci.yml`, and
+  `deploy.yml`. `CLOUDFLARE_ACCOUNT_ID` stays — R2 needs it.
 - Frontend aesthetic (D6.1): <pending>
 
 ### Decisions (ephemeral — discarded with this scratchpad)
@@ -85,16 +94,147 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 (Gathered during Phase 2 — service signups.)
 
 - App name (Kamal `service:`): playempire
-- Domain: <pending>
-- Hetzner VM IP: <pending>
-- Hetzner location: Ashburn (default)
+- Domain: playempire.org
+- Hetzner VM IP: 192.0.2.1 (verified: netname CLOUD-NBG1, Hetzner
+  Online GmbH, DE). Ubuntu 26.04 LTS, x86_64, 3.7 GB RAM, 38 GB disk.
+  Deploy key authenticates as root. Firewall passes 22/80/443.
+- Hetzner location: **Nuremberg (nbg1)** — NOT Ashburn, which is the
+  rails-setup default. Server type CX23, $6.49/mo, 2 vCPU / 4 GB / 20 TB.
+- Neon region: **aws-eu-central-1 (Frankfurt)** — paired with Nuremberg,
+  ~300km apart, so the app-to-database hop stays ~5-8ms.
 - SSH key name: id_playempire_production_deploy (private key in 1Password)
+- DNS (registrar Squarespace, still authoritative until the Phase 4
+  Cloudflare cutover): `A playempire.org` and `A www.playempire.org`
+  both point to 192.0.2.1 and have propagated. The four Squarespace
+  parking A records, the `www` CNAME, and the `_domainconnect` CNAME are
+  deleted. The apex `TXT "v=spf1 -all"` is kept on purpose: the bare apex
+  never sends mail, so declaring that blocks spoofing. It does not affect
+  Brevo — SPF has no inheritance, so an apex record says nothing about the
+  `mail.` subdomain. Adding an apex DMARC record later would be different:
+  DMARC *does* cover subdomains unless `sp=` overrides it, so an apex
+  policy would start applying to mail.playempire.org.
+- Brevo sending domain: **mail.playempire.org**, verified and
+  authenticated 2026-08-17. Four DNS records live and validated by
+  Brevo: `mail TXT brevo-code:...`, `brevo1._domainkey` and
+  `brevo2._domainkey` CNAMEs to `b{1,2}.mail-playempire-org.dkim.brevo.com`,
+  and `_dmarc.mail TXT v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com`.
+  No SPF record is needed: Brevo's own bounce domain carries the envelope
+  sender, and the DKIM signature on mail.playempire.org is what aligns
+  DMARC. Mail must therefore be sent **From an address at
+  `mail.playempire.org`** — the apex has no DMARC policy and no
+  authentication of its own.
+- Brevo SMTP credentials: in 1Password. `BREVO_SMTP_LOGIN` is the
+  auto-assigned `<numeric-id>@smtp-brevo.com` address (read it back any
+  time from the account API — it is not the signup email);
+  `BREVO_SMTP_KEY` is shown once at creation and is stored nowhere else.
+  Relay is `smtp-relay.brevo.com:587`. The key is restricted to the VM's
+  IP, so a real SMTP send from anywhere but 192.0.2.1 is rejected —
+  local dev delivers to letter_opener and never reaches Brevo.
+- Brevo plan: free tier, **300 emails/day**, a hard cap rather than a
+  throttle. Enough for signup and password-reset mail; per-tick email
+  notifications would blow through it.
 - GitHub username: jamiemccarthy
 - ghcr.io image: ghcr.io/jamiemccarthy/playempire
 - Sentry project slug: <pending>
-- Neon database: playempire_production (us-east-1)
-- R2 buckets: playempire-development-1 / playempire-production-1
+- Neon: project `playempire`, database `playempire_production`,
+  **aws-eu-central-1 (Frankfurt)**, **Postgres 18** — matching the dev
+  container, so `StrongMigrations.target_version = 18` is correct as
+  shipped. `vector` extension created. Both connection strings are in
+  1Password: the pooled one (host contains `-pooler`) becomes
+  `DATABASE_URL`, the direct one becomes `DATABASE_URL_NEON_UNPOOLED`.
+  Migrations must use the unpooled URL — advisory locks are session-scoped
+  and the pooler's transaction mode can release them on a different
+  backend connection than acquired them.
+- Neon compute never autosuspends here, from the first deploy and with
+  zero players: Solid Queue polls for ready jobs and Solid Cable polls for
+  broadcasts, both on a fixed interval. Budget a paid plan accordingly —
+  this is not a "once the game gets busy" concern.
+- Cloudflare account ID: f958fb8e938e87d8cb848449fbb54126 (Type-A, not a
+  secret). Builds `AWS_ENDPOINT`:
+  `https://f958fb8e938e87d8cb848449fbb54126.r2.cloudflarestorage.com`
+- R2 buckets: **playempire-development-2 / playempire-production-2**, both
+  created in the dashboard with Location set to **Western Europe (WEUR)**
+  so they sit near the Nuremberg VM.
+  - **Never create R2 buckets through the Cloudflare MCP.**
+    `r2_bucket_create` takes only a name, so the bucket lands in whatever
+    region is nearest the caller — Claude's infrastructure, i.e. ENAM.
+  - **A location hint is honored only the first time a given name is
+    used.** Deleting the bucket does not release the name: recreating it,
+    with any hint, reuses the original region. That is why the `-1` names
+    are unusable here — they are pinned to ENAM permanently. The numeric
+    suffix in the naming convention is what makes a do-over possible.
+  - The "Specify jurisdiction" option is a different feature. Choosing EU
+    there changes the S3 endpoint to
+    `<account-id>.eu.r2.cloudflarestorage.com` and needs a matching
+    `AWS_ENDPOINT`; the plain location hint does not.
+  - Both verified as WEUR after creation.
+- R2 Public Development URLs (Type-A, used as `active_storage.asset_host`
+  so browsers fetch files directly instead of through Rails):
+  - dev: `https://pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev`
+  - prod: `https://pub-45bdc6bf01af40cfae7890381579813f.r2.dev`
+    (superseded by the `assets.playempire.org` custom domain in Phase 4)
+  - Do not confuse these with the S3 API endpoint. `AWS_ENDPOINT` is the
+    `<account-id>.r2.cloudflarestorage.com` form and is what `aws-sdk-s3`
+    talks to; the `pub-*.r2.dev` form only serves files to browsers.
+- R2 tokens: `playempire-production-2-hetzner` (account-level, prod bucket
+  only, no expiry, IP-restricted to 192.0.2.1) and
+  `playempire-development-2` (user-level, dev bucket only, 1 year, no IP
+  restriction). Both key pairs in 1Password. The dev pair also lives in
+  `.env`; the prod pair goes to `.kamal/secrets` and GitHub Actions
+  secrets, never to `.env`.
+- **Phase 3 must fix Active Storage.** `config/storage.yml` is still stock
+  (no `cloudflare:` stanza) and `config/environments/production.rb:25` sets
+  `config.active_storage.service = :local`, which writes uploads to the
+  container filesystem and loses them on every deploy.
 - Launch flag: <auto-derived at Phase 3 step 9>
+
+### Phase 2 walkthrough progress
+
+Done and verified:
+
+- [x] Hetzner VM created, deploy key authenticates as root
+- [x] Squarespace DNS: apex + `www` A records, parking records removed,
+      Brevo records added, apex SPF kept (all confirmed by `dig` against
+      the authoritative nameserver)
+- [x] Brevo: `mail.playempire.org` verified and authenticated (confirmed
+      through the Brevo API, all four records reporting status true);
+      SMTP key generated, IP-restricted to the VM, stored in 1Password
+- [x] Neon: project + database in Frankfurt on Postgres 18, `vector`
+      extension created, both connection strings in 1Password
+- [x] R2: `-2` buckets created, **confirmed WEUR**; Public Development
+      URLs enabled; both API tokens in 1Password
+
+Not yet confirmed:
+
+- [ ] **Cloudflare zone.** The user was walked through adding
+      `playempire.org` on the Free plan but never confirmed doing it, and
+      the available Cloudflare MCP tools cover R2/D1/KV/Workers only — there
+      is no zone-listing tool, so this cannot be checked from here. Ask.
+      When it is added: set both A records to **grey cloud (DNS-only)**,
+      confirm the six records imported (apex A, `www` A, apex SPF TXT,
+      `mail` brevo-code TXT, `_dmarc.mail` TXT, and both
+      `brevo{1,2}._domainkey` CNAMEs — the DKIM CNAMEs must be grey or
+      Cloudflare rewrites them to its edge and DKIM breaks), and
+      **do not repoint the registrar's nameservers** — that is Phase 4,
+      after `kamal setup` has a certificate.
+
+Remaining, in order:
+
+- [ ] **Sentry** (current step). Create a Rails project in the existing
+      org; set Allowed Domains to `playempire.org`, enable SCM Source
+      Context and Verify TLS/SSL; collect the DSN into `.env` (Type-A —
+      it ships in client code). Then create `.mcp.json` from
+      `.mcp.json.example` with the org and project slugs, so Phase 6 can
+      verify events through the MCP rather than by hand. It is gitignored
+      and needs a session restart to load.
+- [ ] **BetterStack.** Telemetry → Sources → New source → Logs & Metrics
+      → Docker (this picks Vector as the forwarder). Source token is
+      Type-B; the ingesting host is Type-A. Add an uptime monitor on
+      `https://playempire.org/up`.
+- [ ] **ghcr.io PAT.** Must be a **classic** token — fine-grained tokens
+      silently fail to authenticate against ghcr.io regardless of
+      permissions. Scope `write:packages` for the first `kamal setup` in
+      Phase 4, rotated down to `read:packages` in Phase 5.
 
 ### Phase progress
 
@@ -124,20 +264,48 @@ For the full testing workflow (ordering-dependent failure methodology, factories
   carrying admin auth, which doesn't exist yet. Defer the mount and the
   `config/initializers/mission_control_jobs.rb` settings to the
   `rails-authentication` skill. Leaving it unmounted fails closed.
-- Two handoff notes for upstream `rails-base` are waiting in `working/`:
-  `rails-base-solid-migration-strong-migrations.md` and
-  `rails-base-rubocop-excludes-working-dir.md`.
+- **Hosting is in Europe, against the skill's Ashburn default.** Hetzner's
+  cheap CX (Intel) and CAX (ARM) lines are EU-only; Ashburn and Hillsboro
+  carry AMD only. The cheapest Ashburn box is CPX11 at $20.49/mo for 2 GB,
+  against CX23 at $6.49/mo for 4 GB in Nuremberg — cheaper *and* twice the
+  RAM. That is not a Hetzner quirk: DigitalOcean, Linode, and Vultr all
+  charge ~$24/mo for 4 GB in the US. The cost is ~90-110ms per click for a
+  US player, which a world that advances every few seconds absorbs. Revisit
+  if a US-concentrated player base actually shows up; moving a Kamal app
+  between VMs is a `deploy.yml` edit, not a rebuild.
+  - Never pair Neon Helsinki with Frankfurt, or vice versa — ~1,500km puts
+    the database ~25-30ms from the app. Keep both in the Frankfurt/Nuremberg
+    pairing.
+  - Prefer CX (x86) over CAX (ARM): GitHub Actions runners are x86_64, and
+    arm64 images would need QEMU emulation or ARM runners. The Dockerfile
+    and `ci.yml` assume amd64.
+- **`config/initializers/sentry.rb` diverges from rails-base on purpose.** It
+  adds a `before_send` hook that nils the request body and cookies and drops
+  the `Authorization` header. `send_default_pii = true` stays on, so client IP
+  and user identity still reach Sentry. Without the hook, a failed sign-in
+  posts the plaintext password: `RequestInterface` reads the body straight off
+  Rack, and `config.filter_parameters` never applies to it — sentry-rails uses
+  that filter only in its log subscribers. Anything sensitive added later needs
+  scrubbing here, not in `filter_parameter_logging.rb`.
+- Five handoff notes for upstream `rails-base` are waiting in `working/`:
+  `rails-base-solid-migration-strong-migrations.md`,
+  `rails-base-rubocop-excludes-working-dir.md`,
+  `rails-base-sentry-pii-scrubbing.md`,
+  `rails-base-hetzner-ashburn-default.md`, and
+  `rails-base-r2-bucket-location-pinning.md`.
 
 #### Accepted / deferred drift
 
 - `CLAUDE.md:158` — `ruby_llm` / `anthropic` / `openai` named in the
   "Notable Gems (TARGET)" section. Intentional: it documents that no AI
   client gem ships. Phase 6 rewrites this section anyway.
-- `.env.example`, `.github/workflows/ci.yml`, `config/deploy.yml` —
-  `ANTHROPIC_API_KEY`, `CLOUDFLARE_GATEWAY_ID`, `CF_AIG_*`. **Deferred, not
-  accepted.** These are rails-base defaults and Playempire has not decided
-  whether it wants AI features at all. Settle it at D2.1 in Phase 2; if the
-  answer is no, strip these three files then.
+- Resend still appears in `README.md`, `docs/PROJECT_ADR.md`, and CLAUDE.md's
+  own TARGET sections. Expected — the drift audit excludes those paths, and
+  Phase 6 rewrites them. Fix them there, not before.
+- When Phase 3 applies `references/deploy_yml_template.yml`, carry the same
+  two changes made here: drop the AI variables, and use `BREVO_SMTP_LOGIN` /
+  `BREVO_SMTP_KEY` in place of `RESEND_API_KEY`. The template ships the
+  rails-base defaults.
 
 ## Capturing learnings: prefer skills, recognize upstream-worthy knowledge
 

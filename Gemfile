@@ -79,7 +79,8 @@ gem "aws-sdk-s3", require: false
 # others
 gem "ahoy_matey"
 gem "pagy"
-gem "resend"
+# No email gem: Brevo is SMTP, and Action Mailer talks SMTP natively through
+# the mail gem that Rails already depends on.
 gem "rails_semantic_logger"
 gem "strong_migrations"
 

@@ -16,16 +16,10 @@ env:
     - RAILS_MASTER_KEY
     - DATABASE_URL
     - SENTRY_DSN
-    - RESEND_API_KEY
+    - BREVO_SMTP_LOGIN
+    - BREVO_SMTP_KEY
     - AWS_ACCESS_KEY_ID
     - AWS_SECRET_ACCESS_KEY
-    # LLM access, only if the project has AI features. Calls route through
-    # Cloudflare AI Gateway; these two are needed either way.
-    - CLOUDFLARE_ACCOUNT_ID
-    - CLOUDFLARE_GATEWAY_ID
-    # Then EITHER the provider key (app holds it) …
-    - ANTHROPIC_API_KEY
-    # … OR the BYOK pair (Cloudflare holds it). Swap the comments to switch.
+    # Used by config/storage.yml to build the R2 endpoint.
     # Every name listed here must also exist in .kamal/secrets, even if blank.
-    # - CF_AIG_TOKEN
-    # - CF_AIG_BYOK_ALIAS
+    - CLOUDFLARE_ACCOUNT_ID
