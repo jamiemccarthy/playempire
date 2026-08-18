@@ -1,6 +1,7 @@
 require_relative "boot"
 
 require "rails/all"
+require_relative "../app/middleware/cloudflare_real_ip"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -15,6 +16,14 @@ module Playempire
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
+
+    # Rewrite the client IP from Cloudflare's CF-Connecting-IP header before
+    # ActionDispatch::RemoteIp reads it. rack-attack throttles on
+    # request.remote_ip, which without this is a Cloudflare edge address for
+    # every request — so one visitor's burst would rate-limit everyone.
+    # Safe to trust unconditionally because the Hetzner firewall only accepts
+    # 443 from Cloudflare's ranges (applied in Phase 4).
+    config.middleware.insert_before ActionDispatch::RemoteIp, CloudflareRealIp
 
     # Configuration for the application, engines, and railties goes here.
     #

@@ -8,7 +8,7 @@
 # For a containerized dev environment, see Dev Containers: https://guides.rubyonrails.org/getting_started_with_devcontainer.html
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version
-ARG RUBY_VERSION=4.0.0
+ARG RUBY_VERSION=4.0.5
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 # Rails app lives here
@@ -52,7 +52,20 @@ COPY . .
 RUN bundle exec bootsnap precompile -j 1 app/ lib/
 
 # Precompiling assets for production without requiring secret RAILS_MASTER_KEY
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+# assets:precompile boots Rails in production mode, which eager-loads the app
+# including config/storage.yml. Every gem that validates its config at boot
+# needs a value here, even though the build has no real credentials — blank
+# ones fail 5+ minutes in, after bundle install. aws-sdk-s3 is the worst of
+# them: with no key it falls back to EC2 instance-metadata lookup and hangs
+# until that times out. dartsass:build is listed explicitly so a Sass error
+# fails the build here instead of yielding a missing stylesheet at runtime.
+RUN DATABASE_URL=postgresql://dummy \
+    SECRET_KEY_BASE_DUMMY=1 \
+    AWS_BUCKET=dummy \
+    AWS_ACCESS_KEY_ID=dummy \
+    AWS_SECRET_ACCESS_KEY=dummy \
+    CLOUDFLARE_ACCOUNT_ID=dummy \
+    ./bin/rails dartsass:build assets:precompile
 
 
 

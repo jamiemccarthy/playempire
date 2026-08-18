@@ -221,7 +221,10 @@ jobs:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_NEON_UNPOOLED: ${{ secrets.DATABASE_URL_NEON_UNPOOLED }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          # Host-only ghcr.io pull credential, re-applied by the post-deploy hook.
+          GHCR_VM_PULL_TOKEN: ${{ secrets.GHCR_VM_PULL_TOKEN }}
           BREVO_SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
           BREVO_SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -232,7 +235,9 @@ jobs:
           echo "KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD" > .kamal/secrets
           echo "RAILS_MASTER_KEY=$RAILS_MASTER_KEY" >> .kamal/secrets
           echo "DATABASE_URL=$DATABASE_URL" >> .kamal/secrets
+          echo "DATABASE_URL_NEON_UNPOOLED=$DATABASE_URL_NEON_UNPOOLED" >> .kamal/secrets
           echo "SENTRY_DSN=$SENTRY_DSN" >> .kamal/secrets
+          echo "GHCR_VM_PULL_TOKEN=$GHCR_VM_PULL_TOKEN" >> .kamal/secrets
           echo "BREVO_SMTP_LOGIN=$BREVO_SMTP_LOGIN" >> .kamal/secrets
           echo "BREVO_SMTP_KEY=$BREVO_SMTP_KEY" >> .kamal/secrets
           echo "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID" >> .kamal/secrets

@@ -7,7 +7,28 @@ class ApplicationController < ActionController::Base
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
 
+  before_action :enforce_launch_gate
+
   private
+
+  # Until the launch flag is on, the site shows only the coming-soon page and
+  # every other path 404s. Development always sees the real app, so this never
+  # gets in the way locally.
+  def enforce_launch_gate
+    return if launched? || Rails.env.development?
+
+    if request.path == "/"
+      render "homepage/coming_soon", status: :ok
+    else
+      raise ActionController::RoutingError, "Not Found"
+    end
+  end
+
+  # Enable in production with:
+  #   kamal app exec -i 'bundle exec rails runner "Flipper.enable(:f202608_launched)"'
+  def launched?
+    Flipper.enabled?(:f202608_launched)
+  end
 
   # Adds fields the default process_action payload omits to the
   # "Completed #action" log entry.

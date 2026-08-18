@@ -28,8 +28,11 @@ Rails.application.configure do
   # Change to :null_store to avoid any caching.
   config.cache_store = :memory_store
 
-  # Store uploaded files on the local file system (see config/storage.yml for options).
-  config.active_storage.service = :local
+  # Uploads go to the development R2 bucket (playempire-development-2, set as
+  # AWS_BUCKET in .env), so dev exercises the same code path as production.
+  config.active_storage.service = :cloudflare
+  # The dev bucket's Public Development URL, so browsers fetch files directly.
+  config.active_storage.asset_host = "https://pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev"
 
   # Open sent mail in a browser tab instead of delivering it.
   config.action_mailer.delivery_method = :letter_opener

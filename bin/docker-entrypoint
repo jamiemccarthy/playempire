@@ -1,8 +1,12 @@
 #!/bin/bash -e
 
-# If running the rails server then create or migrate existing database
+# When starting the rails server, create or migrate the database first.
+# Migrations run over the unpooled Neon connection. Migration advisory locks
+# are session-scoped, and the pooler's transaction mode can hand the release
+# to a different backend than the one that took the lock. Falls back to the
+# pooled URL when the unpooled one isn't set (e.g. local docker runs).
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
-  ./bin/rails db:prepare
+  DATABASE_URL="${DATABASE_URL_NEON_UNPOOLED:-$DATABASE_URL}" ./bin/rails db:prepare
 fi
 
 # Merge stderr into stdout so background-thread exceptions (notably gems that

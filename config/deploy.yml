@@ -1,25 +1,48 @@
-service: my-new-project
-image: ghcr.io/your-github-username/my-new-project
+service: playempire
+# Combined with `registry.server` below into ghcr.io/jamiemccarthy/playempire.
+# Don't repeat the registry host here or it ends up doubled.
+image: jamiemccarthy/playempire
+
+builder:
+  # Hetzner VMs are x86_64; building from Apple Silicon requires this.
+  arch: amd64
 
 servers:
   web:
-    - 192.168.1.100  # Your Hetzner VM IP
+    - 192.0.2.1
 
 registry:
   server: ghcr.io
-  username: your-github-username
+  username: jamiemccarthy
   password:
     - KAMAL_REGISTRY_PASSWORD
 
 env:
+  clear:
+    AWS_BUCKET: playempire-production-2
+    # config/puma.rb gates `plugin :solid_queue` on this, so jobs run in the
+    # web container instead of needing a second one.
+    SOLID_QUEUE_IN_PUMA: true
+    # Thruster logs every request at info. The BetterStack free tier is 1
+    # GB/month and this app is polled continuously, so keep it to warnings.
+    # The post-deploy hook filters kamal-proxy's port-80 noise separately.
+    THRUSTER_LOG_LEVEL: warn
   secret:
     - RAILS_MASTER_KEY
     - DATABASE_URL
+    # Used only by bin/docker-entrypoint for db:prepare at boot. It bypasses
+    # the pooler because migration advisory locks are session-scoped, and
+    # the pooler can release them on a different backend than acquired them.
+    - DATABASE_URL_NEON_UNPOOLED
     - SENTRY_DSN
     - BREVO_SMTP_LOGIN
     - BREVO_SMTP_KEY
     - AWS_ACCESS_KEY_ID
     - AWS_SECRET_ACCESS_KEY
-    # Used by config/storage.yml to build the R2 endpoint.
+    # Read by config/storage.yml to build the R2 endpoint.
     # Every name listed here must also exist in .kamal/secrets, even if blank.
     - CLOUDFLARE_ACCOUNT_ID
+
+proxy:
+  host: playempire.org
+  ssl: true   # kamal-proxy fetches a Let's Encrypt cert via HTTP-01

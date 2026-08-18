@@ -21,21 +21,27 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Store uploaded files on the local file system (see config/storage.yml for options).
-  config.active_storage.service = :local
+  # Uploads go to the production R2 bucket. Container-local disk would lose
+  # every file on each deploy.
+  config.active_storage.service = :cloudflare
+  # Browsers fetch files straight from R2 instead of through Rails. Read by
+  # helpers via Rails.application.config.active_storage.asset_host — there is
+  # no ActiveStorage.asset_host module reader, don't reach for one.
+  # Phase 4 replaces this with the assets.playempire.org custom domain.
+  config.active_storage.asset_host = "https://pub-45bdc6bf01af40cfae7890381579813f.r2.dev"
 
-  # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  # config.assume_ssl = true
+  # Cloudflare terminates TLS and forwards plain HTTP to kamal-proxy, then
+  # Thruster. Without assume_ssl, Rails sees HTTP and force_ssl redirects
+  # forever.
+  config.assume_ssl = true
+  config.force_ssl  = true
 
-  # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  # config.force_ssl = true
+  # Kamal's health check reaches /up over plain HTTP with no Host header, so
+  # it has to be exempt from the redirect or every deploy is marked unhealthy.
+  config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
-  # Skip http-to-https redirect for the default health check endpoint.
-  # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
-
-  # Log to STDOUT with the current request id as a default log tag.
-  config.log_tags = [ :request_id ]
-  config.logger   = ActiveSupport::TaggedLogging.logger(STDOUT)
+  # No log_tags / config.logger here — rails_semantic_logger owns the log
+  # stream (see config/application.rb). Setting them again doubles it.
 
   # Change to "debug" to log everything (including potentially personally-identifiable information!).
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
@@ -55,21 +61,29 @@ Rails.application.configure do
   # primary database. It cannot live here — environment files load later and
   # would win.
 
-  # Ignore bad email addresses and do not raise email delivery errors.
-  # Set this to true and configure the email server for immediate delivery to raise delivery errors.
-  # config.action_mailer.raise_delivery_errors = false
+  # Surface delivery failures rather than dropping them silently.
+  config.action_mailer.raise_delivery_errors = true
 
-  # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com" }
+  # Host used by links generated in mailer templates.
+  config.action_mailer.default_url_options = { host: "playempire.org" }
 
-  # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
-  # config.action_mailer.smtp_settings = {
-  #   user_name: Rails.application.credentials.dig(:smtp, :user_name),
-  #   password: Rails.application.credentials.dig(:smtp, :password),
-  #   address: "smtp.example.com",
-  #   port: 587,
-  #   authentication: :plain
-  # }
+  # Brevo over plain SMTP — no provider gem involved. The login is the
+  # auto-assigned <numeric-id>@smtp-brevo.com address, not the signup email.
+  # The key is restricted to the VM's IP, so sends from anywhere else are
+  # rejected; development delivers to letter_opener and never reaches Brevo.
+  #
+  # Mail must be sent From an address at mail.playempire.org — that subdomain
+  # is what carries the DKIM records Brevo signs with, and the apex has no
+  # authentication of its own. See ApplicationMailer's default from:.
+  config.action_mailer.delivery_method = :smtp
+  config.action_mailer.smtp_settings = {
+    address:              "smtp-relay.brevo.com",
+    port:                 587,
+    authentication:       :login,
+    enable_starttls_auto: true,
+    user_name:            ENV["BREVO_SMTP_LOGIN"],
+    password:             ENV["BREVO_SMTP_KEY"]
+  }
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
@@ -81,12 +95,12 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # DNS rebinding and Host-header protection.
+  config.hosts = [
+    "playempire.org",
+    /.*\.playempire\.org/   # www., assets., etc.
+  ]
+
+  # /up arrives with no Host header, so it has to be exempt here too.
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 end

@@ -19,12 +19,13 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 > **Claude, read this before doing anything else in this session.**
 > This project is being set up via the `rails-setup` skill.
 >
-> - **Status: Phase 2 complete. Ready for Phase 3 (production
->   configuration).** Phase 3 has a few carried-over obligations recorded
->   below: pull `SENTRY_DSN` into `.kamal/secrets`, fix Active Storage,
->   add the ghcr.io VM re-login to the post-deploy hook, and skip step 12
->   (OTel polling intervals) since OTel was declined. Step 11 was already
->   done in Phase 1.
+> - **Status: Phase 3 complete. Ready for Phase 4 (DNS + SSL + kamal
+>   setup).** All four carried-over obligations are done: `SENTRY_DSN` was
+>   already in `.kamal/secrets`, Active Storage now uses R2 in both
+>   development and production, the post-deploy hook re-applies the VM's
+>   ghcr.io pull credential, and step 12 was correctly skipped. **One
+>   thing blocks Phase 4: `GHCR_VM_PULL_TOKEN` in `.kamal/secrets` is
+>   empty and needs the VM's 1-year read:packages PAT pasted in.**
 > - When the user says "let's continue" or similar, resume at the
 >   Status step. Don't restart from Phase 1.
 > - When the user asks anything setup-adjacent ("why doesn't X
@@ -373,6 +374,89 @@ Remaining, in order:
       later deploys. See the ghcr.io entry under Human-supplied facts
       for why there are two.
 
+### Phase 3 record — what was configured
+
+- **`config/deploy.yml`** written from the template: service `playempire`,
+  image `jamiemccarthy/playempire` (the registry host is supplied by
+  `registry.server`, so it is not repeated in `image:` or it doubles),
+  server 192.0.2.1, proxy host playempire.org with SSL on.
+  `env.clear` carries `AWS_BUCKET=playempire-production-2`,
+  `SOLID_QUEUE_IN_PUMA=true`, and `THRUSTER_LOG_LEVEL=warn`.
+- **`THRUSTER_LOG_LEVEL=warn` is not in the rails-base template** but the
+  shipped post-deploy hook's comments assume it. Without it Thruster logs
+  every request at info, which the 1 GB/month BetterStack allowance cannot
+  absorb on a continuously-polled app.
+- **`bin/docker-entrypoint` now runs `db:prepare` over
+  `DATABASE_URL_NEON_UNPOOLED`**, falling back to the pooled URL when
+  unset. It previously used the pooled URL, which is the exact case the
+  unpooled secret exists to prevent: migration advisory locks are
+  session-scoped and the pooler can release them on a different backend
+  than took them.
+- **`.github/workflows/ci.yml` was missing two secrets.**
+  `DATABASE_URL_NEON_UNPOOLED` is in `env.secret` but CI never wrote it to
+  the `.kamal/secrets` it generates, so the Phase 5 deploy would have
+  failed on a missing secret. Added, along with `GHCR_VM_PULL_TOKEN`.
+- **Active Storage uses R2 in development too**, not just production —
+  dev points at `playempire-development-2` via `.env`. The stock comment
+  claiming dev uses local disk was wrong once a dev bucket, dev token, and
+  dev public URL all existed.
+- **Production `asset_host` is the `pub-*.r2.dev` URL for now.** Phase 4
+  step 7 swaps it for `assets.playempire.org` after attaching the custom
+  domain. Setting the custom domain now would break asset URLs in the gap
+  between `kamal setup` and that step.
+- **`ApplicationMailer`'s `from:` is `no-reply@mail.playempire.org`.**
+  Anything at the apex fails DMARC — only the `mail.` subdomain carries
+  the DKIM records Brevo signs with.
+- **Launch flag is `:f202608_launched`**, gate in `ApplicationController`.
+  Root renders the coming-soon page; every other path 404s until the flag
+  is enabled. `/up` is untouched by the gate because
+  `Rails::HealthController` descends from `ActionController::Base`, not
+  `ApplicationController` — covered by a spec so it stays that way.
+- **The Cloudflare real-IP middleware is inserted and verified** directly
+  before `ActionDispatch::RemoteIp`. It is load-bearing for rack-attack:
+  without it every request carries a Cloudflare edge IP, so one visitor's
+  burst would throttle everyone.
+  - **It honors `CF-Connecting-IP` only when the connection's peer is a
+    published Cloudflare address**, so it no longer depends on the Phase 4
+    firewall rule being correct. Reaching the origin directly and setting
+    the header no longer spoofs the client IP. Covered by
+    `spec/middleware/cloudflare_real_ip_spec.rb`.
+  - **The peer is the last entry of the incoming `X-Forwarded-For`**, which
+    is the address kamal-proxy accepted the connection from. Earlier
+    entries are client-supplied and prove nothing. `REMOTE_ADDR` is no use
+    for this check — behind kamal-proxy it is the proxy's own container
+    address and never a Cloudflare one, so gating on it would reject every
+    request and silently lose all real client IPs.
+  - Ranges are hardcoded from cloudflare.com/ips-v4 and /ips-v6, fetched
+    2026-08-17. They change rarely; re-check if edge addresses start
+    showing up as client IPs.
+
+### Carried into Phase 4
+
+- **Paste the VM's 1-year `read:packages` PAT into `GHCR_VM_PULL_TOKEN`
+  in `.kamal/secrets`.** It is currently blank. The post-deploy hook
+  warns loudly and continues rather than failing the deploy, so an empty
+  value will not stop a deploy — it will quietly leave the VM unable to
+  pull on its own, which only surfaces mid-outage.
+- Phase 4 step 7: swap production `active_storage.asset_host` to
+  `https://assets.playempire.org` once the custom domain is attached.
+- Phase 5 needs two GitHub Actions environment secrets beyond the
+  documented list: `DATABASE_URL_NEON_UNPOOLED` and `GHCR_VM_PULL_TOKEN`.
+- Still outstanding from Phase 2: the BetterStack uptime monitor on
+  `https://playempire.org/up`.
+- **Verify the real client IP end to end during Phase 6.** The
+  middleware's peer check rests on kamal-proxy appending the peer to
+  `X-Forwarded-For`, which is documented behavior but unverified against a
+  running stack. If it turns out wrong, the failure is silent and
+  one-directional: no spoofing becomes possible, but every visitor shares
+  one rate-limit bucket. Hit the site from a known address and confirm the
+  logged `remote_addr` matches it — not a Cloudflare edge address, and not
+  a `172.x` container address.
+- `/rate_limited` still has no route or view. Note the interaction with
+  the new launch gate: a throttled visitor is redirected there and, while
+  the flag is off, the gate turns that into a 404. Fix both together,
+  most naturally alongside the `rails-authentication` work.
+
 ### Phase progress
 
 - [x] Phase 0: Preflight (foundational decisions, scratchpad init) (2026-08-16)
@@ -381,7 +465,10 @@ Remaining, in order:
       One item deferred: the BetterStack uptime monitor on
       `https://playempire.org/up`, which cannot pass until Phase 4 puts a
       site there. Add it at the end of Phase 4.
-- [ ] Phase 3: Production configuration
+- [x] Phase 3: Production configuration (2026-08-17). Drift audit clean
+      at close. Production environment verified to eager-load with dummy
+      credentials, so the Docker precompile step has already been proven
+      locally rather than 5 minutes into a build.
 - [ ] Phase 4: DNS + SSL + kamal setup
 - [ ] Phase 5: CI/CD via GitHub Actions
 - [ ] Phase 6: Verify + handoff
@@ -427,7 +514,7 @@ Remaining, in order:
   Rack, and `config.filter_parameters` never applies to it — sentry-rails uses
   that filter only in its log subscribers. Anything sensitive added later needs
   scrubbing here, not in `filter_parameter_logging.rb`.
-- Seven handoff notes for upstream `rails-base` are waiting in `working/`:
+- Ten handoff notes for upstream `rails-base` are waiting in `working/`:
   `rails-base-solid-migration-strong-migrations.md`,
   `rails-base-rubocop-excludes-working-dir.md`,
   `rails-base-sentry-pii-scrubbing.md`,
@@ -436,9 +523,17 @@ Remaining, in order:
   `rails-base-verify-dns-before-cutover.md`,
   `rails-base-r2-credential-smoke-test.md`,
   `rails-base-betterstack-collector-replaces-vector.md`, and
-  `rails-base-ghcr-vm-pull-credential.md`.
+  `rails-base-ghcr-vm-pull-credential.md`, and
+  `rails-base-phase3-template-gaps.md`.
 
 #### Accepted / deferred drift
+
+- `config/environments/production.rb:22` — commented-out stock
+  `config.asset_host = "http://assets.example.com"`. Stock Rails config
+  for the Propshaft asset CDN, a different setting from the
+  `active_storage.asset_host` we do set. Left as shipped.
+- `config/environments/test.rb:40` — `default_url_options` host
+  `example.com`. Correct for the test environment; not a placeholder.
 
 - `CLAUDE.md:158` — `ruby_llm` / `anthropic` / `openai` named in the
   "Notable Gems (TARGET)" section. Intentional: it documents that no AI
