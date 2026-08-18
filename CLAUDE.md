@@ -19,16 +19,19 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 > **Claude, read this before doing anything else in this session.**
 > This project is being set up via the `rails-setup` skill.
 >
-> - **Status: Phases 0-4 complete; Phase 5 complete except token
->   hygiene. Ready for Phase 6 (verify + handoff).**
+> - **Status: Phases 0-5 complete. Phase 6 (verify + handoff) in
+>   progress — smoke tests done, three defects found and fixed,
+>   awaiting a deploy to confirm the fixes in production.**
 >   The site is live at https://playempire.org/ behind Cloudflare, and
 >   `git push origin main` now runs CI and deploys through Kamal
 >   end to end — verified green on 2026-08-18 (run 32137029625, `9052da6`).
 > - **Outstanding before Phase 6 closes:**
+>   - Deploy the three Phase 6 fixes, then re-run the production R2
+>     upload check (see Phase 6 progress below).
+>   - Steps still needing the user: a real test email through Brevo,
+>     confirming BetterStack shows the app's logs, Sentry alert rules,
+>     and D6.1 (frontend aesthetic).
 >   - Phase 5 step 3, branch protection: optional, needs GitHub Team.
->   - The Sentry MCP is configured in `.mcp.json` but was disabled in
->     `.claude/settings.local.json` until 2026-08-18; it loads only on a
->     session restart. Phase 6 can use it or the documented fallback.
 > - When the user says "let's continue" or similar, resume at the
 >   Status step. Don't restart from Phase 1.
 > - When the user asks anything setup-adjacent ("why doesn't X
@@ -103,7 +106,11 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 - AI features: none. The `ANTHROPIC_API_KEY` / `CLOUDFLARE_GATEWAY_ID` /
   `CF_AIG_*` plumbing was stripped from `.env.example`, `ci.yml`, and
   `deploy.yml`. `CLOUDFLARE_ACCOUNT_ID` stays — R2 needs it.
-- Frontend aesthetic (D6.1): <pending>
+- Frontend aesthetic (D6.1): **dark futurist / terminal** (chosen
+  2026-08-18) — near-black background, sharp sans, a saturated accent,
+  monospaced UI labels. Picked for the fit with Empire's origin as a
+  terminal game, and because a dense strategy map reads better on a dark
+  background than a light one.
 
 ### Decisions (ephemeral — discarded with this scratchpad)
 
@@ -668,6 +675,84 @@ Cloudflare once the zone is active. Written up in
           Team.
 - [ ] Phase 6: Verify + handoff
 
+### Phase 6 progress
+
+**Step 1 — smoke tests (2026-08-18).** Verified live: root serves the
+coming-soon page, an arbitrary path 404s, `/up` returns 200, HTTP 301s to
+HTTPS, and responses carry `cf-ray` / `server: cloudflare`. Sentry
+confirmed end to end — a message sent from the production container
+arrived as issue PLAYEMPIRE-1. Drift audit clean (every hit was in this
+scratchpad or the TARGET sections Phase 6 rewrites, plus the known
+`.vscode/extensions.json` false positive).
+
+Three defects found, all fixed but **not yet deployed**:
+
+- **Active Storage had no database tables.** `active_storage:install` was
+  never run — not by rails-base, not by any phase of this setup — so
+  `active_storage_blobs` and friends did not exist in any environment. Every
+  piece of R2 configuration was correct and inert: the first attachment
+  would have raised `PG::UndefinedTable`. Migration
+  `20260818233218_create_active_storage_tables` added and run locally.
+- **Every R2 upload failed on checksums.** Current `aws-sdk-s3` computes a
+  CRC32 for every request, Active Storage separately sends `Content-MD5`,
+  and R2 rejects a request carrying both (`InvalidRequest: You can only
+  specify one non-default checksum at a time`). S3 tolerates it, so this
+  cannot be caught by testing against S3. Fixed with
+  `request_checksum_calculation: when_required` and
+  `response_checksum_validation: when_required` in `config/storage.yml`.
+  A dev-bucket upload now round-trips.
+- **Sentry reported from every environment.** `enabled_environments` was
+  unset, which means all of them. Because `SENTRY_DSN` lives in `.env` and
+  dotenv loads `.env` in test as well as development, a local spec run
+  touching an error path shipped events to the same project the live site
+  uses — one such event (from reproducing the Phase 5 lint failure) is
+  issue PLAYEMPIRE-2. Now pinned to `%w[production]`.
+
+  Both defects above share a root cause worth keeping: every check made
+  until this point was a property of the *configuration* — the service
+  resolves, the credentials authenticate, the bucket lists, the custom
+  domain serves — and none of them touched the database or performed an
+  upload. A check that cannot fail when the feature is broken is not a
+  check. Same shape as the Phase 5 lesson about secret values.
+
+**Vector was logging an error every 30 seconds.** `host_metrics` cannot
+`statvfs` `/sys/kernel/debug/tracing`, so it logged a Permission denied
+roughly 2,880 times a day. It does not reach BetterStack (the config has no
+`internal_logs` source, so the allowance is unaffected) but it would bury a
+real Vector problem. `.kamal/hooks/post-deploy` now excludes the kernel
+pseudo-filesystems by type alongside the Docker mounts; applied to the VM
+and confirmed silent since the restart.
+
+- When checking whether a Vector fix worked, count from the restart
+  timestamp, not `--since "N min ago"` — the latter still shows lines from
+  the pre-restart process and the fix looks like it did nothing.
+
+Remaining in Phase 6:
+
+- [ ] Deploy, then confirm an R2 upload round-trips **in production**
+      (the local check only proves the dev bucket).
+- [x] **Test email through Brevo sent 2026-08-18** from the production
+      container, From `no-reply@mail.playempire.org` to the user. Accepted
+      by `smtp-relay.brevo.com:587`, which is itself meaningful: the SMTP
+      key is IP-restricted to the VM, so acceptance proves the send came
+      from 192.0.2.1. Confirmed independently through Brevo's account
+      API, where the day's send allowance had dropped to 299 of 300.
+      - `ActionMailer::Base.mail` is not a public class method — a smoke
+        test has to go through a mailer class or build a `Mail` object and
+        hand it `ActionMailer::Base.smtp_settings`.
+      - Brevo's transactional event API returned nothing for the message
+        within a few minutes of sending. The allowance counter is the
+        quicker confirmation.
+      - Still worth the user's eyes: that it lands in the inbox rather than
+        spam, and that the headers show DKIM passing and DMARC aligned.
+- [ ] Confirm BetterStack is showing the app's logs, and that kamal-proxy
+      port-80 noise is absent.
+- [ ] Configure Sentry alert rules.
+- [ ] D6.1 — frontend aesthetic, then the styleguide.
+- [ ] Steps 3 and 5 of the skill: fold durable decisions into CLAUDE.md
+      proper, rewrite the TARGET sections in present tense, hand off, and
+      delete this scratchpad.
+
 ### Notes
 
 - MCP status at setup start: Cloudflare Developer Platform MCP connected;
@@ -709,7 +794,7 @@ Cloudflare once the zone is active. Written up in
   Rack, and `config.filter_parameters` never applies to it — sentry-rails uses
   that filter only in its log subscribers. Anything sensitive added later needs
   scrubbing here, not in `filter_parameter_logging.rb`.
-- Seventeen handoff notes for upstream `rails-base` are waiting in `working/`:
+- Nineteen handoff notes for upstream `rails-base` are waiting in `working/`:
   `rails-base-solid-migration-strong-migrations.md`,
   `rails-base-rubocop-excludes-working-dir.md`,
   `rails-base-sentry-pii-scrubbing.md`,
@@ -726,7 +811,9 @@ Cloudflare once the zone is active. Written up in
   `rails-base-cloudflare-zone-pending-blocks-proxying.md`, and
   `rails-base-cache-rule-kills-asset-caching.md`, and
   `rails-base-gh-secret-set-body-file-flag-does-not-exist.md`, and
-  `rails-base-dev-r2-breaks-zeitwerk-lint-job.md`.
+  `rails-base-dev-r2-breaks-zeitwerk-lint-job.md`,
+  `rails-base-active-storage-never-installed-and-r2-checksums.md`, and
+  `rails-base-vector-tracefs-statvfs-errors.md`.
 
 #### Accepted / deferred drift
 

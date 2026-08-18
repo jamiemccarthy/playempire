@@ -21,3 +21,11 @@ cloudflare:
   bucket: <%= ENV['AWS_BUCKET'] %>
   endpoint: https://<%= ENV['CLOUDFLARE_ACCOUNT_ID'] %>.r2.cloudflarestorage.com
   force_path_style: true
+  # R2 rejects a request that carries more than one checksum header, and
+  # aws-sdk-s3 adds a CRC32 of its own on top of the Content-MD5 Active
+  # Storage already sends — every upload fails with
+  # `Aws::S3::Errors::InvalidRequest: You can only specify one non-default
+  # checksum at a time`. These two settings hold the SDK to the older
+  # behavior of sending a checksum only where the operation requires one.
+  request_checksum_calculation: when_required
+  response_checksum_validation: when_required

@@ -48,8 +48,10 @@ for HOST in ${KAMAL_HOSTS//,/ }; do
   #
   # Patches applied (both idempotent):
   #   1. kamal_proxy_port80_filter: drops noisy kamal-proxy HTTP/80 request logs
-  #   2. host_metrics filesystem exclusions: suppresses Permission denied errors
-  #      from Docker overlay/netns mounts that Vector can't statvfs
+  #   2. host_metrics filesystem exclusions: skips the mounts Vector cannot
+  #      statvfs — Docker's overlay/netns mounts and the kernel pseudo-
+  #      filesystems under /sys. Each one it tries logs a Permission denied
+  #      error every scrape interval, and none of them report disk usage.
   #
   # Clean up the old supplementary-config approach if it's still present.
   ssh "root@$HOST" 'bash -s' << 'CLEANUP'
@@ -119,11 +121,16 @@ if FILTER_NAME not in transforms:
     }
     log_sink['inputs'] = [FILTER_NAME]
 
-# 2. Filesystem exclusions — suppress Permission denied from Docker mounts
+# 2. Filesystem exclusions — mounts with no disk usage to report, which
+#    Vector cannot statvfs anyway.
 for source in sources.values():
     if source.get('type') == 'host_metrics':
         fs = source.setdefault('filesystem', {})
-        fs['filesystems'] = {'excludes': ['overlay', 'overlayfs', 'nsfs']}
+        fs['filesystems'] = {'excludes': [
+            'overlay', 'overlayfs', 'nsfs',
+            'tracefs', 'debugfs', 'securityfs', 'pstore', 'bpf',
+            'configfs', 'fusectl',
+        ]}
         fs['mountpoints'] = {'excludes': ['/run/docker/*', '/var/lib/docker/**']}
 
 if c == before:

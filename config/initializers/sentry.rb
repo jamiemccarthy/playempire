@@ -30,6 +30,10 @@ end
 
 Sentry.init do |config|
   config.dsn = ENV["SENTRY_DSN"]
+  # Production only. SENTRY_DSN is in .env, and dotenv loads it in test as
+  # well as development, so without this a local spec run that exercises an
+  # error path reports to the same project the live site does.
+  config.enabled_environments = %w[production]
   config.breadcrumbs_logger = [ :active_support_logger, :http_logger ]
   config.traces_sample_rate = 0.1
   config.environment = Rails.env
