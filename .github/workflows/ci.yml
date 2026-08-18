@@ -56,6 +56,16 @@ jobs:
         env:
           RAILS_ENV: development
           SECRET_KEY_BASE_DUMMY: "1"
+          # Eager loading builds the R2 service from config/storage.yml,
+          # which development uses. There is no .env here, so without these
+          # aws-sdk-s3 raises `missing required option :name` for the empty
+          # bucket and stalls on an EC2 metadata lookup for the missing
+          # credentials. Same reason the Dockerfile stuffs the precompile
+          # step; nothing here ever connects to R2.
+          AWS_BUCKET: dummy
+          AWS_ACCESS_KEY_ID: dummy
+          AWS_SECRET_ACCESS_KEY: dummy
+          CLOUDFLARE_ACCOUNT_ID: dummy
 
   test:
     runs-on: ubuntu-latest

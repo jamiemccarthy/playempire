@@ -620,8 +620,17 @@ Cloudflare once the zone is active. Written up in
       environment secrets provisioned 2026-08-18 and cross-checked against
       `ci.yml` (the nine documented, plus `DATABASE_URL_NEON_UNPOOLED` and
       `GHCR_VM_PULL_TOKEN`). `KAMAL_REGISTRY_PASSWORD` is deliberately
-      absent — CI pushes with the built-in `GITHUB_TOKEN`. Remaining: the
-      ghcr.io package-to-repo association (step 4) and the first push.
+      absent — CI pushes with the built-in `GITHUB_TOKEN`. ghcr.io package
+      associated with the repo (step 4, done). **First push (`a38f2d6`)
+      failed at `lint`**: `zeitwerk:check` runs with
+      `RAILS_ENV=development`, development's Active Storage points at R2,
+      and CI has no `.env` — so `aws-sdk-s3` raised `missing required
+      option :name` on the empty bucket. Fixed by adding dummy `AWS_*` and
+      `CLOUDFLARE_ACCOUNT_ID` values to that step, the same treatment the
+      Dockerfile gives `assets:precompile`. Reproduce this class of bug
+      locally with `AWS_BUCKET= RAILS_ENV=development
+      SECRET_KEY_BASE_DUMMY=1 bin/rails zeitwerk:check` — it passes on a
+      developer machine otherwise, because dotenv supplies `.env`.
 - [ ] Phase 6: Verify + handoff
 
 ### Notes
@@ -665,7 +674,7 @@ Cloudflare once the zone is active. Written up in
   Rack, and `config.filter_parameters` never applies to it — sentry-rails uses
   that filter only in its log subscribers. Anything sensitive added later needs
   scrubbing here, not in `filter_parameter_logging.rb`.
-- Sixteen handoff notes for upstream `rails-base` are waiting in `working/`:
+- Seventeen handoff notes for upstream `rails-base` are waiting in `working/`:
   `rails-base-solid-migration-strong-migrations.md`,
   `rails-base-rubocop-excludes-working-dir.md`,
   `rails-base-sentry-pii-scrubbing.md`,
@@ -681,7 +690,8 @@ Cloudflare once the zone is active. Written up in
   `rails-base-secret-handling-brief-user-upfront.md`, and
   `rails-base-cloudflare-zone-pending-blocks-proxying.md`, and
   `rails-base-cache-rule-kills-asset-caching.md`, and
-  `rails-base-gh-secret-set-body-file-flag-does-not-exist.md`.
+  `rails-base-gh-secret-set-body-file-flag-does-not-exist.md`, and
+  `rails-base-dev-r2-breaks-zeitwerk-lint-job.md`.
 
 #### Accepted / deferred drift
 
