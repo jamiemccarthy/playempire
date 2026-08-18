@@ -19,15 +19,16 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 > **Claude, read this before doing anything else in this session.**
 > This project is being set up via the `rails-setup` skill.
 >
-> - **Status: Phase 4 in progress — steps 1-4 done, the site is live at
->   https://playempire.org/ over HTTPS. Remaining steps 5-7 all need
->   dashboard access (Cloudflare nameservers, Hetzner firewall, R2 custom
->   domain).** All four carried-over obligations are done: `SENTRY_DSN` was
->   already in `.kamal/secrets`, Active Storage now uses R2 in both
->   development and production, the post-deploy hook re-applies the VM's
->   ghcr.io pull credential, and step 12 was correctly skipped. **One
->   thing blocks Phase 4: `GHCR_VM_PULL_TOKEN` in `.kamal/secrets` is
->   empty and needs the VM's 1-year read:packages PAT pasted in.**
+> - **Status: Phases 0-4 complete; Phase 5 complete except token
+>   hygiene. Ready for Phase 6 (verify + handoff).**
+>   The site is live at https://playempire.org/ behind Cloudflare, and
+>   `git push origin main` now runs CI and deploys through Kamal
+>   end to end — verified green on 2026-08-18 (run 32137029625, `9052da6`).
+> - **Outstanding before Phase 6 closes:**
+>   - Phase 5 step 3, branch protection: optional, needs GitHub Team.
+>   - The Sentry MCP is configured in `.mcp.json` but was disabled in
+>     `.claude/settings.local.json` until 2026-08-18; it loads only on a
+>     session restart. Phase 6 can use it or the documented fallback.
 > - When the user says "let's continue" or similar, resume at the
 >   Status step. Don't restart from Phase 1.
 > - When the user asks anything setup-adjacent ("why doesn't X
@@ -616,7 +617,7 @@ Cloudflare once the zone is active. Written up in
       firewalled to Cloudflare ranges, DNSSEC validating, logs to
       BetterStack, errors to Sentry, uptime monitored. Drift audit clean at
       close.
-- [ ] Phase 5: CI/CD via GitHub Actions — **step 2 done**: all eleven
+- [x] Phase 5: CI/CD via GitHub Actions (2026-08-18). Steps 1-6 done: all eleven
       environment secrets provisioned 2026-08-18 and cross-checked against
       `ci.yml` (the nine documented, plus `DATABASE_URL_NEON_UNPOOLED` and
       `GHCR_VM_PULL_TOKEN`). `KAMAL_REGISTRY_PASSWORD` is deliberately
@@ -631,6 +632,40 @@ Cloudflare once the zone is active. Written up in
       locally with `AWS_BUCKET= RAILS_ENV=development
       SECRET_KEY_BASE_DUMMY=1 bin/rails zeitwerk:check` — it passes on a
       developer machine otherwise, because dotenv supplies `.env`.
+      **Second push (`9052da6`) went green through deploy** — all six jobs,
+      including the first ghcr.io push from Actions rather than the laptop.
+      Verified in production: container running `9052da6`, site and `/up`
+      both 200, and `active_storage.asset_host` now reporting
+      `https://assets.playempire.org` from inside the container.
+      - **Kamal only prints post-deploy hook output on failure**, so a
+        silent hook in a green run means it succeeded.
+      - **Any laptop `kamal app exec/logs/version` overwrites the VM's
+        ghcr.io credential** with the laptop token, because each does a
+        defensive `docker login` on the host first. Verified by hashing the
+        stored token: right after the CI deploy the VM held the laptop
+        token, purely because two `kamal app` commands were used to check
+        the deploy. Restore with
+        `KAMAL_HOSTS=192.0.2.1 .kamal/hooks/post-deploy`, and check the
+        credential *before* running any `kamal app` command or the check
+        measures the wrong token. Identify which token is on the box by
+        comparing SHA-256 prefixes rather than printing values.
+      - **Step 6, token hygiene, done (2026-08-18): one ghcr.io token, not
+        two.** `KAMAL_REGISTRY_PASSWORD` now holds the same 1-year
+        `read:packages` token as `GHCR_VM_PULL_TOKEN`; the old laptop PAT
+        (`repo` + `write:packages`) is deleted. Verified by hashing both
+        entries to the same value, confirming the token's only scope is
+        `read:packages`, and checking the VM's stored credential now hashes
+        to that same token and can still pull.
+        - This makes the credential overwrite above a no-op: a laptop
+          `kamal app *` command writes back an identical value, so the VM
+          can no longer be left holding a shorter-lived or wider-scoped
+          token.
+        - A write-scoped token is needed again only to run `kamal setup` or
+          `kamal deploy` from a laptop, which this project does not do —
+          CI pushes with the built-in `GITHUB_TOKEN`. Mint one at that
+          point rather than keeping one alive.
+        - Branch protection (step 3) remains optional and needs GitHub
+          Team.
 - [ ] Phase 6: Verify + handoff
 
 ### Notes
