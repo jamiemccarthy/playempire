@@ -27,8 +27,7 @@ Rails.application.configure do
   # Browsers fetch files straight from R2 instead of through Rails. Read by
   # helpers via Rails.application.config.active_storage.asset_host — there is
   # no ActiveStorage.asset_host module reader, don't reach for one.
-  # Phase 4 replaces this with the assets.playempire.org custom domain.
-  config.active_storage.asset_host = "https://pub-45bdc6bf01af40cfae7890381579813f.r2.dev"
+  config.active_storage.asset_host = "https://assets.playempire.org"
 
   # Cloudflare terminates TLS and forwards plain HTTP to kamal-proxy, then
   # Thruster. Without assume_ssl, Rails sees HTTP and force_ssl redirects

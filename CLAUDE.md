@@ -19,8 +19,10 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 > **Claude, read this before doing anything else in this session.**
 > This project is being set up via the `rails-setup` skill.
 >
-> - **Status: Phase 3 complete. Ready for Phase 4 (DNS + SSL + kamal
->   setup).** All four carried-over obligations are done: `SENTRY_DSN` was
+> - **Status: Phase 4 in progress — steps 1-4 done, the site is live at
+>   https://playempire.org/ over HTTPS. Remaining steps 5-7 all need
+>   dashboard access (Cloudflare nameservers, Hetzner firewall, R2 custom
+>   domain).** All four carried-over obligations are done: `SENTRY_DSN` was
 >   already in `.kamal/secrets`, Active Storage now uses R2 in both
 >   development and production, the post-deploy hook re-applies the VM's
 >   ghcr.io pull credential, and step 12 was correctly skipped. **One
@@ -431,6 +433,21 @@ Remaining, in order:
     2026-08-17. They change rarely; re-check if edge addresses start
     showing up as client IPs.
 
+### Correction to the Phase 3 record (found 2026-08-18)
+
+- **`SENTRY_DSN` was NOT actually satisfied at the end of Phase 3.** The
+  name was present in `.kamal/secrets` but its value was empty, and the
+  Phase 3 check only confirmed the name. Production therefore ran from
+  first deploy until 2026-08-18 with `SENTRY_DSN` empty — verified in the
+  running container with `kamal app exec` returning `dsn_len=0` — so no
+  errors were reported to Sentry at all.
+- Fixed by copying the value from `.env` (one Sentry project serves both
+  environments; sentry-rails separates them by environment tag), then
+  `kamal app boot` to reload the container env. Re-verified: `dsn_len=95`.
+- **Lesson for the remaining phases: check secret *values*, not just that
+  the name exists.** Kamal only requires the name to be present, so an
+  empty value passes every structural check and fails silently at runtime.
+
 ### Carried into Phase 4
 
 - **Paste the VM's 1-year `read:packages` PAT into `GHCR_VM_PULL_TOKEN`
@@ -457,6 +474,131 @@ Remaining, in order:
   the flag is off, the gate turns that into a 404. Fix both together,
   most naturally alongside the `rails-authentication` work.
 
+### Phase 4 progress
+
+- [x] **Step 1 — DNS verified.** Apex and `www` both answer
+      192.0.2.1 from 1.1.1.1.
+- [x] **Step 2 — preflight.** SSH as root works, VM is Ubuntu 26.04
+      x86_64, laptop PAT carries `write:packages` (plus `repo`, broader
+      than the scratchpad recorded — Phase 5 rotation drops both), VM
+      pull token is `read:packages` only, tree clean at `5aa6bad`.
+- [x] **Step 3 — `kamal setup` (2026-08-17).** The site is live at
+      **https://playempire.org/** with a Let's Encrypt certificate valid
+      to 2026-11-16. Verified: root serves the coming-soon page, an
+      arbitrary path 404s, `/up` returns 200, HTTP 301s to HTTPS, and
+      Solid Queue's supervisor / worker / dispatcher / scheduler all boot
+      inside Puma — which also proves the Neon connection, since they
+      poll it.
+  - **`kamal setup` exits 1 on a first run even when everything works.**
+    The post-deploy hook patches Vector's config, but Vector is not
+    installed until step 4, so the hook died on the missing file and
+    Kamal reported `HookError` after a fully successful deploy. Fixed in
+    `.kamal/hooks/post-deploy` — it now skips the patch when
+    `/etc/vector/vector.yaml` is absent. Written up for upstream.
+  - **Two-minute command limits kill it.** The run takes ~10 minutes
+    (602 s of deploy plus build). Both the interactive `!` prefix and a
+    plain trailing `&` get killed; a killed run leaves a stale lock at
+    `/root/.kamal/lock-playempire` that blocks the retry with an error
+    that never mentions the kill. `kamal lock release` clears it — safe
+    whenever no `kamal` process is running.
+  - Resolved by adding `"Bash(bundle exec kamal:*)"` to
+    `.claude/settings.local.json`, so Claude runs it backgrounded.
+- [x] **Step 4 — Vector installed (2026-08-17).** `docker` platform, as
+      Phase 2 determined. Setup script verified to be a real bash script
+      before running, since an invalid platform name silently returns an
+      HTML error page. Vector is `active`, in the `docker` group, watching
+      container logs, and shipping to
+      `s2684633.eu-central-1a.betterstackdata.com`. The post-deploy hook
+      then patched in the kamal-proxy port-80 filter and restarted it
+      cleanly (exit 0).
+  - **The VM can now pull from ghcr.io on its own** — verified with a
+      direct `docker pull` on the host, which is the recovery path the
+      second token exists for.
+
+**Step 5 — nameserver cutover done (2026-08-18).** The domain now
+delegates to `elinore.ns.cloudflare.com` / `lars.ns.cloudflare.com`, the DS
+record is gone from the `.org` registry, all four public resolvers tested
+return NOERROR, and the site serves 200 over HTTPS. **Proxying is now live** (2026-08-18): the zone
+went Active, apex and `www` answer with Cloudflare edge addresses
+(104.21.88.12 / 172.67.171.237), requests carry `cf-ray` and
+`server: cloudflare`, and the edge serves a Google Trust Services
+certificate while the origin keeps its Let's Encrypt one. **Full (strict)
+is confirmed working** — a validation failure would return 526, not 200.
+The Cloudflare zone stayed `Pending` for a while after the nameservers were
+correct; the orange toggle has no effect until the zone goes Active, which
+looks exactly like the toggle not saving.
+
+**Real client IP verified end to end.** A request through the edge logs the
+true client address, and a forged `CF-Connecting-IP` sent directly to the
+origin is rejected — so the middleware's peer check and its
+last-entry-of-X-Forwarded-For assumption are both confirmed against real
+infrastructure, not just specs.
+
+**DNSSEC is back on and validating (2026-08-18).** Enabled at Cloudflare
+(DNS → Settings), DS published at Squarespace via
+`account.squarespace.com/domains/managed/playempire.org/dns/dnssec` — a
+page separate from the DNS records editor, documented under "Adding
+third-party DNSSEC protection". The registry DS key tag moved from 64774
+(Squarespace) to 2371 (Cloudflare). Verified with the `ad` flag set on
+answers from both 1.1.1.1 and 8.8.8.8, plus `dnssec-failed.org` returning
+SERVFAIL from the same resolver as a control that validation is real.
+
+**Cache-bypass rule**: bypass when `http.cookie contains "session_id" or
+http.cookie contains "_playempire_session"`, **excluding**
+`/assets/`. The exclusion is load-bearing — Rails sets the session cookie
+at `path=/` on anonymous first visits (the CSRF token lives in the
+session), so without it every returning visitor loses edge caching on CSS
+and JS, verified as a real HIT today. Digest-stamped asset filenames make
+caching them safe regardless of session.
+
+- [x] **Step 6 — Hetzner firewall locked down (2026-08-18).** Ports 80 and
+      443 now accept only Cloudflare's ranges; 22 stays open to any, since
+      GitHub Actions runner IPs change daily. Verified from off-network:
+      direct connections to the origin on both 80 and 443 time out, the
+      site still answers 200 through the edge, and SSH still works. Port 80
+      must stay open **to Cloudflare** rather than closed — Let's Encrypt
+      renewal traverses the proxy, so closing it breaks renewal about 60
+      days later, long after the change that caused it.
+
+**The outage it caused, for the record (~25 min).** DNSSEC was
+enabled at Squarespace. Disabling it stopped zone signing immediately, but
+the DS record stays published at the `.org` registry until separately
+removed, so validating resolvers see a signed delegation serving unsigned
+answers and return SERVFAIL. Diagnosis: `dig @1.1.1.1 playempire.org A`
+gives SERVFAIL while `dig +cd @1.1.1.1 playempire.org A +short` resolves —
+that pairing is the DNSSEC signature. The origin itself is healthy
+throughout (`curl --resolve playempire.org:443:192.0.2.1` → 200).
+Fix is to remove the DS record at the registrar; DS TTL is 3600, so
+recovery is about an hour after the registry updates. Re-enable DNSSEC from
+Cloudflare once the zone is active. Written up in
+`working/rails-base-dnssec-breaks-nameserver-cutover.md`.
+
+- [ ] **Step 5 — move DNS to Cloudflare.** Repoint the registrar's
+      nameservers to `elinore.ns.cloudflare.com` / `lars.ns.cloudflare.com`,
+      confirm the site still works grey-cloud, then flip apex and `www` to
+      orange and set SSL/TLS to **Full (strict)**. The DKIM CNAMEs must
+      stay grey permanently.
+- [ ] **Step 6 — tighten the Hetzner firewall** to Cloudflare ranges on
+      80 and 443. Must come after step 5: while records are grey-cloud,
+      traffic reaches the VM directly and locking the ports would break
+      the site and Let's Encrypt renewal both.
+- [x] **Step 7 — R2 custom domain (2026-08-18).** `assets.playempire.org`
+      attached to `playempire-production-2`, minimum TLS 1.2 to match the
+      apex. Verified: HTTP/2 through Cloudflare, TLS 1.3 negotiated with a
+      valid certificate, TLS 1.1 refused, 404 at `/` (correct — no object
+      by that name). `production.rb`'s `active_storage.asset_host` now
+      points at it, replacing the `pub-*.r2.dev` URL.
+      - Set the assets subdomain's minimum TLS to match the apex, not
+        higher. A stricter floor there means a client that can do 1.2 but
+        not 1.3 loads the page and then silently fails to fetch images and
+        fonts — a per-resource failure that looks like a broken asset
+        pipeline rather than a TLS policy.
+- [x] Step 8 — R2 CORS: skipped, nothing fetches assets from JavaScript.
+      `<img>` tags do not trigger CORS.
+- [x] **BetterStack uptime monitor** on `https://playempire.org/up`
+      (2026-08-18), the last item carried over from Phase 2:
+      https://uptime.betterstack.com/team/t147098/monitors/4827409
+
 ### Phase progress
 
 - [x] Phase 0: Preflight (foundational decisions, scratchpad init) (2026-08-16)
@@ -469,8 +611,17 @@ Remaining, in order:
       at close. Production environment verified to eager-load with dummy
       credentials, so the Docker precompile step has already been proven
       locally rather than 5 minutes into a build.
-- [ ] Phase 4: DNS + SSL + kamal setup
-- [ ] Phase 5: CI/CD via GitHub Actions
+- [x] Phase 4: DNS + SSL + kamal setup (2026-08-18). Site live at
+      https://playempire.org/ behind Cloudflare with Full (strict), origin
+      firewalled to Cloudflare ranges, DNSSEC validating, logs to
+      BetterStack, errors to Sentry, uptime monitored. Drift audit clean at
+      close.
+- [ ] Phase 5: CI/CD via GitHub Actions — **step 2 done**: all eleven
+      environment secrets provisioned 2026-08-18 and cross-checked against
+      `ci.yml` (the nine documented, plus `DATABASE_URL_NEON_UNPOOLED` and
+      `GHCR_VM_PULL_TOKEN`). `KAMAL_REGISTRY_PASSWORD` is deliberately
+      absent — CI pushes with the built-in `GITHUB_TOKEN`. Remaining: the
+      ghcr.io package-to-repo association (step 4) and the first push.
 - [ ] Phase 6: Verify + handoff
 
 ### Notes
@@ -514,7 +665,7 @@ Remaining, in order:
   Rack, and `config.filter_parameters` never applies to it — sentry-rails uses
   that filter only in its log subscribers. Anything sensitive added later needs
   scrubbing here, not in `filter_parameter_logging.rb`.
-- Ten handoff notes for upstream `rails-base` are waiting in `working/`:
+- Sixteen handoff notes for upstream `rails-base` are waiting in `working/`:
   `rails-base-solid-migration-strong-migrations.md`,
   `rails-base-rubocop-excludes-working-dir.md`,
   `rails-base-sentry-pii-scrubbing.md`,
@@ -524,7 +675,13 @@ Remaining, in order:
   `rails-base-r2-credential-smoke-test.md`,
   `rails-base-betterstack-collector-replaces-vector.md`, and
   `rails-base-ghcr-vm-pull-credential.md`, and
-  `rails-base-phase3-template-gaps.md`.
+  `rails-base-phase3-template-gaps.md`, and
+  `rails-base-kamal-setup-exceeds-command-timeouts.md`, and
+  `rails-base-dnssec-breaks-nameserver-cutover.md`,
+  `rails-base-secret-handling-brief-user-upfront.md`, and
+  `rails-base-cloudflare-zone-pending-blocks-proxying.md`, and
+  `rails-base-cache-rule-kills-asset-caching.md`, and
+  `rails-base-gh-secret-set-body-file-flag-does-not-exist.md`.
 
 #### Accepted / deferred drift
 
@@ -534,6 +691,11 @@ Remaining, in order:
   `active_storage.asset_host` we do set. Left as shipped.
 - `config/environments/test.rb:40` — `default_url_options` host
   `example.com`. Correct for the test environment; not a placeholder.
+- `config/environments/development.rb:35` — `asset_host` set to the
+  `pub-69910bfb...r2.dev` URL. Correct and permanent: that is the
+  **development** bucket's public URL, and only the production bucket got a
+  custom domain. Not to be confused with the production `pub-45bdc6bf...`
+  URL, which Phase 4 replaced with `assets.playempire.org`.
 
 - `CLAUDE.md:158` — `ruby_llm` / `anthropic` / `openai` named in the
   "Notable Gems (TARGET)" section. Intentional: it documents that no AI
