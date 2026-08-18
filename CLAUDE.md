@@ -364,10 +364,14 @@ Remaining, in order:
       → Docker (this picks Vector as the forwarder). Source token is
       Type-B; the ingesting host is Type-A. Add an uptime monitor on
       `https://playempire.org/up`.
-- [ ] **ghcr.io PAT.** Must be a **classic** token — fine-grained tokens
-      silently fail to authenticate against ghcr.io regardless of
-      permissions. Scope `write:packages` for the first `kamal setup` in
-      Phase 4, rotated down to `read:packages` in Phase 5.
+- [x] **ghcr.io PATs** — both created, both classic. The laptop token is
+      in `.kamal/secrets` as `KAMAL_REGISTRY_PASSWORD` and was verified
+      2026-08-17 by piping it to `docker login ghcr.io -u jamiemccarthy
+      --password-stdin`, which returned `Login Succeeded`. The VM token
+      is not logged in on the VM yet — Phase 4 does that, and Phase 3
+      adds the re-login to `.kamal/hooks/post-deploy` so it survives
+      later deploys. See the ghcr.io entry under Human-supplied facts
+      for why there are two.
 
 ### Phase progress
 
