@@ -2,39 +2,19 @@
 # Runs after every kamal deploy. All steps are idempotent.
 set -euo pipefail
 
-# The VM's own ghcr.io pull credential. Kamal runs `docker login` on each host
-# with whatever KAMAL_REGISTRY_PASSWORD the deploying context supplied, which
-# overwrites /root/.docker/config.json — from CI that is an ephemeral
-# GITHUB_TOKEN, dead the moment the job ends. Re-applying the long-lived
-# read:packages token here keeps the VM able to pull on its own: after a
-# Docker cleanup prunes the image, on `kamal app boot` against a rebuilt host,
-# or during disaster recovery. Those are all outage situations, which is why
-# a missing credential is expensive — it shows up as a registry `denied` that
-# reads like a permissions bug.
+# The VM deliberately holds no registry credential of its own. Kamal supplies
+# one at deploy time, and a deploy is the only moment anything needs to pull,
+# so a long-lived token on the host would be standing privilege with nothing to
+# spend it on. It would also be badly over-scoped: ghcr.io accepts only classic
+# PATs, which grant their scopes across the whole account rather than one
+# repository, so anyone who reached the VM would gain read access to every
+# private package the account owns.
 #
-# Kamal does not export .kamal/secrets into the hook's environment, so read it
-# from the file; CI writes the same name into that file before `kamal deploy`.
-GHCR_VM_PULL_TOKEN="${GHCR_VM_PULL_TOKEN:-}"
-if [ -z "$GHCR_VM_PULL_TOKEN" ] && [ -f .kamal/secrets ]; then
-  GHCR_VM_PULL_TOKEN=$(grep '^GHCR_VM_PULL_TOKEN=' .kamal/secrets | cut -d= -f2- || true)
-fi
+# The consequence is intended, not a gap to close: between deploys the host
+# cannot pull. If an image is ever pruned, recover by deploying rather than by
+# putting a credential back on the host.
 
 for HOST in ${KAMAL_HOSTS//,/ }; do
-  # ── ghcr.io pull credential ─────────────────────────────────────────────────
-  if [ -n "$GHCR_VM_PULL_TOKEN" ]; then
-    if echo "$GHCR_VM_PULL_TOKEN" \
-         | ssh "root@$HOST" "docker login ghcr.io -u jamiemccarthy --password-stdin" >/dev/null 2>&1; then
-      echo "[$HOST] ghcr.io pull credential refreshed"
-    else
-      echo "[$HOST] WARNING: ghcr.io re-login failed — the VM cannot pull on its own." >&2
-      echo "[$HOST]          Check GHCR_VM_PULL_TOKEN; a classic read:packages PAT is required." >&2
-    fi
-  else
-    echo "[$HOST] WARNING: GHCR_VM_PULL_TOKEN is empty — skipping ghcr.io re-login." >&2
-    echo "[$HOST]          The VM will lose its ability to pull outside a deploy." >&2
-  fi
-
-
   # ── Unattended security upgrades ────────────────────────────────────────────
   ssh "root@$HOST" "dpkg -l unattended-upgrades | grep -q '^ii'" 2>/dev/null \
     || ssh "root@$HOST" "apt-get install -y unattended-upgrades \
@@ -78,11 +58,11 @@ FILTER_NAME = 'kamal_proxy_port80_filter'
 # Drops DEBUG/INFO logs from kamal-proxy (request noise); keeps WARN and above.
 # Thruster request logs are suppressed at source via THRUSTER_LOG_LEVEL=warn.
 #
-# Two shapes have to be accommodated. BetterStack's docker parser moves every
-# field it collected under `.docker`, so the container name is read from there
-# with a top-level fallback. And `.message` arrives either as a JSON string or
-# as an already-parsed object, so it is normalized to a string and re-parsed
-# before the level is checked.
+# Two shapes have to be accommodated. BetterStack's docker parser ends with
+# `.docker = del(.)`, moving every field it collected under `.docker`, so the
+# container name is read from there with a top-level fallback. And `.message`
+# arrives either as a JSON string or as an already-parsed object, so it is
+# normalized to a string and re-parsed before the level is checked.
 CONDITION_SOURCE = (
     'raw = if is_object(.message) { encode_json(.message) } else { string(.message) ?? "" }\n'
     'parsed = parse_json(raw) ?? {}\n'

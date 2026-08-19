@@ -173,17 +173,19 @@ Actions environment secrets (eleven of them); nothing secret is in the repo.
 - **Deploys**: `git push origin main` runs CI and, if green, deploys through
   Kamal. CI pushes the image to ghcr.io using the built-in `GITHUB_TOKEN`;
   no personal token is involved in a deploy.
-- **ghcr.io**: one classic PAT with `read:packages` only, held in both
-  `KAMAL_REGISTRY_PASSWORD` and `GHCR_VM_PULL_TOKEN`. Fine-grained tokens do
-  not authenticate against ghcr.io at all. Running `kamal setup` or
-  `kamal deploy` from a laptop would need a write-scoped token; mint one at
-  that point rather than keeping one alive.
+- **ghcr.io**: the VM stores no registry credential. CI authenticates with the
+  built-in `GITHUB_TOKEN`, which expires when the job ends, and that is the only
+  moment anything pulls. Between deploys the host cannot pull, which is
+  intended — recover a pruned image by deploying, never by putting a long-lived
+  token back on the host. ghcr.io accepts only classic PATs, and those grant
+  their scopes across the entire account rather than one repository, so a
+  credential parked on the VM would hand anyone who reached it read access to
+  every private package the account owns. Deploying from a laptop needs a
+  write-scoped token; mint one for that session and revoke it after.
 - **`.kamal/hooks/post-deploy`** runs after every deploy and is where anything
-  host-level belongs. It re-applies the VM's own ghcr.io pull credential (Kamal
-  overwrites it on each deploy with whatever the deploying context supplied),
-  ensures unattended security upgrades, and patches Vector's config to drop
-  kamal-proxy request noise and skip the filesystems it cannot read. Anything
-  not reapplied here is lost on the next deploy.
+  host-level belongs. It ensures unattended security upgrades and patches
+  Vector's config to drop kamal-proxy request noise and skip the filesystems it
+  cannot read. Anything not reapplied here is lost on the next deploy.
 - **Migrations run over `DATABASE_URL_NEON_UNPOOLED`**, not the pooled URL.
   Migration advisory locks are session-scoped, and the pooler can release one on
   a different backend connection than took it.
@@ -253,20 +255,22 @@ Deploys happen via GitHub Actions on push to `main`. For the full deploy + post-
 
 ## Production Env Vars
 
-Production values (Rails master key, both Neon URLs, Sentry, Brevo, R2, and the
-ghcr.io pull token) are GitHub Actions environment secrets on the `production`
-environment — eleven of them, cross-checked against
-`.github/workflows/ci.yml`. `.env.example` lists the names; `.kamal/secrets`
-maps them into the container.
+Production values (Rails master key, both Neon URLs, Sentry, Brevo, and R2) are
+GitHub Actions environment secrets on the `production` environment,
+cross-checked against `.github/workflows/ci.yml`. `.env.example` lists the
+names; `.kamal/secrets` maps them into the container.
 
-Two of the eleven are easy to miss because they are not in the rails-base
-default list: `DATABASE_URL_NEON_UNPOOLED` and `GHCR_VM_PULL_TOKEN`.
-`KAMAL_REGISTRY_PASSWORD` is deliberately **absent** from CI — the workflow
-pushes with the built-in `GITHUB_TOKEN`.
+`DATABASE_URL_NEON_UNPOOLED` is easy to miss, because it is not in the
+rails-base default list. `KAMAL_REGISTRY_PASSWORD` is deliberately **absent**
+from CI — the workflow pushes with the built-in `GITHUB_TOKEN`.
 
-When adding a secret, check its **value**, not just that the name exists. Kamal
-only requires the name to be present, so an empty value passes every structural
-check and then fails silently at runtime.
+When adding a secret, check that it **has a value**, not just that the name
+exists. Kamal only requires the name to be present, so an empty value passes
+every structural check and then fails silently at runtime. Check without
+printing it — compare its length, or test `[ -n "$VAR" ]`. Never `cat`, `grep`,
+or otherwise echo `.kamal/secrets`, `.env`, or `config/master.key`; a value
+printed into a terminal is a value in scrollback, in a transcript, and
+plausibly in a log.
 
 ## When to Add New Gems
 
