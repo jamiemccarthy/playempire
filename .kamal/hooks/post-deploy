@@ -75,6 +75,22 @@ import yaml, sys, copy
 
 FILTER_NAME = 'kamal_proxy_port80_filter'
 
+# Drops DEBUG/INFO logs from kamal-proxy (request noise); keeps WARN and above.
+# Thruster request logs are suppressed at source via THRUSTER_LOG_LEVEL=warn.
+#
+# Two shapes have to be accommodated. BetterStack's docker parser moves every
+# field it collected under `.docker`, so the container name is read from there
+# with a top-level fallback. And `.message` arrives either as a JSON string or
+# as an already-parsed object, so it is normalized to a string and re-parsed
+# before the level is checked.
+CONDITION_SOURCE = (
+    'raw = if is_object(.message) { encode_json(.message) } else { string(.message) ?? "" }\n'
+    'parsed = parse_json(raw) ?? {}\n'
+    'name = string(.docker.container_name) ?? string(.container_name) ?? ""\n'
+    '!(name == "kamal-proxy" && '
+    '(parsed.level == "INFO" || parsed.level == "DEBUG"))\n'
+)
+
 with open('/etc/vector/vector.yaml') as f:
     c = yaml.safe_load(f)
 before = copy.deepcopy(c)
@@ -102,24 +118,13 @@ if FILTER_NAME not in transforms:
     transforms[FILTER_NAME] = {
         'type': 'filter',
         'inputs': existing_inputs,
-        'condition': {
-            'type': 'vrl',
-            # Drops DEBUG/INFO logs from kamal-proxy (request noise); keeps WARN+.
-            # Thruster request logs are suppressed at source via THRUSTER_LOG_LEVEL=warn.
-            #
-            # `.message` can arrive as a string OR as an already-parsed object
-            # (BetterStack's docker_parser may parse JSON upstream). Normalize
-            # both shapes to a JSON string, then re-parse, so the level check
-            # works either way.
-            'source': (
-                'raw = if is_object(.message) { encode_json(.message) } else { string(.message) ?? "" }\n'
-                'parsed = parse_json(raw) ?? {}\n'
-                '!(.container_name == "kamal-proxy" && '
-                '(parsed.level == "INFO" || parsed.level == "DEBUG"))\n'
-            ),
-        },
+        'condition': {'type': 'vrl', 'source': CONDITION_SOURCE},
     }
     log_sink['inputs'] = [FILTER_NAME]
+
+# Always reassert the condition, so edits here reach a host that already has
+# the transform spliced in.
+transforms[FILTER_NAME]['condition'] = {'type': 'vrl', 'source': CONDITION_SOURCE}
 
 # 2. Filesystem exclusions — mounts with no disk usage to report, which
 #    Vector cannot statvfs anyway.
