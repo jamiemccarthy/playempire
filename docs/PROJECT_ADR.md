@@ -91,25 +91,37 @@ Two separate SSL certificates are involved. Cloudflare automatically manages the
 
 The preferred VM host is:
 
-- **Hetzner Cloud in Ashburn, Virginia**
+- **Hetzner Cloud in Nuremberg (nbg1)**
 
 Reasoning:
 
-- considered relatively cheap
-- Kamal-friendly because it is just a normal VM provider
-- good fit for a plain Ubuntu host
+- cheap, and cheaper in Europe than anywhere Hetzner offers in the US:
+  Hetzner's inexpensive CX (Intel) and CAX (ARM) lines are EU-only, and the
+  US locations carry AMD only. A CX23 is $6.49/mo for 2 vCPU and 4 GB; the
+  cheapest Ashburn box is $20.49/mo for 2 GB. That is not a Hetzner quirk —
+  DigitalOcean, Linode, and Vultr all charge around $24/mo for 4 GB in the US.
+- Kamal-friendly, because it is just a normal VM provider
+- a good fit for a plain Ubuntu host
 - geographically close to the chosen managed Postgres region
+- prefer CX (x86) over CAX (ARM): GitHub Actions runners are x86_64, and the
+  Dockerfile and CI both assume amd64, so ARM would mean emulation or ARM
+  runners
+
+The cost of hosting in Europe is roughly 90-110ms per click for a US player,
+which a world advancing every few seconds absorbs. Worth revisiting only if a
+US-concentrated player base actually appears; moving a Kamal app between VMs is
+an edit to `config/deploy.yml`, not a rebuild.
 
 ### Managed Postgres choice
 
 The chosen default Postgres provider is:
 
-- **Neon in AWS us-east-1 (N. Virginia)**
+- **Neon in AWS eu-central-1 (Frankfurt)**
 
 Reasoning:
 
-- pgvector compatibility matters for future AI work
-- the region can be aligned with Ashburn / Northern Virginia hosting for low latency
+- pgvector compatibility matters for future work
+- the region pairs with Nuremberg hosting for low latency
 - managed Postgres is preferred over self-hosting because it reduces operational burden
 - one Neon account covers several hobby projects
 
@@ -163,10 +175,14 @@ Desired target:
 - ideally around 1 to 2 ms
 - at least under roughly 10 ms
 
-The chosen pairing keeps both compute and database in the same Northern Virginia metro area:
+The chosen pairing keeps compute and database about 300km apart, which holds
+the hop to roughly 5-8ms:
 
-- Hetzner Ashburn VM
-- Neon us-east-1 database
+- Hetzner Nuremberg VM
+- Neon Frankfurt database
+
+Never pair either half with Neon Helsinki: ~1,500km puts the database 25-30ms
+from the app.
 
 ## Observability and operations stack
 
@@ -178,7 +194,10 @@ Best-of-breed services over an all-in-one platform, as long as costs remain very
 
 ### Uptime monitoring
 
-- **UptimeRobot** — acceptable free tier for hobby-scale monitoring, simple and independent
+- **Better Stack** — the uptime monitor watches `/up`. Chosen over a separate
+  service because Better Stack is already in use for log shipping, so this adds
+  no new account. It does mean uptime alerting and log alerting share a
+  provider; an outage at Better Stack takes out both.
 
 ### Log shipping
 
@@ -222,7 +241,18 @@ minutes — not a threshold.
 
 ## Email provider choice
 
-- **Resend** — all projects need at least transactional email (password resets, sign-in flows). Resend's free tier (3,000 emails/month) covers hobby projects indefinitely, and it has a first-class ActionMailer integration via the `resend` gem.
+- **Brevo** — every project needs at least transactional email (password
+  resets, sign-in flows). Brevo speaks plain SMTP, so Action Mailer needs no
+  provider gem at all, only an `smtp_settings` block. The free tier is 300
+  emails/day, a hard cap rather than a throttle.
+  - The SMTP key is restricted to the production VM's IP address, so a send
+    from anywhere else is rejected; development delivers to letter_opener and
+    never reaches Brevo.
+  - Mail must be sent from an address at `mail.playempire.org`. That subdomain
+    carries the DKIM records Brevo signs with; the apex has no authentication
+    of its own and would fail DMARC.
+  - Supersedes an earlier choice of Resend. The `resend` gem and its
+    initializer are not present.
 
 ## Feature flags
 
@@ -345,12 +375,12 @@ No local git hooks. Linting and security scanning run in CI only.
 
 The Kamal configuration should assume:
 
-- Ubuntu on Hetzner Cloud in Ashburn
+- Ubuntu on Hetzner Cloud in Nuremberg (nbg1)
 - managed Postgres provided by Neon
 - container registry credentials available as secrets
 - `DATABASE_URL` provided by Neon
 - `RAILS_MASTER_KEY` provided through secrets
-- environment variables for Sentry, Better Stack, Resend, and AI services
+- environment variables for Sentry, Better Stack, Brevo, and Cloudflare R2
 - production use of Solid Queue in the Rails-supported pattern
 
 ## GitHub Actions expectations
@@ -386,17 +416,17 @@ Runs on a nightly schedule and on manual trigger. Includes:
 - **CSS:** Dart Sass via dartsass-rails
 - **Authentication:** Rails 8 built-in auth approach
 - **Deployment:** Kamal
-- **VM host:** Hetzner Cloud, Ashburn
-- **Database:** Neon, us-east-1, pgvector-capable (free tier only for a site that is switched off part of the time)
+- **VM host:** Hetzner Cloud, Nuremberg (nbg1)
+- **Database:** Neon, aws-eu-central-1 (Frankfurt), pgvector-capable. A paid tier is required here: Solid Queue and Solid Cable poll continuously, so the compute never idles down even with no players.
 - **Redis:** not included at launch; added only against a measured limit
 - **Background jobs:** Solid Queue
 - **Error tracking:** Sentry
-- **Uptime monitoring:** UptimeRobot
+- **Uptime monitoring:** Better Stack, on `/up`
 - **Log shipping:** Better Stack (via rails_semantic_logger)
-- **Transactional mail:** Resend
+- **Transactional mail:** Brevo (SMTP)
 - **Feature flags:** Flipper
-- **AI client gem:** none shipped; chosen per project
-- **AI gateway:** Cloudflare AI Gateway, with key placement (direct or BYOK) per project
+- **AI client gem:** none. This project ships no AI features.
+- **AI gateway:** not in use.
 - **Linting:** RuboCop Rails Omakase
 - **CI security scan:** Brakeman
 - **Dependency audit cadence:** nightly only
