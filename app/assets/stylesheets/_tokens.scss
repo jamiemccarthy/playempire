@@ -1,0 +1,130 @@
+// Playempire design tokens.
+//
+// The full rationale for every choice here lives in docs/STYLEGUIDE.md. Read
+// that before adding a token — the point of this file is that new UI reaches
+// for an existing semantic name rather than inventing a value.
+//
+// Two rules that keep the system coherent:
+//   1. Never use a --pe-palette-* value directly in a component. Those are raw
+//      pigments. Components use the semantic tokens below them.
+//   2. Every color that can hold text has a stated partner. See the surface
+//      contract in the styleguide.
+
+:root {
+  // ── Raw palette ─────────────────────────────────────────────────────────
+  // A chart read at night: deep sea, printed paper, and the magenta that real
+  // nautical charts reserve for navigational aids and cautions.
+  --pe-palette-abyss:      #070c14;  // open sea, unlit
+  --pe-palette-deep:       #0e1622;  // one fathom up
+  --pe-palette-shoal:      #16202e;  // raised panel
+  --pe-palette-graticule:  #22304a;  // chart rule lines
+
+  --pe-palette-paper:      #d8cfb8;  // chart stock, the primary reading color
+  --pe-palette-pencil:     #8f9683;  // annotation, secondary
+  --pe-palette-faint:      #5c6470;  // disabled, watermark
+
+  --pe-palette-magenta:    #ff3d8b;  // chart convention: aids and cautions
+  --pe-palette-magenta-lo: #b52a62;  // pressed / border
+  --pe-palette-cyan:       #4ec5d9;  // your own forces
+  --pe-palette-ochre:      #c19a4f;  // land, neutral holdings
+  --pe-palette-amber:      #e8a33d;  // warning
+  --pe-palette-signal-red: #e4483f;  // hostile, destructive
+
+  // ── Surfaces ────────────────────────────────────────────────────────────
+  // Depth comes from luminance alone. There are no shadows in this system: a
+  // chart is flat, and a drop shadow would be the first thing to make it look
+  // like a generic dark dashboard.
+  --pe-surface-base:    var(--pe-palette-abyss);
+  --pe-surface-raised:  var(--pe-palette-deep);
+  --pe-surface-overlay: var(--pe-palette-shoal);
+  --pe-surface-accent:  var(--pe-palette-magenta);
+
+  // ── Text ────────────────────────────────────────────────────────────────
+  // Paper, not white. #fff on near-black is the single fastest way to make a
+  // dark interface feel like a default one, and it glares at map-reading
+  // distances.
+  --pe-text-primary:    var(--pe-palette-paper);
+  --pe-text-secondary:  var(--pe-palette-pencil);
+  --pe-text-disabled:   var(--pe-palette-faint);
+  --pe-text-on-accent:  var(--pe-palette-abyss);
+  --pe-text-accent:     var(--pe-palette-magenta);
+
+  // ── Lines ───────────────────────────────────────────────────────────────
+  // Hairlines only. Chart rules are drawn thin and they never call attention
+  // to themselves.
+  --pe-line-hairline:   var(--pe-palette-graticule);
+  --pe-line-strong:     var(--pe-palette-pencil);
+  --pe-line-accent:     var(--pe-palette-magenta);
+  --pe-line-width:      1px;
+
+  // ── Allegiance ──────────────────────────────────────────────────────────
+  // Game meaning, deliberately kept out of the accent. The accent means "you
+  // can act on this"; allegiance means "this belongs to someone". Overloading
+  // one color with both is how a strategy map becomes unreadable.
+  --pe-allegiance-own:     var(--pe-palette-cyan);
+  --pe-allegiance-foe:     var(--pe-palette-signal-red);
+  --pe-allegiance-neutral: var(--pe-palette-ochre);
+
+  // ── Status ──────────────────────────────────────────────────────────────
+  --pe-status-warning: var(--pe-palette-amber);
+  --pe-status-danger:  var(--pe-palette-signal-red);
+  --pe-status-ok:      var(--pe-palette-cyan);
+
+  // ── Type ────────────────────────────────────────────────────────────────
+  // Two families, one job each. Bodoni Moda is the lettering of an engraved
+  // atlas cartouche; IBM Plex Mono is the machine the game was first played
+  // on. The pairing is the whole idea, so neither may drift toward the other's
+  // territory: no Bodoni in the interface, no mono in a page title.
+  --pe-font-display: "Bodoni Moda", "Didot", "Bodoni MT", Georgia, serif;
+  --pe-font-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  // Scale is a fourth (1.333). Wide enough that two adjacent sizes never look
+  // like a mistake, tight enough to stay on one grid.
+  --pe-text-2xs:  0.694rem;
+  --pe-text-xs:   0.75rem;
+  --pe-text-sm:   0.875rem;
+  --pe-text-base: 1rem;
+  --pe-text-lg:   1.333rem;
+  --pe-text-xl:   1.777rem;
+  --pe-text-2xl:  2.369rem;
+  --pe-text-3xl:  3.157rem;
+  --pe-text-4xl:  4.209rem;
+
+  --pe-leading-tight:  1.1;
+  --pe-leading-snug:   1.35;
+  --pe-leading-normal: 1.6;
+
+  // Monospace at small sizes needs help; display at large sizes needs the
+  // opposite. Both are set here rather than guessed per component.
+  --pe-tracking-label:   0.18em;   // uppercase mono labels
+  --pe-tracking-display: -0.01em;  // large Bodoni
+
+  // ── Space ───────────────────────────────────────────────────────────────
+  // The original game drew on a character grid, so the rhythm is built from
+  // one. 0.5rem is half a cell at the base size.
+  --pe-space-1:  0.25rem;
+  --pe-space-2:  0.5rem;
+  --pe-space-3:  0.75rem;
+  --pe-space-4:  1rem;
+  --pe-space-6:  1.5rem;
+  --pe-space-8:  2rem;
+  --pe-space-12: 3rem;
+  --pe-space-16: 4rem;
+  --pe-space-24: 6rem;
+
+  // ── Shape ───────────────────────────────────────────────────────────────
+  // Charts are drawn with instruments. Radius is 0 or 2px and nothing else;
+  // a pill-shaped button would break the premise.
+  --pe-radius-none: 0;
+  --pe-radius-sm:   2px;
+
+  // ── Motion ──────────────────────────────────────────────────────────────
+  --pe-motion-fast: 120ms;
+  --pe-motion-base: 220ms;
+  --pe-motion-slow: 600ms;
+  --pe-easing:      cubic-bezier(0.2, 0, 0.15, 1);
+}
+
+// The system is dark by design rather than by preference — a lit chart is a
+// different artifact, not this one in another mode. There is deliberately no
+// light theme; see the styleguide if that ever needs to change.

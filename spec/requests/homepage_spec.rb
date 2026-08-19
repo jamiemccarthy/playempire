@@ -6,7 +6,10 @@ RSpec.describe "Homepage", type: :request do
       get "/"
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Coming soon")
+      # Match the gate page's own container class rather than its wording. The
+      # copy is marketing text and will be rewritten; the class is what the
+      # stylesheet and any future gate template both key on.
+      expect(response.body).to include("pe-gate")
     end
 
     # Kamal marks a deploy unhealthy if /up stops answering, so the gate must

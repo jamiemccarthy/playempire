@@ -1,0 +1,395 @@
+// Playempire base styles and component skeletons.
+//
+// Everything here reads from _tokens.scss. If you need a value that isn't a
+// token, add the token first — a literal hex in this file is a bug, because
+// the next component will copy it.
+//
+// docs/STYLEGUIDE.md carries the reasoning, the surface contract, and the list
+// of things this system deliberately does not do.
+
+// ── Reset ─────────────────────────────────────────────────────────────────
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--pe-surface-base);
+  color: var(--pe-text-primary);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-base);
+  line-height: var(--pe-leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+// ── Type ──────────────────────────────────────────────────────────────────
+
+h1, h2, h3 {
+  font-family: var(--pe-font-display);
+  font-weight: 500;
+  line-height: var(--pe-leading-tight);
+  letter-spacing: var(--pe-tracking-display);
+  margin: 0 0 var(--pe-space-4);
+}
+
+h1 { font-size: var(--pe-text-3xl); }
+h2 { font-size: var(--pe-text-2xl); }
+h3 { font-size: var(--pe-text-xl); }
+
+// h4 and below are interface, not editorial, so they drop to mono. The break
+// is intentional: past h3 a heading is labelling a control or a panel rather
+// than titling a piece of writing.
+h4, h5, h6 {
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--pe-tracking-label);
+  color: var(--pe-text-secondary);
+  margin: 0 0 var(--pe-space-2);
+}
+
+p {
+  margin: 0 0 var(--pe-space-4);
+  max-width: 64ch;
+}
+
+// The eyebrow above a title, and the label above a field or a readout. Same
+// treatment because they are the same thing: a small piece of orientation.
+.pe-label {
+  font-size: var(--pe-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--pe-tracking-label);
+  color: var(--pe-text-secondary);
+}
+
+// Numbers that sit in a column and get compared to each other. Tabular figures
+// stop the digits from shifting as values tick.
+.pe-readout {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+// ── Links ─────────────────────────────────────────────────────────────────
+//
+// Three contexts, three treatments. The distinction matters because a link
+// inside a paragraph needs to be found while reading, and a link that is
+// really a navigation target does not.
+
+// In prose: underlined, because color alone is not an affordance and not
+// everyone sees the magenta.
+a {
+  color: var(--pe-text-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color var(--pe-motion-fast) var(--pe-easing);
+
+  &:hover { color: var(--pe-palette-paper); }
+}
+
+// Standalone navigation. No underline at rest, since it isn't competing with
+// surrounding text for attention.
+.pe-link-nav {
+  font-size: var(--pe-text-sm);
+  text-transform: uppercase;
+  letter-spacing: var(--pe-tracking-label);
+  color: var(--pe-text-secondary);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--pe-text-primary);
+    text-decoration: underline;
+  }
+}
+
+// On an accent-filled surface, where magenta text would vanish.
+.pe-surface-accent .pe-link-nav,
+.pe-surface-accent a {
+  color: var(--pe-text-on-accent);
+}
+
+// ── Focus ─────────────────────────────────────────────────────────────────
+//
+// One focus treatment everywhere, and it is never removed. The offset keeps it
+// off the control's own border so it stays visible on the accent surface too.
+
+:focus-visible {
+  outline: 2px solid var(--pe-palette-cyan);
+  outline-offset: 2px;
+}
+
+// ── Buttons ───────────────────────────────────────────────────────────────
+//
+// Each variant states the surfaces it is legible on. That comment is the
+// contract — a variant used off-contract is the most common way this system
+// will break, because it fails silently and only in one theme of one panel.
+
+.pe-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pe-space-2);
+  padding: var(--pe-space-2) var(--pe-space-4);
+  border: var(--pe-line-width) solid transparent;
+  border-radius: var(--pe-radius-sm);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--pe-tracking-label);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--pe-motion-fast) var(--pe-easing),
+              border-color var(--pe-motion-fast) var(--pe-easing),
+              color var(--pe-motion-fast) var(--pe-easing);
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    color: var(--pe-text-disabled);
+    border-color: var(--pe-line-hairline);
+    background-color: transparent;
+    cursor: not-allowed;
+  }
+}
+
+// Primary — the one action the screen is asking for.
+// SURFACES: base, raised, overlay. NOT on an accent surface (magenta on
+// magenta). There should be at most one of these visible at a time.
+.pe-btn-primary {
+  background-color: var(--pe-surface-accent);
+  color: var(--pe-text-on-accent);
+
+  &:hover:not(:disabled)  { background-color: var(--pe-palette-magenta-lo); }
+  &:active:not(:disabled) { background-color: var(--pe-palette-magenta-lo); }
+}
+
+// Secondary — everything else that is safe to press.
+// SURFACES: base, raised, overlay. NOT on an accent surface (the hairline
+// border disappears into it).
+.pe-btn-secondary {
+  background-color: transparent;
+  border-color: var(--pe-line-strong);
+  color: var(--pe-text-primary);
+
+  &:hover:not(:disabled) {
+    border-color: var(--pe-line-accent);
+    color: var(--pe-text-accent);
+  }
+}
+
+// Quiet — a tertiary action that must not compete, such as "cancel".
+// SURFACES: all, including accent (it inherits currentColor).
+.pe-btn-quiet {
+  background-color: transparent;
+  color: var(--pe-text-secondary);
+  padding-inline: var(--pe-space-2);
+
+  &:hover:not(:disabled) { color: var(--pe-text-primary); }
+}
+
+// Danger — irreversible. Disbanding a unit, abandoning a city, leaving a game.
+// SURFACES: base, raised, overlay. NOT on an accent surface.
+// Never make this the default focus of a form.
+.pe-btn-danger {
+  background-color: transparent;
+  border-color: var(--pe-status-danger);
+  color: var(--pe-status-danger);
+
+  &:hover:not(:disabled) {
+    background-color: var(--pe-status-danger);
+    color: var(--pe-text-on-accent);
+  }
+}
+
+// ── Forms ─────────────────────────────────────────────────────────────────
+
+label {
+  display: block;
+  margin-bottom: var(--pe-space-1);
+  font-size: var(--pe-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--pe-tracking-label);
+  color: var(--pe-text-secondary);
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+select,
+textarea {
+  width: 100%;
+  padding: var(--pe-space-2) var(--pe-space-3);
+  background-color: var(--pe-surface-base);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  color: var(--pe-text-primary);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-base);
+
+  &::placeholder { color: var(--pe-text-disabled); }
+
+  &:hover { border-color: var(--pe-line-strong); }
+
+  // The field being edited is the one place a rule goes accent-colored.
+  &:focus {
+    border-color: var(--pe-line-accent);
+    outline-offset: 1px;
+  }
+
+  &[aria-invalid="true"] { border-color: var(--pe-status-danger); }
+}
+
+// Sits under the field it describes. Says what to do, not that something is
+// wrong — "Use the address you signed up with", not "Invalid input".
+.pe-field-hint {
+  margin-top: var(--pe-space-1);
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+}
+
+.pe-field-error {
+  margin-top: var(--pe-space-1);
+  font-size: var(--pe-text-xs);
+  color: var(--pe-status-danger);
+}
+
+// ── Surfaces ──────────────────────────────────────────────────────────────
+
+.pe-surface-raised {
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-6);
+}
+
+.pe-surface-overlay {
+  background-color: var(--pe-surface-overlay);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-6);
+}
+
+.pe-surface-accent {
+  background-color: var(--pe-surface-accent);
+  color: var(--pe-text-on-accent);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-6);
+}
+
+// ── The graticule ─────────────────────────────────────────────────────────
+//
+// The signature element: the ruled grid of a chart, and the fog of war that
+// hides most of it. One element, one animation, no DOM per cell.
+//
+// The mask is the idea, not an effect — an explored area on a chart is exactly
+// a region where the drawing is visible and beyond which it is not.
+
+.pe-chart-ground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--pe-line-hairline) 0 1px,
+      transparent 1px var(--pe-chart-cell, 3.5rem)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      var(--pe-line-hairline) 0 1px,
+      transparent 1px var(--pe-chart-cell, 3.5rem)
+    );
+  // Fog of war: the chart is drawn everywhere, and visible only where it has
+  // been explored.
+  --pe-fog: radial-gradient(
+    circle at 50% 45%,
+    #000 0%,
+    #000 28%,
+    transparent 62%
+  );
+  -webkit-mask-image: var(--pe-fog);
+  mask-image: var(--pe-fog);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  animation: pe-explore 24s var(--pe-easing) infinite alternate;
+}
+
+@keyframes pe-explore {
+  from { -webkit-mask-size: 120% 120%; mask-size: 120% 120%; opacity: 0.55; }
+  to   { -webkit-mask-size: 190% 190%; mask-size: 190% 190%; opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pe-chart-ground { animation: none; }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+// ── The launch gate ───────────────────────────────────────────────────────
+//
+// The only page that exists before launch. It is also the proof that the
+// system above works: every value here is a token, and the page adds no
+// color, face, or spacing of its own.
+
+.pe-gate {
+  position: relative;
+  z-index: 1;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--pe-space-24) var(--pe-space-6);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.pe-gate__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-3);
+  margin: 0 0 var(--pe-space-6);
+  color: var(--pe-text-accent);
+
+  // The rule runs off toward the edge of the chart, the way a graticule label
+  // sits on a ruled line rather than floating beside it.
+  &::after {
+    content: "";
+    flex: 1;
+    height: var(--pe-line-width);
+    background-color: var(--pe-line-accent);
+    opacity: 0.4;
+  }
+}
+
+.pe-gate__title {
+  font-size: clamp(var(--pe-text-3xl), 12vw, var(--pe-text-4xl));
+  margin-bottom: var(--pe-space-8);
+}
+
+.pe-gate__lede {
+  font-size: var(--pe-text-lg);
+  line-height: var(--pe-leading-snug);
+  color: var(--pe-text-primary);
+  margin-bottom: var(--pe-space-6);
+}
+
+.pe-gate__note {
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+  margin-bottom: 0;
+}
