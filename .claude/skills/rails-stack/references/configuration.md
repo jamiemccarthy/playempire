@@ -103,6 +103,14 @@ whose value is blank. `kamal setup` fails on a missing name rather than
 skipping it. This is the step people forget when adding a *new* secret months
 later.
 
+Inspect the file with `bin/secrets`, never with `cat` or `grep` —
+`bin/secrets names .kamal/secrets` lists what's there and
+`bin/secrets check NAME .kamal/secrets` says whether a name has a value
+without printing it. A blank value satisfies `kamal setup` and then fails at
+runtime, so "name present" and "value present" are different questions.
+Printing the file puts live credentials in the session transcript; the
+`PreToolUse` hook in `.claude/hooks/` blocks that. See CLAUDE.md § Secrets.
+
 **The GitHub Actions deploy job needs `environment: production`** as a
 top-level key on the job. Without it, environment-scoped secrets are invisible
 and the deploy fails with empty credentials rather than a missing-secret error.

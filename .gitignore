@@ -60,3 +60,9 @@
 
 # Ignore key files for decrypting credentials and more.
 /config/*.key
+
+# Ignore per-machine Claude Code settings (the tracked one is .claude/settings.json).
+/.claude/settings.local.json
+
+# Byte-compiled Python from the Claude Code hooks.
+/.claude/hooks/__pycache__/

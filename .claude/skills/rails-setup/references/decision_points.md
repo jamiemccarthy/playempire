@@ -592,7 +592,7 @@ worse free-tier ceiling per single project (300/day vs Resend's
   Record it in the scratchpad as `BREVO_SMTP_LOGIN` so future
   `production.rb` edits don't lose it; either bake the literal value
   into `production.rb` or read from `ENV["BREVO_SMTP_LOGIN"]`
-  (a Type-A value — not really secret).
+  (a public value — not really secret).
 - DNS records (SPF / DKIM / DMARC) can be added at the current
   registrar **immediately** to start propagation, then duplicated
   at Cloudflare in Phase 4 before nameserver cutover. See

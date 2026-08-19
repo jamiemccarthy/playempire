@@ -59,6 +59,23 @@ them so they don't drown signal:
 - Comments of the form `# (not Resend / not pgvector / ...)` — the
   project intentionally documenting what it rejected. Keep.
 
+## Secret-handling guards are still in place
+
+Separate from token drift, and quick. These four ship in rails-base and
+protect every later phase; a fork can lose them to a stray edit or a
+`.gitignore` change, and nothing else will notice:
+
+```bash
+ls .claude/hooks/deny-secret-reads.py .claude/settings.json bin/secrets
+.claude/hooks/test_deny_secret_reads.py
+git check-ignore -v .env .kamal/secrets config/master.key
+```
+
+The test script must print "all N cases pass", and all three paths must
+report as ignored. If `.claude/settings.json` is missing its
+`PreToolUse` hook entry or its `permissions.deny` block, restore both
+from rails-base — see CLAUDE.md § Secrets.
+
 ## Project-specific accepted drift
 
 After the first audit, the scratchpad Notes section grows a

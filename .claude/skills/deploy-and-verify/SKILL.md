@@ -59,11 +59,13 @@ are still arriving; that check is worth an alert rather than a manual look.
 
 After the first few requests post-deploy, check that Rails traces are arriving in BetterStack (the Rails OTel source dashboard for this project).
 
-If spans are absent after a few minutes of traffic, run:
+If spans are absent after a few minutes of traffic, check whether the token reached the container — its length, not its value:
 ```bash
-kamal app exec -- printenv | grep BETTERSTACK
+kamal app exec -- sh -c 'printenv BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN | wc -c'
 ```
-If `BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN` is empty or missing, the SDK silently skips all configuration — see Gotchas below.
+`0` means missing or empty; anything larger is the length of the value plus one. If it's empty or missing, the SDK silently skips all configuration — see Gotchas below.
+
+Don't run `printenv | grep <NAME>` — that prints the live value into the terminal and therefore into the session transcript, and the only remedy afterwards is rotating the secret. The `sh -c` wrapper is required either way: `docker exec` doesn't invoke a shell, so an unwrapped pipe isn't a pipe (see Gotchas).
 
 If a separate Cloudflare AI Gateway OTel source is configured, note that it's wired entirely in the CF dashboard and does not depend on the Rails deploy.
 
@@ -124,10 +126,11 @@ A new prod env var must be wired through in **four places**, or it will silently
 
 Skipping any of the four produces a silent empty-string in prod.
 
-To verify any secret is actually present in the running container:
+To verify any secret is actually present in the running container, ask for its length rather than its value:
 ```bash
-kamal app exec -- printenv | grep <VAR_NAME>
+kamal app exec -- sh -c 'printenv <VAR_NAME> | wc -c'
 ```
+`0` means missing or empty. Never `printenv | grep <VAR_NAME>` — that puts the live secret in the transcript, and rotation is then the only remedy.
 
 ### OTel spans not appearing
 

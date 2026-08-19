@@ -253,6 +253,27 @@ Only commit when explicitly asked. When a chunk of work is done and the user mov
 
 Deploys happen via GitHub Actions on push to `main`. For the full deploy + post-deploy verification workflow (Sentry, BetterStack, smoke tests, rollback, Kamal admin commands like `kamal app logs` / `kamal app exec`), see the `deploy-and-verify` skill.
 
+## Secrets — never let a value reach the transcript
+
+A secret printed to a terminal is in the session transcript permanently, and the only remedy afterwards is rotating it. Two enforcement layers ship in this repo:
+
+- A `PreToolUse` hook, `.claude/hooks/deny-secret-reads.py`, blocks any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. `.claude/settings.json` registers the hook and also denies the Read tool on those paths. After changing either, run `.claude/hooks/test_deny_secret_reads.py` — its allow cases are as important as its block cases, since a hook that blocks ordinary setup work gets switched off and then protects nothing.
+- `bin/secrets` is the safe outlet:
+
+  ```bash
+  bin/secrets names [FILE]            # which names are set
+  bin/secrets check NAME [FILE]       # absent / empty / set (N chars) — never the value
+  bin/secrets set NAME=VALUE [FILE]   # add or replace one line
+  ```
+
+  FILE defaults to `.env`; pass `.kamal/secrets` for the Kamal file.
+
+Check that a secret **has a value**, not just that its name exists — Kamal only requires the name, so an empty value passes every structural check and fails at runtime.
+
+`bin/secrets set` puts the value on the command line, so it is for **public values only**: Sentry DSN, Cloudflare account ID, bucket names, region codes, endpoint hostnames. Real secrets — API keys, connection strings, private keys, the master key — are the user's to paste into the file. Ask; don't fetch. To add several public values at once, append with a heredoc (`cat >> .env <<'EOF'`), which the hook allows because the path is only a redirect target.
+
+If a secret is ever printed — into a terminal, a transcript, a screenshot, a pasted log — treat it as disclosed and rotate it, rather than reasoning about who might have seen it. At setup time every credential is trivially regenerable, so rotation is far cheaper than it sounds.
+
 ## Production Env Vars
 
 Production values (Rails master key, both Neon URLs, Sentry, Brevo, and R2) are
@@ -298,6 +319,7 @@ when the relevant work is happening), rather than living here.
 | Keying a hash, grouping rows, reconciling data from another system, or a script that writes a file other code reads | `ruby-lookups-and-grouping` skill |
 | R2 uploads | `r2-upload` skill |
 | Auth (signup / signin / password reset / rack-attack) | `rails-authentication` skill |
+| Handling any credential, token, or connection string | § Secrets above — `bin/secrets`, never print the file |
 | Deploys / Sentry / BetterStack post-deploy verification | `deploy-and-verify` skill |
 
 The few items that don't fit any of the above:

@@ -96,6 +96,14 @@ don't collide with feature flags later.
   = "ready for you to commit and deploy."
 - **Don't commit unless asked.** Stage and ask first.
 - **Inclusive terms.** allowlist/denylist, not whitelist/blacklist.
+- **Never print a secrets file.** Not `.env`, `.kamal/secrets`,
+  `config/master.key`, or `config/credentials/*.key` — not with `cat`,
+  `grep`, `head`, `sed`, or anything else. A value printed to a
+  terminal is in the transcript permanently and the only remedy is
+  rotating it. Use `bin/secrets names` / `bin/secrets check NAME`
+  instead; see CLAUDE.md § Secrets. The `PreToolUse` hook shipped in
+  `.claude/hooks/` blocks these commands, but the hook is the backstop,
+  not the plan.
 - **Boring stack philosophy.** Before adding a gem not already in
   rails-base, ask: is this in Rails core? Can I write 50 lines instead?
 - **Sustainability.** No manual ephemeral changes. Anything done on the
@@ -345,9 +353,15 @@ Goal: working `bin/dev` rendering the default Rails page at
    ```
 
    (Substitute the user's preferred editor.) `master.key` is gitignored.
-   Never commit. After one is created, show it to the user, then
-   immediately pause to let them copy it into their 1Password by asking
-   them to confirm they've done so (choices: Yes / Other).
+   Never commit.
+
+   **Don't print the key.** Ask the user to open `config/master.key`
+   themselves and copy it into 1Password, then confirm with an
+   `AskUserQuestion` (choices: Yes / Other) before moving on. Printing
+   it would put the key in the transcript, and this one is the most
+   expensive to rotate later — it invalidates every open session once
+   the site has real users. To confirm the file is non-empty without
+   reading it: `test -s config/master.key && echo ok`.
 
 10. **`.env` setup.** `cp .env.example .env`. Rename the `database:` keys
    in `config/database.yml` (`development:` and `test:`) from
@@ -486,6 +500,44 @@ Cloudflare, Sentry, BetterStack, Resend, R2, and ghcr.io.
 
 See `references/services_signup.md` for per-service detail.
 
+### First action — brief the user on credentials
+
+Phase 2 is where every credential in the project gets created, and
+several of these dashboards show a value exactly once. Tell the user
+how to handle them **before the first signup**, not per-credential as
+each one appears. A warning that arrives with the credential is too
+late to prevent the paste it exists to prevent.
+
+Say something close to this, in your own words:
+
+> Before we start creating accounts: some of these steps will show you
+> a credential exactly once. **Don't paste any of them into this chat**
+> — save it to your password manager and just tell me it's saved. I
+> only need the name, never the value.
+>
+> Some values that *look* secret aren't, and I'll write those to `.env`
+> myself without asking: the Sentry DSN, your Cloudflare account ID,
+> bucket names, endpoints, and hostnames. If I don't ask you for
+> something, you don't need to volunteer it.
+>
+> If a real secret does end up in the chat, say so — the fix is to
+> rotate it, and right now that is much cheaper than it sounds, because
+> nothing is deployed yet.
+
+The last paragraph is the point of doing this up front: the user
+learns the recovery path while every credential is still trivially
+regenerable, rather than mid-incident. Recovering from a pasted
+BetterStack source token, for example, means deleting the log source
+and creating a new one — which also changes the ingesting host, so
+`.kamal/secrets`, the scratchpad, and the Phase 4 verification steps
+all have to be redone.
+
+Then follow `references/services_signup.md` § "Secret handling" for
+every credential: public values go straight into `.env` with no prompt,
+real secrets get the `AskUserQuestion` confirmation gate. Don't prompt
+on public values — a confirmation habit built on non-secrets is what
+makes the real prompt ineffective.
+
 **Before anything else in this phase**, ask **D2.1 — service opt-outs**
 (see `references/decision_points.md`). Record the answer in the
 scratchpad. Each skip changes what Phase 3 needs to configure.
@@ -588,6 +640,14 @@ Goal: every config file (`deploy.yml`, `storage.yml`, `production.rb`,
    AWS_SECRET_ACCESS_KEY=
    CLOUDFLARE_ACCOUNT_ID=
    ```
+
+   Write the file with **names and blank values only**, then ask the
+   user to fill in the real secrets from 1Password. You can fill in the
+   public values yourself (`bin/secrets set SENTRY_DSN=... .kamal/secrets`,
+   same for `CLOUDFLARE_ACCOUNT_ID`). Confirm the result without
+   reading it: `bin/secrets names .kamal/secrets` lists what's present,
+   and `bin/secrets check NAME .kamal/secrets` reports whether each one
+   actually has a value.
 
 3. **`config/storage.yml`.** Append the `cloudflare:` stanza from
    `references/storage_yml_r2.yml`. Keep the existing `test:` and
@@ -755,7 +815,9 @@ that doesn't have a working cert yet.
 2. **Pre-`kamal setup` checklist.** Confirm before running:
    - [ ] VM provisioned, SSH pubkey in `authorized_keys`
    - [ ] `config/deploy.yml` complete
-   - [ ] `.kamal/secrets` complete (every `env.secret` name present, even blank)
+   - [ ] `.kamal/secrets` complete (every `env.secret` name present, even blank) —
+     `bin/secrets names .kamal/secrets`, then `bin/secrets check NAME .kamal/secrets`
+     for each one that must actually have a value by now
    - [ ] ghcr.io PAT works locally (`echo $KAMAL_REGISTRY_PASSWORD | docker login ghcr.io -u GITHUB_USERNAME --password-stdin`)
    - [ ] DNS resolves to VM IP
    - [ ] **All Phase 3 work is committed** — Kamal 2 builds from a
@@ -923,6 +985,14 @@ Kamal.
    `GITHUB_TOKEN`, the secret is dead weight. `gh secret list
    --env production` to inspect; `gh secret delete KAMAL_REGISTRY_PASSWORD
    --env production` to remove.
+
+   **(d) Rotate anything that was ever printed.** If any secret from
+   this setup was shown in a terminal, a transcript, a screenshot, or a
+   pasted log, rotate it now rather than reasoning about who might have
+   seen it. Ask the user directly — they may remember a paste you don't
+   have in context any more. This is the last cheap moment: the site
+   isn't live, so every credential here can still be regenerated
+   without user-visible consequences.
 
    **Reminder**: Claude doesn't push. End-of-phase here = "ready for
    you to commit and push."

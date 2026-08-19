@@ -13,7 +13,34 @@ via `gh secret set` below).
 
 ## Provisioning via `gh secret set`
 
-Use the body-arg form:
+**The value must never pass through the chat.** Which form to use
+depends on where the value already lives.
+
+**Already in a file on disk** — `RAILS_MASTER_KEY` is the only one:
+
+```bash
+gh secret set RAILS_MASTER_KEY --body-file config/master.key --env production
+```
+
+`config/master.key` has no trailing newline, so this transfers the key
+byte-for-byte without anyone reading it. Confirm the length first with
+`wc -c config/master.key` — it should be 32.
+
+**Only in the user's password manager** — everything else. Ask the
+user to run the command themselves, giving them the line to paste with
+a placeholder where the value goes:
+
+```bash
+gh secret set RESEND_API_KEY --env production
+```
+
+With no `-b` / `--body-file`, `gh` prompts for the value on a hidden
+input, so nothing lands in shell history or the transcript. The prompt
+needs a terminal, so the user runs this in their own shell — not
+Claude. This is the default for every real secret.
+
+**Already exported in the user's shell** — the body-arg form works,
+and the value is never printed:
 
 ```bash
 gh secret set RAILS_MASTER_KEY -b "$RAILS_MASTER_KEY" --env production
@@ -29,6 +56,10 @@ printf '%s' "$VAL" | gh secret set NAME --body-file - --env production
 **Don't use `echo ... | gh secret set --body -`** — that combo has
 silently corrupted secret values in practice (downstream failures
 like `key must be 16 bytes` and `denied: denied` at docker login).
+
+**Verify by name, not by value.** GitHub never returns a secret's
+value, so `gh secret list --env production` is the check: it shows
+which names exist and when each was last updated.
 
 ## ghcr.io push from GHA — no secret needed
 

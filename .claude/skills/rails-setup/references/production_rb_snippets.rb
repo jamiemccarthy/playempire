@@ -22,7 +22,7 @@ config.action_mailer.delivery_method = :resend
 #     authentication: :login,
 #     enable_starttls_auto: true,
 #     user_name:      ENV["BREVO_SMTP_LOGIN"],   # synthetic <id>@smtp-brevo.com from D2.2
-#     password:       ENV["BREVO_SMTP_KEY"],     # Type-B secret
+#     password:       ENV["BREVO_SMTP_KEY"],     # a real secret
 #   }
 
 # --- Active Storage on R2 ---

@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""PreToolUse(Bash) hook: refuse commands that would print a secrets file.
+
+A secret printed to a terminal is in the session transcript permanently, and
+the only remedy afterwards is rotating the secret. This checks the command
+text, so it covers every utility that could do the printing -- cat, grep,
+head, awk, sed, xxd, python -c, a redirect -- rather than a list of tools.
+
+Exit 2 blocks the call and hands stderr back to Claude as the reason.
+
+Known false positive: searching *for* one of these path strings, as in
+`grep -rn "cat .env" docs/`, trips the check because the path is in the command
+text. Write the pattern so it doesn't spell the path -- `grep -rn "cat [.]env"`
+-- rather than loosening the rule.
+
+Run .claude/hooks/test_deny_secret_reads.py after editing.
+"""
+
+import json
+import re
+import sys
+
+# Files whose contents must never reach the transcript.
+SECRET_PATH = re.compile(
+    r"(?:^|[^A-Za-z0-9_.\-])"
+    r"(?:"
+    r"\.kamal/secrets[^\s]*"
+    r"|\.env(?:\.[A-Za-z0-9_\-]+)?(?![A-Za-z0-9_.\-])"
+    r"|config/master\.key"
+    r"|config/credentials/[^\s]*\.key"
+    r")"
+)
+
+# Mentions that cannot disclose anything.
+EXAMPLE_FILE = re.compile(r"\.env\.(?:example|sample)")
+REDIRECT_TARGET = re.compile(r">>?\s*[^\s;|&<>]+")
+
+# Verbs that name the file without revealing its contents.
+SAFE_VERBS = (
+    "cp", "mv", "rm", "touch", "chmod", "chown", "ls", "stat", "test", "mkdir",
+    "git check-ignore", "git ls-files", "git status", "git check-attr",
+    "gh secret", "wc",
+    "bin/secrets", "./bin/secrets",
+)
+
+# Verbs that run a heredoc body as commands, so its body still has to be read.
+EXECUTING_VERBS = (
+    "ssh", "sh", "bash", "zsh", "eval", "xargs", "docker", "podman",
+    "kamal", "kubectl",
+)
+
+HEREDOC_START = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+MESSAGE = """Blocked: that command names a file holding live secret values.
+
+Printing one puts it in the transcript permanently, and the only remedy
+afterwards is rotating the secret. To get what you need:
+
+  bin/secrets names [FILE]           # which names are set
+  bin/secrets check NAME [FILE]      # set / empty / length, never the value
+  bin/secrets set NAME=VALUE [FILE]  # write a PUBLIC value (DSN, bucket, ID)
+
+FILE defaults to .env; pass .kamal/secrets for the Kamal file.
+If a value must actually be used, pass it as "$NAME" without echoing it.
+Real secrets are the user's to paste into the file -- ask, don't fetch.
+"""
+
+
+def first_words(text, count=2):
+    return " ".join(text.split()[:count])
+
+
+def strip_heredoc_bodies(command):
+    """Drop heredoc bodies -- they are content being written, not read.
+
+    A body introduced by ssh/bash/etc. is kept, because there the body is a
+    command list that runs somewhere else and can print a file.
+    """
+    lines = command.split("\n")
+    kept, index = [], 0
+    while index < len(lines):
+        line = lines[index]
+        kept.append(line)
+        index += 1
+        match = HEREDOC_START.search(line)
+        if not match:
+            continue
+        tokens = line.split()
+        if tokens and tokens[0].lstrip("(") in EXECUTING_VERBS:
+            continue
+        delimiter = match.group(2)
+        while index < len(lines) and lines[index].strip() != delimiter:
+            index += 1
+        index += 1  # skip the closing delimiter line
+    return "\n".join(kept)
+
+
+def discloses_secret(command):
+    for segment in re.split(r"[;|&\n]", strip_heredoc_bodies(command)):
+        scannable = REDIRECT_TARGET.sub("", EXAMPLE_FILE.sub("", segment))
+        if not SECRET_PATH.search(scannable):
+            continue
+        verb = first_words(segment)
+        if any(verb == safe or verb.startswith(safe + " ") for safe in SAFE_VERBS):
+            continue
+        return True
+    return False
+
+
+def main():
+    payload = json.load(sys.stdin)
+    command = payload.get("tool_input", {}).get("command", "")
+    if discloses_secret(command):
+        sys.stderr.write(MESSAGE)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
