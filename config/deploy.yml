@@ -17,6 +17,16 @@ registry:
   password:
     - KAMAL_REGISTRY_PASSWORD
 
+# Shortcuts for the everyday admin commands. Each one passes `--reuse`, which
+# runs inside the container already on the host. That path never runs
+# `docker login`, so the laptop's registry token stays on the laptop; the
+# new-container form logs in on the host and leaves the token in
+# /root/.docker/config.json.
+aliases:
+  console: app exec -i --reuse "bin/rails console"
+  shell: app exec -i --reuse "bash"
+  dbconsole: app exec -i --reuse "bin/rails dbconsole"
+
 env:
   clear:
     AWS_BUCKET: playempire-production-2

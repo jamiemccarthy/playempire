@@ -173,15 +173,29 @@ Actions environment secrets (eleven of them); nothing secret is in the repo.
 - **Deploys**: `git push origin main` runs CI and, if green, deploys through
   Kamal. CI pushes the image to ghcr.io using the built-in `GITHUB_TOKEN`;
   no personal token is involved in a deploy.
-- **ghcr.io**: the VM stores no registry credential. CI authenticates with the
-  built-in `GITHUB_TOKEN`, which expires when the job ends, and that is the only
-  moment anything pulls. Between deploys the host cannot pull, which is
-  intended — recover a pruned image by deploying, never by putting a long-lived
-  token back on the host. ghcr.io accepts only classic PATs, and those grant
-  their scopes across the entire account rather than one repository, so a
-  credential parked on the VM would hand anyone who reached it read access to
-  every private package the account owns. Deploying from a laptop needs a
-  write-scoped token; mint one for that session and revoke it after.
+- **ghcr.io**: no long-lived registry credential belongs on the VM. ghcr.io
+  accepts only classic personal access tokens, and those grant their scopes
+  across the whole account rather than one repository, so a token parked on the
+  VM would hand anyone who reached it read access to every private package the
+  account owns. Between deploys the host cannot pull, which is intended —
+  recover a pruned image by deploying, never by putting a token back on the
+  host. Deploying from a laptop needs a write-scoped token; mint one for that
+  session and revoke it after.
+
+  Two things do write `/root/.docker/config.json`, so it is normally non-empty:
+
+  - Every deploy. Kamal runs `docker login` on each host with whatever
+    `KAMAL_REGISTRY_PASSWORD` the deploying side supplied. From CI that is the
+    built-in `GITHUB_TOKEN`, dead once the job ends.
+  - `kamal app exec` **without** `--reuse`, which starts a new container and
+    logs in on the host first. From a laptop that writes the long-lived token
+    there in plaintext.
+
+  `config/deploy.yml` defines `console`, `shell`, and `dbconsole` as aliases
+  that pass `--reuse`, which runs inside the existing container and skips the
+  login entirely. `kamal app logs` never logs in either. If a non-reuse `exec`
+  does run from a laptop, clear it afterwards with
+  `ssh root@<VM> docker logout ghcr.io`.
 - **`.kamal/hooks/post-deploy`** runs after every deploy and is where anything
   host-level belongs. It ensures unattended security upgrades and patches
   Vector's config to drop kamal-proxy request noise and skip the filesystems it
