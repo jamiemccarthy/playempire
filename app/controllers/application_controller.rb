@@ -27,8 +27,8 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Enable in production with:
-  #   kamal app exec -i 'bundle exec rails runner "Flipper.enable(:f202608_launched)"'
+  # Enable in production with `kamal console`, then at the Rails console prompt:
+  #   Flipper.enable(:f202608_launched)
   def launched?
     Flipper.enabled?(:f202608_launched)
   end

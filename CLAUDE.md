@@ -258,10 +258,6 @@ the site actually launches.
 
 Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
 
-- **`www.playempire.org` does not work.** DNS resolves it, but kamal-proxy
-  serves only the apex, so it returns 404 over HTTP and 525 over HTTPS. The fix
-  is a Cloudflare redirect rule sending `www` to the apex at the edge — the
-  origin then never sees the hostname and needs no second certificate.
 - **`mission_control-jobs` is not mounted** — see Notable Gems above. Now that
   auth exists, mounting it still needs an admin-role concept (not just
   "signed in"), which is explicitly out of scope for `rails-authentication`.
