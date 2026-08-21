@@ -1,0 +1,15 @@
+<% content_for :title, "Signed out — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-auth">
+  <div class="pe-surface-raised pe-auth__card">
+    <p class="pe-label">Signed out</p>
+    <h1>You've been signed out</h1>
+    <p>Come back any time.</p>
+  </div>
+
+  <div class="pe-auth__links">
+    <%= link_to "Sign in again", new_session_path, class: "pe-link-nav" %>
+  </div>
+</main>

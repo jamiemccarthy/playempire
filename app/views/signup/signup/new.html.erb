@@ -1,0 +1,50 @@
+<% content_for :title, "Sign up — Playempire" %>
+
+<% if @recaptcha_site_key.present? %>
+  <%= javascript_include_tag "https://www.google.com/recaptcha/api.js?render=#{@recaptcha_site_key}" %>
+<% end %>
+<%= javascript_include_tag "https://cdn.jsdelivr.net/npm/validator@13.15.35/validator.min.js",
+                            integrity: "sha384-dUjfkOCG8TNacPHjaawKEgwGLoWtrhveL/0z44LJqhdcPZvcxuRhMKs/veurtgIT",
+                            crossorigin: "anonymous" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-auth">
+  <div class="pe-surface-raised pe-auth__card">
+    <p class="pe-label">Private beta</p>
+    <h1>Sign up</h1>
+    <p>Enter the secret word and your email address. We'll send a verification link.</p>
+
+    <%= form_with url: signup_create_path, method: :post,
+                  data: {
+                    controller: "recaptcha email-validator",
+                    recaptcha_site_key_value: @recaptcha_site_key.to_s,
+                    recaptcha_action_value: "signup"
+                  } do |f| %>
+      <div>
+        <%= f.label :secret, "Secret word" %>
+        <%= f.text_field :secret, id: "secret", autocomplete: "off", required: true %>
+      </div>
+
+      <div>
+        <%= f.label :email_address, "Email address" %>
+        <%= f.email_field :email_address, id: "email_address", autocomplete: "email", required: true,
+                          data: { email_validator_target: "input" } %>
+        <span class="pe-field-hint"
+              data-email-validator-target="indicator"
+              data-state="empty"
+              aria-live="polite"></span>
+      </div>
+
+      <%= f.hidden_field :recaptcha_token %>
+
+      <%= f.submit "Send verification email", class: "pe-btn pe-btn-primary",
+                   disabled: true,
+                   data: { email_validator_target: "submit" } %>
+    <% end %>
+  </div>
+
+  <div class="pe-auth__links">
+    <%= link_to "Already have an account? Sign in", new_session_path, class: "pe-link-nav" %>
+  </div>
+</main>

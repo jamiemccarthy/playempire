@@ -1,0 +1,35 @@
+<% content_for :title, "Forgot your password? — Playempire" %>
+
+<% if @recaptcha_site_key.present? %>
+  <%= javascript_include_tag "https://www.google.com/recaptcha/api.js?render=#{@recaptcha_site_key}" %>
+<% end %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-auth">
+  <div class="pe-surface-raised pe-auth__card">
+    <p class="pe-label">Forgot password</p>
+    <h1>Reset your password</h1>
+    <p>Enter your email address and we'll send you a link to reset your password.</p>
+
+    <%= form_with url: password_reset_path, method: :post,
+                  data: {
+                    controller: "recaptcha",
+                    recaptcha_site_key_value: @recaptcha_site_key.to_s,
+                    recaptcha_action_value: "password_reset"
+                  } do |f| %>
+      <div>
+        <%= f.label :email_address, "Email address" %>
+        <%= f.email_field :email_address, id: "email_address", autocomplete: "email", required: true %>
+      </div>
+
+      <%= f.hidden_field :recaptcha_token %>
+
+      <%= f.submit "Send reset link", class: "pe-btn pe-btn-primary" %>
+    <% end %>
+  </div>
+
+  <div class="pe-auth__links">
+    <%= link_to "Back to sign in", new_session_path, class: "pe-link-nav" %>
+  </div>
+</main>

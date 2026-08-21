@@ -1,0 +1,26 @@
+class User < ApplicationRecord
+  has_secure_password
+
+  has_many :sessions,        dependent: :destroy
+  has_many :password_resets, dependent: :destroy
+
+  # NOT `email_address` — an association of that name would shadow the delegated
+  # getter/setter below and silently win. See app/lib/email_identity.rb.
+  # `belongs_to` is required by default, so presence of the email is validated
+  # automatically. `email_address_id` is a real column, so the built-in
+  # uniqueness validator applies to it directly (it can't apply to the delegated
+  # `email_address` attribute, which has no backing column).
+  belongs_to :email_address_record, class_name: "EmailAddress", foreign_key: :email_address_id
+  validates :email_address_id, uniqueness: true
+
+  validates :password, length: { minimum: 8 }, if: -> { password.present? }
+
+  # Public string accessor — every controller/view/mailer/factory keeps using
+  # `user.email_address` / `user.email_address = "x@y.com"` unchanged.
+  def email_address = email_address_record&.address
+
+  def email_address=(value)
+    value = value.to_s.strip.downcase
+    self.email_address_record = value.present? ? EmailAddress.for(value) : nil
+  end
+end

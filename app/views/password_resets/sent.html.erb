@@ -1,0 +1,15 @@
+<% content_for :title, "Check your email — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-auth">
+  <div class="pe-surface-raised pe-auth__card">
+    <p class="pe-label">Check your email</p>
+    <h1>Almost there</h1>
+    <p>If that address has an account, check your email for a link to reset your password.</p>
+  </div>
+
+  <div class="pe-auth__links">
+    <%= link_to "Back to sign in", new_session_path, class: "pe-link-nav" %>
+  </div>
+</main>

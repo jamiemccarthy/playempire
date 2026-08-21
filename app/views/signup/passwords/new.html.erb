@@ -1,0 +1,27 @@
+<% content_for :title, "Set your password — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-auth">
+  <div class="pe-surface-raised pe-auth__card">
+    <p class="pe-label">Almost done</p>
+    <h1>Set your password</h1>
+
+    <%= form_with url: signup_password_path, method: :post do |f| %>
+      <div>
+        <%= f.label :password, "Password" %>
+        <%= f.password_field :password, id: "password", autocomplete: "new-password",
+                             minlength: 8, required: true %>
+        <p class="pe-field-hint">At least 8 characters.</p>
+      </div>
+
+      <div>
+        <%= f.label :password_confirmation, "Confirm password" %>
+        <%= f.password_field :password_confirmation, id: "password_confirmation",
+                             autocomplete: "new-password", minlength: 8, required: true %>
+      </div>
+
+      <%= f.submit "Create account", class: "pe-btn pe-btn-primary" %>
+    <% end %>
+  </div>
+</main>

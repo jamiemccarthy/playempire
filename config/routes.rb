@@ -12,4 +12,31 @@ Rails.application.routes.draw do
   # Shown to everyone until the launch flag is enabled; see
   # ApplicationController#enforce_launch_gate.
   root "homepage#coming_soon"
+
+  # Signup (3 stages: shared-secret gate -> email verify -> password set)
+  scope "/signup", as: :signup do
+    get  "new",      to: "signup/signup#new",       as: :new
+    post "/",        to: "signup/signup#create",    as: :create
+    get  "sent",     to: "signup/signup#sent",      as: :sent
+    get  "verify",   to: "signup/signup#verify",    as: :verify
+    get  "password", to: "signup/passwords#new",    as: :new_password
+    post "password", to: "signup/passwords#create", as: :password
+  end
+
+  # Sign in / out
+  resource :session, only: [ :new, :create, :destroy ]
+  get "logout", to: "sessions#destroyed", as: :logout
+
+  # Forgot / reset password
+  resource :password_reset, only: [ :new, :create, :edit, :update ] do
+    get :sent, on: :collection
+  end
+
+  # Friendly 429
+  get "rate_limited", to: "errors#rate_limited", as: :rate_limited
+
+  # Dev / prod-but-flag-gated debug endpoint — see app/controllers/debug/sessions_controller.rb
+  namespace :debug do
+    resource :session, only: :show
+  end
 end

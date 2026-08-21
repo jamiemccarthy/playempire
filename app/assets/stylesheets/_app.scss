@@ -258,6 +258,34 @@ textarea {
   color: var(--pe-status-danger);
 }
 
+// Live client-side validation state (see email_validator_controller.js).
+// Reuses .pe-field-hint's layout; only the color changes with the state.
+.pe-field-hint[data-state="ok"]  { color: var(--pe-status-ok); }
+.pe-field-hint[data-state="bad"] { color: var(--pe-status-danger); }
+
+// ── Flash ─────────────────────────────────────────────────────────────────
+
+.pe-flash {
+  position: relative;
+  z-index: 2;
+  max-width: 26rem;
+  margin: var(--pe-space-4) auto 0;
+  padding: var(--pe-space-3) var(--pe-space-4);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  font-size: var(--pe-text-sm);
+}
+
+.pe-flash--alert {
+  border-color: var(--pe-status-danger);
+  color: var(--pe-status-danger);
+}
+
+.pe-flash--notice {
+  border-color: var(--pe-status-ok);
+  color: var(--pe-status-ok);
+}
+
 // ── Surfaces ──────────────────────────────────────────────────────────────
 
 .pe-surface-raised {
@@ -392,4 +420,35 @@ textarea {
   font-size: var(--pe-text-sm);
   color: var(--pe-text-secondary);
   margin-bottom: 0;
+}
+
+// ── Auth pages ────────────────────────────────────────────────────────────
+//
+// Signup, signin, password reset. A single centered card on the chart
+// ground, the same layout skeleton as .pe-gate but narrower — these are
+// forms, not a full-page announcement.
+
+.pe-auth {
+  position: relative;
+  z-index: 1;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: var(--pe-space-16) var(--pe-space-6);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.pe-auth__card {
+  // .pe-surface-raised handles the panel chrome; this just adds vertical rhythm.
+  > * + * { margin-top: var(--pe-space-4); }
+}
+
+.pe-auth__links {
+  margin-top: var(--pe-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-2);
 }

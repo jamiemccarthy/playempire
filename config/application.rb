@@ -39,6 +39,18 @@ module Playempire
     config.solid_queue.connects_to = { database: { writing: :primary, reading: :primary } }
     config.solid_cache.connects_to = { database: { writing: :primary, reading: :primary } }
 
+    # Backs EmailAddress#address (see app/models/email_address.rb). Same
+    # reasoning as connects_to above: ActiveRecord::Railtie's own
+    # "active_record_encryption.configuration" initializer reads
+    # config.active_record.encryption and calls ActiveRecord::Encryption.configure
+    # before config/initializers/*.rb ever loads, so setting these keys from an
+    # initializer is too late — it silently configures with nil keys instead.
+    # Keys come from ENV, matching this project's convention for every other
+    # secret, rather than Rails encrypted credentials.
+    config.active_record.encryption.primary_key         = ENV["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"]
+    config.active_record.encryption.deterministic_key   = ENV["ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY"]
+    config.active_record.encryption.key_derivation_salt = ENV["ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"]
+
     config.semantic_logger.application = "playempire"
     config.semantic_logger.environment = Rails.env
     config.rails_semantic_logger.appenders do |appenders|

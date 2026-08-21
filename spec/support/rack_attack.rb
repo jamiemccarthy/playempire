@@ -1,0 +1,17 @@
+RSpec.configure do |config|
+  config.before(:each, :rack_attack) do
+    Rack::Attack.enabled = true
+    # Rack::Attack.cache.store defaults to Rails.cache, which is
+    # config.cache_store = :null_store in test — every read/write is a no-op,
+    # so throttle counts never increment. Swap in a real in-memory store for
+    # the duration of these specs; production/dev use Solid Cache, which
+    # rack_attack.rb's own comments already document.
+    @original_rack_attack_store = Rack::Attack.cache.store
+    Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+  end
+
+  config.after(:each, :rack_attack) do
+    Rack::Attack.enabled = false
+    Rack::Attack.cache.store = @original_rack_attack_store
+  end
+end

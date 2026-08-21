@@ -52,6 +52,14 @@ env:
     # Read by config/storage.yml to build the R2 endpoint.
     # Every name listed here must also exist in .kamal/secrets, even if blank.
     - CLOUDFLARE_ACCOUNT_ID
+    # Auth (rails-authentication skill).
+    - SIGNUP_SHARED_SECRET
+    - EMAIL_HMAC_KEY
+    - RECAPTCHA_SITE_KEY
+    - RECAPTCHA_SECRET_KEY
+    - ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY
+    - ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
+    - ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
 
 proxy:
   host: playempire.org

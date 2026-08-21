@@ -1,17 +1,31 @@
-#
-# Replace the stock rack-attack initializer that ships with the gem (which
-# references endpoints that don't exist yet) with this. Adds login/signup
-# throttles later via the rails-authentication skill.
-#
 class Rack::Attack
-  # Generic IP throttle (catches scanners). Skip /assets so static asset
-  # loading doesn't burn through the budget.
+  # Generic IP throttle (catches scanners) — skip /assets so static files aren't counted
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
     req.ip unless req.path.start_with?("/assets")
   end
 
-  # Auto-ban IPs that rack up 429s. Once an IP exceeds the threshold, ban
-  # for ~forever. Allow2Ban makes the ban sticky in Rails.cache.
+  # Sign-in: 5/min and 20/hour, by IP and by email.
+  # Two axes because either alone is gameable: rotating IPs against one email,
+  # or one IP guessing many emails.
+  throttle("signin/ip/min",     limit: 5,  period: 1.minute) { |r| r.ip if signin_post?(r) }
+  throttle("signin/ip/hour",    limit: 20, period: 1.hour)   { |r| r.ip if signin_post?(r) }
+  throttle("signin/email/min",  limit: 5,  period: 1.minute) { |r| email_param(r) if signin_post?(r) }
+  throttle("signin/email/hour", limit: 20, period: 1.hour)   { |r| email_param(r) if signin_post?(r) }
+
+  # Signup email send: 3/hour and 12/day per IP and per email.
+  # Tighter than signin because each successful signup costs us an outbound email.
+  throttle("signup/ip/hour",    limit: 3,  period: 1.hour) { |r| r.ip if signup_post?(r) }
+  throttle("signup/ip/day",     limit: 12, period: 1.day)  { |r| r.ip if signup_post?(r) }
+  throttle("signup/email/hour", limit: 3,  period: 1.hour) { |r| email_param(r) if signup_post?(r) }
+  throttle("signup/email/day",  limit: 12, period: 1.day)  { |r| email_param(r) if signup_post?(r) }
+
+  # Forgot password: per-IP only — per-email 3-day cooldown is enforced in the
+  # controller, which is what protects against rotating-IP email-bombing of a
+  # single user.
+  throttle("password_reset/ip/hour", limit: 10, period: 1.hour) { |r| r.ip if password_reset_post?(r) }
+
+  # Auto-ban IPs that rack up 429s. Once an IP exceeds the threshold, ban for
+  # ~forever. Solid Cache (Postgres-backed) persists this across app restarts.
   blocklist("auto-ban") do |req|
     Allow2Ban.filter(req.ip, maxretry: 100, findtime: 1.day, bantime: 100.years) do
       req.env["rack.attack.matched"].present? &&
@@ -19,19 +33,24 @@ class Rack::Attack
     end
   end
 
-  # Block obvious malware probing. Five hits on PHP / wp-admin paths in a
-  # minute → one-hour ban. Tune as new patterns emerge.
+  # Block obvious malware probing. Most bots try /wp-admin and *.php within the
+  # first few requests; this catches them quickly without burning generic-throttle slots.
   blocklist("scan-for-php-and-wp") do |req|
     Allow2Ban.filter(req.ip, maxretry: 5, findtime: 1.minute, bantime: 1.hour) do
       req.path.include?(".php") || req.path.include?("wp-admin")
     end
   end
 
-  # Friendly 429 page. Create a static "rate_limited" route + view, or
-  # change this responder to render JSON, etc.
+  # Friendly 429 page — redirect rather than 429 inline so the user sees a
+  # styled page that matches the rest of the app.
   self.throttled_responder = ->(_req) {
     [ 302, { "Location" => "/rate_limited", "Content-Type" => "text/html" }, [] ]
   }
+
+  def self.signin_post?(r)         = r.path == "/session" && r.post?
+  def self.signup_post?(r)         = r.path == "/signup"  && r.post?
+  def self.password_reset_post?(r) = r.path == "/password_reset" && r.post?
+  def self.email_param(r)          = r.params["email_address"].to_s.downcase.presence
 end
 
 ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |_n, _s, _f, _id, payload|

@@ -94,6 +94,10 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
+  # reCAPTCHA v3 is only verified when this is true — see RecaptchaVerifier.
+  # Off in dev/test so neither environment needs real reCAPTCHA credentials.
+  config.x.enable_recaptcha = true
+
   # DNS rebinding and Host-header protection.
   config.hosts = [
     "playempire.org",

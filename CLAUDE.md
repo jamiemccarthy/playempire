@@ -110,8 +110,9 @@ are present:
 
 - **flipper** / **flipper-active_record** / **flipper-ui** — feature flags
 - **mission_control-jobs** — web UI for inspecting and retrying Solid Queue
-  jobs. **Not mounted.** Mounting it needs a controller carrying admin
-  authentication, which does not exist yet; deferred to the
+  jobs. **Not mounted.** Mounting it needs a controller carrying *admin*
+  authentication — regular signed-in-user auth now exists (see Authentication
+  below), but an admin-role concept is explicitly out of scope for the
   `rails-authentication` skill. Unmounted is the safe state.
 - **ahoy_matey** — analytics and visit tracking
 - **pagy** — pagination
@@ -217,6 +218,42 @@ coming-soon page and every other path returns 404. `/up` is exempt because
 `Rails::HealthController` descends from `ActionController::Base` rather than
 `ApplicationController`; a spec pins that so it stays true.
 
+## Authentication
+
+Built via the `rails-authentication` skill: 3-stage signup (shared-secret gate
+→ email verify → password set), signin, forgot/reset password, rack-attack
+throttling, anti-enumeration uniformity. Load that skill for the full design
+rationale before touching any of this.
+
+Two adaptations from the skill's defaults, to match this project's existing
+conventions rather than the skill's:
+
+- **Secrets are `ENV[...]`, not Rails encrypted credentials** — `SIGNUP_SHARED_SECRET`,
+  `EMAIL_HMAC_KEY`, `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, and the three
+  `ACTIVE_RECORD_ENCRYPTION_*` keys (backing `EmailAddress#address`) all go
+  through `.env` / `bin/secrets` / GitHub Actions `production` environment
+  secrets, same as every other secret in this app. The Active Record
+  encryption keys are set in `config/application.rb`, not an initializer —
+  same reason `solid_queue.connects_to` lives there: `ActiveRecord::Railtie`'s
+  own initializer configures `ActiveRecord::Encryption` from
+  `config.active_record.encryption.*` before `config/initializers/*.rb` loads,
+  so setting the keys from an initializer silently configures with `nil` keys.
+- **Mail is Brevo/SMTP, not Resend** — `ApplicationMailer` rescues
+  `Net::SMTPFatalError` / `Net::SMTPSyntaxError` (Brevo's rejection response
+  for a garbage recipient) instead of `Resend::Error::InvalidRequestError`.
+
+Deliberately out of scope (per the skill): account deletion, profile pages,
+change-email, change-password-while-signed-in, a Security tab listing
+sessions, 2FA, OAuth, magic links, passkeys, admin tooling. Sessions already
+track `ip_address` / `user_agent` / `last_used_at` so a Security tab is a pure
+addition later, no migration needed.
+
+The homepage (`app/views/homepage/coming_soon.html.erb`) does not link to
+signup/signin — its copy ("There is nothing to sign up for yet") stays
+accurate until the launch gate actually opens, and every auth route 404s in
+production until then anyway (see Launch gate below). Wire up the links when
+the site actually launches.
+
 ## Known gaps
 
 Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
@@ -225,11 +262,9 @@ Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
   serves only the apex, so it returns 404 over HTTP and 525 over HTTPS. The fix
   is a Cloudflare redirect rule sending `www` to the apex at the edge — the
   origin then never sees the hostname and needs no second certificate.
-- **`/rate_limited` has no route or view.** `config/initializers/rack_attack.rb`
-  redirects throttled requests there, and while the launch gate is closed that
-  redirect turns into a 404. Fix both together, most naturally alongside the
-  `rails-authentication` work.
-- **`mission_control-jobs` is not mounted** — see Notable Gems above.
+- **`mission_control-jobs` is not mounted** — see Notable Gems above. Now that
+  auth exists, mounting it still needs an admin-role concept (not just
+  "signed in"), which is explicitly out of scope for `rails-authentication`.
 - **`SimpleCov.minimum_coverage` is 0** in `spec/rails_helper.rb`. Raise it to
   about 40 once there are a handful of models and controllers, and 80-90 when
   the app is real.

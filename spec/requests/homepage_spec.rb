@@ -2,6 +2,8 @@ require "rails_helper"
 
 RSpec.describe "Homepage", type: :request do
   describe "while the launch flag is off" do
+    before { Flipper.disable(:f202608_launched) }
+
     it "renders the coming-soon page at the root" do
       get "/"
 

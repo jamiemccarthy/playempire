@@ -1,4 +1,7 @@
 class ApplicationController < ActionController::Base
+  # First, so its before_actions run before anything else.
+  include Authentication
+
   include Pagy::Method
 
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
