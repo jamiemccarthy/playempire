@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+require "rubygems"
+require "bundler/setup"
+require "brakeman"
+
+if error = Brakeman.ensure_latest(days_old: 7)
+  warn error
+  exit 1
+end

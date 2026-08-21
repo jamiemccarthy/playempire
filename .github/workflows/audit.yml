@@ -24,5 +24,8 @@ jobs:
       - name: Audit Ruby gems for known vulnerabilities
         run: bin/bundler-audit --update
 
+      - name: Check Brakeman is running the latest version
+        run: bin/brakeman-ensure-latest
+
       - name: Audit JavaScript dependencies
         run: bin/importmap audit
