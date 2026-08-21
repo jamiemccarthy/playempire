@@ -131,6 +131,16 @@ don't collide with feature flags later.
   your <Phase N> changes?" with Yes / No options. Saves a class of
   silent-failure debugging where Claude's next action runs against
   stale state and the user can't tell why.
+- **A check that cannot fail when the feature is broken is not a
+  check.** Every checklist item in this skill should name something
+  that exercises the thing end to end. "The service resolves", "the
+  hook ran cleanly", "the credentials authenticate" are all properties
+  of the configuration, and all of them stay green while the feature
+  itself is dead. Prefer the round trip: upload a blob and read it
+  back, feed the log filter a real event and read the boolean, post a
+  line to the log endpoint and look for it in the dashboard. When
+  adding a checklist item, ask what it would look like if the feature
+  were broken — if the answer is "the same", replace it.
 - **Run the drift audit at end of every phase and on every resume.**
   See `references/drift_audit.md`. Catches the maximalist-default
   leakage where the user opted out at D2.1 / D2.2 / etc. but rails-
@@ -440,7 +450,7 @@ Goal: working `bin/dev` rendering the default Rails page at
     this step, `db:migrate` doesn't load them, the tables never get
     created, and `bin/jobs` crashes on `PG::UndefinedTable:
     solid_queue_processes` the moment foreman tries to boot it in
-    step 18.
+    step 19.
 
     ```bash
     rails g migration CreateSolidQueueCacheAndCableTables
@@ -453,6 +463,21 @@ Goal: working `bin/dev` rendering the default Rails page at
     `db/cache_schema.rb`, and `db/cable_schema.rb`. Step 16's
     `db:migrate` will pick the migration up against primary.
 
+    **Two mechanical fixes are needed as you paste**, because those files
+    are schema dumps rather than migrations, and `strong_migrations`
+    rejects both forms:
+
+    - **Strip `force: :cascade`** from every `create_table`. Every dumped
+      `create_table` carries it, and strong_migrations refuses it outright
+      ("The force option will destroy existing tables").
+    - **Wrap the trailing `add_foreign_key` calls in `safety_assured`.**
+      `db/queue_schema.rb` ends with six of them. strong_migrations will
+      print its `validate: false` plus separate `validate_foreign_key`
+      two-step, which is the wrong answer here — these tables are created
+      moments earlier in this same migration and hold zero rows, so there
+      is nothing to validate against. See the `strong-migrations-pg18`
+      skill, § "When the standalone `add_foreign_key` is unavoidable".
+
     **Don't skip the cable block — it's the one that's silently masked.**
     `config/cable.yml` uses `adapter: async` in development, which never
     touches `solid_cable_messages`, so a missing cable table passes every
@@ -462,7 +487,7 @@ Goal: working `bin/dev` rendering the default Rails page at
     "solid_cable_messages" does not exist` (raised from
     `SolidCable::Message.maximum(:id)` on `/cable`). Queue is more
     forgiving — a missing `solid_queue_processes` crashes `bin/jobs` at
-    boot in step 18, so you catch it locally; cable you won't.
+    boot in step 19, so you catch it locally; cable you won't.
 
     After `db:migrate`, confirm all three landed:
     `rails runner 'p ActiveRecord::Base.connection.tables.grep(/^solid_/)'`
@@ -485,7 +510,31 @@ Goal: working `bin/dev` rendering the default Rails page at
 
     Skip the `CREATE EXTENSION vector` line if D1.5 = sqlite.
 
-18. **Smoke test.** `bin/dev` (or `bin/rails server` if API-only) →
+18. **Active Storage install.** Same shape as the Solid stack in step
+    16 — rails-base ships `aws-sdk-s3`, a `config/storage.yml`, and
+    `config.active_storage.service` in both environment files, but
+    deliberately bakes in no migration.
+
+    ```bash
+    bin/rails active_storage:install
+    bin/rails db:migrate
+    ```
+
+    Without this, the first attachment in the project dies with
+    `PG::UndefinedTable: ERROR:  relation "active_storage_blobs" does
+    not exist`. Nothing earlier catches it: every other Active Storage
+    check in this skill is about configuration — the service resolves,
+    the credentials authenticate, the bucket lists, the custom domain
+    serves — and none of them touch the database.
+
+    The generated migration is `create_table` only, so
+    `strong_migrations` has no objection.
+
+    **A D2.1 opt-out of R2 does not exempt you.** These tables back
+    every Active Storage service, the local Disk one included. Skip the
+    step only if the project has removed Active Storage altogether.
+
+19. **Smoke test.** `bin/dev` (or `bin/rails server` if API-only) →
     http://localhost:3000 should render the default Rails welcome
     page (the launch gate, homepage controller, and root route
     don't get wired up until Phase 3). `bundle exec rspec` should
@@ -538,9 +587,18 @@ real secrets get the `AskUserQuestion` confirmation gate. Don't prompt
 on public values — a confirmation habit built on non-secrets is what
 makes the real prompt ineffective.
 
-**Before anything else in this phase**, ask **D2.1 — service opt-outs**
-(see `references/decision_points.md`). Record the answer in the
-scratchpad. Each skip changes what Phase 3 needs to configure.
+**Before anything else in this phase**, ask two decisions from
+`references/decision_points.md`, in order, and record both in the
+scratchpad:
+
+- **D2.0 — region pairing.** Sets the Hetzner location, the Neon region,
+  and the R2 bucket location together. It comes first because the VM is
+  the first thing created and the other two follow from it. D2.0 asks you
+  to check current Hetzner and Neon prices and locations before putting
+  the question to the user — the reasoning in that section is durable,
+  the numbers in it are a dated snapshot.
+- **D2.1 — service opt-outs.** Each skip changes what Phase 3 needs to
+  configure.
 
 ### How Phase 2 actually works
 
@@ -588,7 +646,8 @@ setup cost.)
    before declaring this step done — but the user can move on to step
    2 immediately; the dig check happens later, async.
 
-2. **Neon Postgres** — project in us-east-1, pgvector enabled, both the
+2. **Neon Postgres** — project in the region D2.0 paired with the VM,
+   pgvector enabled, both the
    pooled `DATABASE_URL` and unpooled `DATABASE_URL_NEON_UNPOOLED`
    captured.
 3. **Cloudflare** — site added, nameservers noted. Don't update the
@@ -612,6 +671,12 @@ setup cost.)
    via `permissions: packages: write` in `ci.yml` — no GHA secret to
    manage.
 
+   Tell the user what they're creating: a classic PAT's scopes apply
+   across the **whole GitHub account**, not one repository — ghcr.io
+   supports no narrower form. That is why the VM ends up holding no
+   long-lived registry credential (Phase 5 step 6) and why this token
+   is worth keeping to the smallest scope that works.
+
 Per-service detail in `references/services_signup.md`. Skip any
 service the user opted out of at D2.1.
 
@@ -626,12 +691,18 @@ Goal: every config file (`deploy.yml`, `storage.yml`, `production.rb`,
 1. **`config/deploy.yml`.** Copy `references/deploy_yml_template.yml`,
    substitute MYAPP/GITHUB_USERNAME/IP/DOMAIN.
 
+   The template's `aliases:` block gives the project `kamal console`,
+   `kamal shell`, and `kamal dbconsole`. Keep it — besides being the
+   commands people reach for, all three are built on `app exec -i
+   --reuse`, which avoids writing a registry credential onto the VM
+   (Phase 5 step 6(a)).
+
 2. **`.kamal/secrets`** (laptop-only, gitignored). For admin commands.
    Every name in `env.secret` must appear, even blank — `kamal setup`
    fails otherwise.
 
    ```
-   KAMAL_REGISTRY_PASSWORD=<ghcr-classic-PAT, write:packages for first kamal setup; rotate to read:packages after>
+   KAMAL_REGISTRY_PASSWORD=<ghcr classic PAT; account-wide, not repo-scoped. write:packages for the one first-push command, swap to a read:packages PAT right after>
    RAILS_MASTER_KEY=<from config/master.key>
    DATABASE_URL=
    SENTRY_DSN=
@@ -661,10 +732,37 @@ Goal: every config file (`deploy.yml`, `storage.yml`, `production.rb`,
    Rails `log_tags` / `config.logger` lines (replaced by
    semantic_logger). Delete the commented-out `smtp_settings` block.
 
+   For `asset_host`, use the **production** bucket's
+   `https://pub-<hash>.r2.dev` URL for now, not `assets.yourdomain.com`
+   — that hostname isn't attached to the bucket until Phase 4 step 7,
+   which is after the first deploy. Step 7 swaps it.
+
 5. **`config/environments/development.rb`.**
    - `config.action_mailer.delivery_method = :letter_opener`
+   - `config.active_storage.service = :cloudflare` — change it from the
+     `:local` rails-base ships. **Development uses R2, against the
+     development bucket**, not local disk. That is why Phase 2 has the
+     user create a development bucket, a development API token, and a
+     public URL at all; and the `asset_host` on the next line would be
+     incoherent otherwise, serving URLs from a bucket that holds none of
+     the files.
    - `config.active_storage.asset_host = "https://pub-<hash>.r2.dev"`
      (the dev bucket's Public Development URL).
+
+   Two consequences of development using R2:
+
+   - **`.env` must carry `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+     `AWS_BUCKET`, and `CLOUDFLARE_ACCOUNT_ID`** or the app will not
+     boot in development. Eager loading builds the S3 service.
+   - **Every CI step that boots the app needs dummy values for those**,
+     because CI has no `.env`. rails-base's `ci.yml` already sets them on
+     the `lint` job's `zeitwerk:check` step; copy that `env:` block into
+     any boot step added later. See `references/dockerfile_patches.md`
+     § "This is not only a Docker concern", which also gives the
+     one-liner for reproducing a CI boot failure locally.
+
+   If the project opted out of R2 at D2.1, leave `service: :local` and
+   drop the `asset_host` line.
 
 6. **Dockerfile patches.** See `references/dockerfile_patches.md` —
    sets `RUBY_VERSION` to match `.ruby-version`, prepends
@@ -742,6 +840,31 @@ Goal: every config file (`deploy.yml`, `storage.yml`, `production.rb`,
     Must be in `application.rb`, NOT environment files — env files
     load after, and an environment-level setting will be silently
     re-overridden by the gem default of separate queue/cache databases.
+
+    **`solid_queue:install` has already put one in an environment file.**
+    Delete this line from `config/environments/production.rb`:
+
+    ```ruby
+    config.solid_queue.connects_to = { database: { writing: :queue } }
+    ```
+
+    Adding the `application.rb` lines above is not enough on its own — the
+    production.rb line loads later and wins, and it names a `queue`
+    database that step 8 had you delete from `database.yml`. Keep
+    `config.active_job.queue_adapter = :solid_queue` on the line above it;
+    only the `connects_to` is wrong.
+
+    Verify, which takes a second and replaces a failure that otherwise
+    only appears partway through a Docker build:
+
+    ```bash
+    SECRET_KEY_BASE_DUMMY=1 DATABASE_URL=postgresql://dummy RAILS_ENV=production \
+      bin/rails runner 'p Rails.application.config.solid_queue.connects_to'
+    ```
+
+    It should print `:primary` for both writing and reading. Development
+    and test never load `production.rb`, so `bin/dev`, the spec suite, and
+    `db:migrate` all pass regardless of this line.
 
     **(b) `config/cache.yml`** — under the `production:` block,
     **delete the `database: cache` line**. The installer adds it; it
@@ -828,19 +951,75 @@ that doesn't have a working cert yet.
 3. **`kamal setup`.** Installs Docker on VM, builds + pushes image,
    brings up app. kamal-proxy fetches the LE cert via HTTP-01.
 
-   Redirect output to a timestamped log file; the run takes 8–15 min
-   and can fail late (gem install, asset precompile, LE cert fetch).
-   `| tail -N` loses the upstream context where the actual failure
-   originated.
+   The run takes 8–15 minutes and can fail late — gem install, asset
+   precompile, Let's Encrypt cert fetch, the first `db:prepare` against
+   a remote database. That length is longer than every time limit in
+   play, so decide how the command will be run *before* running it.
+
+   **First, offer the permission rule.** Ask the user whether to add:
+
+   ```json
+   {
+     "permissions": {
+       "allow": [
+         "Bash(bundle exec kamal:*)"
+       ]
+     }
+   }
+   ```
+
+   in `.claude/settings.local.json` (gitignored; `.claude/settings.json`
+   if they'd rather share it with the repo). What it buys: Claude can
+   run the phase's central command, watch it, read the late failures in
+   context, retry, and clear a stuck lock without a round trip. Without
+   it Claude cannot run `bundle exec kamal` at all — not `setup`, and
+   not read-only subcommands like `lock status`.
+
+   This is a recommendation, **not** a precondition. Plenty of people
+   reasonably prefer to run their own deploy commands; if the user
+   declines, use the detached form below and carry on.
+
+   A prefix rule matches from the start of the command, so invoke
+   `bundle exec kamal ...` bare. `cd /path && bundle exec kamal ...`
+   does not match it.
+
+   **Running it.** Either way, redirect to a timestamped log file rather
+   than piping to `tail -N`, which throws away the upstream context where
+   the failure actually started:
 
    ```bash
    mkdir -p tmp
-   bundle exec kamal setup > tmp/kamal_setup_$(date +%Y%m%d_%H%M%S).log 2>&1 &
+   nohup bundle exec kamal setup > tmp/kamal_setup_$(date +%Y%m%d_%H%M%S).log 2>&1 &
    ```
 
-   `tail -f tmp/kamal_setup_*.log` from a second terminal to watch
-   live. On failure, read the full log; don't re-run. Apply the same
-   redirect to any `kamal` retry during bring-up.
+   `nohup` is load-bearing, not decoration. A bare trailing `&` still
+   ties the process to the shell that launched it, so when that shell
+   hits its own time limit the setup dies with it — partway through
+   whatever it happened to be doing, at a different point each time
+   depending on machine speed and Docker cache state. That reads like a
+   flaky build rather than a timeout, which is what makes it expensive.
+   `nohup ... &` returns immediately, so no command time limit applies,
+   and Claude can follow progress by reading the log file — reading
+   files is never gated.
+
+   This is also the path when the user runs the command themselves with
+   the `!` prefix, which stops at 2 minutes.
+
+   On failure, read the full log; don't reflexively re-run. Apply the
+   same redirect to any `kamal` retry during bring-up.
+
+   **If a run was killed, clear the lock before retrying.** An
+   interrupted `kamal setup` leaves a deploy lock on the VM at
+   `/root/.kamal/lock-<service>`, and the next attempt aborts instantly
+   with "deploy lock already in place" — which says nothing about a
+   previous run having been killed, so it reads like a concurrency
+   problem and invites poking at the VM. The lock is held by a process
+   that is already dead. Confirm nothing is running (`pgrep -fl kamal`
+   on the laptop, no output) and release it:
+
+   ```bash
+   bundle exec kamal lock release
+   ```
 
    Once `kamal setup` has succeeded once, subsequent `kamal deploy`
    runs are short enough to attach to the terminal normally.
@@ -853,23 +1032,72 @@ that doesn't have a working cert yet.
 4. **Install Vector** (BetterStack log forwarder) on the VM. SSH in:
 
    ```bash
+   # `docker`, not `ubuntu` — see below. The URL is BetterStack's; if it
+   # 404s, they have moved it. Check https://betterstack.com/docs/logs/vector/
    curl -sSL https://telemetry.betterstack.com/setup-vector/docker/$SOURCE_TOKEN \
      -o /tmp/setup-vector.sh && bash /tmp/setup-vector.sh
    usermod -a -G docker vector
    systemctl restart vector
    ```
 
+   **Keep `docker` in that URL. Do not "fix" it to `ubuntu` to match the
+   VM's operating system** — that is a plausible-looking edit that would
+   quietly cost the project its free tier. The `ubuntu` profile adds file
+   tailers for Apache, Nginx, PostgreSQL, MySQL, MongoDB, and Redis, plus
+   `apache_metrics` and `nginx_metrics` scrapers hitting `127.0.0.1` every
+   30 seconds. On a Kamal VM none of those services exist — the database
+   is Neon and kamal-proxy is the only thing serving HTTP — so the two
+   scrapers fail about 5,700 times a day against nothing listening, and
+   Vector forwards its own failure noise to BetterStack.
+
+   Two things that will make you doubt the `docker` value, both fine:
+
+   - **It is missing from BetterStack's platform list**, which documents
+     only ubuntu, centos, macos, windows, other. It is valid anyway —
+     `vector-yaml/docker` returns a real config.
+   - **The setup script does not validate the platform name.** It
+     interpolates whatever string it is given, so a typo downloads a
+     "Not found" HTML page to `/etc/vector/vector.yaml` and Vector fails
+     to start on unparseable config. The error will not mention the
+     platform name.
+
+   The `docker` config satisfies everything `post-deploy` needs: it
+   defines exactly two sinks (so the hook's "the sink whose name does not
+   contain `metrics`" lookup resolves), its `docker_logs` source supplies
+   the container name the filter tests, and it has one `host_metrics`
+   source for the filesystem exclusions. Switching platforms for unrelated
+   reasons would break that name-based lookup.
+
    Vector exit 78 = config invalid, usually because Docker isn't
    running yet. Fix: `systemctl start docker && systemctl restart vector`.
    The post-deploy hook augments Vector's config on every subsequent
    deploy.
 
-5. **Move DNS to Cloudflare.** See `references/cloudflare_dns.md`:
-   add domain to CF, update nameservers at registrar, recreate A
-   records grey-cloud first, confirm site still works, flip to
-   orange-cloud (Proxied), set SSL/TLS → **Full (strict)**, and add the
-   session-cookie cache-bypass rule (so authenticated users don't get
-   edge-cached anonymous responses).
+5. **Move DNS to Cloudflare.** Work through
+   `references/cloudflare_dns.md` § 1–8 in order. The order is
+   load-bearing in two places, and both failures are hard to diagnose
+   from the symptom:
+
+   - **Before the cutover** (§ 2–3): confirm each expected record by
+     querying Cloudflare's assigned nameservers directly, and check
+     `dig DS yourdomain.com +short`. A signed domain whose nameservers
+     move before the parent's DS record is removed goes **SERVFAIL for
+     most of the internet**, and every other check looks healthy while
+     it does.
+   - **After the cutover** (§ 5): wait for the zone to report **Active**
+     on the Overview page before flipping anything to Proxied. On a
+     Pending zone the orange-cloud toggle is inert — it appears set and
+     does nothing.
+
+   Then § 6–8: A records grey-cloud first, confirm the site still
+   works, flip to Proxied, set SSL/TLS → **Full (strict)**, add the
+   `www`→apex redirect rule, and add the session-cookie cache-bypass
+   rule.
+
+   This step involves real waiting — up to an hour for a DS record to
+   clear the parent zone, and Cloudflare's own schedule for marking the
+   zone Active. Tell the user that up front rather than letting it look
+   like something is stuck.
 
 6. **Tighten Hetzner firewall.** Lock 80 and 443 to Cloudflare IP
    ranges. See `references/firewall.md`. This is the load-bearing step
@@ -950,25 +1178,83 @@ Kamal.
    successfully pushed at least once via the built-in `GITHUB_TOKEN`,
    the laptop no longer needs `write:packages`. Two cleanups now:
 
-   **(a) Rotate the laptop PAT to read-only.** The Phase 4 first-push
-   PAT had `write:packages` (and possibly `read:packages`); GHA now
-   does all the pushing. But the laptop *still* needs the PAT —
-   `kamal app exec`, `kamal app logs`, `kamal app console` etc. all
-   perform a defensive `docker login ghcr.io -u USER -p $KAMAL_REGISTRY_PASSWORD`
-   before SSHing to the VM. An empty `KAMAL_REGISTRY_PASSWORD` yields
-   `flag needs an argument: 'p' in -p`. So the right end-state is the
-   smallest credential possible:
+   **(a) Narrow the laptop PAT, and clear the VM's copy of it.**
+   The Phase 4 first-push PAT had `write:packages` (and possibly
+   `read:packages`); GHA now does all the pushing.
 
-   - GitHub → Settings → Developer settings → Personal access tokens
-     → Tokens (classic) → regenerate the existing token with **only
-     `read:packages`** ticked (drop `write:packages` and anything
-     else). Same token slot, narrowed scope.
-   - Update `.kamal/secrets` with the new value. Update 1Password.
+   Narrow it: GitHub → Settings → Developer settings → Personal access
+   tokens → Tokens (classic) → regenerate the existing token with
+   **only `read:packages`** ticked (drop `write:packages` and anything
+   else). Same token slot, narrowed scope. Update `.kamal/secrets` with
+   the new value, and 1Password.
 
-   The user can alternatively delete the laptop PAT entirely if they
-   accept losing ergonomic `kamal app *` from the laptop — most
-   admin commands have an SSH-direct equivalent. Flag the tradeoff;
-   default is rotate-don't-delete.
+   Then clear the VM. `kamal deploy` runs `docker login` **on each
+   host** with whatever `KAMAL_REGISTRY_PASSWORD` the deploying context
+   supplied, and Docker persists it to `/root/.docker/config.json`.
+   Deploys from CI leave an ephemeral `GITHUB_TOKEN` there, dead within
+   the hour — harmless. Phase 4's `kamal setup` was a laptop deploy, so
+   right now the VM is holding the laptop's long-lived PAT in plaintext.
+   Nothing announced that, and every project set up by this skill
+   reaches Phase 5 in that state.
+
+   That matters more than it first sounds, because ghcr.io accepts only
+   classic PATs and classic PATs are **account-wide** — a
+   `read:packages` token on a web-facing VM grants read access to every
+   private package the account owns, not just this project's.
+
+   Once CI's first deploy has succeeded (step 5 above), add to the
+   checklist:
+
+   ```
+   - [ ] ssh root@<VM> docker logout ghcr.io
+   - [ ] Verify the auths key is now empty:
+         ssh root@<VM> 'python3 -c "import json;print(list(json.load(open(\"/root/.docker/config.json\")).get(\"auths\",{})))"'
+   ```
+
+   Nothing on the host needs to pull between deploys — a container
+   restart reuses the local image. If an image is ever pruned, recover
+   by deploying. That is a normal operation, not a workaround.
+
+   **Keeping it cleared.** A deploy always re-establishes a credential
+   on the host; what differs is *whose*. Two of the five common laptop
+   commands write the laptop's token there and three don't, and the
+   split is not guessable — measured against Kamal 2.12.0 by clearing
+   `/root/.docker/config.json` and watching its mtime:
+
+   | Command | writes the laptop token to the host? |
+   |---|---|
+   | `kamal deploy` / `kamal setup` | **yes** — every time |
+   | `kamal app logs` | no |
+   | `kamal app exec "<cmd>"` (new container) | **yes** |
+   | `kamal app exec --reuse "<cmd>"` | no |
+   | `kamal app exec -i --reuse "<cmd>"` | no |
+
+   The branch is explicit in Kamal's `lib/kamal/cli/app.rb`: the
+   host-side login runs only where a **new** container is started. This
+   is why `references/deploy_yml_template.yml` ships `console`, `shell`,
+   and `dbconsole` aliases built on `app exec -i --reuse` — the everyday
+   admin commands then never park a credential on the VM, and the only
+   thing that does is a deploy from a laptop.
+
+   **The laptop token itself is a real choice — ask, don't assume.**
+   Use `AskUserQuestion`; this is convenience against blast radius and
+   neither answer is wrong:
+
+   - **Keep it** (`read:packages`, in `.kamal/secrets`). `kamal app *`
+     and the aliases above keep working. Cost: one account-wide classic
+     PAT at rest, readable by anything that can read `.kamal/secrets`.
+   - **Delete it.** No account-wide token exists at rest. Cost:
+     `kamal app *` stops working from the laptop — the commands that
+     build a registry login fail with `flag needs an argument: 'p' in
+     -p`, which does not read like a missing credential. Everything
+     needed day-to-day has an `ssh root@<VM> docker ...` equivalent;
+     list the few that actually get used (`docker logs -f <service>`,
+     `docker exec -it <service> bin/rails console`, `docker ps`) so the
+     user is choosing against a concrete picture rather than a vague
+     loss.
+
+   Note that Phase 6 uses `kamal app exec` for its verification steps,
+   so if the user picks delete, do it after Phase 6 rather than here.
 
    **(b) Audit orphaned classic PATs on GitHub.** Phase 4's trial-
    and-error during `kamal setup` (read-only PAT initially failed,
@@ -1032,8 +1318,15 @@ user pointed at the right next-step skill.
    - [ ] SMTP comment block removed
    - [ ] Sentry test event observed; Sentry alerts enabled
    - [ ] BetterStack receiving logs; log alerts configured
-   - [ ] Vector log filter applied (post-deploy hook ran cleanly)
-   - [ ] R2 upload works (use `r2-upload` skill to test)
+   - [ ] Vector log filter actually drops kamal-proxy noise — verified
+     with `vector vrl`, not by the hook exiting 0 (see below)
+   - [ ] R2 blob round-trips in production — run the command below, not
+     just a configuration check
+   - [ ] `www.<domain>` redirects to the apex over **both** HTTP and
+     HTTPS — `curl` each; 404 or 525 means the Cloudflare redirect rule
+     is missing (`cloudflare_dns.md` § 8)
+   - [ ] DKIM signatures validate on a real delivered message, and the
+     email authentication records are still **grey-cloud**
    - [ ] Hetzner firewall 80/443 locked to CF IPs
    - [ ] Uptime monitor configured (BetterStack `/up`)
    - [ ] Test email delivery via Resend in production
@@ -1055,6 +1348,50 @@ user pointed at the right next-step skill.
      - Cloudflare R2 — bucket names
      - Sentry — project slug
      - Neon — database name
+
+   **The Vector filter, spelled out.** A clean hook run proves the YAML
+   was written, not that the condition matches anything. Vector ships a
+   VRL runner, so feed it events shaped like the real ones and read the
+   booleans directly — no BetterStack round trip, and it distinguishes
+   "the filter works" from "nothing happened to be logged." On the VM:
+
+   ```bash
+   vector vrl --input /tmp/events.json --program /tmp/filter.vrl
+   ```
+
+   `events.json` is one JSON object per line, of the form
+   `{"docker":{"container_name":"kamal-proxy"},"message":"{\"level\":\"INFO\"}"}`.
+   Copy the condition out of `/etc/vector/vector.yaml` into `filter.vrl`.
+   Expect `false` for kamal-proxy at INFO and DEBUG, and `true` for
+   kamal-proxy at WARN and ERROR and for every other container.
+
+   Note the container name lives under `.docker` — BetterStack's
+   `docker_parser` transform runs upstream and moves every field there.
+   A condition reading a bare `.container_name` matches nothing and keeps
+   every event, silently.
+
+   **The R2 round-trip, spelled out.** Uploading a blob and reading it
+   back is the only check that exercises the migration from Phase 1 step
+   18, the credentials, the endpoint, and R2's checksum handling at once
+   — each of which fails independently and none of which a configuration
+   check touches:
+
+   ```bash
+   kamal app exec -i 'bundle exec rails runner "
+     b = ActiveStorage::Blob.create_and_upload!(
+           io: StringIO.new(%(smoke)), filename: %(smoke.txt), content_type: %(text/plain))
+     puts b.key; puts b.download"'
+   ```
+
+   Purge the blob afterwards. A failed `create_and_upload!` still leaves
+   the blob row behind, so repeated attempts accumulate orphans — purge
+   by filename, not by the key the last attempt printed.
+
+   Two failures this catches that nothing else does:
+   `PG::UndefinedTable: relation "active_storage_blobs" does not exist`
+   (Phase 1 step 18 was skipped) and `Aws::S3::Errors::InvalidRequest:
+   You can only specify one non-default checksum at a time` (the two
+   `when_required` lines are missing from `config/storage.yml`).
 
 3. **Fold durable decisions into CLAUDE.md proper, and rewrite the
    aspirational sections in present tense.** Three related edits:
@@ -1217,7 +1554,7 @@ gets deleted once the site is live. Load `rails-stack` for steps 11 and 14.
 - `references/production_rb_snippets.rb` — production.rb additions
 - `references/deploy_yml_template.yml` — Kamal config template
 - `references/storage_yml_r2.yml` — R2 storage stanza
-- `references/sentry_initializer.rb` — Sentry init
+- `references/sentry_initializer.rb` — Sentry init, with the request-scrubbing hook (copy whole)
 - `references/semantic_logger.rb` — exception backtrace trimmer (verbatim)
 - `references/cloudflare_real_ip.rb` — middleware
 - `references/post-deploy.sh` — Kamal post-deploy hook

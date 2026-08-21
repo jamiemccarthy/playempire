@@ -13,49 +13,65 @@ via `gh secret set` below).
 
 ## Provisioning via `gh secret set`
 
-**The value must never pass through the chat.** Which form to use
-depends on where the value already lives.
+**The value must never pass through the chat.**
 
-**Already in a file on disk** — `RAILS_MASTER_KEY` is the only one:
+`gh secret set` takes the value in exactly three ways, and no others:
+`--body <value>`, `--env-file <dotenv file>`, or **standard input when
+neither flag is given**. There is no `--body-file`. Pick by where the
+value already lives.
+
+**Already in a file on disk** — `RAILS_MASTER_KEY` is the only one.
+Redirect the file into the command so the value is never in a variable,
+a command line, or the transcript:
 
 ```bash
-gh secret set RAILS_MASTER_KEY --body-file config/master.key --env production
+gh secret set RAILS_MASTER_KEY --env production < config/master.key
 ```
 
-`config/master.key` has no trailing newline, so this transfers the key
-byte-for-byte without anyone reading it. Confirm the length first with
-`wc -c config/master.key` — it should be 32.
+Confirm the length first with `wc -c config/master.key` — it should be
+32. (`gh` strips trailing newlines from standard input, so a file that
+ends in one still sets the right value.)
 
 **Only in the user's password manager** — everything else. Ask the
-user to run the command themselves, giving them the line to paste with
-a placeholder where the value goes:
+user to run the command themselves; give them the line to paste:
 
 ```bash
 gh secret set RESEND_API_KEY --env production
 ```
 
-With no `-b` / `--body-file`, `gh` prompts for the value on a hidden
-input, so nothing lands in shell history or the transcript. The prompt
-needs a terminal, so the user runs this in their own shell — not
+With no `--body` and nothing piped in, `gh` prompts for the value on a
+hidden input, so nothing lands in shell history or the transcript. The
+prompt needs a terminal, so the user runs this in their own shell — not
 Claude. This is the default for every real secret.
 
-**Already exported in the user's shell** — the body-arg form works,
-and the value is never printed:
+**Already exported in the user's shell** — pass the variable, which the
+shell expands at execution; only the command *text* is recorded:
 
 ```bash
-gh secret set RAILS_MASTER_KEY -b "$RAILS_MASTER_KEY" --env production
+gh secret set RAILS_MASTER_KEY --body "$RAILS_MASTER_KEY" --env production
 ```
 
-For multi-line values or anything shell-fragile, use `printf` (no
-trailing newline) into `--body-file -`:
+For multi-line values or anything shell-fragile, pipe instead. Omit
+`--body` entirely — that is what makes `gh` read standard input:
 
 ```bash
-printf '%s' "$VAL" | gh secret set NAME --body-file - --env production
+printf '%s' "$VAL" | gh secret set NAME --env production
 ```
 
-**Don't use `echo ... | gh secret set --body -`** — that combo has
-silently corrupted secret values in practice (downstream failures
-like `key must be 16 bytes` and `denied: denied` at docker login).
+**Never write `--body -`.** It does not mean "read from standard
+input"; it sets the secret to the literal one-character string `-`,
+and the pipe feeding it is discarded. Nothing fails at that moment —
+the breakage surfaces later and elsewhere, as `key must be 16 bytes`
+from Rails or `denied: denied` at docker login.
+
+**How much exposure does `gh` actually cost?** Less than the
+alternative Claude might otherwise reach for. Shell expansion happens
+at execution, so a `--body "$VAR"` command records the variable name,
+not the value; a user pasting the literal value into a command records
+the value. The zero-exposure option is the GitHub web UI — Settings →
+Secrets and variables → Actions → Environments → production. Offer it
+whenever the user asks, and prefer it for anything they would rather
+not have in a shell at all.
 
 **Verify by name, not by value.** GitHub never returns a secret's
 value, so `gh secret list --env production` is the check: it shows
@@ -70,9 +86,10 @@ Kamal's `KAMAL_REGISTRY_PASSWORD` env var. **There is no
 this skill instructed creating a fine-grained PAT for this; that was
 both wrong (fine-grained PATs don't work for ghcr.io at all, only
 classic PATs do) and unnecessary (GITHUB_TOKEN already has the
-needed scope). The laptop-side classic PAT for `kamal app exec`
-etc. lives in `.kamal/secrets`, not GHA secrets — see
-`services_signup.md` § ghcr.io.
+needed scope). The laptop-side classic PAT — the one that pushes the
+first image during `kamal setup` and pulls on a laptop deploy — lives
+in `.kamal/secrets`, not GHA secrets. See `services_signup.md`
+§ ghcr.io.
 
 ## Required for the deploy job to work at all
 
@@ -137,32 +154,81 @@ them in three places:
 
 Miss any one and the deploy fails opaquely.
 
-## Test jobs need RAILS_MASTER_KEY too (once credentials are used)
+## Test jobs and credentials
 
-`ci.yml` ships with `RAILS_MASTER_KEY` commented out in the `env:` blocks
-of both the `test` and `system-test` jobs. That's fine while the app has
-nothing in `config/credentials.yml.enc`. The moment you add anything —
-e.g. `active_record_encryption` keys — those jobs fail with:
+`ci.yml` ships with `RAILS_MASTER_KEY` commented out in the `env:` blocks of
+both the `test` and `system-test` jobs, and rails-base has no
+`config/credentials.yml.enc` at all. So a fresh fork encrypts nothing and the
+test jobs need no key. This section is about the moment that changes — the
+first time you put a value in credentials, typically
+`active_record_encryption` keys.
+
+At that point a Rails boot decrypts credentials in **every** environment, not
+just production: Active Record's railtie reads the encryption keys during
+initialization (`active_record/railtie.rb:364`). That is why the failure lands
+on `environment` before a single spec runs, and why it reads like a database
+problem — it surfaces under `db:test:prepare`, and RuboCop still passes
+because it never boots the app.
+
+**Give the test environment its own credentials rather than sharing the
+production key.** Rails resolves credentials per environment
+(`rails/application/configuration.rb:643`): if
+`config/credentials/test.yml.enc` exists it is used, otherwise the shared
+`config/credentials.yml.enc` is. Production is unaffected, because no
+`production.yml.enc` exists and it keeps falling back.
+
+```bash
+bin/rails credentials:edit --environment test
+```
+
+Put only dummy values in it — the encryption keys the boot path reads, and
+nothing else. Rails agrees with this: it deliberately skips generating a
+`secret_key_base` for test and development credentials
+(`rails/commands/credentials/credentials_command.rb:111`).
+
+Then commit the key. `credentials:edit` appends `/config/credentials/*.key`
+to `.gitignore`, and rails-base **already** carries that rule further up the
+file, so you have to remove or negate **both** — check for two copies, since
+the generator does not notice the existing one.
 
 ```
-ActiveRecord::Encryption::Errors::Configuration:
-  Missing Active Record encryption credential: active_record_encryption.primary_key
+!/config/credentials/test.key
 ```
 
-Fix, two steps:
+A committed test key is the point of the exercise: CI then needs no
+repository-level secret, contributors need nothing distributed to them to run
+specs, and the only GitHub secrets left are the environment-scoped production
+set. If a real value ever seems to belong in test credentials, that is the
+signal to reconsider — not to un-commit the key.
 
-1. Uncomment `RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}` in the
-   `env:` block of both the `test` and `system-test` jobs, then push (the
-   workflow change must land on a commit before it takes effect — re-running
-   an old job replays the old workflow).
-2. Add `RAILS_MASTER_KEY` as a **repository** secret (Settings → Secrets and
-   variables → Actions → **Repository secrets**), with the same value as the
-   `production`-environment secret. The `test` and `system-test` jobs have no
-   `environment:` declaration, so the environment-scoped secret reads back
-   blank in them even when uncommented — only the `deploy` job (which declares
-   `environment: production`) can see it. `gh secret list` and the UI will
-   show the environment secret exists, but its value is empty in a job without
-   a matching `environment:`.
+**Leave `RAILS_MASTER_KEY` commented out in `ci.yml`.** The env var name does
+not vary by environment — `Rails.application.encrypted` hard-codes
+`env_key: "RAILS_MASTER_KEY"` (`rails/application.rb:516`) — so setting it in
+a test job would override the test key file and break decryption. There is
+nothing to uncomment and no repository secret to create.
+
+### The cost, stated plainly
+
+Two credentials files to maintain. The fallback is **per file, not per key**:
+a key present in `credentials.yml.enc` but missing from `test.yml.enc` does
+not fall through, it reads as `nil` and raises the first time something asks
+for it (`active_record/encryption/config.rb:44`). Every credential read during
+boot has to exist in both files, and adding one later means remembering the
+dummy. That is the trade — do this when you first put something in
+credentials, not before.
+
+### Verified
+
+Rails 8.1.3.1, run end to end in rails-base: with `config/credentials/test.key`
+present and `config/master.key` moved out of the tree entirely, a
+`RAILS_ENV=test` boot read `test.yml.enc` and the suite passed. A
+`RAILS_ENV=production` boot in the same state still resolved to
+`config/credentials.yml.enc` and `config/master.key`.
+
+This skill is deleted after launch. The standing version of this arrangement —
+the two secret tiers, why CI holds no production key, and the two traps that
+come with per-environment credentials — lives in `rails-stack`'s
+`references/configuration.md` § Secrets.
 
 ## Branch protection (optional)
 

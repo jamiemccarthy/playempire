@@ -70,6 +70,26 @@ failure mode is brutal: the precompile failure manifests **5+ minutes
 into the Docker build** after the bundle install completes, so the
 iteration loop is long.
 
+### This is not only a Docker concern
+
+**Every step that boots the app without a `.env` needs the same
+dummies** — the Docker build is just the first one you hit. `ci.yml`'s
+`lint` job is the second: `bin/rails zeitwerk:check` eager-loads all
+paths, builds the S3 service from `config/storage.yml`, and fails the
+same way, with `Aws::InstanceProfileCredentials::TokenRetrivalError`
+followed by `ArgumentError: missing required option :name`.
+
+`dotenv-rails` loads `.env` in development, so a developer's machine
+always has these variables and running the identical command locally
+proves nothing. Reproduce a CI boot step by blanking them:
+
+```bash
+AWS_BUCKET= RAILS_ENV=development SECRET_KEY_BASE_DUMMY=1 bin/rails zeitwerk:check
+```
+
+When adding a CI step that boots Rails, copy the `env:` block from the
+`lint` job rather than deriving it again.
+
 ## 3. `bin/docker-entrypoint` — capture stderr into the log pipeline
 
 rails-base ships `bin/docker-entrypoint` with a critical last line:

@@ -211,6 +211,10 @@ workers:
 
 ### What this does not fix: Neon compute
 
+> This skill is deleted after launch. The lasting copy of this reasoning is
+> `docs/PROJECT_ADR.md` § "The free tier does not cover an always-on site";
+> keep the two in agreement if you change either.
+
 Polling intervals are the wrong lever for Neon's bill, because Neon
 does not charge per query. It charges **compute size × time not
 suspended** (CU-hours). A suspended compute accrues nothing; a running

@@ -3,6 +3,9 @@ inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 
 AllCops:
   Exclude:
+    # Gitignored scratch space for handoff notes (see CLAUDE.md § "Capturing
+    # learnings"). Linting it rewrites throwaway files, the edits are invisible
+    # in `git status`, and CI never sees them anyway.
     - "working/**/*"
 
 # Overwrite or add rules to create your own house style

@@ -61,7 +61,7 @@ After the first few requests post-deploy, check that Rails traces are arriving i
 
 If spans are absent after a few minutes of traffic, check whether the token reached the container — its length, not its value:
 ```bash
-kamal app exec -- sh -c 'printenv BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN | wc -c'
+kamal app exec --reuse -- sh -c 'printenv BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN | wc -c'
 ```
 `0` means missing or empty; anything larger is the length of the value plus one. If it's empty or missing, the SDK silently skips all configuration — see Gotchas below.
 
@@ -86,12 +86,33 @@ kamal app logs                      # tail recent logs
 kamal app logs -f                   # follow / live tail
 kamal app details                   # which image is running, restart counts, uptime
 kamal app containers                # list every container Kamal manages on the VM
-kamal app exec -i 'bin/rails console'   # production rails console (interactive)
-kamal app exec 'bin/rails db:migrate'   # one-off command (non-interactive)
+kamal console                       # production rails console (alias, see below)
+kamal shell                         # bash in the running container (alias)
+kamal dbconsole                     # psql against the production database (alias)
+kamal app exec --reuse 'bin/rails db:migrate'  # one-off command (non-interactive)
 kamal app restart                   # restart the app container without redeploying
 kamal lock status                   # check whether a deploy is in progress / stuck
 kamal lock release                  # release a stuck lock (only when you know it's stale)
 ```
+
+`console`, `shell`, and `dbconsole` are project aliases defined in
+`config/deploy.yml`, not built-in Kamal commands. Each expands to
+`app exec -i --reuse "..."`, running inside the container already
+serving traffic.
+
+Prefer `--reuse` for one-off commands generally. It's faster, and the
+`kamal app exec` branches that start a *new* container also run
+`docker login` on the VM first, overwriting `/root/.docker/config.json`
+with the laptop's registry token — an account-wide classic PAT that
+Phase 5 of `rails-setup` deliberately cleared off the host. `--reuse`
+skips that login. `kamal app logs` never logs in; `kamal deploy` always
+does, but leaves CI's short-lived `GITHUB_TOKEN` when CI is deploying.
+
+If you need to add a `runner` shortcut, don't do it as an alias. Kamal
+joins an alias to its arguments with a plain space, so
+`kamal runner 'puts 1'` expands to `bin/rails runner puts 1` and exits 0
+having run `puts` with no arguments. Aliases only work for commands that
+take no further arguments.
 
 For `kamal app exec` commands that need inline env var overrides, see
 the `sh -c` gotcha below.
@@ -117,7 +138,7 @@ This restarts the previously-running Docker image without running migrations. If
 
 A new prod env var must be wired through in **four places**, or it will silently be empty in the running container (and you'll diagnose it the hard way, perhaps via a `ConfigurationError` in `SolidQueue::FailedExecution`, OTel SDK skipping configuration, migrations falling back to the polled URL, etc.):
 
-1. **GitHub Actions secrets UI** — https://github.com/<user>/<project-name>/settings/secrets/actions (create the secret) or .../variables/actions (create the non-secret variable).
+1. **GitHub Actions secrets UI** — for anything the deploy job consumes, use the **`production` environment**: https://github.com/<user>/<project-name>/settings/environments → `production` → Add secret (or Add variable for a non-secret). Not the repository page at `/settings/secrets/actions` — secrets there are readable by every job on every pushed branch, including pull-request jobs, and the deploy job is the only one that should see production credentials. Reach for the repository page only for a secret CI itself needs, which with per-environment test credentials should be none. See the `rails-stack` skill's `references/configuration.md` § Secrets.
 2. **`.github/workflows/ci.yml`** — add it in **two** sub-spots:
    - the deploy job's `env:` block (`FOO: ${{ secrets.FOO }}`)
    - the `.kamal/secrets` echo step (`echo "FOO=$FOO" >> .kamal/secrets`)
@@ -128,15 +149,44 @@ Skipping any of the four produces a silent empty-string in prod.
 
 To verify any secret is actually present in the running container, ask for its length rather than its value:
 ```bash
-kamal app exec -- sh -c 'printenv <VAR_NAME> | wc -c'
+kamal app exec --reuse -- sh -c 'printenv <VAR_NAME> | wc -c'
 ```
 `0` means missing or empty. Never `printenv | grep <VAR_NAME>` — that puts the live secret in the transcript, and rotation is then the only remedy.
+
+`--reuse` runs inside the container already serving traffic; without it Kamal starts a new one and leaves the laptop's registry token on the host (see § Useful Kamal commands).
 
 ### OTel spans not appearing
 
 1. Check the env var as above — if `BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN` is empty, no spans will ever be sent.
 2. If the token is set but spans are still absent, check the BetterStack log source for OTel-related ERROR lines from the exporter thread.
 3. No collector is needed — the app sends OTLP directly to BetterStack's ingestion endpoint.
+
+### Identifying which registry credential the VM is holding
+
+`/root/.docker/config.json` stores the token base64-encoded, so any
+ordinary way of looking at it puts a live credential in the transcript.
+Compare hashes instead — enough to tell two known tokens apart, useless
+to anyone reading the output:
+
+```bash
+# on the host
+ssh root@<VM> 'python3 -c "
+import json,base64,hashlib
+c=json.load(open(\"/root/.docker/config.json\"))
+tok=base64.b64decode(c[\"auths\"][\"ghcr.io\"][\"auth\"]).decode().split(\":\",1)[1]
+print(hashlib.sha256(tok.encode()).hexdigest()[:16])"'
+
+# locally, against a candidate held in a shell variable
+printf '%s' "$TOKEN" | shasum -a 256 | cut -c1-16
+```
+
+A `KeyError` on `ghcr.io` means the host holds no registry credential.
+That is the intended resting state, not a gap: nothing on the host pulls
+between deploys, and ghcr.io accepts only classic PATs, whose scopes cover
+the whole GitHub account rather than one repository. Sequence matters when checking: `kamal deploy` and the
+non-`--reuse` `kamal app exec` forms rewrite this file, so run the check
+**before** any Kamal command, or you'll be measuring the token that
+command just installed rather than the one that was there.
 
 ### CF AI Gateway OTel secret
 

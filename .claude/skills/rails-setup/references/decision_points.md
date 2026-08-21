@@ -370,7 +370,7 @@ know to run e.g. `rbenv rehash` vs `mise install`.
 
 **When**: Phase 1, before any GitHub interaction.
 
-**Why it matters**: `gh` makes Phase 5 (adding repository secrets) and
+**Why it matters**: `gh` makes Phase 5 (adding GitHub Actions secrets) and
 later operations (CI status, PR creation) much smoother. Without it,
 those become browser clicks.
 
@@ -516,6 +516,92 @@ instead means replacing that pin.
 ---
 
 ## Phase 2 — service signup decisions
+
+### D2.0 — Region pairing (VM, database, and object storage)
+
+**When**: at the start of Phase 2, before the Hetzner VM is created. It
+has to come first because it also decides the Neon region and the R2
+bucket location, and two of those three are painful to change later.
+
+**Why it matters**: the app server and its database must be in the same
+region. A single page render fires many queries, so cross-region latency
+is multiplied by the query count on every request. Webpage load latency,
+by contrast, is one round trip per interaction and far more forgiving of a
+few tens of milliseconds. So the pairing is chosen for the app-to-database
+hop, not for where the users are — unless the users are both concentrated
+and latency-sensitive.
+
+**Check current prices and locations before asking.** What follows is a
+snapshot from **2026-08-16**, and the numbers are the part most likely to
+have moved. Spend a minute confirming:
+
+- **Hetzner** — the server-creation screen in the Cloud console is
+  authoritative for which server lines exist in which location, and at
+  what price. `https://www.hetzner.com/cloud/` carries the price list.
+  Hetzner's docs also publish a page on per-location product availability.
+- **Neon** — `https://neon.com/docs/introduction/regions` lists the
+  regions available, which constrains what the VM can usefully pair with.
+- **Third-party price aggregators are stale and should not be trusted
+  over the console.** As of the snapshot, several were quoting a Hetzner
+  US price roughly a quarter of the real one.
+
+**What was true at the snapshot**, and the reasoning behind it, which
+should outlast the numbers:
+
+Hetzner's reputation for cheapness is (was?) a European phenomenon. The
+cost-optimized **CX** (Intel) and **CAX** (Ampere ARM) lines existed only
+in Falkenstein, Nuremberg, and Helsinki. The US and Singapore locations
+offered the pricier CPX and CCX lines only.
+
+| | Europe | United States |
+|---|---|---|
+| Hetzner | Nuremberg or Falkenstein, CX line, ~$6.49/mo, 2 vCPU / 4 GB / 20 TB traffic | Ashburn, CPX11, ~$20.49/mo, 2 vCPU / 2 GB / 1 TB traffic |
+| Neon | `aws-eu-central-1` (Frankfurt) | `aws-us-east-1` (N. Virginia) |
+| R2 bucket | Western Europe (WEUR) | Eastern North America (ENAM) |
+| App↔DB | ~5–8 ms | ~1–3 ms |
+
+So the European pairing was three times cheaper, with twice the RAM and
+twenty times the traffic allowance. Note this was not an argument for a
+cheaper provider — DigitalOcean, Linode, and Vultr all charged roughly
+$24/mo for a comparable 2 vCPU / 4 GB box. Hetzner's US pricing was
+normal for the US market.
+
+The RAM difference mattered on its own. This stack runs Puma, the Solid
+Queue worker (`bin/jobs` via `Procfile`/Kamal), and kamal-proxy on one
+box, and a rolling deploy briefly runs two app containers at once. 2 GB
+is usually-doable but tight for that; 4 GB is fine.
+
+**Format**: a single-select question, asked once the current prices are
+in hand.
+
+**Options**:
+- "Europe — Hetzner Nuremberg + Neon Frankfurt + R2 WEUR (Recommended)"
+- "United States — Hetzner Ashburn + Neon us-east-1 + R2 ENAM"
+
+Recommend Europe unless the project knows its users are US-concentrated
+and latency-sensitive. If the snapshot above no longer holds — if Hetzner
+has brought its cheap lines to the US, or the price gap has closed — say
+so plainly and re-derive the recommendation from what you found.
+
+**Three traps, none of which depend on current pricing:**
+
+- **Don't pair Helsinki with Neon Frankfurt.** About 1,500 km, ~25–30 ms
+  app-to-database, paid on every query of every request. Helsinki only
+  makes sense if Neon adds a Nordic region.
+- **Prefer x86 (CX/CPX) over ARM (CAX)** even when ARM is comparably
+  priced or cheaper. GitHub Actions runners are x86_64, and both the
+  Dockerfile and `ci.yml` assume amd64, so an ARM host means either QEMU
+  emulation in the build or moving CI to ARM runners. Neither is hard,
+  but neither is free, and this skill does not walk through either.
+- **The R2 bucket follows the VM, not the developer.** R2's default
+  placement is "nearest the caller", which is wrong whenever the
+  developer and the VM are on different continents. See
+  `services_signup.md` § Cloudflare R2 — a bucket name's region is fixed
+  the first time that name is used, permanently, so this is the one of
+  the three that cannot be corrected in place.
+
+Record the answer in the scratchpad; Phase 2's Hetzner, Neon, and R2
+steps all read it.
 
 ### D2.1 — Service opt-outs
 

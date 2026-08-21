@@ -76,6 +76,25 @@ report as ignored. If `.claude/settings.json` is missing its
 `PreToolUse` hook entry or its `permissions.deny` block, restore both
 from rails-base — see CLAUDE.md § Secrets.
 
+## Solid Queue / Cache route to primary (Phase 3 onward)
+
+Skip this until Phase 3 step 11 has run. After that, one command settles
+whether the three coordinated single-DB edits are still all in place:
+
+```bash
+SECRET_KEY_BASE_DUMMY=1 DATABASE_URL=postgresql://dummy RAILS_ENV=production \
+  bin/rails runner 'p Rails.application.config.solid_queue.connects_to'
+```
+
+Both `writing:` and `reading:` must be `:primary`. Anything naming `:queue`
+means an environment file is overriding `application.rb` — most often the
+line `solid_queue:install` writes into `config/environments/production.rb`.
+
+Worth the second it costs: development and test never load `production.rb`,
+so `bin/dev`, the spec suite, and `db:migrate` all pass with this broken.
+It surfaces in the Docker `assets:precompile` step, after the multi-minute
+bundle install.
+
 ## Project-specific accepted drift
 
 After the first audit, the scratchpad Notes section grows a

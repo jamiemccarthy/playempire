@@ -159,8 +159,8 @@ price of the setting.
 Raising the interval is worth less than it looks. It does not reduce Neon
 compute costs — those are billed by how long the compute stays awake, and a
 listener polling every few seconds keeps it awake just as thoroughly as one
-polling ten times a second (see `rails-setup/references/betterstack_otel.md`
-§ "What this does not fix: Neon compute"). What it does buy is fewer queries;
+polling ten times a second (see `docs/PROJECT_ADR.md` § "The free tier does
+not cover an always-on site"). What it does buy is fewer queries;
 what it costs is delay the user sees, between the broadcast and the DOM
 changing. That is a worse trade than the same change on Solid Queue, where a
 late job is invisible.

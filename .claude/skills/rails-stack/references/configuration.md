@@ -45,7 +45,8 @@ The current set is `DATABASE_URL`, `SECRET_KEY_BASE_DUMMY`, `AWS_BUCKET`,
 `dartsass:build` named explicitly ahead of `assets:precompile` so a Sass error
 fails the build loudly instead of yielding a missing stylesheet at runtime. The
 `rails-setup` skill's `references/dockerfile_patches.md` explains what each one
-prevents.
+prevents, while that skill is still present — it is deleted after launch, and
+the rule below is the part that has to survive it.
 
 **The rule to carry forward:** a new gem that reads an env var at boot needs a
 dummy value added here, or the next image build breaks — usually with an error
@@ -114,6 +115,49 @@ Printing the file puts live credentials in the session transcript; the
 **The GitHub Actions deploy job needs `environment: production`** as a
 top-level key on the job. Without it, environment-scoped secrets are invisible
 and the deploy fails with empty credentials rather than a missing-secret error.
+
+**GitHub Actions has two tiers of secret, and a job sees only one of them.**
+Environment secrets reach only the jobs that declare `environment: production`
+— here, just `deploy`. Every other job (`test`, `schema_consistency`,
+`system-test`) reads *repository* secrets instead, from Settings → Secrets and
+variables → Actions → Repository secrets. A name that exists in both is
+shadowed by the environment copy, and only for the deploy job.
+
+Two things follow. First, a production credential belongs in the environment
+tier, never the repository tier: repository secrets are readable by every job
+on every pushed branch, including jobs from a pull request that edits
+`ci.yml`. Second, the same name living in both tiers is a rotation trap — an
+update applied to one copy leaves the other stale, and the jobs reading the
+stale one fail at `db:test:prepare` with a decryption error that looks like a
+database problem. `gh secret list` and `gh secret list --env production` print
+names and last-updated dates without values, which is the quick way to spot a
+stale copy.
+
+**The way out of both is for CI to hold no production key at all.** Rails
+resolves credentials per environment (`rails/application/configuration.rb:643`):
+if `config/credentials/test.yml.enc` exists it is used, along with
+`config/credentials/test.key`, and otherwise the shared `credentials.yml.enc`
+and `config/master.key` are. So the test environment can be given its own
+credentials holding only dummy values, with its key committed to the repo —
+CI then needs no `RAILS_MASTER_KEY` at all, and contributors need nothing
+distributed to run specs. Production is untouched: no `production.yml.enc`
+exists, so it keeps falling back to the shared file.
+
+Two consequences worth keeping in mind:
+
+- **The env var name does not vary by environment.** `Rails.application.encrypted`
+  hard-codes `env_key: "RAILS_MASTER_KEY"` (`rails/application.rb:516`), and the
+  env var wins over the key file. Setting it anywhere — a CI job, a `.env` line
+  — applies the production key to `test.yml.enc` and breaks decryption.
+- **The fallback is per file, not per key.** A credential present in
+  `credentials.yml.enc` but missing from `test.yml.enc` reads as `nil` rather
+  than falling through, and raises the first time something asks for it
+  (`active_record/encryption/config.rb:44`). Anything read during boot has to
+  exist in both.
+
+Set-up steps for a project that has not done this yet are in
+`rails-setup/references/github_secrets.md` § "Test jobs and credentials"
+(that skill is deleted after launch; this section is the lasting copy).
 
 ## Logging
 

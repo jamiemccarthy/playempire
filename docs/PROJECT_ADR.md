@@ -150,9 +150,27 @@ The practical consequences:
   VM and leave Neon holding only application data, where it can suspend
   between real visits.
 
-Details, including the poller-by-poller arithmetic, are in the
-`rails-setup` skill's `references/betterstack_otel.md` § "What this does
-not fix: Neon compute".
+The arithmetic, since polling intervals are the lever people reach for
+first and it is the wrong one:
+
+| Poller | Default | Bumped | vs. a 5-minute suspend window |
+|---|---|---|---|
+| Solid Cable listener | 0.1 s | *(usually left alone)* | 3000× too often |
+| Solid Queue workers | 0.1 s | 2 s | 150× too often even bumped |
+| Solid Queue dispatchers | 1 s | 10 s | 30× too often even bumped |
+
+Suspension needs a window of **complete** database silence — 5 minutes on
+the Free plan, where it is mandatory and not configurable, and a setting
+you choose on paid plans. Any single poller above keeps the compute awake
+permanently. Bumping 0.1 s to 2 s cuts query count twentyfold and idle
+time not at all, so CU-hours are unchanged.
+
+That sets a floor: a compute that never suspends costs its size × ~730
+hours a month, which at the smallest size is ~180 CU-hours against the
+Free plan's published allowance of 100 per project. That figure has
+changed before — check it rather than trusting this line. The conclusion
+does not depend on the exact number: an always-on app cannot fit the free
+tier by tuning.
 
 ### Why self-hosted Postgres was rejected as the default
 

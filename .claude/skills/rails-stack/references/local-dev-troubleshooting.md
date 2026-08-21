@@ -101,6 +101,42 @@ whenever migration work pauses.
 rails db:migrate && rails db:migrate RAILS_ENV=test
 ```
 
+## `AEAD authentication tag verification failed` booting test or CI
+
+```
+ActiveSupport::MessageEncryptor::InvalidMessage:
+  AEAD authentication tag verification failed
+```
+
+Rails has a credentials file it cannot decrypt with the key it was handed.
+It usually surfaces under `db:test:prepare`, so it reads as a database
+problem; RuboCop still passes, because it never boots the app.
+
+Two causes, same message. Which one it is depends on where you hit it:
+
+**In CI** — the job is reading a stale key. Environment secrets reach only
+jobs declaring `environment: production`; every other job reads *repository*
+secrets. A `RAILS_MASTER_KEY` in both tiers means a rotation has to be applied
+twice, and the test jobs fail while the deploy job succeeds. Compare the
+last-updated dates:
+
+```bash
+gh secret list                      # repository tier
+gh secret list --env production     # environment tier
+```
+
+**Locally** — a `RAILS_MASTER_KEY` is set in the environment. It wins over the
+key file (`EncryptedFile` checks the env var first), so if the project has
+per-environment credentials, the production key gets applied to
+`config/credentials/test.yml.enc` and cannot decrypt it. Our `.env` loads in
+development *and* test, so a line there reaches the test suite. Check with
+`bin/secrets check RAILS_MASTER_KEY` and remove it — the key file is what
+should be supplying this.
+
+The lasting fix for the CI half is to stop giving CI the production key at
+all — see `configuration.md` § Secrets for the per-environment credentials
+arrangement.
+
 ## `bin/dev` won't start — EADDRINUSE on 5000
 
 macOS AirPlay Receiver squats on port 5000, which foreman defaults to.
@@ -121,6 +157,34 @@ Fix: commit before each retry (`git add -A && git commit -m "wip"`
 is fine — squash later). Or for iterative bring-up, set
 `builder.context: .` in `deploy.yml` to use the working tree, then
 remove that line once stable.
+
+## `kamal setup` aborts instantly with "deploy lock already in place"
+
+An interrupted `kamal setup` — killed by a command time limit, Ctrl-C,
+a dropped connection — leaves a lock file on the VM at
+`/root/.kamal/lock-<service>`. Kamal never cleans it up, and the next
+attempt refuses to start.
+
+The message names no owner and doesn't mention the earlier run, so it
+reads like two deploys colliding. It usually isn't: the lock is held by
+a process that already died. Confirm nothing is actually running —
+`pgrep -fl kamal` on the laptop, expecting no output — then:
+
+```bash
+bundle exec kamal lock release
+```
+
+The underlying cause is worth heading off: `kamal setup` runs 8–15
+minutes, which outlives both Claude's command time limit and the
+2-minute cap on `!`-prefixed commands. Launch it detached so no time
+limit applies, and read the log rather than watching the process:
+
+```bash
+nohup bundle exec kamal setup > tmp/kamal_setup_$(date +%Y%m%d_%H%M%S).log 2>&1 &
+```
+
+A bare trailing `&` is not enough — the process still dies with the
+shell that launched it. `nohup` (or `setsid`) is what detaches it.
 
 ## `LoadError: cannot load such file -- vips` on first image variant
 

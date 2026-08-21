@@ -338,7 +338,7 @@ The order assertion is what saves you when someone reorders the middleware stack
 
 ## Logging (rails_semantic_logger)
 
-This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — lives in the `rails-setup` skill's `references/semantic_logger_setup.md`. Do that first; this section covers only what the **auth** layer depends on.
+This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — lives in the `rails-setup` skill's `references/semantic_logger_setup.md` (deleted after launch; on a launched project `config/initializers/semantic_logger.rb` is already the lasting copy, and `rails-stack`'s `references/configuration.md` § Logging describes it). Do that first; this section covers only what the **auth** layer depends on.
 
 ### `secret_token` redaction must survive the log pipeline
 
@@ -358,23 +358,31 @@ Integration tests that assert on log output (this skill has them — see `refere
 
 The skill assumes Sentry is already configured by the project. Two recommendations:
 
-### 1. Filter sensitive params in Sentry breadcrumbs
+### 1. Sentry does not honor `filter_parameters` — know which layer protects what
 
-`filter_parameters` covers Rails logs, but Sentry breadcrumbs are a separate code path. Add a `before_send` hook that scrubs the same param names from Sentry event payloads:
+`config/initializers/filter_parameter_logging.rb` protects the Rails **log**. It
+does not protect Sentry. Sentry's request data is read straight off Rack, and
+sentry-rails applies the Rails filter only in its log subscribers, so adding a
+new sensitive field to `filter_parameters` gives it no protection on the Sentry
+path at all.
 
-```ruby
-# config/initializers/sentry.rb (add to existing)
-Sentry.init do |config|
-  # ... existing config ...
-  config.before_send = ->(event, _hint) {
-    # Scrub bearer tokens and passwords from any structured fields the breadcrumbs picked up.
-    Sentry::Utils::CustomInspection.deep_filter(event, %w[secret_token password password_confirmation])
-    event
-  }
-end
-```
+Sentry is covered instead by the `before_send` / `before_send_transaction` hook
+in `config/initializers/sentry.rb` — the app's own initializer is the lasting
+copy; `rails-setup`'s `references/sentry_initializer.rb` is only the template
+it was created from, and that skill is deleted after launch. That hook drops the whole request
+body, the cookie jar, and the `Authorization` header from every event, so it
+covers `secret_token`, `password`, and anything added later without needing a
+name list.
 
-(API varies by sentry-ruby version; the principle is "scrub in `before_send`.")
+Two consequences worth keeping in mind:
+
+- **Adding a sensitive param needs no Sentry change**, only a `filter_parameters`
+  entry for the log.
+- **Removing or weakening that hook needs one**, because the body is sent whole
+  or not at all — there is no per-field filtering on that path.
+
+Confirm the hook is present before relying on this. Without it, a failed sign-in
+posts the plaintext password to Sentry.
 
 ### 2. Suppress garbage-in errors at the rescue site, not via Sentry filters
 
@@ -386,21 +394,27 @@ The skill ships one such rescue out of the gate — `Resend::Error::InvalidReque
 
 ## GitHub Actions secrets — checklist
 
-Click path: **repo → Settings → Secrets and variables → Actions → New repository secret**.
+Click path: **repo → Settings → Environments → `production` → Add secret**.
 
-Add at minimum:
+Use the `production` environment, not the repository-wide page. Repository
+secrets are readable by every job on every pushed branch; only the deploy job
+declares `environment: production`, and it is the only job that should see
+production credentials.
 
-- `RAILS_MASTER_KEY` — so the deployed container can decrypt credentials
-- `KAMAL_REGISTRY_PASSWORD` — for the deploy
-- `SSH_PRIVATE_KEY` — for Kamal's SSH access to the app server
-- `RECAPTCHA_SECRET_KEY` (if you're storing it in env, not credentials)
-- `RECAPTCHA_SITE_KEY` (same caveat — public, but easier to keep alongside)
-- `RESEND_API_KEY` (if env)
-- `SIGNUP_SHARED_SECRET` (if env)
-- `SENTRY_DSN` (if env)
-- Anything else needed during the GHA build (e.g. by the Dockerfile precompile step)
+The stack-wide secrets (`RAILS_MASTER_KEY`, `SSH_PRIVATE_KEY`, database, mail,
+storage) are whatever `config/deploy.yml` lists under `env:` — read that file
+rather than any prose list. The tier rule and how CI avoids holding the
+production master key are in `rails-stack`'s `references/configuration.md`
+§ Secrets. There is no `KAMAL_REGISTRY_PASSWORD` secret to add: CI pushes to
+ghcr.io with the built-in `GITHUB_TOKEN`.
+
+What this skill adds on top, if you keep them in env rather than credentials:
+
+- `RECAPTCHA_SECRET_KEY`
+- `RECAPTCHA_SITE_KEY` (public, but easier to keep alongside)
+- `SIGNUP_SHARED_SECRET`
 
 Reminders:
 - Secrets are not visible to PR builds from forks — fine for deploy, can bite tests.
 - A rolling Kamal deploy picks up new env on the next push. To rotate without downtime, update the secret, then trigger a deploy.
-- Match your project's actual access control: if multiple people deploy, use environment-scoped secrets in GHA so production secrets are gated by an environment review step.
+- Anything the Dockerfile's precompile step needs must reach the build, not just the runtime container.

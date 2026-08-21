@@ -51,6 +51,10 @@ jobs:
       - name: Lint code for consistent style
         run: bin/rubocop -f github
 
+      # Eager loading builds every configured Active Storage service, and CI
+      # has no .env, so the S3 service would try the EC2 instance-metadata
+      # endpoint and fail. Any CI step that boots the app needs these dummies
+      # — see the Dockerfile's assets:precompile step for the same set.
       - name: Check Zeitwerk autoloading (eager load all paths)
         run: bin/rails zeitwerk:check
         env:

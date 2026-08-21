@@ -57,7 +57,8 @@ MUST_ALLOW = [
     "echo $KAMAL_REGISTRY_PASSWORD | docker login ghcr.io -u me --password-stdin",
     # Appending a public value; the path is only a redirect target.
     "cat >> .env <<'EOF'\nSENTRY_DSN=https://public@o0.ingest.sentry.io/0\nEOF",
-    "gh secret set RAILS_MASTER_KEY --body-file config/master.key --env production",
+    # Feeding a secret file straight into gh, which never prints it.
+    "gh secret set RAILS_MASTER_KEY --env production < config/master.key",
     "wc -c config/master.key",
     # Writing a file that merely mentions the paths in its text.
     "cat > docs/notes.md <<'EOF'\nSecrets live in .kamal/secrets and .env.\nEOF",

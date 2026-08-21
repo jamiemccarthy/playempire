@@ -291,9 +291,23 @@ If a secret is ever printed — into a terminal, a transcript, a screenshot, a p
 ## Production Env Vars
 
 Production values (Rails master key, both Neon URLs, Sentry, Brevo, and R2) are
-GitHub Actions environment secrets on the `production` environment,
-cross-checked against `.github/workflows/ci.yml`. `.env.example` lists the
-names; `.kamal/secrets` maps them into the container.
+set as GitHub Actions secrets, in the repo's **`production` environment** —
+not the repository-wide secrets page, which every job on every branch can read.
+They're cross-checked against `.github/workflows/ci.yml`. `.env.example` lists
+the names; `.kamal/secrets` maps them into the container.
+
+The authoritative list of what the running app receives is
+`config/deploy.yml` itself, under `env: clear:` and `env: secret:` — that
+file is in the repo and stays current, so read it rather than any prose
+list. To add one, see the `deploy-and-verify` skill § "Adding a new prod env
+var or secret", which covers all four places a new var has to be wired
+through. For why the environment tier rather than the repository tier, and
+how CI avoids holding the production master key at all, see the
+`rails-stack` skill's `references/configuration.md` § Secrets.
+
+(During initial setup only, `rails-setup`'s `references/github_secrets.md`
+walks through provisioning each service. That skill is deleted once the site
+is live.)
 
 `DATABASE_URL_NEON_UNPOOLED` is easy to miss, because it is not in the
 rails-base default list. `KAMAL_REGISTRY_PASSWORD` is deliberately **absent**

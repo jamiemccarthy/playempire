@@ -82,10 +82,15 @@ The real secrets generated across Phase 2:
 
 ## Hetzner Cloud
 
-- Create ~$7/mo Ubuntu VM. Select location: **Ashburn**.
-- Override the location only if there's a strong reason — the POP near
-  Ashburn (us-east-1) is near Neon's POP. Changing region would mean
-  paying cross-region latency on every database query.
+- **Location comes from D2.0** (`decision_points.md`), which pairs the VM
+  region with Neon's and R2's. Don't pick it here. If D2.0 has not been
+  asked yet, stop and ask it — the VM's region determines the other two,
+  and the R2 half of the answer is permanent once a bucket name is used.
+- Create the smallest Ubuntu VM in that location that has **4 GB of RAM**.
+  The box runs Puma, the Solid Queue worker, and kamal-proxy together, and
+  a rolling deploy briefly runs two app containers at once.
+- **Pick an x86 line (CX / CPX), not ARM (CAX).** GitHub Actions runners
+  are x86_64 and both the Dockerfile and `ci.yml` assume amd64.
 - Generate a fresh ed25519 SSH key — name it
   **`id_<MYAPP>_production_deploy`** (e.g. `id_cq_production_deploy`).
   One key per project, not a shared key. Store the private key in
@@ -106,7 +111,10 @@ The real secrets generated across Phase 2:
 
 ## Neon Postgres
 
-- Free tier project in **us-east-1** (matches Hetzner Ashburn).
+- Free tier project in the region D2.0 paired with the VM —
+  `aws-eu-central-1` (Frankfurt) for a Nuremberg or Falkenstein VM,
+  `aws-us-east-1` (N. Virginia) for Ashburn. This must match; a page
+  render fires many queries and pays the cross-region hop on each one.
 - Grab **two** connection strings from the Neon dashboard:
   - **Pooled** → `DATABASE_URL` (used for HTTP request traffic, goes
     through PgBouncer in transaction mode).
@@ -155,12 +163,84 @@ The real secrets generated across Phase 2:
 ## BetterStack
 
 - Free tier: 1GB/mo logs.
-- Telemetry → Sources → New source → Logs & Metrics → Docker (this
-  selects Vector as the log forwarder).
-- Note the `SOURCE_TOKEN` shown after creation — needed when SSHing into
-  the VM to install Vector in Phase 4 - and the ingesting host.
+
+### Pick Vector, not the Better Stack collector
+
+BetterStack offers two ways to ship logs, and the dashboard's default
+flow leads to the one this stack does not want. The wrong turn is easy
+to take and the failure lands two phases later, in Phase 4, holding the
+wrong credential.
+
+- **Vector** — a log forwarder. Everything else in this skill is built
+  around it. **Choose this.**
+- **Better Stack collector** — an observability agent adding eBPF-based
+  auto-instrumentation, emitting traces and metrics with no code
+  changes. BetterStack recommends it for Kubernetes and Docker, and the
+  "Connect source" flow leads here by default.
+
+Three reasons for Vector:
+
+1. `.kamal/hooks/post-deploy` patches `/etc/vector/vector.yaml`
+   directly. Under the collector that file does not exist, and the hook
+   is Vector-specific. It runs `python3` under `set -euo pipefail` with
+   the result captured in a command substitution, so choosing the
+   collector does not degrade gracefully — deploys break until someone
+   rewrites the hook.
+2. The collector's auto-instrumentation is exactly the trace and metric
+   volume `betterstack_otel.md` tells projects to avoid unless they opt
+   in. Any project on the Solid trio polls continuously — Solid Queue
+   for jobs, Solid Cable for broadcasts — at a fixed interval, forever,
+   at zero traffic. Auto-instrumenting those polls can exhaust the free
+   tier in days.
+3. The collector requires Linux kernel 5.14+ for BTF, CO-RE, and the
+   eBPF ring buffer. Vector has no such floor.
+
+**Click path** (the dashboard's wording has drifted from older docs —
+the button is "Connect source", not "New source"): on the Connect
+source page, choose **Platform → Logs → Vector**. The collector is the
+more prominent option on the same screen, which is what makes this easy
+to get wrong. If you are offered "How do you want to install the
+collector?" with a Kubernetes helm chart as the default, you are on the
+wrong branch — back up.
+
+**Take the source's `SOURCE_TOKEN`.** The collector uses a different
+credential, a *collector secret* passed as an environment variable to a
+Docker Compose install. Both exist; only the source token is wanted.
+Never record a collector secret as `BETTERSTACK_SOURCE_TOKEN` — Phase 4
+hands you a Vector command that will reject it with a 401.
+
+**Also note the ingesting host.** It is **per-source**, not
+per-account, so deleting and recreating a source changes it. Re-read it
+rather than reusing a value captured earlier.
+
 - **Stop and apply the Secret handling protocol above** before moving on
   (the source token is a real secret; the ingesting host is a public value).
+
+### Verify the token and host before installing anything
+
+Both values can be checked from the laptop the moment they are
+captured, which separates "are the credentials right?" from "is Vector
+configured right?" — two questions that otherwise arrive together in
+Phase 4, on a remote host, at the end of a long install.
+
+```bash
+TOKEN=$(grep '^BETTERSTACK_SOURCE_TOKEN=' .kamal/secrets | cut -d= -f2-)
+HOST=<ingesting-host>
+
+curl -sS -w '\nHTTP %{http_code}\n' -X POST "https://$HOST/" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"dt\":\"$(date -u '+%Y-%m-%d %H:%M:%S UTC')\",\"message\":\"setup smoke test\"}"
+```
+
+**202** means the token and host are both good, and the line appears in
+Live tail within seconds. **401** means the token is wrong — most
+likely a collector secret rather than a source token.
+
+Reading the token out of `.kamal/secrets` rather than asking the
+operator to paste it keeps it out of the transcript. That is the
+general pattern for any secret already written to a gitignored file:
+read it from the file.
 - Set up an uptime monitor for `https://yourdomain.com/up` (free tier
   covers it). UptimeRobot free is the alternative (50 monitors).
 - **Optional: OpenTelemetry source.** If using the Rails OTel
@@ -241,6 +321,47 @@ for re-use at the Cloudflare DNS step.
 
 ## Cloudflare R2
 
+### Create the buckets in the dashboard, never through the Cloudflare MCP
+
+A bucket name's region is fixed the **first** time that name is used, and
+that cannot be undone: per Cloudflare's data-location docs, location hints
+are honored only on first creation, so deleting a bucket and recreating it
+with the same name reuses the original region regardless of what you pick.
+The dashboard accepts the new value and the resulting bucket reports the
+old one, so the failure is invisible.
+
+As of August 2026, `mcp__cloudflare__r2_bucket_create` accepts **only a
+name** — it exposes no location parameter, so any bucket created through it
+is placed near Claude's own infrastructure and the name is burned at that
+moment. Use the dashboard. (`wrangler r2 bucket create --location weur`
+works too, but wrangler needs its own browser OAuth, which is more friction
+than pointing the user to the dashboard for a one-time step.)
+
+Fixing a misplaced bucket means copying every object into a
+differently-named bucket and rewriting Active Storage's blob keys. In
+practice the fix is to increment the name suffix and move on — which is
+what the `-1` is for. It is not decorative; it is the escape hatch for a
+name you can never reuse.
+
+- **Under Location, choose the region nearest the VM** — the one D2.0
+  picked — not the region nearest the developer. The default (*None*)
+  means "closest to whoever is clicking". Hetzner Nuremberg or Falkenstein
+  pairs with **Western Europe (WEUR)**; Ashburn pairs with **Eastern North
+  America (ENAM)**.
+- **Leave "Specify jurisdiction" alone.** It is a separate data-residency
+  feature, and selecting EU there changes the S3 endpoint to
+  `<account-id>.eu.r2.cloudflarestorage.com`, which breaks
+  `config/storage.yml` unless `AWS_ENDPOINT` changes to match.
+
+Reads are largely unaffected by placement, since R2 serves through
+Cloudflare's edge with caching. The cost lands on writes, and on Active
+Storage's variant pipeline: the Solid Queue worker downloads the original
+blob before generating each variant, so a bucket on the far side of an
+ocean adds a round trip to every variant job as well as every server-side
+upload.
+
+### Buckets and public URLs
+
 - Two buckets: `<myapp>-development-1` and `<myapp>-production-1`.
 - Enable Public Development URL on each bucket (Settings → Public
   Development URL) → `pub-<hash>.r2.dev`. Useful for dev. The button
@@ -308,19 +429,103 @@ compromise-equivalent) AND can only touch the prod bucket.
   on (both tokens' Access Key ID + Secret are real secrets; bucket
   names, endpoint, and account ID are public values).
 
+### Verify the development credentials before moving on
+
+The four values (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_BUCKET`, `CLOUDFLARE_ACCOUNT_ID`) are transcribed from three
+different screens — the token dialog, the bucket settings page, and the
+account id in the dashboard URL — and they all have to agree with each
+other. One of them sits right next to the two-URL-shapes confusion
+documented above. Check them with a real API call rather than finding
+out in Phase 3 or Phase 6, where the same failure could equally be
+`config/storage.yml`, the `cloudflare:` stanza, or Active Storage
+itself:
+
+```bash
+bin/rails runner '
+require "aws-sdk-s3"
+c = Aws::S3::Client.new(
+  access_key_id: ENV.fetch("AWS_ACCESS_KEY_ID"),
+  secret_access_key: ENV.fetch("AWS_SECRET_ACCESS_KEY"),
+  endpoint: "https://#{ENV.fetch("CLOUDFLARE_ACCOUNT_ID")}.r2.cloudflarestorage.com",
+  region: "auto",
+  force_path_style: true
+)
+r = c.list_objects_v2(bucket: ENV.fetch("AWS_BUCKET"), max_keys: 1)
+puts "OK: bucket #{ENV.fetch("AWS_BUCKET")} reachable, #{r.key_count} object(s)"
+'
+```
+
+An empty bucket is a pass — listing zero objects still proves the
+credentials authenticated and the bucket resolved.
+
+The `region`, `endpoint`, and `force_path_style` values deliberately
+mirror `storage_yml_r2.yml` rather than reading `AWS_REGION` /
+`AWS_ENDPOINT`. That stanza hardcodes `region: auto` and builds the
+endpoint from `CLOUDFLARE_ACCOUNT_ID`; a smoke test reading different
+variables than the app can pass while the app still fails. The explicit
+`require "aws-sdk-s3"` is needed because the Gemfile has
+`gem "aws-sdk-s3", require: false`.
+
+Reading the failures — standard S3 error semantics, since R2 is
+S3-compatible, but only the success path was exercised when this was
+written, so treat the mapping as a starting point rather than a verified
+table:
+
+- `InvalidAccessKeyId` / `SignatureDoesNotMatch` — the key pair is
+  wrong, or the id and secret come from different tokens.
+- `NoSuchBucket` — `AWS_BUCKET` is misspelled, or the token was scoped
+  to the other bucket.
+- A connection or DNS error — `CLOUDFLARE_ACCOUNT_ID` is wrong, or
+  someone recorded the public `pub-<hash>.r2.dev` URL where the API
+  endpoint belongs. See the two URL shapes above.
+- `AccessDenied` on a setup that otherwise looks right — the token's IP
+  filter. That is the production token, and see below.
+
+**The production token cannot be checked this way, and that is
+correct.** Its IP filter restricts it to the VM, so every call from a
+laptop fails by design. Don't read that as a broken token and regenerate
+a working one — you would be removing the restriction that makes the
+two-token split worth having. Its first real test is Phase 6's R2
+round-trip from the VM.
+
 ## GitHub Container Registry (ghcr.io)
 
 - No signup needed — uses your existing GitHub account.
 - No separate repo to create; ghcr.io auto-creates the package on first push.
 - Images are private by default, unlimited repos, free.
 
-### Two actors push/pull ghcr.io, with different credentials
+### Who holds a credential, and who doesn't
 
 | Actor | Operation | Credential |
 |---|---|---|
 | GitHub Actions runner | Push (build + push image) | Built-in `GITHUB_TOKEN` with `packages: write` permission. No PAT. |
-| Hetzner VM | Pull (Kamal pulls image to run) | **Classic** PAT with `read:packages` scope only. |
-| Developer's laptop | First-time `kamal setup` push + ongoing `kamal app exec / logs / console` | Classic PAT — `write:packages` briefly during Phase 4 first push, rotated to `read:packages` only in Phase 5 token hygiene. See "Phase 4 caveat" below. |
+| Developer's laptop | First `kamal setup` push, then ongoing `kamal app exec / logs` | Classic PAT — `write:packages` briefly during Phase 4's first push, narrowed to `read:packages` in Phase 5 token hygiene. See "Phase 4 caveat" below. |
+| Hetzner VM | Pull (Kamal pulls the image to run) | **None of its own.** Kamal hands it a credential at deploy time and that is the only moment it needs one. |
+
+The VM row is the one that surprises people, so it is worth being explicit
+about. Kamal runs `docker login` **on each host** with whatever
+`KAMAL_REGISTRY_PASSWORD` the deploying context supplied, and Docker persists
+it to `/root/.docker/config.json`. Deploying from CI leaves an ephemeral
+`GITHUB_TOKEN` there, dead within the hour. Deploying from a laptop leaves the
+laptop's long-lived PAT there, in plaintext, until something overwrites it —
+and nothing announces that it happened.
+
+The intended end state is that no long-lived token sits on the VM:
+
+1. Nothing on the host pulls between deploys. A container restart reuses the
+   local image and needs no credential.
+2. **Classic PATs are account-wide.** ghcr.io accepts nothing else (see below),
+   and there is no per-repository scoping — a `read:packages` token on a
+   web-facing VM grants read access to *every* private package the account
+   owns, not just this project's.
+
+The accepted consequence: between deploys the host cannot pull. If an image is
+pruned, recover by deploying. That is a normal operation, not a workaround.
+
+Phase 5's token-hygiene step clears the credential Phase 4's laptop-side
+`kamal setup` left behind, and `deploy_yml_template.yml` ships `--reuse`
+aliases so everyday admin commands don't write a new one.
 
 ### Fine-grained PATs DO NOT work for ghcr.io
 
@@ -340,19 +545,20 @@ The shipped `.github/workflows/ci.yml` declares
 push using the auto-provisioned token. Zero secrets to manage on the
 GHA side, no rotation.
 
-### VM pull — classic PAT, `read:packages` only
+### The laptop PAT — classic, `read:packages` only
 
 Create at GitHub → Settings → Developer settings → Personal access
 tokens → **Tokens (classic)** → Generate new token (classic):
 
-- **Note**: `<myapp>-ghcr-pull` (or similar — name is just a label).
-- **Expiration**: pick what fits your rotation discipline (no expiry
-  is acceptable for a VM-pull credential — its loss is bounded).
-- **Scopes**: tick `read:packages` only. Do **not** tick
-  `write:packages` or `repo` for the VM pull credential.
+- **Note**: `<myapp>-ghcr` (or similar — name is just a label).
+- **Expiration**: pick what fits your rotation discipline. Remember the
+  scope is account-wide, so this is not a bounded-loss credential the way
+  a per-repository token would be.
+- **Scopes**: tick `read:packages` only. Do **not** tick `repo`, and drop
+  `write:packages` once Phase 4's first push is done.
 
 Store as `KAMAL_REGISTRY_PASSWORD` in `.kamal/secrets` (laptop,
-gitignored). The VM gets it from there via `kamal setup`.
+gitignored).
 
 **Phase 4 caveat — first push needs write:packages.** Phase 4's
 initial `kamal setup` runs from the laptop and pushes the image

@@ -1,10 +1,13 @@
 #!/bin/bash -e
 
-# When starting the rails server, create or migrate the database first.
-# Migrations run over the unpooled Neon connection. Migration advisory locks
-# are session-scoped, and the pooler's transaction mode can hand the release
-# to a different backend than the one that took the lock. Falls back to the
-# pooled URL when the unpooled one isn't set (e.g. local docker runs).
+# If running the rails server then create or migrate existing database.
+#
+# Migrations take a session-scoped advisory lock. Neon's pooled endpoint runs
+# PgBouncer in transaction mode, where the release can land on a different
+# backend than the acquire, so the lock is never let go and a later migration
+# fails with ActiveRecord::ConcurrentMigrationError. DATABASE_URL_NEON_UNPOOLED
+# is the direct endpoint, which keeps one session throughout. The fallback
+# keeps a plain `docker run` and any non-Neon deployment working.
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   DATABASE_URL="${DATABASE_URL_NEON_UNPOOLED:-$DATABASE_URL}" ./bin/rails db:prepare
 fi

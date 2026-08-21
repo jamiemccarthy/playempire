@@ -62,6 +62,9 @@ non-default, briefly note why.
 - Postgres setup: <docker pgvector/pgvector | native | sqlite | external>
 - Postgres major version: <18 | 17 | 16 | 15>
 - gh CLI installed? <yes | skipped>
+- Region pairing (D2.0): <Hetzner location> / Neon <region> / R2 <WEUR | ENAM | ...>
+  — note the VM's server line and price at time of purchase, and whether
+  the D2.0 snapshot still matched what you found
 - Services in use: <full default set | listing any opt-outs>
 - Frontend aesthetic (D6.1, full-stack projects only): <clean utilitarian | editorial | warm/handcrafted | dark futurist | other: "..."> | <skipped — revisit before building real UI>
 
@@ -78,13 +81,13 @@ during setup.)
 - App name (Kamal `service:`): MYAPP
 - Domain: yourdomain.com
 - Hetzner VM IP: 5.161.x.x
-- Hetzner location: Ashburn (or override)
+- Hetzner location: <per D2.0, e.g. Nuremberg> — server line: <e.g. CX23>
 - SSH key name: id_MYAPP_production_deploy (private key in 1Password)
 - GitHub username: GITHUB_USERNAME
 - ghcr.io image: ghcr.io/GITHUB_USERNAME/MYAPP
 - Sentry project slug: MYAPP (org: YOUR_SENTRY_ORG)
-- Neon database: MYAPP_production (us-east-1)
-- R2 buckets: MYAPP-development-1 / MYAPP-production-1
+- Neon database: MYAPP_production (<region, per D2.0, e.g. aws-eu-central-1>)
+- R2 buckets: MYAPP-development-1 / MYAPP-production-1 (<WEUR | ENAM>, permanent per name)
 - Launch flag: :fYYYYMM_launched (auto-derived from flag-creation month)
 
 ### Phase progress

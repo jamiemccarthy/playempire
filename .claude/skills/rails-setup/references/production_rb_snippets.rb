@@ -30,6 +30,14 @@ config.active_storage.service = :cloudflare
 # `asset_host` here is read by helpers via:
 #   Rails.application.config.active_storage.asset_host
 # `ActiveStorage.asset_host` (module reader) does NOT exist — don't try.
+#
+# Timing: the custom `assets.` hostname is not attached to the bucket until
+# Phase 4 step 7, but the first deploy happens at Phase 4 step 3. Set this to
+# the production bucket's own public URL first — R2 → that bucket → Settings
+# → Public Development URL, which looks like `https://pub-<hash>.r2.dev` — and
+# change it to the line below at step 7. With the custom hostname set too early,
+# every Active Storage URL points at a name that does not resolve, and the
+# images are simply missing with nothing in the logs to say why.
 config.active_storage.asset_host = "https://assets.yourdomain.com"
 
 # --- SSL behind Cloudflare ---

@@ -180,10 +180,19 @@ production:
 
 ### sentry-rails
 
-Copy `references/sentry_initializer.rb` to
-`config/initializers/sentry.rb`. Set `SENTRY_DSN` in `.env`. Verify by
-raising `1/0` in `bundle exec rails console` — the event should appear
-in the Sentry dashboard within a few seconds.
+`config/initializers/sentry.rb` is the lasting copy — read it rather than
+reconstructing it. On a project that has not got one yet, copy the
+`rails-setup` skill's `references/sentry_initializer.rb` **whole** (that skill
+is deleted after launch). Set `SENTRY_DSN` in `.env`.
+Verify by raising `1/0` in `bundle exec rails console` — the event should
+appear in the Sentry dashboard within a few seconds.
+
+Copy the `before_send` hook along with the `Sentry.init` block; it is not
+decoration. `send_default_pii = true` attaches the request body and the full
+cookie jar to every event, and Sentry reads that body straight off Rack, so
+`config.filter_parameters` gives it no protection. Without the hook, a failed
+sign-in posts the plaintext password to Sentry and every event carries a
+replayable session cookie.
 
 ### rails_semantic_logger
 
