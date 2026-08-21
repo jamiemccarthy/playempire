@@ -108,6 +108,15 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
+          # Not real secrets — reCAPTCHA is bypassed entirely in test
+          # (config.x.enable_recaptcha is only true in production), and these
+          # values only need to be *some* string so EmailAddress.for and the
+          # signup specs don't raise. Never reuse these in dev or production.
+          SIGNUP_SHARED_SECRET: dummy
+          EMAIL_HMAC_KEY: dummy
+          ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: dummy
+          ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: dummy
+          ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: dummy
         run: bin/rails db:test:prepare && bundle exec rspec --exclude-pattern "spec/system/**/*_spec.rb"
 
   schema_consistency:
@@ -187,6 +196,12 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
+          # See the "Run tests" job above for why these are safe dummy values.
+          SIGNUP_SHARED_SECRET: dummy
+          EMAIL_HMAC_KEY: dummy
+          ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: dummy
+          ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: dummy
+          ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: dummy
         run: bin/rails db:test:prepare && bundle exec rspec spec/system
 
       - name: Keep screenshots from failed system tests
