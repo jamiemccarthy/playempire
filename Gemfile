@@ -1,4 +1,4 @@
-Gemfile.locksource "https://rubygems.org", cooldown: 3
+source "https://rubygems.org", cooldown: 3
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1.3"
