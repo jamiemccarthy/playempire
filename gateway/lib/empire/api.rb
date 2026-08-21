@@ -1,0 +1,134 @@
+require "digest"
+require "json"
+require "openssl"
+require "time"
+
+module Empire
+  # The HTTP face the gateway turns towards Rails.
+  #
+  # A plain Rack application, so every hop is inspectable with curl and nothing
+  # here needs the Rails application to be loaded. It speaks JSON in both
+  # directions and holds no session state of its own — Empire::Registry does.
+  class API
+    SESSIONS = %r{\A/games/([^/]+)/sessions\z}
+    SESSION  = %r{\A/games/([^/]+)/sessions/([^/]+)\z}
+    INPUT    = %r{\A/games/([^/]+)/sessions/([^/]+)/input\z}
+
+    JSON_HEADERS = { "content-type" => "application/json" }.freeze
+
+    def initialize(registry:, secret:, logger: nil)
+      @registry = registry
+      @secret = secret
+      @logger = logger
+    end
+
+    def call(env)
+      method = env["REQUEST_METHOD"]
+      path = env["PATH_INFO"]
+
+      # The health check carries no secret, so a proxy can use it without one.
+      # It reports only that the process is up.
+      return text(200, "ok") if method == "GET" && path == "/up"
+      return json(401, error: "unauthorised") unless authorised?(env["HTTP_AUTHORIZATION"])
+
+      route(method, path, env)
+    rescue UnknownSession => error
+      json(404, error: error.message)
+    rescue RefusedInput => error
+      json(422, error: error.message)
+    rescue LoginError => error
+      json(502, error: error.message)
+    rescue JSON::ParserError
+      json(400, error: "body is not JSON")
+    end
+
+    private
+
+    def route(method, path, env)
+      if method == "GET" && (match = SESSIONS.match(path))
+        list_sessions(match[1])
+      elsif method == "POST" && (match = SESSIONS.match(path))
+        open_session(match[1], body(env))
+      elsif method == "POST" && (match = INPUT.match(path))
+        send_input(match[2], body(env))
+      elsif method == "DELETE" && (match = SESSION.match(path))
+        close_session(match[2])
+      else
+        json(404, error: "no such endpoint")
+      end
+    end
+
+    def list_sessions(game)
+      sessions = @registry.entries.select { |entry| entry.game == game }
+      json(200, sessions: sessions.map { |entry| describe(entry) })
+    end
+
+    def open_session(game, params)
+      country = params["country"]
+      password = params["password"]
+      return json(400, error: "country and password are required") if country.nil? || password.nil?
+
+      entry = @registry.open(
+        game: game,
+        country: country,
+        password: password,
+        deity: params.fetch("deity", false)
+      )
+      json(201, session: describe(entry))
+    end
+
+    def send_input(id, params)
+      line = params["line"]
+      return json(400, error: "line is required") if line.nil?
+
+      @registry.send_line(id, line)
+      json(202, accepted: true)
+    end
+
+    def close_session(id)
+      @registry.close(id)
+      [ 204, {}, [] ]
+    end
+
+    # Never includes the password, which the registry does not keep either.
+    def describe(entry)
+      {
+        id: entry.id,
+        game: entry.game,
+        country: entry.country,
+        deity: entry.deity?,
+        phase: entry.session.phase,
+        awaiting: entry.session.awaiting,
+        opened_at: entry.opened_at.utc.iso8601
+      }
+    end
+
+    def body(env)
+      raw = env["rack.input"]&.read.to_s
+      return {} if raw.empty?
+
+      parsed = JSON.parse(raw)
+      parsed.is_a?(Hash) ? parsed : {}
+    end
+
+    # Both sides hold the same secret. Hashing first makes the comparison
+    # constant-time regardless of how long the supplied value is.
+    def authorised?(header)
+      provided = header.to_s.delete_prefix("Bearer ")
+      return false if provided.empty? || @secret.to_s.empty?
+
+      OpenSSL.fixed_length_secure_compare(
+        Digest::SHA256.digest(provided),
+        Digest::SHA256.digest(@secret)
+      )
+    end
+
+    def json(status, payload)
+      [ status, JSON_HEADERS.dup, [ JSON.generate(payload) ] ]
+    end
+
+    def text(status, message)
+      [ status, { "content-type" => "text/plain" }, [ message ] ]
+    end
+  end
+end

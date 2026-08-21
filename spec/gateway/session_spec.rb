@@ -1,56 +1,8 @@
 require "tempfile"
 require_relative "../../gateway/lib/empire"
+require_relative "support/scripted_connection"
 
 RSpec.describe Empire::Session do
-  # A connection whose output is written in advance. The session reads exactly
-  # as far as it needs to, so a script in protocol order drives it faithfully
-  # without a socket.
-  class ScriptedConnection
-    attr_reader :sent
-
-    def initialize(*raw_lines)
-      @raw_lines = raw_lines.flatten
-      @sent = []
-    end
-
-    def read_line
-      raw = @raw_lines.shift
-      raw && Empire::Protocol.parse_line(raw)
-    end
-
-    def write_line(text) = @sent << text
-    def close = nil
-    def closed? = false
-  end
-
-  class RecordingHandler < Empire::Session::Handler
-    attr_reader :batches, :flashes, :informs, :closures, :refusals
-
-    def initialize
-      @batches = []
-      @flashes = []
-      @informs = []
-      @closures = []
-      @refusals = []
-    end
-
-    def batch(lines:, prompt:) = @batches << { lines: lines, prompt: prompt }
-    def flash(text:) = @flashes << text
-    def inform(text:) = @informs << text
-    def closed(text:) = @closures << text
-    def refused(reason:, detail:) = @refusals << { reason: reason, detail: detail }
-  end
-
-  # The login handshake as a real server sends it, up to the start of play.
-  SUCCESSFUL_LOGIN = [
-    "2 Empire server ready",
-    "0 talking to empgw/0.1",
-    "0 Accepted",
-    "0 country name POGO",
-    "0 password ok",
-    "2 2"
-  ].freeze
-
   let(:handler) { RecordingHandler.new }
 
   def build_session(connection, batch_files: {})
@@ -64,7 +16,7 @@ RSpec.describe Empire::Session do
   end
 
   def logged_in(*extra_lines, batch_files: {})
-    connection = ScriptedConnection.new(SUCCESSFUL_LOGIN, extra_lines)
+    connection = ScriptedConnection.new(ScriptedConnection::SUCCESSFUL_LOGIN, extra_lines)
     session = build_session(connection, batch_files: batch_files)
     session.login
     [ session, connection ]
@@ -142,7 +94,7 @@ RSpec.describe Empire::Session do
     end
 
     it "refuses a protocol version it does not understand" do
-      connection = ScriptedConnection.new(SUCCESSFUL_LOGIN[0..4], "2 3")
+      connection = ScriptedConnection.new(ScriptedConnection::SUCCESSFUL_LOGIN[0..4], "2 3")
 
       expect { build_session(connection).login }
         .to raise_error(Empire::LoginError, /protocol version/)
@@ -334,6 +286,133 @@ RSpec.describe Empire::Session do
 
       expect { session.send_line("version") }
         .to raise_error(Empire::RefusedInput, /not in the playing phase/)
+    end
+  end
+
+  describe "commands the gateway answers itself" do
+    # Holding sessions open makes Empire's own idea of who is online useless:
+    # every player looks permanently connected and never idle. These two
+    # commands are the ones that report it, so the gateway answers them rather
+    # than forwarding them.
+    let(:presence) do
+      [
+        Empire::Session::Interception.new(
+          command: "players", minimum_abbreviation: 4,
+          respond: ->(_line) { [ "two players online" ] }
+        ),
+        Empire::Session::Interception.new(
+          command: "country", minimum_abbreviation: 3,
+          respond: ->(_line) { [ "countries go here" ] }
+        )
+      ]
+    end
+
+    def at_command_prompt(interceptions:)
+      connection = ScriptedConnection.new(ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640")
+      session = described_class.new(
+        connection: connection, country: "POGO", password: "secret-password",
+        handler: handler, interceptions: interceptions
+      )
+      session.login
+      session.poll
+      handler.batches.clear
+      [ session, connection ]
+    end
+
+    it "answers without sending anything to the server" do
+      session, connection = at_command_prompt(interceptions: presence)
+      sent_before = connection.sent.size
+      session.send_line("players")
+
+      expect(connection.sent.size).to eq(sent_before)
+      expect(handler.batches.first[:lines].first[:runs])
+        .to eq([ { text: "two players online", highlight: false } ])
+    end
+
+    it "leaves the session at the command prompt, since no prompt comes back" do
+      session, = at_command_prompt(interceptions: presence)
+      session.send_line("players")
+
+      expect(session.awaiting).to eq(:command)
+    end
+
+    it "reports the BTUs the server last gave us" do
+      session, = at_command_prompt(interceptions: presence)
+      session.send_line("players")
+
+      expect(handler.batches.first[:prompt]).to eq({ type: :command, minutes: 0, btus: 640 })
+    end
+
+    it "catches the abbreviations the server would accept" do
+      %w[play playe player players coun coun countr country].each do |abbreviation|
+        session, connection = at_command_prompt(interceptions: presence)
+        sent_before = connection.sent.size
+        session.send_line(abbreviation)
+
+        expect(connection.sent.size).to eq(sent_before), "#{abbreviation} reached the server"
+      end
+    end
+
+    it "catches the command with arguments attached" do
+      session, connection = at_command_prompt(interceptions: presence)
+      sent_before = connection.sent.size
+      session.send_line("country 1")
+
+      expect(connection.sent.size).to eq(sent_before)
+    end
+
+    it "forwards an abbreviation too short to reach the command, which the server calls ambiguous" do
+      session, connection = at_command_prompt(interceptions: presence)
+      session.send_line("pla")
+
+      expect(connection.sent.last).to eq("pla")
+    end
+
+    it "forwards a different command that merely starts with the same letters" do
+      session, connection = at_command_prompt(interceptions: presence)
+      session.send_line("census")
+
+      expect(connection.sent.last).to eq("census")
+    end
+  end
+
+  describe "keeping a parked session alive" do
+    it "drops the output of a silent command" do
+      session, = logged_in("1 Wolfpack Empire 4.4.1", "6 0 640", "6 0 640")
+      session.poll while session.awaiting.nil?
+      handler.batches.clear
+
+      session.send_line("version", silent: true)
+      session.poll
+      session.poll
+
+      expect(handler.batches).to be_empty
+    end
+
+    it "still delivers an asynchronous message that arrives during one" do
+      session, = logged_in("d Freedonia has declared WAR on you", "6 0 640")
+      session.poll while session.awaiting.nil?
+
+      expect(handler.flashes).to eq([ "Freedonia has declared WAR on you" ])
+    end
+
+    it "only reports itself idle at a command prompt" do
+      session, = logged_in("6 0 640")
+
+      expect(session.idle?).to be(false)
+      session.poll
+      expect(session.idle?).to be(true)
+    end
+  end
+
+  describe "one line at a time" do
+    it "refuses a second line while the server is still working on the first" do
+      session, = logged_in("6 0 640")
+      session.poll
+      session.send_line("version")
+
+      expect { session.send_line("census") }
+        .to raise_error(Empire::RefusedInput, /not waiting for input/)
     end
   end
 

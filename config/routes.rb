@@ -35,6 +35,14 @@ Rails.application.routes.draw do
   # Friendly 429
   get "rate_limited", to: "errors#rate_limited", as: :rate_limited
 
+  # The gateway process posts each session's output here. Server-to-server on
+  # the private network, authenticated by a shared secret, and deliberately
+  # outside the launch gate — see Internal::EmpireOutputsController.
+  namespace :internal do
+    post "games/:game_id/sessions/:session_id/output",
+         to: "empire_outputs#create", as: :empire_session_output
+  end
+
   # Dev / prod-but-flag-gated debug endpoint — see app/controllers/debug/sessions_controller.rb
   namespace :debug do
     resource :session, only: :show

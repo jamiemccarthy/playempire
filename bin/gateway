@@ -1,0 +1,88 @@
+#!/usr/bin/env ruby
+# The gateway: one long-lived Empire connection per playing country, and an
+# HTTP face on each side of it.
+#
+# It ships in the Rails image and deploys with it, but loads none of it. Rails
+# and the gateway talk over HTTP as JSON, so this process needs no database, no
+# templates, and no application boot.
+#
+#   bin/gateway
+#
+# Configuration is all environment (see .env.example):
+#
+#   EMPIRE_GATEWAY_SECRET     shared with Rails, required, used both directions
+#   EMPIRE_GATEWAY_BIND       address to listen on        (default 0.0.0.0)
+#   EMPIRE_GATEWAY_PORT       port to listen on           (default 8080)
+#   EMPIRE_SERVER_HOST        the Empire container        (default 127.0.0.1)
+#   EMPIRE_SERVER_PORT        its port                    (default 6665)
+#   RAILS_INTERNAL_URL        where to post output, required
+#   EMPIRE_KEEPALIVE_SECONDS  how often to poke an idle session (default 300)
+require "logger"
+require "puma"
+require "puma/configuration"
+require "puma/launcher"
+
+require_relative "../gateway/lib/empire"
+
+def required(name)
+  ENV[name].to_s.empty? ? abort("#{name} is not set; see the comments in bin/gateway") : ENV[name]
+end
+
+logger = Logger.new($stdout)
+logger.progname = "gateway"
+
+secret = required("EMPIRE_GATEWAY_SECRET")
+rails_url = required("RAILS_INTERNAL_URL")
+server_host = ENV.fetch("EMPIRE_SERVER_HOST", "127.0.0.1")
+server_port = Integer(ENV.fetch("EMPIRE_SERVER_PORT", Empire::DEFAULT_PORT))
+
+rails = Empire::RailsClient.new(base_url: rails_url, secret: secret, logger: logger)
+
+# Empire reports who is online through these two commands. Holding sessions
+# open makes both of them lie — every player looks permanently connected, never
+# idle, with an absurd total time — so the gateway answers them itself rather
+# than forwarding them. The minimum abbreviations are the shortest forms a
+# 4.4.1 server resolves to each command; shorter ones it calls ambiguous.
+PRESENCE_INTERCEPTIONS = [
+  Empire::Session::Interception.new(
+    command: "players", minimum_abbreviation: 4,
+    respond: ->(_line) { [ "Who is online is shown in the web client, not here." ] }
+  ),
+  Empire::Session::Interception.new(
+    command: "country", minimum_abbreviation: 3,
+    respond: ->(_line) { [ "Country status is shown in the web client, not here." ] }
+  )
+].freeze
+
+registry = Empire::Registry.new(
+  connect: -> { Empire::Connection.new(host: server_host, port: server_port) },
+  handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
+  interceptions: PRESENCE_INTERCEPTIONS,
+  keepalive_interval: Integer(ENV.fetch("EMPIRE_KEEPALIVE_SECONDS", 300)),
+  client_id: "empgw/0.1",
+  logger: logger
+)
+registry.start_keepalive
+
+app = Empire::API.new(registry: registry, secret: secret, logger: logger)
+
+configuration = Puma::Configuration.new do |puma|
+  puma.bind "tcp://#{ENV.fetch('EMPIRE_GATEWAY_BIND', '0.0.0.0')}:#{ENV.fetch('EMPIRE_GATEWAY_PORT', '8080')}"
+  puma.app app
+  # Each request is a short hand-off to a session's own thread, so a small
+  # pool is plenty. The threads that matter are the one-per-session readers.
+  puma.threads 1, 8
+  puma.environment "production"
+end
+
+launcher = Puma::Launcher.new(configuration, log_writer: Puma::LogWriter.stdio)
+
+# Say goodbye to every server rather than dropping the sockets, so no country
+# is left looking logged in until max_idle expires it.
+at_exit do
+  registry.stop_keepalive
+  registry.close_all
+end
+
+logger.info("talking to Empire at #{server_host}:#{server_port}, posting to #{rails_url}")
+launcher.run

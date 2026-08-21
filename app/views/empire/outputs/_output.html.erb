@@ -1,0 +1,1 @@
+<% case payload[:kind].to_s %><% when "batch" %><% Array(payload[:lines]).each do |line| %><div class="empire-line"><%= empire_runs(line[:runs]) %></div><% end %><% when "flash", "inform", "exit", "refused" %><div class="empire-line empire-line--<%= payload[:kind] %>"><%= payload[:text].presence || payload[:detail] %></div><% end %>

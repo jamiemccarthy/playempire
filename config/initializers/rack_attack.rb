@@ -1,4 +1,17 @@
 class Rack::Attack
+  # The gateway posts once per Empire command plus once per asynchronous
+  # message, all from one address, which would exhaust the generic throttle
+  # below during ordinary play. Exempt it — but only when it presents the
+  # shared secret, so an unauthenticated flood at /internal/ is still counted
+  # and still gets a 401.
+  safelist("gateway output") do |req|
+    next false unless req.path.start_with?("/internal/")
+
+    expected = ENV["EMPIRE_GATEWAY_SECRET"].to_s
+    provided = req.get_header("HTTP_AUTHORIZATION").to_s.delete_prefix("Bearer ")
+    expected.present? && ActiveSupport::SecurityUtils.secure_compare(provided, expected)
+  end
+
   # Generic IP throttle (catches scanners) — skip /assets so static files aren't counted
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
     req.ip unless req.path.start_with?("/assets")

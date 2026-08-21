@@ -13,12 +13,14 @@ module Empire
   # receives messages nobody asked for — a telegram arriving, a country being
   # attacked — at any moment. See Session::Handler for the contract.
   #
-  # This class is deliberately synchronous and owns no threads: #poll reads
-  # exactly one line and returns. A caller that wants a long-lived session runs
-  # #poll in a loop on its own thread.
+  # The session owns no threads. #poll reads exactly one line and returns, so a
+  # caller that wants a long-lived session runs #poll in a loop on a thread of
+  # its own; Empire::Registry does exactly that. Reading and writing may happen
+  # on different threads, so everything that touches state is behind a mutex.
+  # The blocking read deliberately sits outside it.
   class Session
     # What a caller must implement to receive output. Subclass it, or duck-type
-    # the four methods.
+    # the five methods.
     class Handler
       # One command's worth of output, delivered when the server next prompts.
       # `prompt` is {type: :command, minutes:, btus:} or {type: :argument, text:}.
@@ -37,6 +39,17 @@ module Empire
       def refused(reason:, detail:); end
     end
 
+    # A command the gateway answers itself instead of forwarding.
+    #
+    # Empire matches commands by prefix, so intercepting a literal string would
+    # be trivially bypassed by typing an abbreviation. `minimum_abbreviation` is
+    # the shortest form that reaches the command on a 4.4.1 server — three
+    # characters for "country", four for "players"; anything shorter the server
+    # itself rejects as ambiguous. If a future server made a listed prefix
+    # ambiguous, this would intercept a command the player could not have run,
+    # which is the safe direction to be wrong in.
+    Interception = Struct.new(:command, :minimum_abbreviation, :respond, keyword_init: true)
+
     # Redirection characters. `doc/clients-howto` says the server recognises
     # redirection only on command lines, never on argument lines, so screening
     # command lines is both sufficient and unambiguous.
@@ -49,25 +62,35 @@ module Empire
     # Control characters are not allowed in input, except tab.
     FORBIDDEN_IN_INPUT = /[\x00-\x08\x0a-\x1f\x7f]/
 
-    attr_reader :phase, :awaiting, :prompt, :greeting
+    attr_reader :phase, :greeting
 
     # `batch_files` maps the text the gateway expects a C_EXECUTE to name onto
     # a path this process may read. Anything not in it is refused. It is empty
     # by default, so a session refuses every C_EXECUTE until someone opts in.
     def initialize(connection:, country:, password:, handler:,
-                   client_id: "empgw/0.1", batch_files: {})
+                   client_id: "empgw/0.1", batch_files: {}, interceptions: [])
       @connection = connection
       @country = country
       @password = password
       @handler = handler
       @client_id = client_id
       @batch_files = batch_files
+      @interceptions = interceptions
 
+      @mutex = Mutex.new
       @phase = :connecting
       @awaiting = nil
       @prompt = nil
       @batch = []
+      @suppress_next_batch = false
     end
+
+    def awaiting = @mutex.synchronize { @awaiting }
+    def prompt = @mutex.synchronize { @prompt }
+
+    # True when the server is at a command prompt with nothing in flight, which
+    # is the only moment a keepalive may be sent.
+    def idle? = awaiting == :command
 
     # Run the login handshake, ending at the start of the playing phase. The
     # first command prompt arrives afterwards, through #poll like anything else.
@@ -97,30 +120,48 @@ module Empire
     def poll
       line = @connection.read_line
       if line.nil?
-        @phase = :closed
+        @mutex.synchronize { @phase = :closed }
         return false
       end
 
-      dispatch(line)
+      @mutex.synchronize { dispatch(line) }
       true
     end
 
     # Send one line of player input. Which kind of line it is depends on which
     # prompt is outstanding: at a command prompt it is an Empire command, at an
     # argument prompt it is an answer to the question the command asked.
-    def send_line(text)
-      raise RefusedInput, "not in the playing phase" unless @phase == :playing
-
+    #
+    # `silent` drops the output the line produces. It is for the keepalive,
+    # which exists only to stop the server timing the session out and whose
+    # output nobody asked for.
+    def send_line(text, silent: false)
       line = text.to_s
       raise RefusedInput, "input must be a single line" if line.include?("\n")
       raise RefusedInput, "input contains control characters" if line.match?(FORBIDDEN_IN_INPUT)
 
-      if @awaiting == :command && line.match?(REDIRECTION)
-        raise RefusedInput, "redirection is not available in this client"
-      end
+      @mutex.synchronize do
+        raise RefusedInput, "not in the playing phase" unless @phase == :playing
+        # One line at a time. Between sending a command and its prompt the
+        # server is not waiting for anything, and a second line sent then would
+        # be read as the answer to a question it has not asked yet.
+        raise RefusedInput, "the server is not waiting for input" if @awaiting.nil?
 
-      @awaiting = nil
-      @connection.write_line(line)
+        if @awaiting == :command
+          raise RefusedInput, "redirection is not available in this client" if line.match?(REDIRECTION)
+
+          interception = interception_for(line)
+          return answer_locally(interception, line) if interception
+        end
+
+        @awaiting = nil
+        @suppress_next_batch = silent
+        # Writing while holding the mutex would deadlock if the socket's send
+        # buffer filled, because the reading thread needs the mutex to dispatch.
+        # Empire input lines are a few dozen bytes against a buffer measured in
+        # tens of kilobytes, so the write completes without blocking.
+        @connection.write_line(line)
+      end
     end
 
     # "ctld" is the wire word for end of input. At a command prompt it ends the
@@ -137,8 +178,10 @@ module Empire
     end
 
     def close
+      # Marked closed before the socket goes, so the reading thread can tell a
+      # deliberate shutdown from a connection that failed under it.
+      @mutex.synchronize { @phase = :closed }
       @connection.close
-      @phase = :closed
     end
 
     private
@@ -174,11 +217,37 @@ module Empire
       { type: :command, minutes: @prompt&.minutes, btus: @prompt&.btus }
     end
 
+    def interception_for(line)
+      word = line.split(" ").first.to_s.downcase
+      return nil if word.empty?
+
+      @interceptions.find do |interception|
+        word.length >= interception.minimum_abbreviation &&
+          interception.command.start_with?(word)
+      end
+    end
+
+    # Answer without touching the server, which means no prompt comes back and
+    # the session stays exactly where it was: still at a command prompt.
+    def answer_locally(interception, line)
+      lines = interception.respond.call(line).map do |text|
+        { kind: :data, runs: Protocol.decode_text(text) }
+      end
+      @handler.batch(lines: lines, prompt: command_prompt)
+      nil
+    end
+
     def deliver_batch(prompt_description)
       lines = @batch.map do |line|
         { kind: line.kind, runs: Protocol.decode_text(line.text) }
       end
       @batch = []
+
+      if @suppress_next_batch && prompt_description[:type] == :command
+        @suppress_next_batch = false
+        return
+      end
+
       @handler.batch(lines: lines, prompt: prompt_description)
     end
 

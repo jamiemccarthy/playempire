@@ -1,0 +1,156 @@
+require "securerandom"
+
+module Empire
+  # Raised when a session is asked for that this process does not hold.
+  class UnknownSession < StandardError; end
+
+  # Every open Empire session in this process, keyed by game and country.
+  #
+  # Sessions are held open rather than opened per command, because C_FLASH and
+  # C_INFORM only arrive while connected — a parked session gets a telegram
+  # pushed the moment it is sent, and an ephemeral one finds out on next
+  # connect. The cost is that Empire's own idea of who is online stops being
+  # true, which is why Session takes interceptions for the two commands that
+  # report it.
+  #
+  # Each session gets one thread, which does nothing but read. Input arrives on
+  # whatever thread the HTTP server hands it to.
+  class Registry
+    Entry = Struct.new(:id, :game, :country, :session, :thread, :deity, :opened_at,
+                       keyword_init: true) do
+      def deity? = !!deity
+      def alive? = session.phase != :closed
+    end
+
+    # `connect` builds a Connection; `handler_for` builds the Session::Handler
+    # that will receive that session's output, given the entry. Both are passed
+    # in so this class can be exercised without a socket or an HTTP server.
+    def initialize(connect:, handler_for:, interceptions: [], keepalive_interval: 300,
+                   client_id: "empgw/0.1", logger: nil)
+      @connect = connect
+      @handler_for = handler_for
+      @interceptions = interceptions
+      @keepalive_interval = keepalive_interval
+      @client_id = client_id
+      @logger = logger
+
+      @entries = {}
+      @mutex = Mutex.new
+      @keepalive = nil
+    end
+
+    def entries = @mutex.synchronize { @entries.values }
+
+    def find(id)
+      @mutex.synchronize { @entries[id] } || raise(UnknownSession, "no session #{id}")
+    end
+
+    def find_by_country(game:, country:)
+      @mutex.synchronize do
+        @entries.values.find { |entry| entry.game == game && entry.country == country }
+      end
+    end
+
+    # Open a session, or return the one already held for this country.
+    #
+    # Empire allows one playing connection per country and refuses a second, so
+    # returning the existing session is the only correct answer here. Evicting
+    # the other one is possible — the `kill` login command exists for it — but
+    # that has to be a deliberate act by the player, never something that
+    # happens because two browser tabs were open.
+    def open(game:, country:, password:, deity: false)
+      existing = find_by_country(game: game, country: country)
+      return existing if existing&.alive?
+
+      entry = Entry.new(
+        id: SecureRandom.hex(16),
+        game: game,
+        country: country,
+        deity: deity,
+        opened_at: Time.now
+      )
+
+      session = Session.new(
+        connection: @connect.call,
+        country: country,
+        password: password,
+        handler: @handler_for.call(entry),
+        client_id: @client_id,
+        interceptions: @interceptions
+      )
+      entry.session = session
+      session.login
+
+      entry.thread = read_loop(entry)
+      @mutex.synchronize { @entries[entry.id] = entry }
+      entry
+    end
+
+    def send_line(id, text)
+      find(id).session.send_line(text)
+    end
+
+    def close(id)
+      entry = find(id)
+      entry.session.signal_eof if entry.session.phase == :playing
+      entry.session.close
+      forget(entry)
+      entry
+    end
+
+    def close_all
+      entries.each { |entry| close(entry.id) rescue nil }
+    end
+
+    # Send a zero-cost command to every idle session, often enough that the
+    # server's max_idle never expires one. `version` costs no BTUs and its
+    # output is dropped. It also resets the server's idea of how long the
+    # session has been idle, which is a figure the web client overrides anyway.
+    def start_keepalive
+      @keepalive ||= Thread.new do
+        loop do
+          sleep @keepalive_interval
+          entries.each do |entry|
+            next unless entry.alive? && entry.session.idle?
+
+            begin
+              entry.session.send_line("version", silent: true)
+            rescue RefusedInput, IOError, SystemCallError => error
+              log("keepalive failed for session #{entry.id}: #{error.class}")
+            end
+          end
+        end
+      end
+    end
+
+    def stop_keepalive
+      @keepalive&.kill
+      @keepalive = nil
+    end
+
+    private
+
+    def read_loop(entry)
+      Thread.new do
+        Thread.current.name = "empire-#{entry.game}-#{entry.country}"
+        loop { break unless entry.session.poll }
+      rescue ProtocolError, IOError, SystemCallError => error
+        # Closing the session closes the socket under this thread, so the read
+        # in flight fails. That is the shutdown working, not a fault.
+        unless entry.session.phase == :closed
+          log("session #{entry.id} ended: #{error.class}: #{error.message}")
+        end
+      ensure
+        forget(entry)
+      end
+    end
+
+    def forget(entry)
+      @mutex.synchronize { @entries.delete(entry.id) }
+    end
+
+    def log(message)
+      @logger&.info(message)
+    end
+  end
+end
