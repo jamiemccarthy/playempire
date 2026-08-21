@@ -1,0 +1,12 @@
+# The Empire client library the gateway is built from.
+#
+# It loads no Rails. The gateway ships inside the Rails image and runs as a
+# separate process, and everything it exchanges with Rails goes over HTTP as
+# JSON, so nothing here may depend on the application being loaded.
+require_relative "empire/protocol"
+require_relative "empire/connection"
+require_relative "empire/session"
+
+module Empire
+  DEFAULT_PORT = 6665
+end

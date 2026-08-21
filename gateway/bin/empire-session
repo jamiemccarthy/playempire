@@ -1,0 +1,124 @@
+#!/usr/bin/env ruby
+# Drive one Empire session from the command line, using the same library the
+# gateway uses. This is a debugging tool, not part of the running system: if a
+# command behaves differently here than in the app, the difference is in the
+# app, not in the protocol.
+#
+#   gateway/bin/empire-session POGO peter version
+#   gateway/bin/empire-session POGO peter 'xdump table *' 'xdump sect-chr *'
+#
+# Use '||' to pre-supply answers to argument prompts, in order:
+#
+#   gateway/bin/empire-session POGO peter 'turn off||The game is paused.||.'
+#
+# The password argument lands in your shell history. Set EMPIRE_PASSWORD
+# instead and pass '-' for anything that is not a throwaway development
+# password.
+$stdout.sync = true
+
+require "optparse"
+require_relative "../lib/empire"
+
+options = { host: "127.0.0.1", port: Empire::DEFAULT_PORT, color: $stdout.tty? }
+OptionParser.new do |parser|
+  parser.banner = "usage: empire-session [options] COUNTRY PASSWORD [COMMAND...]"
+  parser.on("--host HOST", "server address (default 127.0.0.1)") { |v| options[:host] = v }
+  parser.on("--port PORT", Integer, "server port (default 6665)") { |v| options[:port] = v }
+  parser.on("--[no-]color", "highlight the way the server asked") { |v| options[:color] = v }
+end.parse!
+
+country, password, *commands = ARGV
+abort "usage: empire-session [options] COUNTRY PASSWORD [COMMAND...]" if country.nil? || password.nil?
+password = ENV.fetch("EMPIRE_PASSWORD") if password == "-"
+
+# Prints output as it arrives and remembers which prompt each batch ended at,
+# which is what tells the driver below whether to send the next command or
+# answer a question.
+class PrintingHandler < Empire::Session::Handler
+  attr_reader :last_prompt
+
+  def initialize(color:)
+    @color = color
+    @last_prompt = nil
+  end
+
+  def clear_prompt = @last_prompt = nil
+
+  def batch(lines:, prompt:)
+    lines.each { |line| puts render(line[:runs]) }
+    @last_prompt = prompt
+  end
+
+  def flash(text:)  = warn("  [flash] #{text}")
+  def inform(text:) = warn("  [inform] #{text}")
+  def closed(text:) = warn("  [exit] #{text}")
+
+  def refused(reason:, detail:)
+    warn("  [refused #{reason}] #{detail}")
+  end
+
+  private
+
+  # Highlighted runs come back as reverse video, which is roughly what a
+  # terminal client shows.
+  def render(runs)
+    runs.map { |run|
+      @color && run[:highlight] ? "\e[7m#{run[:text]}\e[0m" : run[:text]
+    }.join
+  end
+end
+
+handler = PrintingHandler.new(color: options[:color])
+connection = Empire::Connection.new(host: options[:host], port: options[:port])
+session = Empire::Session.new(
+  connection: connection,
+  country: country,
+  password: password,
+  handler: handler,
+  client_id: "empire-session/0.1"
+)
+
+# Read until the server prompts, or until it stops talking.
+def pump(session, handler)
+  handler.clear_prompt
+  loop do
+    break unless session.poll
+    break if handler.last_prompt
+  end
+end
+
+begin
+  puts "  [greeting] #{session.login}"
+  pump(session, handler)
+
+  commands.each do |spec|
+    command, *answers = spec.split("||")
+    puts "  -> #{command}"
+    session.send_line(command)
+
+    loop do
+      pump(session, handler)
+      break if handler.last_prompt.nil? || handler.last_prompt[:type] == :command
+
+      answer = answers.shift
+      if answer
+        puts "  -> #{answer}"
+        session.send_line(answer)
+      else
+        warn "  !! unanswered argument prompt, interrupting"
+        session.signal_interrupt
+      end
+    end
+
+    break if session.phase == :closed
+  end
+
+  if session.phase == :playing
+    session.signal_eof
+    session.poll while session.phase == :playing
+  end
+rescue Empire::LoginError, Empire::RefusedInput, Empire::ProtocolError => error
+  abort "  !! #{error.class}: #{error.message}"
+ensure
+  session.close
+end
