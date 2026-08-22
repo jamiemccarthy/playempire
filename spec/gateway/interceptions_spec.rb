@@ -66,4 +66,41 @@ RSpec.describe Empire::Interceptions do
       end
     end
   end
+
+  # A deity `edit` on a country can print an Empire password: with no key it
+  # dumps the whole nation record, whose "Representative <r>" field is the
+  # password, and with the `r` key it names both the old value and the new one.
+  describe "the output it throws away" do
+    def silenced?(line) = described_class::SILENCES.any? { |s| s.matches.call(line) }
+
+    it "silences a country edit that sets the representative" do
+      expect(silenced?("edit c 1 r hunter2")).to be(true)
+    end
+
+    it "silences a country edit with no key, which prints the whole record" do
+      expect(silenced?("edit c 1")).to be(true)
+    end
+
+    it "silences the r key wherever it appears among several" do
+      expect(silenced?("edit c 1 b 640 r hunter2")).to be(true)
+    end
+
+    it "silences every abbreviation of edit the server accepts" do
+      expect(%w[ed edi edit EDIT].map { |word| silenced?("#{word} c 1 r x") }).to all(be(true))
+    end
+
+    it "leaves a country edit alone when it sets something printable" do
+      expect([ "edit c 1 s 4", "edit c 1 b 640" ].map { |line| silenced?(line) })
+        .to all(be(false))
+    end
+
+    it "leaves edits of other things alone" do
+      expect([ "edit l 1,1 s m", "edit s 3 x 4" ].map { |line| silenced?(line) })
+        .to all(be(false))
+    end
+
+    it "does not catch a different command that merely starts with those letters" do
+      expect(silenced?("editor c 1 r x")).to be(false)
+    end
+  end
 end

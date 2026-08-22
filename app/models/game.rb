@@ -1,6 +1,15 @@
 class Game < ApplicationRecord
   STATUSES = %w[pending running stopped finished].freeze
 
+  # Empire's deity country, number 0. The name and the starting password are
+  # both compiled in, so every server in the world begins with the same pair
+  # and the first thing setup does is replace the password.
+  DEITY_NAME = "POGO".freeze
+  DEITY_STARTING_PASSWORD = "peter".freeze
+
+  # Empire keeps its own copy of this in the clear, same as a country's.
+  encrypts :deity_password
+
   has_many :countries, dependent: :destroy
   has_many :users, through: :countries
 
@@ -12,6 +21,12 @@ class Game < ApplicationRecord
             numericality: { only_integer: true, greater_than: 0 }
 
   def running? = status == "running"
+
+  def set_up? = set_up_at.present?
+
+  # The password the gateway logs the deity in with: the replacement once
+  # setup has run, and Empire's compiled-in default before that.
+  def deity_login_password = deity_password.presence || DEITY_STARTING_PASSWORD
 
   def country_for(user) = countries.find_by(user: user)
 

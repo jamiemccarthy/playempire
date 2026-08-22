@@ -5,6 +5,9 @@ module Empire
   # Raised when input is not something this client is willing to send.
   class RefusedInput < StandardError; end
 
+  # Raised when a synchronous exchange ran out of time waiting for its batch.
+  class CommandTimeout < StandardError; end
+
   # One logged-in Empire session: the login handshake, then the state machine
   # that tracks whether the server is waiting for a command, waiting for an
   # argument, or busy.
@@ -50,6 +53,14 @@ module Empire
     # which is the safe direction to be wrong in.
     Interception = Struct.new(:command, :minimum_abbreviation, :respond, keyword_init: true)
 
+    # A command whose output carries a password, so the batch it produces is
+    # thrown away here rather than returned or handed to the handler.
+    #
+    # Discarding beats redacting: redaction has to know the exact wording, and
+    # the wording is the server's to change. `matches` is called with the
+    # command line and answers whether this is one of them.
+    Silence = Struct.new(:reason, :matches, keyword_init: true)
+
     # Redirection characters. `doc/clients-howto` says the server recognises
     # redirection only on command lines, never on argument lines, so screening
     # command lines is both sufficient and unambiguous.
@@ -68,7 +79,8 @@ module Empire
     # a path this process may read. Anything not in it is refused. It is empty
     # by default, so a session refuses every C_EXECUTE until someone opts in.
     def initialize(connection:, country:, password:, handler:,
-                   client_id: "empgw/0.1", batch_files: {}, interceptions: [])
+                   client_id: "empgw/0.1", batch_files: {}, interceptions: [],
+                   silences: [])
       @connection = connection
       @country = country
       @password = password
@@ -76,13 +88,15 @@ module Empire
       @client_id = client_id
       @batch_files = batch_files
       @interceptions = interceptions
+      @silences = silences
 
       @mutex = Mutex.new
       @phase = :connecting
       @awaiting = nil
       @prompt = nil
       @batch = []
-      @suppress_next_batch = false
+      @discard_reason = nil
+      @waiting = nil
     end
 
     def awaiting = @mutex.synchronize { @awaiting }
@@ -155,12 +169,44 @@ module Empire
         end
 
         @awaiting = nil
-        @suppress_next_batch = silent
+        # A silenced command's batch is dropped for the same reason a
+        # keepalive's is: nobody may see it. The difference is only in why.
+        @discard_reason = silent ? :requested : silence_for(line)&.reason
         # Writing while holding the mutex would deadlock if the socket's send
         # buffer filled, because the reading thread needs the mutex to dispatch.
         # Empire input lines are a few dozen bytes against a buffer measured in
         # tens of kilobytes, so the write completes without blocking.
         @connection.write_line(line)
+      end
+    end
+
+    # Send a line and wait for the batch it produces, handing that batch back
+    # to the caller instead of to the handler.
+    #
+    # Setup and administration are request-and-response exchanges with nobody
+    # watching, so the caller wants the answer in its own hands. A player's
+    # session never uses this — output there arrives whenever the server feels
+    # like sending it, which is what the handler is for.
+    #
+    # Returns {lines:, prompt:, discarded:}. It stops at whichever prompt
+    # arrives, so a command that asks a question returns the question rather
+    # than hanging.
+    def run(text, timeout: 30)
+      queue = Queue.new
+      @mutex.synchronize do
+        raise RefusedInput, "a synchronous command is already in flight" if @waiting
+
+        @waiting = queue
+      end
+
+      begin
+        send_line(text)
+        batch = queue.pop(timeout: timeout)
+        raise CommandTimeout, "no reply within #{timeout}s" if batch.nil?
+
+        batch
+      ensure
+        @mutex.synchronize { @waiting = nil }
       end
     end
 
@@ -233,7 +279,12 @@ module Empire
       lines = interception.respond.call(line).map do |text|
         { kind: :data, runs: Protocol.decode_text(text) }
       end
-      @handler.batch(lines: lines, prompt: command_prompt)
+      batch = { lines: lines, prompt: command_prompt, discarded: nil }
+      if @waiting
+        @waiting.push(batch)
+      else
+        @handler.batch(lines: lines, prompt: command_prompt)
+      end
       nil
     end
 
@@ -243,12 +294,27 @@ module Empire
       end
       @batch = []
 
-      if @suppress_next_batch && prompt_description[:type] == :command
-        @suppress_next_batch = false
-        return
+      # An argument prompt means the command is still running and is asking a
+      # question, so its output so far still has to reach whoever is waiting.
+      # Only a command prompt ends the batch and clears the reason.
+      discarded = @discard_reason
+      if prompt_description[:type] == :command
+        @discard_reason = nil
+      else
+        discarded = nil
       end
 
-      @handler.batch(lines: lines, prompt: prompt_description)
+      lines = [] if discarded
+      batch = { lines: lines, prompt: prompt_description, discarded: discarded }
+
+      return @waiting.push(batch) if @waiting
+
+      @handler.batch(lines: lines, prompt: prompt_description) unless discarded
+    end
+
+    # The first silence rule that claims this command line, or nil.
+    def silence_for(line)
+      @silences.find { |silence| silence.matches.call(line) }
     end
 
     # C_EXECUTE asks this process to read a file and stream it back, ending

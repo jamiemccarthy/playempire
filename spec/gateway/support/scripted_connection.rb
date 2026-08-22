@@ -67,3 +67,43 @@ class RecordingHandler < Empire::Session::Handler
     @mutex.synchronize { collection << value }
   end
 end
+
+# A connection that answers what it is told, rather than replaying a fixed
+# script regardless. `replies` maps a written line to the raw protocol lines
+# the server would send back; anything unmatched gets `default`.
+#
+# ScriptedConnection is enough when a test drives the session once. This one is
+# for tests that run several commands in order, where a script would be drained
+# by the reading thread before the second command was ever sent.
+class ReactiveConnection
+  def initialize(*login_lines, replies: {}, default: [])
+    @pending = login_lines.flatten
+    @replies = replies
+    @default = default
+    @sent = []
+    @closed = false
+    @mutex = Mutex.new
+  end
+
+  def sent = @mutex.synchronize { @sent.dup }
+
+  def read_line
+    loop do
+      raw = @mutex.synchronize { @pending.shift }
+      return Empire::Protocol.parse_line(raw) if raw
+      return nil if @closed
+
+      sleep 0.002
+    end
+  end
+
+  def write_line(text)
+    @mutex.synchronize do
+      @sent << text
+      @pending.concat(Array(@replies.fetch(text, @default)))
+    end
+  end
+
+  def close = @closed = true
+  def closed? = @closed
+end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_21_215202) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_22_010300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -87,17 +87,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_215202) do
   end
 
   create_table "countries", force: :cascade do |t|
+    t.integer "capital_x"
+    t.integer "capital_y"
+    t.datetime "claimed_at"
     t.datetime "created_at", null: false
     t.text "empire_password", null: false
     t.bigint "game_id", null: false
     t.string "name", limit: 19, null: false
     t.integer "number", null: false
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.index ["game_id", "name"], name: "index_countries_on_game_id_and_name", unique: true
     t.index ["game_id", "number"], name: "index_countries_on_game_id_and_number", unique: true
     t.index ["game_id", "user_id"], name: "index_countries_on_game_id_and_user_id", unique: true
-    t.index ["game_id"], name: "index_countries_on_game_id"
     t.index ["user_id"], name: "index_countries_on_user_id"
   end
 
@@ -131,14 +133,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_215202) do
   create_table "games", force: :cascade do |t|
     t.boolean "blitz", default: false, null: false
     t.datetime "created_at", null: false
+    t.text "deity_password"
     t.integer "etu_per_update", default: 60, null: false
     t.integer "max_btus", default: 640, null: false
     t.string "name", null: false
+    t.datetime "set_up_at"
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.integer "world_x", default: 64, null: false
     t.integer "world_y", default: 32, null: false
     t.index ["name"], name: "index_games_on_name", unique: true
+    t.check_constraint "etu_per_update > 0", name: "games_etu_per_update_positive"
+    t.check_constraint "max_btus > 0", name: "games_max_btus_positive"
+    t.check_constraint "world_x > 0", name: "games_world_x_positive"
+    t.check_constraint "world_y > 0", name: "games_world_y_positive"
   end
 
   create_table "password_resets", force: :cascade do |t|

@@ -10,7 +10,9 @@ class Country < ApplicationRecord
   NUMBERS = (1..99).freeze
 
   belongs_to :game
-  belongs_to :user
+  # Optional because a country exists as soon as the world does — one per
+  # capital fairland placed — and waits for someone to claim it.
+  belongs_to :user, optional: true
 
   validates :number, presence: true,
                      inclusion: { in: NUMBERS },
@@ -26,7 +28,7 @@ class Country < ApplicationRecord
                              message: "may use only letters, digits, hyphen and underscore" },
                    uniqueness: { scope: :game_id }
   validates :empire_password, presence: true
-  validates :user_id, uniqueness: { scope: :game_id }
+  validates :user_id, uniqueness: { scope: :game_id }, allow_nil: true
 
   before_validation :assign_empire_password, on: :create
 
@@ -38,6 +40,12 @@ class Country < ApplicationRecord
   # gateway refuses the `change` command — a player renaming their country
   # would leave this record unable to log in as them.
   def gateway_name = name
+
+  def claimed? = user_id.present?
+
+  # A placeholder until a player claims the country and picks a real one.
+  # Empire needs a name at `add` time, and it has to be unique in the game.
+  def self.placeholder_name(number) = "Country#{number}"
 
   def rotate_empire_password!
     update!(empire_password: self.class.generate_empire_password)

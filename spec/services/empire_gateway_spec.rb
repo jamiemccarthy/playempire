@@ -98,4 +98,40 @@ RSpec.describe EmpireGateway, type: :service do
       expect(request).to have_been_requested
     end
   end
+
+  describe ".run_command" do
+    it "posts the line and returns the batch the gateway sent back" do
+      stub = stub_request(:post, "#{base}/games/alpha/sessions/abc/command")
+        .with(body: { line: "version", timeout: 30 }.to_json)
+        .to_return(
+          status: 200,
+          body: { batch: { lines: [], prompt: { type: "command" }, discarded: nil } }.to_json,
+          headers: { "Content-Type" => "application/json" }
+        )
+
+      batch = described_class.run_command(game: "alpha", session_id: "abc", line: "version")
+
+      expect(stub).to have_been_requested
+      expect(batch).to eq({ "lines" => [], "prompt" => { "type" => "command" }, "discarded" => nil })
+    end
+
+    it "raises ReplyTimeout when the gateway waited and gave up" do
+      stub_request(:post, "#{base}/games/alpha/sessions/abc/command")
+        .to_return(status: 504, body: { error: "no reply within 30s" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.run_command(game: "alpha", session_id: "abc", line: "version") }
+        .to raise_error(described_class::ReplyTimeout, /no reply/)
+    end
+  end
+
+  describe ".capitals" do
+    it "returns the capital plan the gateway read for that game" do
+      stub_request(:get, "#{base}/games/alpha/capitals")
+        .to_return(status: 200, body: { capitals: [ { number: 1, x: 4, y: 2 } ] }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect(described_class.capitals(game: "alpha")).to eq([ { "number" => 1, "x" => 4, "y" => 2 } ])
+    end
+  end
 end

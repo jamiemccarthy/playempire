@@ -17,6 +17,13 @@
 #   EMPIRE_SERVER_PORT        its port                    (default 6665)
 #   RAILS_INTERNAL_URL        where to post output, required
 #   EMPIRE_KEEPALIVE_SECONDS  how often to poke an idle session (default 300)
+#   EMPIRE_NEWCAP_SCRIPT      fairland's capital list, optional
+#
+# EMPIRE_NEWCAP_SCRIPT is the path to the `newcap_script` the Empire server
+# wrote when it built its world. It holds the only record of where each
+# country's capital belongs, so setting up a game needs it; playing an
+# already-set-up one does not. The Empire container writes it into its data
+# directory, which this process mounts read-only.
 require "logger"
 require "puma"
 require "puma/configuration"
@@ -35,6 +42,7 @@ secret = required("EMPIRE_GATEWAY_SECRET")
 rails_url = required("RAILS_INTERNAL_URL")
 server_host = ENV.fetch("EMPIRE_SERVER_HOST", "127.0.0.1")
 server_port = Integer(ENV.fetch("EMPIRE_SERVER_PORT", Empire::DEFAULT_PORT))
+newcap_script = ENV["EMPIRE_NEWCAP_SCRIPT"]
 
 rails = Empire::RailsClient.new(base_url: rails_url, secret: secret, logger: logger)
 
@@ -42,13 +50,22 @@ registry = Empire::Registry.new(
   connect: -> { Empire::Connection.new(host: server_host, port: server_port) },
   handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
   interceptions: Empire::Interceptions::DEFAULT,
+  silences: Empire::Interceptions::SILENCES,
   keepalive_interval: Integer(ENV.fetch("EMPIRE_KEEPALIVE_SECONDS", 300)),
   client_id: "empgw/0.1",
   logger: logger
 )
 registry.start_keepalive
 
-app = Empire::API.new(registry: registry, secret: secret, logger: logger)
+# One server, so one capital plan, and the game name is not consulted. When a
+# second game exists this becomes a lookup, alongside the one that picks which
+# Empire server to connect to.
+capitals = newcap_script && Empire::CapitalPlan.read(newcap_script)
+
+app = Empire::API.new(
+  registry: registry, secret: secret, logger: logger,
+  capitals_for: ->(_game) { capitals }
+)
 
 configuration = Puma::Configuration.new do |puma|
   puma.bind "tcp://#{ENV.fetch('EMPIRE_GATEWAY_BIND', '0.0.0.0')}:#{ENV.fetch('EMPIRE_GATEWAY_PORT', '8080')}"
@@ -69,4 +86,8 @@ at_exit do
 end
 
 logger.info("talking to Empire at #{server_host}:#{server_port}, posting to #{rails_url}")
+logger.info(
+  capitals ? "capital plan: #{capitals.size} countries from #{newcap_script}"
+           : "no EMPIRE_NEWCAP_SCRIPT; this gateway cannot set a game up"
+)
 launcher.run

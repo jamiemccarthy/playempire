@@ -25,11 +25,12 @@ module Empire
     # `connect` builds a Connection; `handler_for` builds the Session::Handler
     # that will receive that session's output, given the entry. Both are passed
     # in so this class can be exercised without a socket or an HTTP server.
-    def initialize(connect:, handler_for:, interceptions: [], keepalive_interval: 300,
-                   client_id: "empgw/0.1", logger: nil)
+    def initialize(connect:, handler_for:, interceptions: [], silences: [],
+                   keepalive_interval: 300, client_id: "empgw/0.1", logger: nil)
       @connect = connect
       @handler_for = handler_for
       @interceptions = interceptions
+      @silences = silences
       @keepalive_interval = keepalive_interval
       @client_id = client_id
       @logger = logger
@@ -76,7 +77,8 @@ module Empire
         password: password,
         handler: @handler_for.call(entry),
         client_id: @client_id,
-        interceptions: @interceptions
+        interceptions: @interceptions,
+        silences: @silences
       )
       entry.session = session
       session.login
@@ -88,6 +90,12 @@ module Empire
 
     def send_line(id, text)
       find(id).session.send_line(text)
+    end
+
+    # Send a line and wait for its reply, rather than letting the output go to
+    # the handler. See Session#run for when that is the right shape.
+    def run(id, text, timeout: 30)
+      find(id).session.run(text, timeout: timeout)
     end
 
     def close(id)

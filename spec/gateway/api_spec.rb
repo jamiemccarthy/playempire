@@ -185,4 +185,87 @@ RSpec.describe Empire::API do
       expect(status).to eq(400)
     end
   end
+
+  describe "POST /games/:game/sessions/:id/command" do
+    # The synchronous half: the caller gets the output in the response rather
+    # than waiting for it to arrive at Rails through the callback.
+    let(:registry) do
+      Empire::Registry.new(
+        connect: lambda {
+          ReactiveConnection.new(
+            [ ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640" ],
+            replies: { "version" => [ "1 Wolfpack Empire 4.4.1", "6 0 640" ] }
+          ).tap { |connection| connections << connection }
+        },
+        handler_for: ->(_entry) { RecordingHandler.new }
+      )
+    end
+
+    it "returns what the command printed" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      status, body = call("POST", "/games/alpha/sessions/#{session['id']}/command",
+                          body: { line: "version" })
+
+      expect(status).to eq(200)
+      lines = body.dig("batch", "lines").map { |line| line["runs"].map { |run| run["text"] }.join }
+      expect(lines).to eq([ "Wolfpack Empire 4.4.1" ])
+    end
+
+    it "answers 400 without a line" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      status, body = call("POST", "/games/alpha/sessions/#{session['id']}/command", body: {})
+
+      expect(status).to eq(400)
+      expect(body["error"]).to match(/line is required/)
+    end
+
+    it "answers 404 for a session it does not hold" do
+      status, = call("POST", "/games/alpha/sessions/nope/command", body: { line: "version" })
+
+      expect(status).to eq(404)
+    end
+
+    it "answers 504 when the server says nothing back in time" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      status, body = call("POST", "/games/alpha/sessions/#{session['id']}/command",
+                          body: { line: "census", timeout: 0.1 })
+
+      expect(status).to eq(504)
+      expect(body["error"]).to match(/no reply/)
+    end
+  end
+
+  describe "GET /games/:game/capitals" do
+    subject(:app) do
+      described_class.new(
+        registry: registry, secret: secret,
+        capitals_for: ->(game) { game == "alpha" ? [ Empire::CapitalPlan::Capital.new(number: 1, x: 4, y: 2) ] : nil }
+      )
+    end
+
+    it "returns the capitals the gateway read out of fairland's script" do
+      status, body = call("GET", "/games/alpha/capitals")
+
+      expect(status).to eq(200)
+      expect(body["capitals"]).to eq([ { "number" => 1, "x" => 4, "y" => 2 } ])
+    end
+
+    it "answers 404 for a game it has no plan for" do
+      status, = call("GET", "/games/beta/capitals")
+
+      expect(status).to eq(404)
+    end
+
+    it "needs the shared secret like everything else" do
+      status, = call("GET", "/games/alpha/capitals", token: nil)
+
+      expect(status).to eq(401)
+    end
+  end
 end

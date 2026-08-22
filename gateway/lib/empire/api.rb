@@ -13,13 +13,18 @@ module Empire
     SESSIONS = %r{\A/games/([^/]+)/sessions\z}
     SESSION  = %r{\A/games/([^/]+)/sessions/([^/]+)\z}
     INPUT    = %r{\A/games/([^/]+)/sessions/([^/]+)/input\z}
+    COMMAND  = %r{\A/games/([^/]+)/sessions/([^/]+)/command\z}
+    CAPITALS = %r{\A/games/([^/]+)/capitals\z}
 
     JSON_HEADERS = { "content-type" => "application/json" }.freeze
 
-    def initialize(registry:, secret:, logger: nil)
+    # `capitals_for` is called with a game name and returns that game's
+    # CapitalPlan::Capital list, or nil when the gateway has no plan for it.
+    def initialize(registry:, secret:, logger: nil, capitals_for: ->(_game) { nil })
       @registry = registry
       @secret = secret
       @logger = logger
+      @capitals_for = capitals_for
     end
 
     def call(env)
@@ -38,6 +43,8 @@ module Empire
       json(422, error: error.message)
     rescue LoginError => error
       json(502, error: error.message)
+    rescue CommandTimeout => error
+      json(504, error: error.message)
     rescue JSON::ParserError
       json(400, error: "body is not JSON")
     end
@@ -51,6 +58,10 @@ module Empire
         open_session(match[1], body(env))
       elsif method == "POST" && (match = INPUT.match(path))
         send_input(match[2], body(env))
+      elsif method == "POST" && (match = COMMAND.match(path))
+        run_command(match[2], body(env))
+      elsif method == "GET" && (match = CAPITALS.match(path))
+        capitals(match[1])
       elsif method == "DELETE" && (match = SESSION.match(path))
         close_session(match[2])
       else
@@ -83,6 +94,25 @@ module Empire
 
       @registry.send_line(id, line)
       json(202, accepted: true)
+    end
+
+    # The synchronous half of the input API: send one line, wait for the reply.
+    # `discarded` names why output was withheld when it was — the caller gets
+    # to know the command ran without being handed what it printed.
+    def run_command(id, params)
+      line = params["line"]
+      return json(400, error: "line is required") if line.nil?
+
+      timeout = params.fetch("timeout", 30).to_f
+      batch = @registry.run(id, line, timeout: timeout)
+      json(200, batch: batch)
+    end
+
+    def capitals(game)
+      found = @capitals_for.call(game)
+      return json(404, error: "no capital plan for game #{game}") if found.nil?
+
+      json(200, capitals: found.map(&:to_h))
     end
 
     def close_session(id)

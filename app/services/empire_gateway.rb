@@ -21,19 +21,47 @@ class EmpireGateway
   # for a player to read.
   class Refused < Error; end
 
+  # A synchronous command was sent and the reply never came. Named to stay
+  # clear of ::Timeout, which is rescued below.
+  class ReplyTimeout < Error; end
+
   OPEN_TIMEOUT = 2
   READ_TIMEOUT = 10
+
+  # Setting a game up runs dozens of commands one after another, so its calls
+  # get their own, longer allowance. Nothing a player does uses this.
+  SETUP_READ_TIMEOUT = 60
 
   class << self
     def open_session(game:, country:, password:, deity: false)
       body = post("/games/#{escape(game)}/sessions",
-                  country: country, password: password, deity: deity)
+                  { country: country, password: password, deity: deity })
       body.fetch("session")
     end
 
     def send_line(game:, session_id:, line:)
-      post("/games/#{escape(game)}/sessions/#{escape(session_id)}/input", line: line)
+      post("/games/#{escape(game)}/sessions/#{escape(session_id)}/input", { line: line })
       true
+    end
+
+    # Send one line and wait for what it printed, rather than letting the
+    # output arrive later through the callback. For setup and administration,
+    # where a program is reading the answer and no player is watching.
+    #
+    # The reply is {"lines" =>, "prompt" =>, "discarded" =>}. A non-null
+    # `discarded` means the gateway threw the output away and says why —
+    # a country `edit` prints the Empire password, so its output never leaves
+    # the gateway.
+    def run_command(game:, session_id:, line:, timeout: 30)
+      body = post("/games/#{escape(game)}/sessions/#{escape(session_id)}/command",
+                  { line: line, timeout: timeout }, read_timeout: SETUP_READ_TIMEOUT)
+      body.fetch("batch")
+    end
+
+    # Where this game's world wants each country's capital, as fairland chose
+    # when it built the world. Returns an array of {"number", "x", "y"}.
+    def capitals(game:)
+      get("/games/#{escape(game)}/capitals").fetch("capitals")
     end
 
     def close_session(game:, session_id:)
@@ -47,10 +75,15 @@ class EmpireGateway
 
     private
 
-    def post(path, payload) = request(Net::HTTP::Post, path, payload)
+    # The payload is a positional hash rather than keywords, so that adding a
+    # keyword here can never silently swallow a payload key.
+    def post(path, payload, read_timeout: READ_TIMEOUT)
+      request(Net::HTTP::Post, path, payload, read_timeout: read_timeout)
+    end
+
     def get(path) = request(Net::HTTP::Get, path)
 
-    def request(type, path, payload = nil)
+    def request(type, path, payload = nil, read_timeout: READ_TIMEOUT)
       uri = URI.join(base_url, path)
       message = type.new(uri)
       message["Authorization"] = "Bearer #{ENV['EMPIRE_GATEWAY_SECRET']}"
@@ -59,16 +92,16 @@ class EmpireGateway
         message.body = JSON.generate(payload)
       end
 
-      interpret(send_request(uri, message))
+      interpret(send_request(uri, message, read_timeout))
     end
 
-    def send_request(uri, message)
+    def send_request(uri, message, read_timeout)
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = uri.scheme == "https"
       http.open_timeout = OPEN_TIMEOUT
-      http.read_timeout = READ_TIMEOUT
+      http.read_timeout = read_timeout
       http.request(message)
-    rescue Timeout::Error, IOError, SystemCallError, Net::HTTPBadResponse => e
+    rescue ::Timeout::Error, IOError, SystemCallError, Net::HTTPBadResponse => e
       Rails.logger.warn("[empire-gateway] unreachable: #{e.class}: #{e.message}")
       raise Unavailable, "The game server is not responding."
     end
@@ -83,6 +116,7 @@ class EmpireGateway
       when 200..299 then body
       when 404 then raise UnknownSession, "That session is no longer open."
       when 422 then raise Refused, body["error"].presence || "The game server would not accept that."
+      when 504 then raise ReplyTimeout, body["error"].presence || "The game server did not reply in time."
       else
         Rails.logger.warn("[empire-gateway] #{status}: #{body['error']}")
         raise Error, "The game server could not do that."
