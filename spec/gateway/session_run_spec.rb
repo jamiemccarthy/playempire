@@ -145,6 +145,34 @@ RSpec.describe Empire::Session, "#run" do
       stop(session, reader)
     end
 
+    it "stays silenced across a question the command asks" do
+      connection = ReactiveConnection.new(
+        ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
+        replies: {
+          "edit c 1 r" => [ "4 Representative? " ],
+          "hunter2" => [ "1 changed from old to hunter2", "6 0 640" ]
+        }
+      )
+      session = described_class.new(
+        connection: connection, country: "POGO", password: "secret",
+        handler: handler, silences: [ silence ]
+      )
+      session.login
+      session.poll
+      handler.batches.clear
+      reader = Thread.new { loop { break unless session.poll } }
+      session.run("edit c 1 r")
+
+      # The answer is a line of its own, and answering must not be read as
+      # starting a command that carries no password.
+      session.send_line("hunter2")
+      sleep 0.05
+
+      expect(handler.batches).to be_empty
+    ensure
+      stop(session, reader)
+    end
+
     it "keeps the output away from the handler when nobody is running it synchronously" do
       session, _connection, reader = playing(
         "1 changed from old to new", "6 0 640", silences: [ silence ]

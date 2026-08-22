@@ -80,7 +80,7 @@ module Empire
     # by default, so a session refuses every C_EXECUTE until someone opts in.
     def initialize(connection:, country:, password:, handler:,
                    client_id: "empgw/0.1", batch_files: {}, interceptions: [],
-                   silences: [])
+                   silences: [], trace: nil)
       @connection = connection
       @country = country
       @password = password
@@ -89,6 +89,7 @@ module Empire
       @batch_files = batch_files
       @interceptions = interceptions
       @silences = silences
+      @trace = trace
 
       @mutex = Mutex.new
       @phase = :connecting
@@ -166,12 +167,30 @@ module Empire
 
           interception = interception_for(line)
           return answer_locally(interception, line) if interception
+
+          @trace&.sent(line)
+          # A silenced command's batch is dropped for the same reason a
+          # keepalive's is: nobody may see it. The difference is only in why.
+          #
+          # Set only here, where a command begins. A command that asks a
+          # question is still running while it is answered, so the reason has
+          # to outlive the answer -- `edit c <n> r` with no value asks for one
+          # and then prints it back.
+          @discard_reason = silent ? :requested : silence_for(line)&.reason
+        else
+          # An answer to a question the running command asked, and a password
+          # can be the answer. Where it sits in the line is the command's
+          # business, not something this can recognise, so it is withheld from
+          # the trace rather than redacted -- but still marked, so the trace
+          # does not appear to answer a question nobody was asked.
+          if @discard_reason.nil?
+            @trace&.sent(line)
+          else
+            @trace&.withheld(1, @discard_reason)
+          end
         end
 
         @awaiting = nil
-        # A silenced command's batch is dropped for the same reason a
-        # keepalive's is: nobody may see it. The difference is only in why.
-        @discard_reason = silent ? :requested : silence_for(line)&.reason
         # Writing while holding the mutex would deadlock if the socket's send
         # buffer filled, because the reading thread needs the mutex to dispatch.
         # Empire input lines are a few dozen bytes against a buffer measured in
@@ -214,13 +233,13 @@ module Empire
     # session; at an argument prompt it aborts the running command; inside a
     # batch file it marks the end of the file.
     def signal_eof
-      @connection.write_line("ctld")
+      write("ctld")
     end
 
     # "aborted" is the wire word for an interrupt, the equivalent of Ctrl-C.
     # It cancels the command in progress.
     def signal_interrupt
-      @connection.write_line("aborted")
+      write("aborted")
     end
 
     def close
@@ -233,6 +252,19 @@ module Empire
     private
 
     def dispatch(line)
+      # Read under the mutex, so the reason cannot be set by another thread
+      # between the test and the trace. Prompts are shown either way: a
+      # command prompt is a pair of numbers and an argument prompt is the
+      # server's own question, so neither can carry a password, and without
+      # them a trace gives no sign of where one command ended and the next
+      # began. Anything else withheld is marked where it happened, so the
+      # trace stays in the order the lines arrived.
+      if @discard_reason.nil? || %i[prompt flush].include?(line.kind)
+        @trace&.received(line)
+      else
+        @trace&.withheld(1, @discard_reason)
+      end
+
       case line.kind
       when :prompt
         @prompt = Protocol.parse_prompt(line.text)
@@ -312,6 +344,14 @@ module Empire
       @handler.batch(lines: lines, prompt: prompt_description) unless discarded
     end
 
+    # Every line this session sends, other than a batch file's contents and
+    # the answers described in #send_line, goes through here so the trace sees
+    # exactly what went out.
+    def write(line)
+      @trace&.sent(line)
+      @connection.write_line(line)
+    end
+
     # The first silence rule that claims this command line, or nil.
     def silence_for(line)
       @silences.find { |silence| silence.matches.call(line) }
@@ -332,7 +372,15 @@ module Empire
         return signal_interrupt
       end
 
-      File.foreach(path) { |file_line| @connection.write_line(file_line.chomp) }
+      sent = 0
+      File.foreach(path) do |file_line|
+        @connection.write_line(file_line.chomp)
+        sent += 1
+      end
+      # Contents are not traced. A batch file is exactly the shape of thing
+      # that holds `add` lines, and this streams it a line at a time rather
+      # than composing it, so there is nothing here that knows what is in it.
+      @trace&.withheld(sent, "batch file #{name}")
       signal_eof
     end
 
@@ -349,7 +397,7 @@ module Empire
     end
 
     def login_command(line, describe:)
-      @connection.write_line(line)
+      write(line)
       reply = read_until(%i[cmdok cmderr badcmd exit])
 
       raise LoginError, "server closed the connection during #{describe}" if reply.nil?
@@ -359,7 +407,7 @@ module Empire
     end
 
     def start_playing
-      @connection.write_line("play")
+      write("play")
       reply = read_until(%i[init cmderr badcmd exit])
 
       raise LoginError, "server closed the connection during play" if reply.nil?
@@ -379,6 +427,9 @@ module Empire
       loop do
         line = @connection.read_line
         return nil if line.nil?
+
+        # Login runs before any command, so no reason can be standing here.
+        @trace&.received(line)
         return line if kinds.include?(line.kind)
 
         @batch << line

@@ -18,12 +18,19 @@
 #   RAILS_INTERNAL_URL        where to post output, required
 #   EMPIRE_KEEPALIVE_SECONDS  how often to poke an idle session (default 300)
 #   EMPIRE_NEWCAP_SCRIPT      fairland's capital list, optional
+#   EMPIRE_TRACE              log every protocol line       (default off)
 #
 # EMPIRE_NEWCAP_SCRIPT is the path to the `newcap_script` the Empire server
 # wrote when it built its world. It holds the only record of where each
 # country's capital belongs, so setting up a game needs it; playing an
 # already-set-up one does not. The Empire container writes it into its data
 # directory, which this process mounts read-only.
+#
+# EMPIRE_TRACE set to 1, true or yes logs every line each session exchanges
+# with the Empire server. It is for working out why a command did something
+# unexpected, and it is verbose: a few lines per player action, all of them
+# through the log pipeline. Turn it on for a session, read it, turn it off.
+# Passwords do not reach it — see Empire::Trace for how that is arranged.
 # The production image installs gems under BUNDLE_PATH without putting bundler
 # on the load path for anything but bin/rails, so ask for the locked versions
 # explicitly rather than whatever RubyGems would activate.
@@ -48,6 +55,8 @@ rails_url = required("RAILS_INTERNAL_URL")
 server_host = ENV.fetch("EMPIRE_SERVER_HOST", "127.0.0.1")
 server_port = Integer(ENV.fetch("EMPIRE_SERVER_PORT", Empire::DEFAULT_PORT))
 newcap_script = ENV["EMPIRE_NEWCAP_SCRIPT"]
+tracing = %w[1 true yes].include?(ENV["EMPIRE_TRACE"].to_s.strip.downcase)
+redact = Empire::Interceptions.method(:redact)
 
 rails = Empire::RailsClient.new(base_url: rails_url, secret: secret, logger: logger)
 
@@ -56,6 +65,7 @@ registry = Empire::Registry.new(
   handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
   interceptions: Empire::Interceptions::DEFAULT,
   silences: Empire::Interceptions::SILENCES,
+  trace_for: tracing ? ->(entry) { Empire::Trace.new(logger: logger, label: entry.id, redact: redact) } : ->(_entry) { nil },
   keepalive_interval: Integer(ENV.fetch("EMPIRE_KEEPALIVE_SECONDS", 300)),
   client_id: "empgw/0.1",
   logger: logger
@@ -95,4 +105,5 @@ logger.info(
   capitals ? "capital plan: #{capitals.size} countries from #{newcap_script}"
            : "no EMPIRE_NEWCAP_SCRIPT; this gateway cannot set a game up"
 )
+logger.warn("EMPIRE_TRACE is on: every protocol line is being logged") if tracing
 launcher.run

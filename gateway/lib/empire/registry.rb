@@ -25,12 +25,17 @@ module Empire
     # `connect` builds a Connection; `handler_for` builds the Session::Handler
     # that will receive that session's output, given the entry. Both are passed
     # in so this class can be exercised without a socket or an HTTP server.
+    #
+    # `trace_for` builds that session's Empire::Trace, or returns nil for no
+    # trace, which is the default and what production runs with.
     def initialize(connect:, handler_for:, interceptions: [], silences: [],
+                   trace_for: ->(_entry) { nil },
                    keepalive_interval: 300, client_id: "empgw/0.1", logger: nil)
       @connect = connect
       @handler_for = handler_for
       @interceptions = interceptions
       @silences = silences
+      @trace_for = trace_for
       @keepalive_interval = keepalive_interval
       @client_id = client_id
       @logger = logger
@@ -78,7 +83,8 @@ module Empire
         handler: @handler_for.call(entry),
         client_id: @client_id,
         interceptions: @interceptions,
-        silences: @silences
+        silences: @silences,
+        trace: @trace_for.call(entry)
       )
       entry.session = session
       session.login

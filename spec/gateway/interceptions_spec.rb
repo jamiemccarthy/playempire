@@ -103,4 +103,31 @@ RSpec.describe Empire::Interceptions do
       expect(silenced?("editor c 1 r x")).to be(false)
     end
   end
+
+  describe "what a trace may show of a line" do
+    it "keeps the login password out" do
+      expect(described_class.redact("pass hunter2")).to eq("pass <password>")
+    end
+
+    it "keeps the password out of the line that creates a country" do
+      expect(described_class.redact("add 3 Freedonia s3cret p"))
+        .to eq("add 3 Freedonia <password> p")
+    end
+
+    it "keeps the password out of a country edit, wherever the key sits" do
+      expect(described_class.redact("edit c 3 r s3cret")).to eq("edit c 3 r <password>")
+      expect(described_class.redact("edit c 3 s 2 r s3cret b 640"))
+        .to eq("edit c 3 s 2 r <password> b 640")
+      expect(described_class.redact("ed c 3 r s3cret")).to eq("ed c 3 r <password>")
+    end
+
+    it "leaves a country edit that sets no password alone" do
+      expect(described_class.redact("edit c 3 s 2")).to eq("edit c 3 s 2")
+    end
+
+    it "leaves an ordinary command alone" do
+      expect(described_class.redact("map 0,0")).to eq("map 0,0")
+      expect(described_class.redact("coun Freedonia")).to eq("coun Freedonia")
+    end
+  end
 end

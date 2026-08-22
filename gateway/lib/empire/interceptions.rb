@@ -69,5 +69,40 @@ module Empire
         reason: :password, matches: method(:password_bearing_edit?)
       )
     ].freeze
+
+    # What a traced line may show of itself. Three of the lines the gateway
+    # sends carry a password, and each is recognisable from its own text:
+    #
+    #   pass <password>                       the login handshake
+    #   add <number> <name> <password> p      creating a country
+    #   edit c <selector> ... r <value>       setting one
+    #
+    # Anything else is shown as it was sent. A line whose secret is not in a
+    # predictable position — an answer typed at an argument prompt, say — is
+    # not redacted here, because it cannot be recognised; Session withholds
+    # those instead, by not tracing at all while such a command is in flight.
+    def self.redact(line)
+      text = line.to_s
+      return text.sub(/\A(\s*pass\s+).*\z/i, '\1<password>') if /\A\s*pass\s+/i.match?(text)
+      return text.sub(/\A(\s*add\s+\d+\s+\S+\s+)\S+/i, '\1<password>') if /\A\s*add\s+\d+\s+\S+\s+\S+/i.match?(text)
+
+      redact_country_edit(text) || text
+    end
+
+    # `edit c <selector> [<key> <value>]...`: rebuild the line with the value
+    # paired with the `r` key replaced. Rebuilding beats a pattern because the
+    # key can appear at any position among the pairs.
+    def self.redact_country_edit(text)
+      match = COUNTRY_EDIT.match(text)
+      return nil unless match
+
+      selector, *pairs = match[:rest].split(" ")
+      return nil if selector.nil?
+
+      shown = pairs.each_slice(2).flat_map do |key, value|
+        value && key.casecmp?("r") ? [ key, "<password>" ] : [ key, value ]
+      end
+      "#{text[0, text.length - match[:rest].length]}#{[ selector, *shown ].compact.join(" ")}"
+    end
   end
 end
