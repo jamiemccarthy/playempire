@@ -4,9 +4,9 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   include ActionCable::TestHelper
 
   let(:secret) { "shared-gateway-secret" }
-  let(:session_id) { "0123456789abcdef" }
-  let(:path) { "/internal/games/alpha/sessions/#{session_id}/output" }
-  let(:stream) { EmpireOutputBroadcast.stream_name(session_id) }
+  let(:country) { "Freedonia" }
+  let(:path) { "/internal/games/alpha/countries/#{country}/output" }
+  let(:stream) { EmpireOutputBroadcast.stream_name(game: "alpha", country: country) }
 
   let(:batch) do
     {
@@ -18,9 +18,13 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     }
   end
 
-  # Action Cable records the message as it would go over the wire, which is
-  # JSON-encoded. Decode it to get back the Turbo Stream markup.
-  def last_broadcast = ActiveSupport::JSON.decode(broadcasts(stream).last)
+  # Action Cable records each message as it would go over the wire, which is
+  # JSON-encoded. A batch produces two: the lines appended to the transcript,
+  # and the prompt element replaced with what the server is now waiting for.
+  def sent_html = broadcasts(stream).map { |message| ActiveSupport::JSON.decode(message) }
+
+  def transcript_html = sent_html.find { |html| html.include?(%(target="empire-transcript")) }
+  def prompt_html = sent_html.find { |html| html.include?(%(target="empire-prompt")) }
 
   def headers(token: secret)
     token ? { "Authorization" => "Bearer #{token}" } : {}
@@ -80,16 +84,32 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   describe "broadcasting" do
     before { with_secret(secret) }
 
-    it "appends the batch to that session's stream" do
+    # Two, not one: the lines go onto the transcript and the prompt element is
+    # replaced with what the server is now waiting for.
+    it "sends a batch to that country's stream as two actions" do
       expect { post path, params: batch, as: :json, headers: headers }
-        .to have_broadcasted_to(stream).exactly(:once)
+        .to have_broadcasted_to(stream).twice
     end
 
     it "renders each line into the transcript" do
       post path, params: batch, as: :json, headers: headers
 
-      expect(last_broadcast).to include("Wolfpack Empire 4.4.1")
-      expect(last_broadcast).to include('target="empire-transcript"')
+      expect(transcript_html).to include("Wolfpack Empire 4.4.1")
+    end
+
+    # The prompt is what the input needs to know: whether the server wants a
+    # command or the answer to a question, and what is left to spend.
+    it "replaces the prompt with what the server is waiting for" do
+      post path, params: batch, as: :json, headers: headers
+
+      expect(prompt_html).to include(%(data-prompt-type="command"))
+    end
+
+    it "sends no prompt when there is none, so a telegram does not clear it" do
+      post path, params: { output: { kind: "flash", text: "war declared" } },
+                 as: :json, headers: headers
+
+      expect(prompt_html).to be_nil
     end
 
     it "marks a highlighted run so the page can style it" do
@@ -99,7 +119,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       ]
       post path, params: highlighted, as: :json, headers: headers
 
-      expect(last_broadcast).to include('<em class="empire-hl">c</em>')
+      expect(transcript_html).to include(%(<em class="pe-transcript__own">c</em>))
     end
 
     # Country names and telegram bodies are written by other players and reach
@@ -111,8 +131,8 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       ]
       post path, params: dangerous, as: :json, headers: headers
 
-      expect(last_broadcast).not_to include("<script>alert(1)</script>")
-      expect(last_broadcast).to include("&lt;script&gt;")
+      expect(transcript_html).not_to include("<script>alert(1)</script>")
+      expect(transcript_html).to include("&lt;script&gt;")
     end
 
     it "passes an asynchronous message straight through" do
@@ -120,7 +140,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
 
       post path, params: flash_payload, as: :json, headers: headers
 
-      expect(last_broadcast).to include("Freedonia has declared WAR on you")
+      expect(transcript_html).to include("Freedonia has declared WAR on you")
     end
 
     it "rejects a kind it does not know" do

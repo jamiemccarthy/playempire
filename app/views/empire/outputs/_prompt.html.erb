@@ -1,0 +1,16 @@
+<%# Replaced by a Turbo Stream every time the server prompts. The data
+    attributes are what the command input reads to know what is being asked. %>
+<div id="empire-prompt" class="pe-prompt"
+     data-command-target="prompt"
+     data-prompt-type="<%= prompt[:type] %>"
+     data-prompt-text="<%= prompt[:text] %>">
+  <% if prompt[:type].to_s == "argument" %>
+    <span class="pe-label">Answering</span>
+    <span class="pe-prompt__question"><%= prompt[:text] %></span>
+  <% else %>
+    <span class="pe-label">Command</span>
+    <% if game&.btus_matter? && prompt[:btus].present? %>
+      <span class="pe-readout pe-prompt__btus"><%= prompt[:btus] %> BTU</span>
+    <% end %>
+  <% end %>
+</div>

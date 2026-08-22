@@ -11,8 +11,8 @@ module Internal
 
     def create
       delivered = EmpireOutputBroadcast.deliver(
-        game: params[:game_id],
-        session_id: params[:session_id],
+        game: params[:game_name],
+        country: params[:country],
         payload: output_params
       )
       return head :unprocessable_content unless delivered
@@ -25,7 +25,7 @@ module Internal
     def output_params
       params.expect(
         output: [
-          :kind, :text, :reason, :detail,
+          :kind, :text, :reason, :detail, :session_id,
           { prompt: [ :type, :text, :minutes, :btus ],
             lines: [ [ :kind, { runs: [ [ :text, :highlight ] ] } ] ] }
         ]

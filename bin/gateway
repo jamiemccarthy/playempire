@@ -38,26 +38,10 @@ server_port = Integer(ENV.fetch("EMPIRE_SERVER_PORT", Empire::DEFAULT_PORT))
 
 rails = Empire::RailsClient.new(base_url: rails_url, secret: secret, logger: logger)
 
-# Empire reports who is online through these two commands. Holding sessions
-# open makes both of them lie — every player looks permanently connected, never
-# idle, with an absurd total time — so the gateway answers them itself rather
-# than forwarding them. The minimum abbreviations are the shortest forms a
-# 4.4.1 server resolves to each command; shorter ones it calls ambiguous.
-PRESENCE_INTERCEPTIONS = [
-  Empire::Session::Interception.new(
-    command: "players", minimum_abbreviation: 4,
-    respond: ->(_line) { [ "Who is online is shown in the web client, not here." ] }
-  ),
-  Empire::Session::Interception.new(
-    command: "country", minimum_abbreviation: 3,
-    respond: ->(_line) { [ "Country status is shown in the web client, not here." ] }
-  )
-].freeze
-
 registry = Empire::Registry.new(
   connect: -> { Empire::Connection.new(host: server_host, port: server_port) },
   handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
-  interceptions: PRESENCE_INTERCEPTIONS,
+  interceptions: Empire::Interceptions::DEFAULT,
   keepalive_interval: Integer(ENV.fetch("EMPIRE_KEEPALIVE_SECONDS", 300)),
   client_id: "empgw/0.1",
   logger: logger

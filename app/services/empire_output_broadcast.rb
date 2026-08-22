@@ -1,28 +1,58 @@
-# Sends one chunk of Empire output to whoever has that session's page open.
+# Sends one chunk of Empire output to whoever has that country's page open.
 #
 # The gateway has already decided what a chunk is: everything one command
-# produced, or a single asynchronous message. This turns it into a Turbo Stream
-# append and nothing more — no parsing, no interpretation of what the command
+# produced, or a single asynchronous message. This turns it into Turbo Stream
+# actions and nothing more — no parsing, no interpretation of what the command
 # did.
 class EmpireOutputBroadcast
-  KINDS = %w[batch flash inform exit refused].freeze
+  # Everything the gateway sends, plus "echo" — the player's own command line,
+  # which Empire never sends back, so the transcript would otherwise show
+  # answers with no questions.
+  KINDS = %w[batch flash inform exit refused echo].freeze
 
-  # Where the play page listens, and what turbo-rails broadcasts on. Keyed by
-  # session rather than by country so two games for the same player cannot
-  # cross. A single string rather than an array of streamables, so the name the
-  # page subscribes to and the name Action Cable sees are the same thing.
-  def self.stream_name(session_id) = "empire_session:#{session_id}"
+  TRANSCRIPT = "empire-transcript".freeze
+  PROMPT = "empire-prompt".freeze
 
-  def self.deliver(game:, session_id:, payload:)
+  # Where the play page listens, and what turbo-rails broadcasts on.
+  #
+  # Keyed by country rather than by session so that a page left open survives
+  # the gateway restarting and opening a new session underneath it. A single
+  # string rather than an array of streamables, so the name the page subscribes
+  # to and the name Action Cable sees are the same thing.
+  def self.stream_name(game:, country:) = "empire:#{game}:#{country}"
+
+  def self.echo(game:, country:, line:)
+    deliver(game: game, country: country, payload: { kind: "echo", text: line })
+  end
+
+  def self.deliver(game:, country:, payload:)
     kind = payload[:kind].to_s
     return false unless KINDS.include?(kind)
 
+    stream = stream_name(game: game, country: country)
+
     Turbo::StreamsChannel.broadcast_append_to(
-      stream_name(session_id),
-      target: "empire-transcript",
+      stream,
+      target: TRANSCRIPT,
       partial: "empire/outputs/output",
-      locals: { payload: payload, game: game, session_id: session_id }
+      locals: { payload: payload }
     )
+
+    # A batch ends at a prompt, and the prompt is what the input needs to know:
+    # whether the server wants a command or the answer to a question, and how
+    # many BTUs are left to spend.
+    broadcast_prompt(stream, game, payload[:prompt]) if payload[:prompt].present?
+
     true
   end
+
+  def self.broadcast_prompt(stream, game_name, prompt)
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream,
+      target: PROMPT,
+      partial: "empire/outputs/prompt",
+      locals: { prompt: prompt, game: Game.find_by(name: game_name) }
+    )
+  end
+  private_class_method :broadcast_prompt
 end

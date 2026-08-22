@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_21_105308) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_21_215202) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -86,6 +86,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_105308) do
     t.index ["visitor_token", "started_at"], name: "index_ahoy_visits_on_visitor_token_and_started_at"
   end
 
+  create_table "countries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "empire_password", null: false
+    t.bigint "game_id", null: false
+    t.string "name", limit: 19, null: false
+    t.integer "number", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["game_id", "name"], name: "index_countries_on_game_id_and_name", unique: true
+    t.index ["game_id", "number"], name: "index_countries_on_game_id_and_number", unique: true
+    t.index ["game_id", "user_id"], name: "index_countries_on_game_id_and_user_id", unique: true
+    t.index ["game_id"], name: "index_countries_on_game_id"
+    t.index ["user_id"], name: "index_countries_on_user_id"
+  end
+
   create_table "email_addresses", force: :cascade do |t|
     t.text "address", null: false
     t.datetime "created_at", null: false
@@ -111,6 +126,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_105308) do
     t.datetime "updated_at", null: false
     t.text "value"
     t.index ["feature_key", "key", "value"], name: "index_flipper_gates_on_feature_key_and_key_and_value", unique: true
+  end
+
+  create_table "games", force: :cascade do |t|
+    t.boolean "blitz", default: false, null: false
+    t.datetime "created_at", null: false
+    t.integer "etu_per_update", default: 60, null: false
+    t.integer "max_btus", default: 640, null: false
+    t.string "name", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.integer "world_x", default: 64, null: false
+    t.integer "world_y", default: 32, null: false
+    t.index ["name"], name: "index_games_on_name", unique: true
   end
 
   create_table "password_resets", force: :cascade do |t|
@@ -302,6 +330,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_105308) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "countries", "games"
+  add_foreign_key "countries", "users"
   add_foreign_key "password_resets", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

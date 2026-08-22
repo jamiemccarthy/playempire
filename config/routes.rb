@@ -35,12 +35,19 @@ Rails.application.routes.draw do
   # Friendly 429
   get "rate_limited", to: "errors#rate_limited", as: :rate_limited
 
+  # Playing a game: the transcript page, and the input that feeds it. The
+  # output comes back over Action Cable, not in the response to the input.
+  scope "games/:game_name", as: :game do
+    get  "play",       to: "plays#show",   as: :play
+    post "play/input", to: "plays#create", as: :play_input
+  end
+
   # The gateway process posts each session's output here. Server-to-server on
   # the private network, authenticated by a shared secret, and deliberately
   # outside the launch gate — see Internal::EmpireOutputsController.
   namespace :internal do
-    post "games/:game_id/sessions/:session_id/output",
-         to: "empire_outputs#create", as: :empire_session_output
+    post "games/:game_name/countries/:country/output",
+         to: "empire_outputs#create", as: :empire_country_output
   end
 
   # Dev / prod-but-flag-gated debug endpoint — see app/controllers/debug/sessions_controller.rb

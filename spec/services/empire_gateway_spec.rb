@@ -1,0 +1,101 @@
+require "rails_helper"
+
+RSpec.describe EmpireGateway, type: :service do
+  let(:base) { "http://gateway.test:8080" }
+  let(:secret) { "shared-gateway-secret" }
+
+  before do
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with("EMPIRE_GATEWAY_SECRET").and_return(secret)
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with("EMPIRE_GATEWAY_URL", anything).and_return(base)
+  end
+
+  describe ".open_session" do
+    it "sends the country and password, and returns the session" do
+      request = stub_request(:post, "#{base}/games/alpha/sessions")
+        .with(
+          headers: { "Authorization" => "Bearer #{secret}" },
+          body: { country: "1", password: "hunter2", deity: false }
+        )
+        .to_return(status: 201, body: { session: { id: "abc", phase: "playing" } }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      session = described_class.open_session(game: "alpha", country: "1", password: "hunter2")
+
+      expect(session["id"]).to eq("abc")
+      expect(request).to have_been_requested
+    end
+
+    # A password Empire refuses is not something the player can fix by
+    # retrying, so it must not look like an ordinary failure.
+    it "raises when the gateway could not log in" do
+      stub_request(:post, "#{base}/games/alpha/sessions")
+        .to_return(status: 502, body: { error: "password rejected" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.open_session(game: "alpha", country: "1", password: "wrong") }
+        .to raise_error(EmpireGateway::Error)
+    end
+  end
+
+  describe ".send_line" do
+    it "posts the line to that session" do
+      request = stub_request(:post, "#{base}/games/alpha/sessions/abc/input")
+        .with(body: { line: "version" })
+        .to_return(status: 202, body: "{}", headers: { "Content-Type" => "application/json" })
+
+      described_class.send_line(game: "alpha", session_id: "abc", line: "version")
+
+      expect(request).to have_been_requested
+    end
+
+    it "reports a session the gateway no longer holds" do
+      stub_request(:post, "#{base}/games/alpha/sessions/gone/input")
+        .to_return(status: 404, body: { error: "no session gone" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.send_line(game: "alpha", session_id: "gone", line: "version") }
+        .to raise_error(EmpireGateway::UnknownSession)
+    end
+
+    # The gateway's reason is written for a player to read — "redirection is
+    # not available in this client" — so pass it through rather than replacing
+    # it with something vaguer.
+    it "passes through the reason a line was refused" do
+      stub_request(:post, "#{base}/games/alpha/sessions/abc/input")
+        .to_return(status: 422,
+                   body: { error: "redirection is not available in this client" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.send_line(game: "alpha", session_id: "abc", line: "x > y") }
+        .to raise_error(EmpireGateway::Refused, /redirection/)
+    end
+  end
+
+  describe "when the gateway is not answering" do
+    it "raises Unavailable rather than letting a connection error escape" do
+      stub_request(:post, "#{base}/games/alpha/sessions").to_raise(Errno::ECONNREFUSED)
+
+      expect { described_class.open_session(game: "alpha", country: "1", password: "x") }
+        .to raise_error(EmpireGateway::Unavailable)
+    end
+
+    it "raises Unavailable when it does not answer in time" do
+      stub_request(:post, "#{base}/games/alpha/sessions").to_timeout
+
+      expect { described_class.open_session(game: "alpha", country: "1", password: "x") }
+        .to raise_error(EmpireGateway::Unavailable)
+    end
+  end
+
+  describe ".close_session" do
+    it "deletes the session" do
+      request = stub_request(:delete, "#{base}/games/alpha/sessions/abc").to_return(status: 204)
+
+      described_class.close_session(game: "alpha", session_id: "abc")
+
+      expect(request).to have_been_requested
+    end
+  end
+end

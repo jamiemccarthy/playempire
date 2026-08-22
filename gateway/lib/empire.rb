@@ -6,6 +6,7 @@
 require_relative "empire/protocol"
 require_relative "empire/connection"
 require_relative "empire/session"
+require_relative "empire/interceptions"
 require_relative "empire/registry"
 require_relative "empire/rails_client"
 require_relative "empire/output_handler"

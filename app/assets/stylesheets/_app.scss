@@ -452,3 +452,134 @@ textarea {
   flex-direction: column;
   gap: var(--pe-space-2);
 }
+
+// ── The play screen ───────────────────────────────────────────────────────
+//
+// A transcript that grows downward and an input under it: the shape of the
+// terminal client the game has always had, which is the point. Structure comes
+// from a rule above the input and one below the header, not from panels —
+// three stacked cards would fight the chart ground for depth.
+
+.pe-play {
+  position: relative;
+  z-index: 1;
+  max-width: 96ch;
+  margin: 0 auto;
+  padding: var(--pe-space-6);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-3);
+}
+
+.pe-play__header {
+  border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+  padding-bottom: var(--pe-space-3);
+
+  p { margin: 0; }
+}
+
+.pe-play__title {
+  margin: 0;
+  font-size: var(--pe-text-xl);
+}
+
+.pe-play__country {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-2);
+}
+
+.pe-play__country-name {
+  color: var(--pe-text-primary);
+}
+
+// The transcript itself. Empire counts on a character grid: it draws maps by
+// laying out one character per sector and lines up tables by column, so the
+// text has to stay monospaced and its whitespace has to survive. The gateway
+// has already expanded tab stops, so `pre-wrap` is enough — no `pre`, which
+// would send a long line off the side rather than wrapping it.
+.pe-transcript {
+  flex: 1;
+  overflow-y: auto;
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+  line-height: var(--pe-leading-snug);
+  color: var(--pe-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.pe-transcript__line {
+  white-space: pre-wrap;
+  // A blank line in Empire's output is a paragraph break and has to keep its
+  // height, or a map loses its spacing.
+  min-height: calc(var(--pe-text-sm) * var(--pe-leading-snug));
+}
+
+// What the server highlighted: on a map, the sectors this country owns. This
+// is allegiance, not emphasis, which is why it takes the allegiance token
+// rather than the accent.
+.pe-transcript__own {
+  color: var(--pe-allegiance-own);
+  font-style: normal;
+}
+
+.pe-transcript__line--echo {
+  color: var(--pe-text-secondary);
+  margin-top: var(--pe-space-2);
+}
+
+// Messages nobody asked for: a telegram arriving, a country declaring war.
+.pe-transcript__line--flash,
+.pe-transcript__line--inform {
+  color: var(--pe-status-warning);
+}
+
+.pe-transcript__line--refused,
+.pe-transcript__line--exit {
+  color: var(--pe-status-danger);
+}
+
+// What the server is waiting for, and what is left to spend on it.
+.pe-prompt {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-2);
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+  padding-top: var(--pe-space-3);
+}
+
+.pe-prompt__question {
+  font-family: var(--pe-font-mono);
+  color: var(--pe-text-primary);
+}
+
+.pe-prompt__btus {
+  margin-left: auto;
+  color: var(--pe-text-primary);
+}
+
+.pe-command {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-3);
+}
+
+.pe-command__input {
+  flex: 1;
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-base);
+  color: var(--pe-text-primary);
+  background: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-2) var(--pe-space-3);
+  transition: border-color var(--pe-motion-fast) var(--pe-easing);
+
+  &:focus { border-color: var(--pe-line-accent); }
+
+  &::placeholder { color: var(--pe-text-secondary); }
+}

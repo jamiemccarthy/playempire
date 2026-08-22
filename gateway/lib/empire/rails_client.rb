@@ -17,11 +17,15 @@ module Empire
       @read_timeout = read_timeout
     end
 
-    def post_output(game:, session_id:, payload:)
-      path = "/internal/games/#{encode(game)}/sessions/#{encode(session_id)}/output"
+    # Addressed by country rather than by session, because the country is the
+    # durable identity: a page left open stays subscribed to the right stream
+    # even if the gateway restarts and opens a new session underneath it. The
+    # session id rides in the body, for correlating with the gateway's log.
+    def post_output(game:, country:, session_id:, payload:)
+      path = "/internal/games/#{encode(game)}/countries/#{encode(country)}/output"
       # Wrapped in a root key so the controller can screen it with
       # params.expect, which is what Rails 8 wants for a nested body.
-      post(path, output: payload)
+      post(path, output: payload.merge(session_id: session_id))
     end
 
     private

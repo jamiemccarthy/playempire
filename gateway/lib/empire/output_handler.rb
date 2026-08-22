@@ -35,7 +35,12 @@ module Empire
     private
 
     def post(payload)
-      @client.post_output(game: @entry.game, session_id: @entry.id, payload: payload)
+      @client.post_output(
+        game: @entry.game,
+        country: @entry.country,
+        session_id: @entry.id,
+        payload: payload
+      )
     end
   end
 end
