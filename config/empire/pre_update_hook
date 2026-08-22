@@ -1,0 +1,40 @@
+#!/bin/sh
+# Archives the game data right before every update.
+#
+# emp_server runs this with system(3) from the data directory, holding the
+# update lock, so no player command is running while it works. That is the
+# safest moment to copy the data directory without stopping the container:
+# doc/backups warns that copying it while the server writes may produce an
+# inconsistent copy.
+#
+# MUST exit 0. src/server/update.c:196 skips the update entirely when the hook
+# returns nonzero, so a failing backup would silently stop the game's clock --
+# a far worse outage than a missing backup.
+#
+# This archive is the only complete backup and the only thing that can restore
+# a game. `empdump -x` produces a text export that consecutive runs can be
+# diffed against, but it cannot run here: it takes a read lock on each table
+# and emp_server is holding a write lock, so it exits 1 with "Can't open
+# sector (Resource temporarily unavailable)". Get that export either with the
+# container stopped, or from a deity session's own `xdump`.
+#
+# The archive contains the nation table, which holds every country's password
+# in clear text. Treat /backup as secret: do not copy it anywhere the game
+# data itself would not be allowed to go.
+
+set -u
+
+backup=/backup
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+keep=${EMPIRE_BACKUP_KEEP:-288}
+
+{
+    mkdir -p "$backup"
+    tar czf "$backup/$stamp.tar.gz" .
+} || logger -t empire-backup "backup failed for $stamp"
+
+# Newest first, so everything past the cut is the oldest. Without this,
+# ten-minute backups fill the disk on their own schedule.
+ls -t "$backup"/*.tar.gz 2>/dev/null | tail -n +"$((keep + 1))" | xargs -r rm -f
+
+exit 0

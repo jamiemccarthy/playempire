@@ -24,6 +24,11 @@
 # country's capital belongs, so setting up a game needs it; playing an
 # already-set-up one does not. The Empire container writes it into its data
 # directory, which this process mounts read-only.
+# The production image installs gems under BUNDLE_PATH without putting bundler
+# on the load path for anything but bin/rails, so ask for the locked versions
+# explicitly rather than whatever RubyGems would activate.
+require "bundler/setup"
+
 require "logger"
 require "puma"
 require "puma/configuration"

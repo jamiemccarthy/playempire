@@ -101,7 +101,12 @@ Rails.application.configure do
   # DNS rebinding and Host-header protection.
   config.hosts = [
     "playempire.org",
-    /.*\.playempire\.org/   # www., assets., etc.
+    /.*\.playempire\.org/,  # www., assets., etc.
+    # The gateway posts to /internal/... over the private Docker network,
+    # addressing this role by the network alias config/deploy.yml gives it.
+    # That Host header is not playempire.org, so without this line every post
+    # comes back "Blocked hosts".
+    "playempire-internal"
   ]
 
   # /up arrives with no Host header, so it has to be exempt here too.

@@ -1,0 +1,65 @@
+# Empire server configuration for one game.
+#
+# Kamal renders this at `kamal accessory boot` (and `reboot`), with the
+# accessory's `env: clear:` block in ENV -- so the per-game numbers live in
+# config/deploy.yml next to the world-generation settings that have to agree
+# with them, and this file stays the same for every game.
+#
+# The server reads econfig only at startup. `reload` re-reads the schedule,
+# not this. Changing anything here means `kamal accessory reboot empire-<game>`,
+# which stops and restarts the game server.
+#
+# Everything not set here keeps its compiled-in default; run `pconfig` in the
+# container to see the full annotated list.
+
+data    "/usr/local/var/empire"
+info    "/usr/local/share/empire/info.nr"
+builtin "/usr/local/share/empire/builtin"
+
+listen_addr ""
+port "6665"
+
+# Deity logins are refused unless the client's address appears in privip, and
+# the test is a plain strstr() (src/lib/player/login.c:298), so it is a coarse
+# filter rather than an access list. Empty disables it. The gateway reaches
+# this container over the Docker network and so never has a loopback address,
+# which the shipped default of "127.0.0.1 ::1" would reject. Nothing is lost
+# by disabling it: port 6665 is not published, so the only thing that can
+# reach it is another container on this host.
+privip ""
+
+# Journalling logs every input line verbatim, so `edit c <n> r <password>`
+# would write a country's password into journal.log. Never turn this on.
+keep_journal 0
+
+privname "<%= ENV.fetch("EMPIRE_PRIVNAME") %>"
+privlog  "<%= ENV.fetch("EMPIRE_PRIVLOG") %>"
+
+WORLD_X <%= ENV.fetch("EMPIRE_WORLD_X") %>
+WORLD_Y <%= ENV.fetch("EMPIRE_WORLD_Y") %>
+etu_per_update <%= ENV.fetch("EMPIRE_ETU_PER_UPDATE") %>
+
+# Stated explicitly because the compiled-in default is on, so leaving the key
+# out would quietly make this a blitz: a country that cannot afford a command
+# has its BTUs refilled to the maximum instead of the command being refused,
+# `players` reports every connected country to everyone rather than to allies
+# and deities only, the `sanc` login command exists, and renaming a country
+# is free.
+BLITZ <%= ENV.fetch("EMPIRE_BLITZ") %>
+
+# Empire's own daily play limit, in minutes. 1440 turns it off; any real
+# policy belongs in the web client, where it can say something useful.
+m_m_p_d 1440
+
+# The gateway holds a session open for as long as a player has the page open,
+# so the 15 minute default would drop them mid-game.
+max_idle 1440
+
+# Leave the play window open and let the schedule alone decide whether time
+# moves. Being able to log in and plan while the world is still is a feature.
+game_days ""
+game_hours ""
+
+# Runs right before every update, in the data directory. See the script for
+# what it can and cannot back up.
+pre_update_hook "/usr/local/etc/empire/pre_update_hook"
