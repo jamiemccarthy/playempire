@@ -377,6 +377,7 @@ when the relevant work is happening), rather than living here.
 | Anything Cloudflare AI Gateway / Anthropic / pgvector / RAG | `ai-features` skill |
 | Keying a hash, grouping rows, reconciling data from another system, or a script that writes a file other code reads | `ruby-lookups-and-grouping` skill |
 | R2 uploads | `r2-upload` skill |
+| Anything in `gateway/`, an Empire command, the line protocol, or empserver C source | `empire-server` skill |
 | Auth (signup / signin / password reset / rack-attack) | `rails-authentication` skill |
 | Handling any credential, token, or connection string | § Secrets above — `bin/secrets`, never print the file |
 | Deploys / Sentry / BetterStack post-deploy verification | `deploy-and-verify` skill |
