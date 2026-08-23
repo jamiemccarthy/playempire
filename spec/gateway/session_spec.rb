@@ -199,7 +199,10 @@ RSpec.describe Empire::Session do
       session, connection = logged_in("8 >/tmp/pwned")
       session.poll
 
-      expect(handler.refusals).to eq([ { reason: :redir, detail: ">/tmp/pwned" } ])
+      expect(handler.refusals).to eq([
+        { reason: :redir, detail: ">/tmp/pwned",
+          text: "Redirecting output is not available in this client." }
+      ])
       expect(connection.sent.last).to eq("aborted")
     end
 
@@ -215,8 +218,10 @@ RSpec.describe Empire::Session do
       session, connection = logged_in("c /usr/local/etc/empire/newcap_script")
       session.poll
 
-      expect(handler.refusals)
-        .to eq([ { reason: :execute, detail: "/usr/local/etc/empire/newcap_script" } ])
+      expect(handler.refusals).to eq([
+        { reason: :execute, detail: "/usr/local/etc/empire/newcap_script",
+          text: "Batch files are not available in this client." }
+      ])
       expect(connection.sent.last).to eq("aborted")
     end
 

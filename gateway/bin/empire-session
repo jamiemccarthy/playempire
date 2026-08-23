@@ -53,8 +53,8 @@ class PrintingHandler < Empire::Session::Handler
   def inform(text:) = warn("  [inform] #{text}")
   def closed(text:) = warn("  [exit] #{text}")
 
-  def refused(reason:, detail:)
-    warn("  [refused #{reason}] #{detail}")
+  def refused(reason:, detail:, text:)
+    warn("  [refused #{reason}] #{text} (#{detail})")
   end
 
   private

@@ -38,8 +38,9 @@ module Empire
       # The server is ending the session.
       def closed(text:); end
 
-      # Something the server asked for that this client will not do.
-      def refused(reason:, detail:); end
+      # Something the server asked for that this client will not do. `text` is
+      # the sentence the player sees; `reason` and `detail` are for the log.
+      def refused(reason:, detail:, text:); end
     end
 
     # A command the gateway answers itself instead of forwarding.
@@ -366,7 +367,8 @@ module Empire
       path = @batch_files[name]
 
       unless path
-        @handler.refused(reason: :execute, detail: name.to_s)
+        @handler.refused(reason: :execute, detail: name.to_s,
+                         text: "Batch files are not available in this client.")
         # Interrupt rather than send an empty file: the server would otherwise
         # treat "ctld" as a complete, empty batch and carry on as if it worked.
         return signal_interrupt
@@ -385,7 +387,8 @@ module Empire
     end
 
     def refuse_redirection(line)
-      @handler.refused(reason: line.kind, detail: line.text)
+      @handler.refused(reason: line.kind, detail: line.text,
+                       text: "Redirecting output is not available in this client.")
       signal_interrupt
     end
 

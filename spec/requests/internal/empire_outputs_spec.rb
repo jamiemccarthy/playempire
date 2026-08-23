@@ -143,6 +143,19 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(transcript_html).to include("Freedonia has declared WAR on you")
     end
 
+    # The gateway refuses `execute` and output redirection itself, so it is the
+    # one that supplies the sentence. Showing `detail` instead would put a bare
+    # file name in the transcript with nothing to say what happened to it.
+    it "shows the gateway's sentence when it refused something, not the detail" do
+      refusal = { output: { kind: "refused", reason: "execute", detail: "newcap_script",
+                            text: "Batch files are not available in this client." } }
+
+      post path, params: refusal, as: :json, headers: headers
+
+      expect(transcript_html).to include("Batch files are not available in this client.")
+      expect(transcript_html).not_to include("newcap_script")
+    end
+
     it "rejects a kind it does not know" do
       post path, params: { output: { kind: "nonsense" } }, as: :json, headers: headers
 

@@ -28,8 +28,10 @@ module Empire
       post(kind: "exit", text: text)
     end
 
-    def refused(reason:, detail:)
-      post(kind: "refused", reason: reason.to_s, detail: detail)
+    # `text` is what the transcript shows. `reason` and `detail` travel with it
+    # so the log and Rails can tell which refusal this was and what named it.
+    def refused(reason:, detail:, text:)
+      post(kind: "refused", reason: reason.to_s, detail: detail, text: text)
     end
 
     private

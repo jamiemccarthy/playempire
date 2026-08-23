@@ -59,7 +59,7 @@ class RecordingHandler < Empire::Session::Handler
   def flash(text:) = record(@flashes, text)
   def inform(text:) = record(@informs, text)
   def closed(text:) = record(@closures, text)
-  def refused(reason:, detail:) = record(@refusals, { reason: reason, detail: detail })
+  def refused(reason:, detail:, text:) = record(@refusals, { reason: reason, detail: detail, text: text })
 
   private
 
