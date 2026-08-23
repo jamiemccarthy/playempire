@@ -7,7 +7,9 @@ RSpec.describe "Plays", type: :request do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia") }
   let(:stream) { EmpireOutputBroadcast.stream_name(game: "alpha", country: "Freedonia") }
-  let(:session) { { "id" => "sess-1", "phase" => "playing" } }
+  # `awaiting` is what the gateway says the server is waiting for. At a command
+  # prompt the next line is a command; while a command runs it is an answer.
+  let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "command" } }
 
   def sign_in
     post session_path, params: { email_address: user.email_address, password: "password123" }
@@ -106,6 +108,110 @@ RSpec.describe "Plays", type: :request do
                                        as: :turbo_stream
 
       expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("redirection")
+    end
+  end
+
+  describe "how often a command may be repeated" do
+    # Counts live in the controller's cache store, which is a memory store in
+    # this environment and lasts the whole run. Without this, one example's
+    # allowance would still be spent when the next one starts.
+    before { ActionController::Base.cache_store.clear }
+
+    before do
+      sign_in
+      allow(EmpireGateway).to receive(:open_session).and_return(session)
+      allow(EmpireGateway).to receive(:send_line)
+    end
+
+    def send_command(line)
+      post game_play_input_path(game), params: { command: { line: line } }
+    end
+
+    def last_broadcast = ActiveSupport::JSON.decode(broadcasts(stream).last)
+
+    it "refuses a rare command after three in ten minutes" do
+      3.times { send_command("announce") }
+      expect(EmpireGateway).to have_received(:send_line).exactly(3).times
+
+      send_command("announce")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(3).times
+      expect(last_broadcast).to include("too often")
+    end
+
+    # Empire resolves a command by prefix, so an abbreviation has to spend from
+    # the same allowance as the whole word.
+    it "counts an abbreviation against the same allowance as the whole word" do
+      3.times { send_command("ann A message") }
+
+      send_command("announce Another message")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(3).times
+    end
+
+    it "gives diplomacy room for a conversation before refusing" do
+      20.times { send_command("telegram 3") }
+      expect(EmpireGateway).to have_received(:send_line).exactly(20).times
+
+      send_command("telegram 3")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(20).times
+    end
+
+    it "keeps each limited command in its own allowance" do
+      3.times { send_command("announce") }
+
+      send_command("apropos ship")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(4).times
+    end
+
+    it "leaves ordinary play unlimited" do
+      30.times { send_command("census") }
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(30).times
+    end
+
+    it "gives each country its own allowance" do
+      3.times { send_command("announce") }
+
+      other_user = FactoryBot.create(:user)
+      FactoryBot.create(:country, game: game, user: other_user, number: 2, name: "Sylvania")
+      # Signing in is refused while already signed in, so the first player has
+      # to leave before the second can arrive.
+      delete session_path
+      post session_path, params: { email_address: other_user.email_address, password: "password123" }
+      post game_play_input_path(game), params: { command: { line: "announce" } }
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(4).times
+    end
+
+    # Both halves matter. That the fourth is refused proves the session was open
+    # when the limit was decided, since a limit that could not see the session
+    # would never fire. That the fourth still opened one proves the session is
+    # opened first rather than in the action the refusal skips.
+    it "opens the session before the limits run" do
+      3.times { send_command("announce") }
+      expect(EmpireGateway).to have_received(:open_session).exactly(3).times
+
+      send_command("announce")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(3).times
+      expect(EmpireGateway).to have_received(:open_session).exactly(4).times
+    end
+
+    context "while a command is running and waiting on an answer" do
+      let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" } }
+
+      # A telegram is written a line at a time until a lone ".", and each of
+      # those lines arrives here. Their first word is prose: a body line that
+      # opens "announce" or "x" is not a command and must not be counted or
+      # refused.
+      it "reads a line as an answer rather than as a command" do
+        6.times { send_command("announce the fleet is moving") }
+
+        expect(EmpireGateway).to have_received(:send_line).exactly(6).times
+      end
     end
   end
 end

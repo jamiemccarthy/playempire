@@ -22,6 +22,13 @@ Rails.application.configure do
   config.consider_all_requests_local = true
   config.cache_store = :null_store
 
+  # Rate limits count through the controller's cache store, and a null store's
+  # #increment returns nil, which every limit reads as "under the limit". This
+  # store counts, so PlaysController's limits can be exercised. It is separate
+  # from the app cache above, which stays a null store, and nothing else reaches
+  # it: this app has no fragment caching. spec/requests/plays_spec.rb clears it.
+  config.action_controller.cache_store = :memory_store
+
   # Render exception templates for rescuable exceptions and raise for other exceptions.
   config.action_dispatch.show_exceptions = :rescuable
 

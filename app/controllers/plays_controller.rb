@@ -1,39 +1,44 @@
 class PlaysController < ApplicationController
   before_action :set_game_and_country
+  # This has to run before the rate limits below, which ask the session what the
+  # server is waiting for. `rate_limit` registers its own before_action at the
+  # point it is declared, so the order of these lines is the order they run in.
+  # A spec pins it: "opens the session before the limits run".
+  before_action :open_empire_session
 
   # Everything the gateway can refuse arrives as one of these. None of them is
   # a bug in this app: the gateway restarts, Empire declines a command, the
   # private network hiccups. Say so and let the player try again.
   rescue_from EmpireGateway::Error, with: :report_gateway_trouble
 
+  # Empire charges BTUs for nearly everything, which is the throttle for
+  # ordinary play. These few commands cost nothing there, so they are held to a
+  # rate here instead. Both limits are per country rather than per address, so
+  # sending from somewhere else buys nothing.
+  rate_limit to: 3, within: 10.minutes, name: "empire-strict", only: :create,
+             by: -> { empire_limit_key }, with: -> { refuse_too_fast },
+             if: -> { empire_limit&.tier == EmpireCommandLimit::STRICT }
+
+  rate_limit to: 20, within: 10.minutes, name: "empire-relaxed", only: :create,
+             by: -> { empire_limit_key }, with: -> { refuse_too_fast },
+             if: -> { empire_limit&.tier == EmpireCommandLimit::RELAXED }
+
   def show
-    @session = EmpireGateway.open_session(
-      game: @game.name,
-      country: @country.gateway_name,
-      password: @country.empire_password
-    )
     @stream = EmpireOutputBroadcast.stream_name(
       game: @game.name, country: @country.gateway_name
     )
   end
 
   def create
-    line = params.expect(command: [ :line ]).fetch(:line).to_s.strip
-    return head :no_content if line.empty?
-
-    session = EmpireGateway.open_session(
-      game: @game.name,
-      country: @country.gateway_name,
-      password: @country.empire_password
-    )
+    return head :no_content if command_line.empty?
 
     # Empire never sends a command back, so the transcript would show answers
     # with no questions. Echo it before sending, so the player sees it land
     # even if the command takes a moment.
     EmpireOutputBroadcast.echo(
-      game: @game.name, country: @country.gateway_name, line: line
+      game: @game.name, country: @country.gateway_name, line: command_line
     )
-    EmpireGateway.send_line(game: @game.name, session_id: session.fetch("id"), line: line)
+    EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line)
 
     head :no_content
   end
@@ -47,6 +52,47 @@ class PlaysController < ApplicationController
     return if @country
 
     redirect_to game_claim_path(@game)
+  end
+
+  def open_empire_session
+    @session = EmpireSession.from_gateway(
+      EmpireGateway.open_session(
+        game: @game.name,
+        country: @country.gateway_name,
+        password: @country.empire_password
+      )
+    )
+  end
+
+  # Read here rather than in #create, because the rate limits consult it before
+  # the action runs.
+  def command_line
+    @command_line ||= params.expect(command: [ :line ]).fetch(:line).to_s.strip
+  end
+
+  # Which limit covers the line about to be sent, or nil.
+  #
+  # Nil unless the server is at a command prompt. A line sent while a command is
+  # running is the answer to a question that command asked — the body of a
+  # telegram, say — and its first word is prose, not a command to be counted.
+  def empire_limit
+    return @empire_limit if defined?(@empire_limit)
+
+    @empire_limit = @session&.awaiting_command? ? EmpireCommandLimit.for(command_line) : nil
+  end
+
+  def empire_limit_key = "#{@country.id}:#{empire_limit.command}"
+
+  def refuse_too_fast
+    EmpireOutputBroadcast.deliver(
+      game: @game.name,
+      country: @country.gateway_name,
+      payload: { kind: "refused",
+                 text: "You are sending #{empire_limit.command} too often. Try again in a few minutes." }
+    )
+    # 204, the same answer a command that was sent gets. The explanation is
+    # already in the transcript, and the page should stay where it is.
+    head :no_content
   end
 
   def report_gateway_trouble(error)
