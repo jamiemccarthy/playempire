@@ -75,11 +75,24 @@ registry.start_keepalive
 # One server, so one capital plan, and the game name is not consulted. When a
 # second game exists this becomes a lookup, alongside the one that picks which
 # Empire server to connect to.
-capitals = newcap_script && Empire::CapitalPlan.read(newcap_script)
+#
+# Read on request rather than at startup. The file appears only once the Empire
+# server has built its world, which may be after this process starts, and a game
+# already set up never needs it — so a gateway that cannot find it should still
+# serve every playing session. Missing means "no plan", which the API answers
+# with a 404 naming the game.
+capitals = lambda do |_game|
+  next nil unless newcap_script
+
+  Empire::CapitalPlan.read(newcap_script)
+rescue Errno::ENOENT
+  logger.warn("no capital plan at #{newcap_script}; a game cannot be set up until the Empire server writes one")
+  nil
+end
 
 app = Empire::API.new(
   registry: registry, secret: secret, logger: logger,
-  capitals_for: ->(_game) { capitals }
+  capitals_for: capitals
 )
 
 configuration = Puma::Configuration.new do |puma|
@@ -102,8 +115,13 @@ end
 
 logger.info("talking to Empire at #{server_host}:#{server_port}, posting to #{rails_url}")
 logger.info(
-  capitals ? "capital plan: #{capitals.size} countries from #{newcap_script}"
-           : "no EMPIRE_NEWCAP_SCRIPT; this gateway cannot set a game up"
+  if newcap_script.nil?
+    "no EMPIRE_NEWCAP_SCRIPT; this gateway cannot set a game up"
+  elsif File.exist?(newcap_script)
+    "capital plan: #{newcap_script}"
+  else
+    "no capital plan at #{newcap_script} yet; playing works, setting a game up does not"
+  end
 )
 logger.warn("EMPIRE_TRACE is on: every protocol line is being logged") if tracing
 launcher.run
