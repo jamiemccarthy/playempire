@@ -95,7 +95,14 @@ app = Empire::API.new(
   capitals_for: capitals
 )
 
-configuration = Puma::Configuration.new do |puma|
+# `config_files: ["-"]` means "no config file". Without it Puma finds the
+# application's config/puma.rb, which is written for the Rails server: it sets
+# a port, and it starts a Solid Queue supervisor whenever SOLID_QUEUE_IN_PUMA
+# is set — which the deploy sets for every role, this one included. That
+# supervisor dies immediately, because this process deliberately never loads
+# Rails and so has no SolidQueue constant. Everything Puma needs here is in
+# the block.
+configuration = Puma::Configuration.new(config_files: [ "-" ]) do |puma|
   puma.bind "tcp://#{ENV.fetch('EMPIRE_GATEWAY_BIND', '0.0.0.0')}:#{ENV.fetch('EMPIRE_GATEWAY_PORT', '8080')}"
   puma.app app
   # Each request is a short hand-off to a session's own thread, so a small
