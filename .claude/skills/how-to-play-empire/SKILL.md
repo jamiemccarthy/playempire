@@ -1,0 +1,239 @@
+---
+name: how-to-play-empire
+description: >
+  How to actually play Empire, from zero — the world, the coordinate system,
+  a country's economy, and the commands a new player needs for a first
+  session and for ordinary play afterward. Load this when playing a country,
+  answering a player's question about game mechanics, or drafting
+  player-facing documentation about how the game works. This is the
+  player's-eye view: what a sector, a BTU, or a designation means to someone
+  typing commands. For the server internals, the command table's permission
+  bits, the wire protocol, or anything about the gateway process, load the
+  `empire-server` skill instead — this skill cross-links to it rather than
+  repeating it. Tactics and strategy (how to win a war, when to attack, how
+  to read an opponent) are deliberately out of scope; this skill stops at
+  "here's what a fact means and what unit does what."
+---
+
+# How to play Empire
+
+Empire is a persistent strategy game: one shared world, all countries playing
+at once in real time, advancing on a clock rather than in turns. There's no
+tutorial and no campaign — a new country starts with one sector and has to
+build an economy, a military, and a foreign policy out of it, one command at a
+time. Fifty years of players have produced fifty years of jargon, and the
+game's own `info` pages read like manpages written by insiders for insiders.
+This skill is the alternative: a straight path from "never seen this game" to
+"can play a passable game," in the order a first session actually needs it.
+
+**Scope.** This is about the game as a player experiences it — what things
+mean, what commands do, how to read the output. It teaches enough about
+combat, production, and diplomacy to make sound day-to-day decisions, and
+stops there: it does not teach war strategy, opening theory, or how to
+out-think an opponent. It does not cover the server internals, the gateway,
+or anything below the command line a player types — that's the
+`empire-server` skill.
+
+## The world
+
+The world is a grid of hexagonal sectors, each one a single-character type
+that never changes: sea (`.`), mountain (`^`), sanctuary (`s`), wasteland
+(`\`), wilderness (`-`), or plains (`~`). Type is terrain — it's what nature
+put there, and no command can redesignate it.
+
+Everything a country builds is a **designation**, set on top of the terrain
+with the `designate` command: a capital (`c`), a mine (`m`), a harbor (`h`),
+an airfield (`*`), and so on — the full list is in
+`references/economy.md`. A sector's designation is what makes it produce, and
+it takes real time to change over once set.
+
+**Coordinates are per-country.** There's no single "true" grid reference —
+each country sees the world from its own origin, normally its capital at
+`0,0`. The same physical sector has a different name for every player looking
+at it. You'll mostly navigate relative to your own capital.
+
+**Movement** uses six direction letters, laid out for a hex grid — there's no
+plain north/south, only up/down paired with left/right — plus two more:
+
+```
+y    u
+ \  /
+g -- -- j
+ /  \
+b    n
+```
+
+| Key | Direction / action |
+|---|---|
+| `y` | up-left |
+| `u` | up-right |
+| `g` | left |
+| `j` | right |
+| `b` | down-left |
+| `n` | down-right |
+| `h` | halt (end of movement) |
+| `v` | view current sector |
+
+`map` draws the area around a location; `sect` shows one sector's full
+detail.
+
+## Your first session
+
+A new country starts in **sanctuary** — safe, but unable to attack or be
+attacked, and not yet an active participant in the game. `break` leaves
+sanctuary permanently and places your capital. There's no going back, so this
+is the one command worth pausing on before you type it — everything else in
+this section is freely reversible.
+
+After breaking:
+
+1. **`census`** — lists your sectors and their contents. Right after `break`
+   this is just your capital, but it's the command you'll run constantly
+   afterward to see what you own and what's in it.
+2. **`map`** — draws the sectors around a location so you can see what's
+   nearby: open land to expand into, water, mountains.
+3. **`explore`** — moves military into unowned adjacent sectors to reveal
+   them and claim empty land. This is how territory grows early on.
+4. **`designate`** — sets what a sector you own is *for* (see Sectors,
+   below). A brand-new sector defaults to producing nothing in particular;
+   designating it a mine, a farm sector, or whatever the terrain supports is
+   what makes it start earning.
+5. **`sect`** — the detail view of one sector: designation, efficiency,
+   population, and stockpiles. Use this to check on a specific place
+   `census` only summarized.
+
+That's enough to leave sanctuary, see what you have, claim more land, and
+start pointing sectors at something productive. The rest of this skill fills
+in the concepts behind those five commands.
+
+## Sectors: type, designation, and efficiency
+
+A sector's **type** (terrain) sets what it's *capable* of; its
+**designation** (what's built there) sets what it's *doing*. A plains sector
+can be designated a mine, a farm-producing sector, light or heavy
+manufacturing, and much else; a mountain can't grow food no matter what it's
+designated. `references/economy.md` has the full type/designation
+compatibility table.
+
+**Efficiency** is a 0–100% rating each sector builds up over time once
+correctly designated and worked, and it directly scales production — a mine
+at 50% efficiency produces half what the same mine at 100% would. Efficiency
+rises with investment and falls when a sector is neglected, changes
+designation, or gets fought over. A newly designated sector starts at 0% and
+has to be built up.
+
+## People: civ, mil, uw
+
+Every sector's population is one of three items:
+
+- **civ** — civilians. They pay taxes, work, and have an opinion of your
+  government (their happiness matters — see `references/nation-levels.md`).
+- **mil** — military. Costs money to maintain, and a sector needs enough of
+  it relative to civilians for you to keep *military control* — below that
+  ratio, the sector can slip out of your effective control even though you
+  still own it. This matters for the distribution network (see below).
+- **uw** — uncompensated workers. Unpaid labor, no opinion, no upkeep.
+
+## Mobility, BTUs, and ETL — the three budgets
+
+Three separate resources limit what you can do, and new players often
+conflate them:
+
+- **Mobility** is a per-unit budget — every sector, ship, plane, and land
+  unit accrues its own mobility over time and spends it on moving, working,
+  fighting, or fortifying. Run out on a given unit and it's stuck until more
+  accrues.
+- **BTUs (Bureaucratic Time Units)** are a per-country budget that most
+  *commands* cost, not units. It's Empire's throttle on how much you, the
+  player, can issue in a session.
+- **ETL (Elapsed Time Limit)** is a per-country cap on minutes logged in per
+  day.
+
+The exact generation formulas, caps, and a gateway-specific nuance about how
+this deployment's parked sessions accrue BTUs and ETL differently from a
+normal client both live in the `empire-server` skill's glossary — load that
+for the numbers. What matters for play: don't panic if a command refuses for
+lack of BTUs, and don't expect to grind indefinitely in one sitting.
+
+## Food and survival
+
+Civilians and military in a sector eat every update, out of food grown by
+farm-productive sectors and moved to where it's needed (uncompensated
+workers don't consume food). Run a sector dry and starvation kills up to
+half the civilians and military there that update. Keep an eye on food
+stockpiles the way you'd keep an eye on money — running out isn't a warning,
+it's already the loss. `references/nation-levels.md` has the exact
+eat/grow/harvest rates.
+
+## Starter command set
+
+Everything above, as commands, plus the handful of others a first session
+actually reaches for:
+
+| Command | Does |
+|---|---|
+| `break` | Leave sanctuary. One-way. |
+| `census` | List your sectors and their contents. |
+| `map` | Draw the sectors around a location. |
+| `sect` | Full detail on one sector. |
+| `explore` | Move military into unowned adjacent land to claim it. |
+| `designate` | Set a sector's designation. |
+| `build` | Construct a ship, plane, land unit, or nuke. |
+| `work` | Assign a sector's workforce to a task. |
+| `show` | Look up reference tables — sector build costs, item stats, ship/plane/land-unit stats, product formulas. Doesn't touch your own data; it's the in-game manual. |
+| `nation` | Your country's summary: tech, research, education, happiness, treasury. |
+| `version` | Server version and a few global constants (like the tech factor). |
+
+`show` is worth learning early and often — `show sect build`, `show ship
+stats`, `show item`, and so on print exact numeric tables for anything you're
+about to build or produce, straight from the server rather than from memory.
+
+## Communication and diplomacy
+
+Empire is multiplayer, and most of what happens to you happens because of
+another country's decisions. The basic toolkit:
+
+| Command | Does |
+|---|---|
+| `telegram` | Private mail to one or more named countries. |
+| `announce` | Public mail to everyone. |
+| `read` | Read your mailbox. |
+| `reject` | Block telegrams or announcements from a given country. |
+| `flash` | Real-time chat to one country — needs at least Friendly relations. |
+| `wall` | Real-time broadcast to your Allied countries. |
+| `declare` | Set your relations toward another country. |
+| `report` | Your own intelligence summary of what you know about others. |
+| `news` / `headlines` | The game's public event log. |
+| `power` | Relative strength rankings across all countries. |
+
+**Relations** run Allied > Friendly > Neutral > Hostile > At War, and they're
+one-directional — what you declare about another country isn't what they've
+declared about you. Friendly lets a country's ships use your harbors and
+trade with you; Allied adds combat support and lets `wall` reach them; War is
+the state you declare when you're committed to fighting. Full mechanical
+effects of each level are in `references/diplomacy-and-communication.md`.
+
+## Where this skill stops, and where to go next
+
+This skill gets you to a working economy and a country that can talk to its
+neighbors. Two things are deliberately shallow:
+
+- **Military.** `references/military.md` explains what each class of ship,
+  plane, land unit, and nuke is *for* — "here's what planes are good for,"
+  not "here's how to win an air war." Combat resolution, fortification
+  timing, and actual tactics are out of scope.
+- **The economy in depth** — full production formulas, the distribution
+  network (`distribute`/`threshold`/`deliver`), taxes, the market — is in
+  `references/economy.md`.
+
+| Question | Read |
+|---|---|
+| Sector types, designations, resources, production, distribution, taxes, market, infrastructure | `references/economy.md` |
+| BTU/ETL exact numbers, tech/research/education/happiness formulas, food/starvation rates, plague | `references/nation-levels.md` |
+| What each ship/plane/land-unit/nuke class is good for, missions, fortify/supply/mine basics | `references/military.md` |
+| Telegram/announce/wall/flash/reject, relations/declare, news/report/power, realms and territory | `references/diplomacy-and-communication.md` |
+| Command permission bits, the wire protocol, the gateway, server-side BTU/ETL mechanics, programmer glossary | `empire-server` skill |
+
+Reach for `info <topic>` inside the game itself for the exhaustive original
+documentation on anything this skill compresses — it's still there, and
+correct, just longer than a first read needs.
