@@ -9,12 +9,12 @@ RSpec.describe "Sessions", type: :request do
   end
 
   describe "POST /session" do
-    it "with valid credentials signs in and redirects to root" do
+    it "with valid credentials signs in and redirects to the games list" do
       user = FactoryBot.create(:user, password: "password123")
 
       post session_path, params: { email_address: user.email_address, password: "password123" }
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(games_path)
       expect(cookies[:session_id]).to be_present
     end
 
@@ -23,7 +23,7 @@ RSpec.describe "Sessions", type: :request do
 
       post session_path, params: { email_address: "USER@Example.com", password: "password123" }
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(games_path)
     end
 
     it "with a bad password re-renders with a generic message and no session" do

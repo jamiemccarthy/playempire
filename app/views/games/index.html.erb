@@ -1,0 +1,42 @@
+<% content_for :title, "Games — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Games</h1>
+
+    <% if @games.empty? %>
+      <p>No game is running yet.</p>
+    <% else %>
+      <ul class="pe-games">
+        <% @games.each do |game| %>
+          <% country = @countries[game.id] %>
+          <li class="pe-games__game">
+            <div>
+              <h2 class="pe-games__name"><%= game.name %></h2>
+              <p class="pe-games__detail">
+                <% if country %>
+                  <span class="pe-label">Your country</span>
+                  <%= country.name %> · capital <%= country.capital_x %>,<%= country.capital_y %>
+                <% else %>
+                  <%= pluralize(@unclaimed.fetch(game.id, 0), "country") %> unclaimed
+                <% end %>
+              </p>
+            </div>
+
+            <% if country %>
+              <%= link_to "Play", game_play_path(game), class: "pe-btn pe-btn-primary" %>
+            <% elsif @unclaimed.fetch(game.id, 0).positive? %>
+              <%= link_to "Claim a country", game_claim_path(game), class: "pe-btn pe-btn-secondary" %>
+            <% else %>
+              <p class="pe-games__detail">Full.</p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </main>
+</div>

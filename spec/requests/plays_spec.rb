@@ -33,14 +33,15 @@ RSpec.describe "Plays", type: :request do
     end
 
     # A player with no country in this game has nothing to play, and the page
-    # would otherwise try to log in as a country that isn't theirs.
-    it "turns away a player with no country in that game" do
+    # would otherwise try to log in as a country that isn't theirs. Claiming
+    # one is the thing they need, so send them there rather than to the root.
+    it "sends a player with no country in that game to claim one" do
       other = FactoryBot.create(:user)
       post session_path, params: { email_address: other.email_address, password: "password123" }
 
       get game_play_path(game)
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(game_claim_path(game))
     end
 
     it "404s for a game that does not exist" do

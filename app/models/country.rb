@@ -29,8 +29,11 @@ class Country < ApplicationRecord
                    uniqueness: { scope: :game_id }
   validates :empire_password, presence: true
   validates :user_id, uniqueness: { scope: :game_id }, allow_nil: true
+  validate :name_is_not_the_deitys
 
   before_validation :assign_empire_password, on: :create
+
+  scope :unclaimed, -> { where(user_id: nil) }
 
   # What the gateway sends at the `coun` login command. It has to be the name:
   # `natbyname` (src/lib/player/nat.c:39) walks the nation file comparing this
@@ -63,5 +66,14 @@ class Country < ApplicationRecord
 
   def assign_empire_password
     self.empire_password = self.class.generate_empire_password if empire_password.blank?
+  end
+
+  # Empire's own uniqueness check spans every country including the deity
+  # (check_nat_name, src/lib/subs/natsub.c:41), while the uniqueness validation
+  # above is scoped to this game's countries and so cannot see country 0. Empire
+  # compares with strcmp; this refuses any casing, because two countries whose
+  # names differ only in case would be a needless way to confuse a player.
+  def name_is_not_the_deitys
+    errors.add(:name, "is reserved") if name.present? && name.casecmp?(Game::DEITY_NAME)
   end
 end

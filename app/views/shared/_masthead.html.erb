@@ -1,0 +1,11 @@
+<%# Every signed-in page's way out. Sits inside the page's own container rather
+    than in the layout, because the full-height screens set their own height and
+    a bar above them would push the page past the viewport. %>
+<header class="pe-masthead">
+  <%= link_to "Playempire", games_path, class: "pe-masthead__wordmark" %>
+
+  <nav class="pe-masthead__nav" aria-label="Main">
+    <%= link_to "Games", games_path, class: "pe-link-nav" %>
+    <%= button_to "Sign out", session_path, method: :delete, class: "pe-btn pe-btn-quiet" %>
+  </nav>
+</header>

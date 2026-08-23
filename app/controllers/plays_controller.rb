@@ -46,7 +46,7 @@ class PlaysController < ApplicationController
 
     return if @country
 
-    redirect_to root_path, alert: "You have no country in that game."
+    redirect_to game_claim_path(@game)
   end
 
   def report_gateway_trouble(error)

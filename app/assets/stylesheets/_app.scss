@@ -473,6 +473,16 @@ textarea {
   gap: var(--pe-space-3);
 }
 
+// The page proper, under the masthead. `min-height: 0` so the transcript's
+// own scrolling wins over the flex default of growing to fit its content.
+.pe-play__main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-3);
+}
+
 .pe-play__header {
   border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
   padding-bottom: var(--pe-space-3);
@@ -582,4 +592,83 @@ textarea {
   &:focus { border-color: var(--pe-line-accent); }
 
   &::placeholder { color: var(--pe-text-secondary); }
+}
+
+// ── The masthead and the pages that carry it ──────────────────────────────
+//
+// A signed-in page is a column: the masthead, then whatever the page is. The
+// full-height screens (.pe-play, .pe-auth) set their own height, so the bar
+// goes inside their container rather than above it — see shared/_masthead.
+
+.pe-page {
+  position: relative;
+  z-index: 1;
+  max-width: 96ch;
+  margin: 0 auto;
+  padding: var(--pe-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-6);
+}
+
+.pe-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pe-space-4);
+  padding-bottom: var(--pe-space-3);
+  border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+}
+
+// The one place a display face is allowed outside a page title: it is the
+// site's name, not interface chrome.
+.pe-masthead__wordmark {
+  font-family: var(--pe-font-display);
+  font-size: var(--pe-text-lg);
+  color: var(--pe-text-primary);
+  text-decoration: none;
+  letter-spacing: var(--pe-tracking-display);
+
+  &:hover { color: var(--pe-text-accent); }
+}
+
+.pe-masthead__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-4);
+
+  form { margin: 0; }
+}
+
+// ── The games list ────────────────────────────────────────────────────────
+
+.pe-games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-3);
+}
+
+.pe-games__game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pe-space-4);
+  padding: var(--pe-space-4);
+  background: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+}
+
+.pe-games__name {
+  margin: 0;
+  font-size: var(--pe-text-lg);
+}
+
+.pe-games__detail {
+  margin: var(--pe-space-1) 0 0;
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
 }

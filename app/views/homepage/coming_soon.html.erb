@@ -16,7 +16,13 @@
     The fog of war engulfs the world.
   </p>
 
-  <p class="pe-gate__note">
-    There is nothing to sign up for yet. We're working on it.
-  </p>
+  <% if authenticated? %>
+    <p class="pe-gate__note">
+      <%= link_to "Go to your games", games_path %>
+    </p>
+  <% else %>
+    <p class="pe-gate__note">
+      There is nothing to sign up for yet. We're working on it.
+    </p>
+  <% end %>
 </main>

@@ -4,6 +4,13 @@ class User < ApplicationRecord
   has_many :sessions,        dependent: :destroy
   has_many :password_resets, dependent: :destroy
 
+  # One country per game, many games — the unique index is on
+  # (game_id, user_id), not on user_id. `nullify` because a country outlives
+  # the player who held it: it belongs to its game, and letting go of it puts
+  # it back in the pool for the next claim to rename and take.
+  has_many :countries, dependent: :nullify
+  has_many :games, through: :countries
+
   # NOT `email_address` — an association of that name would shadow the delegated
   # getter/setter below and silently win. See app/lib/email_identity.rb.
   # `belongs_to` is required by default, so presence of the email is validated

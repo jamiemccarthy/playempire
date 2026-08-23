@@ -113,5 +113,12 @@ RSpec.describe Country, type: :model do
 
       expect(FactoryBot.build(:country, name: "Freedonia")).to be_valid
     end
+
+    # Empire's own check spans every country including the deity, which is not
+    # in this table and so is invisible to the uniqueness rule above.
+    it "may not be the deity's name, in any casing" do
+      expect(FactoryBot.build(:country, name: Game::DEITY_NAME)).not_to be_valid
+      expect(FactoryBot.build(:country, name: "pogo")).not_to be_valid
+    end
   end
 end

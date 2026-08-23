@@ -16,7 +16,9 @@ class SessionsController < ApplicationController
     user = ea&.users&.first
     if ea && !ea.disabled? && user&.authenticate(params[:password])
       start_new_session_for(user)
-      redirect_to(session.delete(:return_to_after_authenticating) || root_path)
+      # Signing in is something a player does on the way to a game, so land
+      # them there rather than back on the front page.
+      redirect_to(session.delete(:return_to_after_authenticating) || games_path)
     else
       flash.now[:alert] = "Email or password is incorrect."   # same message either way — anti-enumeration
       render :new, status: :unprocessable_content
