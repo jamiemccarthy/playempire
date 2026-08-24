@@ -1,0 +1,24 @@
+XDUMP meta country 1787531345
+"cnum" 1 0 0 8
+"flags" 1 8 0 38
+"ip" 3 0 0 -1
+"userid" 3 0 0 -1
+"xcap" 1 0 0 -1
+"ycap" 1 0 0 -1
+"update" 1 0 0 -1
+"tgms" 1 0 0 -1
+"ann" 1 0 0 -1
+"timeused" 1 0 0 -1
+"btu" 1 0 0 -1
+"access" 1 0 0 -1
+"milreserve" 1 0 0 -1
+"money" 1 0 0 -1
+"login" 1 0 0 -1
+"logout" 1 0 0 -1
+"newstim" 1 0 0 -1
+"annotim" 1 0 0 -1
+"tech" 2 0 0 -1
+"research" 2 0 0 -1
+"education" 2 0 0 -1
+"happiness" 2 0 0 -1
+/22

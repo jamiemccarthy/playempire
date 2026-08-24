@@ -1,0 +1,9 @@
+XDUMP nation-flags 1787531335
+1 "inform"
+2 "flash"
+4 "beep"
+8 "coastwatch"
+16 "sonar"
+32 "techlists"
+64 "sacked"
+/7

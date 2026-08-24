@@ -1,0 +1,7 @@
+XDUMP packing 1787531799
+0 "inefficient"
+1 "normal"
+2 "warehouse"
+3 "urban"
+4 "bank"
+/5

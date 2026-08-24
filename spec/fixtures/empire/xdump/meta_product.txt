@@ -1,0 +1,16 @@
+XDUMP meta product 1787531781
+"uid" 1 0 0 20
+"name" 3 0 0 -1
+"sname" 3 0 0 -1
+"ctype" 1 0 3 19
+"camt" 1 0 3 -1
+"bwork" 1 0 0 -1
+"type" 1 0 0 19
+"level" 1 0 0 34
+"cost" 1 0 0 -1
+"nrndx" 1 0 0 48
+"nrdep" 1 0 0 -1
+"nlndx" 1 0 0 34
+"nlmin" 1 0 0 -1
+"nllag" 1 0 0 -1
+/14

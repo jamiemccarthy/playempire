@@ -1,0 +1,7 @@
+XDUMP plague-stages 1787531799
+0 "healthy"
+1 "dying"
+2 "infect"
+3 "incubate"
+4 "exposed"
+/5

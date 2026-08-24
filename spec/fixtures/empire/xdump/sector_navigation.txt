@@ -1,0 +1,7 @@
+XDUMP sector-navigation 1787531799
+0 "land"
+1 "sea"
+2 "harbor"
+3 "canal"
+4 "bridge"
+/5
