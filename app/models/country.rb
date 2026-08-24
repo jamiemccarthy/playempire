@@ -45,6 +45,7 @@ class Country < ApplicationRecord
   def gateway_name = name
 
   def claimed? = user_id.present?
+  def renamed? = renamed_at.present?
 
   # A placeholder until a player claims the country and picks a real one.
   # Empire needs a name at `add` time, and it has to be unique in the game.

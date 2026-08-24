@@ -45,6 +45,11 @@ Rails.application.routes.draw do
     get  "claim",      to: "claims#new",   as: :claim
     post "claim",      to: "claims#create"
 
+    # A claimed country's one free rename. Both verbs share the path, same as
+    # claim above.
+    get  "rename",     to: "renames#new",  as: :rename
+    post "rename",     to: "renames#create"
+
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
   end

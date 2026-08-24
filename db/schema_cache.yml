@@ -796,6 +796,18 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: renamed_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   - *17
   - *13
   email_addresses:
@@ -2993,4 +3005,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20260822010300
+version: 20260823220000

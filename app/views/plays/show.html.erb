@@ -15,6 +15,9 @@
       <p class="pe-play__country">
         <span class="pe-label">Country <%= @country.number %></span>
         <span class="pe-play__country-name"><%= @country.name %></span>
+        <% if Flipper.enabled?(:f202608_country_rename) && !@country.renamed? %>
+          <%= link_to "Rename", game_rename_path(@game), class: "pe-link-nav" %>
+        <% end %>
       </p>
     </header>
 

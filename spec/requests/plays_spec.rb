@@ -34,6 +34,22 @@ RSpec.describe "Plays", type: :request do
       expect(response.body).to include('id="empire-transcript"')
     end
 
+    it "offers a rename link only when the :f202608_country_rename flag is on and unused" do
+      allow(EmpireGateway).to receive(:open_session).and_return(session)
+      sign_in
+
+      get game_play_path(game)
+      expect(response.body).not_to include(game_rename_path(game))
+
+      Flipper.enable(:f202608_country_rename)
+      get game_play_path(game)
+      expect(response.body).to include(game_rename_path(game))
+
+      country.update!(renamed_at: Time.current)
+      get game_play_path(game)
+      expect(response.body).not_to include(game_rename_path(game))
+    end
+
     # A player with no country in this game has nothing to play, and the page
     # would otherwise try to log in as a country that isn't theirs. Claiming
     # one is the thing they need, so send them there rather than to the root.
