@@ -1,0 +1,40 @@
+module Empire
+  # Composites a player's three-tier view of the world (`PLAN.md` §2.5.1)
+  # into one `{x:, y:, char:, tier:, sect:}` cell per sector they know about.
+  #
+  # Owned (`xdump sect *`) is full detail; in sight now (`map`) and
+  # remembered (`bmap`) are one character each, from Xdump::Decoder and
+  # Map.parse respectively. The server already restricted `sects` to what
+  # this identity owns, and `sighted`/`remembered` to what it has actually
+  # seen — nothing here re-implements fog of war, it only layers three
+  # already-filtered views so the richest one wins for a given sector.
+  module SectorMap
+    # `sects` — Xdump::Decoder#decode("sect", ...) records from *this
+    #   session's own* `xdump sect *`. Never a deity's; that would leak
+    #   sectors this player has not earned the right to see.
+    # `sighted`, `remembered` — Map.parse cells from that session's `map`
+    #   and `bmap`.
+    # `sect_chr` — Xdump::Decoder#decode("sect-chr", ...) records, used to
+    #   give an owned cell the same kind of `char` a map cell has.
+    def self.composite(sects:, sighted:, remembered:, sect_chr:)
+      mnem_by_uid = sect_chr.to_h { |record| [ record[:uid], record[:mnem] ] }
+
+      cells = {}
+      remembered.each { |cell| cells[[ cell[:x], cell[:y] ]] = layer(cell, :remembered) }
+      sighted.each { |cell| cells[[ cell[:x], cell[:y] ]] = layer(cell, :sighted) }
+      sects.each { |sect| cells[[ sect[:xloc], sect[:yloc] ]] = owned_layer(sect, mnem_by_uid) }
+
+      cells.values
+    end
+
+    def self.layer(cell, tier)
+      { x: cell[:x], y: cell[:y], char: cell[:char], tier: tier, sect: nil }
+    end
+    private_class_method :layer
+
+    def self.owned_layer(sect, mnem_by_uid)
+      { x: sect[:xloc], y: sect[:yloc], char: mnem_by_uid.fetch(sect[:des]), tier: :owned, sect: sect }
+    end
+    private_class_method :owned_layer
+  end
+end
