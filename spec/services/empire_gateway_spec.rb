@@ -149,6 +149,29 @@ RSpec.describe EmpireGateway, type: :service do
     end
   end
 
+  describe ".nation" do
+    it "returns the nation summary and unit roster the gateway gathered for that session" do
+      payload = { country: { money: 27487 }, ships: [], planes: [], land: [], nukes: [] }
+      stub_request(:get, "#{base}/games/alpha/sessions/abc/nation")
+        .to_return(status: 200, body: payload.to_json, headers: { "Content-Type" => "application/json" })
+
+      nation = described_class.nation(game: "alpha", session_id: "abc")
+
+      expect(nation).to eq(
+        "country" => { "money" => 27487 }, "ships" => [], "planes" => [], "land" => [], "nukes" => []
+      )
+    end
+
+    it "raises SanctuaryBlocked when the country has not run break yet" do
+      stub_request(:get, "#{base}/games/alpha/sessions/abc/nation")
+        .to_return(status: 409, body: { error: "This country has not broken sanctuary yet." }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.nation(game: "alpha", session_id: "abc") }
+        .to raise_error(described_class::SanctuaryBlocked, /sanctuary/)
+    end
+  end
+
   describe ".capitals" do
     it "returns the capital plan the gateway read for that game" do
       stub_request(:get, "#{base}/games/alpha/capitals")

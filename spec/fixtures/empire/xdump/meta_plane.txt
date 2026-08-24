@@ -1,0 +1,23 @@
+XDUMP meta plane 1787568068
+"uid" 1 0 0 2
+"owner" 1 0 0 8
+"xloc" 1 0 0 -1
+"yloc" 1 0 0 -1
+"type" 1 0 0 23
+"effic" 1 0 0 -1
+"mobil" 1 0 0 -1
+"off" 1 0 0 -1
+"tech" 1 0 0 -1
+"opx" 1 0 0 -1
+"opy" 1 0 0 -1
+"mission" 1 0 0 37
+"radius" 1 0 0 -1
+"wing" 3 0 0 -1
+"range" 1 0 0 -1
+"harden" 1 0 0 -1
+"ship" 1 0 0 1
+"land" 1 0 0 3
+"flags" 1 8 0 47
+"access" 1 0 0 -1
+"theta" 2 0 0 -1
+/21

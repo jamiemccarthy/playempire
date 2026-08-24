@@ -1,0 +1,94 @@
+require_relative "../../gateway/lib/empire"
+require_relative "support/fixture_xdump_runner"
+
+RSpec.describe Empire::NationView do
+  def xdump_fixture(name)
+    File.read(File.expand_path("../fixtures/empire/xdump/#{name}", __dir__))
+  end
+
+  # What a live Session#run batch looks like once the gateway has decoded it
+  # — see Empire::SectorMapView's spec for the same shape.
+  def batch_for(raw_text)
+    lines = raw_text.each_line(chomp: true).map { |line|
+      { kind: :data, runs: Empire::Protocol.decode_text(line) }
+    }
+    { lines: lines, prompt: { type: :command, minutes: 30, btus: 500 }, discarded: nil }
+  end
+
+  # A plain constant here would be a bug: Ruby assigns `FOO = ...` inside a
+  # `describe` block to the top-level `Object::FOO`, lexically, not to the
+  # example group — so a same-named constant in another spec file would
+  # silently win depending on load order. A method scopes it to this group.
+  def routes
+    FixtureXdumpRunner::ROUTES.merge(
+      "xdump meta ship" => "meta_ship.txt",
+      "xdump ship *" => "ship.txt",
+      "xdump meta ship-chr" => "meta_ship_chr.txt",
+      "xdump ship-chr *" => "ship_chr.txt",
+      "xdump meta ship-chr-flags" => "meta_ship_chr_flags.txt",
+      "xdump ship-chr-flags *" => "ship_chr_flags.txt",
+      "xdump meta plane" => "meta_plane.txt",
+      "xdump plane *" => "plane.txt",
+      "xdump meta land" => "meta_land.txt",
+      "xdump land *" => "land.txt",
+      "xdump meta nuke" => "meta_nuke.txt",
+      "xdump nuke *" => "nuke.txt",
+      "xdump meta retreat-flags" => "meta_retreat_flags.txt",
+      "xdump retreat-flags *" => "retreat_flags.txt"
+    )
+  end
+
+  let(:session) { instance_double(Empire::Session) }
+
+  before do
+    allow(session).to receive(:run) do |command|
+      file = routes.fetch(command) { raise "no fixture routed for #{command.inspect}" }
+      batch_for(xdump_fixture(file))
+    end
+  end
+
+  describe ".fetch" do
+    it "gathers the country summary and every unit table, real fixtures for a fresh country" do
+      nation = described_class.fetch(session)
+
+      expect(nation[:country]).to include(money: 123_456_789, btu: 640)
+      expect(nation[:ships]).to eq([])
+      expect(nation[:planes]).to eq([])
+      expect(nation[:land]).to eq([])
+      expect(nation[:nukes]).to eq([])
+    end
+
+    # A fresh country owns nothing, so .fetch should not spend a round trip
+    # asking for a chr table it has no use for.
+    it "does not ask for a unit type's chr table when the country owns none of that kind" do
+      described_class.fetch(session)
+
+      expect(session).not_to have_received(:run).with("xdump ship-chr *")
+    end
+
+    it "resolves a unit's type to its chr name, the same join SectorMap does for a sector's des" do
+      ship_dump = <<~SHIP
+        XDUMP ship 1787568068
+        1 1 16 8 0 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "Nellie" 0 ""
+        /1
+      SHIP
+      allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
+
+      ships = described_class.fetch(session)[:ships]
+
+      expect(ships.size).to eq(1)
+      expect(ships.first).to include(uid: 1, owner: 1, xloc: 16, yloc: 8, type: 0,
+                                     type_name: "fb   fishing boat", name: "Nellie")
+    end
+  end
+
+  describe "a country that has not broken sanctuary" do
+    it "raises SanctuaryBlocked before ever asking about units" do
+      allow(session).to receive(:run).with("xdump country *")
+        .and_return(batch_for("Access to table country denied\ncommand failed"))
+
+      expect { described_class.fetch(session) }.to raise_error(Empire::SanctuaryBlocked)
+      expect(session).not_to have_received(:run).with("xdump ship *")
+    end
+  end
+end

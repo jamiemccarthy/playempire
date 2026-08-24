@@ -4,30 +4,57 @@
 
 <%= turbo_stream_from @stream %>
 
-<div class="pe-play" data-controller="command">
+<div class="pe-shell" data-controller="command">
   <%= render "shared/masthead" %>
 
-  <main class="pe-play__main">
-    <header class="pe-play__header">
-      <h1 class="pe-play__title"><%= @game.name %></h1>
+  <aside class="pe-shell__sidebar">
+    <div class="pe-shell__context">
+      <h1><%= @game.name %></h1>
       <%# The label treatment is for orientation, not for content: a country name
           is player-chosen and should read as they wrote it. %>
-      <p class="pe-play__country">
+      <p>
         <span class="pe-label">Country <%= @country.number %></span>
         <span class="pe-play__country-name"><%= @country.name %></span>
-        <%= link_to "Map", game_map_path(@game), class: "pe-link-nav" %>
         <% if Flipper.enabled?(:f202608_country_rename) && !@country.renamed? %>
           <%= link_to "Rename", game_rename_path(@game), class: "pe-link-nav" %>
         <% end %>
       </p>
-    </header>
+    </div>
 
+    <section>
+      <h2 class="pe-shell__pane-title">
+        Map
+        <%= link_to "Open", game_map_path(@game), class: "pe-link-nav" %>
+      </h2>
+      <div class="pe-shell__pane-body">
+        <%= turbo_frame_tag "map-pane", src: game_map_path(@game), data: { command_target: "pane" } do %>
+          <p class="pe-shell__pane-loading">Loading…</p>
+        <% end %>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="pe-shell__pane-title">
+        Nation
+        <%= link_to "Open", game_nation_path(@game), class: "pe-link-nav" %>
+      </h2>
+      <div class="pe-shell__pane-body">
+        <%= turbo_frame_tag "nation-pane", src: game_nation_path(@game), data: { command_target: "pane" } do %>
+          <p class="pe-shell__pane-loading">Loading…</p>
+        <% end %>
+      </div>
+    </section>
+  </aside>
+
+  <main class="pe-shell__main">
     <%# Empire's own output, appended a command at a time. aria-live is polite
         rather than assertive because a telegram arriving should not interrupt
         someone mid-sentence. %>
     <div id="empire-transcript" class="pe-transcript" role="log" aria-live="polite"
          data-command-target="transcript"><%= empire_scrollback(@scrollback_text) %></div>
+  </main>
 
+  <footer class="pe-shell__footer">
     <%= render "empire/outputs/prompt", prompt: { type: "command" }, game: @game %>
 
     <%= form_with url: game_play_input_path(@game), scope: :command, class: "pe-command",
@@ -44,5 +71,5 @@
             data: { command_target: "input" } %>
       <%= form.submit "Send", class: "pe-btn pe-btn-primary" %>
     <% end %>
-  </main>
+  </footer>
 </div>

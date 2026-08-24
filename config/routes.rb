@@ -54,6 +54,7 @@ Rails.application.routes.draw do
     post "play/input", to: "plays#create", as: :play_input
 
     get  "map",        to: "maps#show",    as: :map
+    get  "nation",     to: "nations#show", as: :nation
   end
 
   # The gateway process posts each session's output here. Server-to-server on

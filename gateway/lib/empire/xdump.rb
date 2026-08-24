@@ -17,5 +17,17 @@ module Empire
     def self.raw_text(batch)
       batch[:lines].map { |line| line[:runs].map { |run| run[:text] }.join }.join("\n")
     end
+
+    # Runs `xdump <table_name> *` over the session and decodes it. The server
+    # answers a sanctuary country's denied table with plain prose rather than
+    # an XDUMP header, which Parser.parse would otherwise fail on with a much
+    # less specific ArgumentError — detected here, once, for every view that
+    # gathers xdump data for a player (SectorMapView, NationView).
+    def self.decode(decoder, session, table_name)
+      raw = raw_text(session.run("xdump #{table_name} *"))
+      raise SanctuaryBlocked, raw if raw.start_with?("Access to table")
+
+      decoder.decode(table_name, Parser.parse(raw))
+    end
   end
 end

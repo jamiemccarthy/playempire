@@ -272,9 +272,49 @@ RSpec.describe Empire::API do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
 
-      allow(Empire::SectorMapView).to receive(:fetch).and_raise(Empire::SectorMapView::SanctuaryBlocked)
+      allow(Empire::SectorMapView).to receive(:fetch).and_raise(Empire::SanctuaryBlocked)
 
       status, body = call("GET", "/games/alpha/sessions/#{session['id']}/map")
+
+      expect(status).to eq(409)
+      expect(body["error"]).to match(/sanctuary/)
+    end
+  end
+
+  describe "GET /games/:game/sessions/:id/nation" do
+    # NationView's own gathering and decoding is covered against real
+    # fixtures in nation_view_spec.rb; this only has to prove the route finds
+    # the right session and turns what comes back into JSON.
+    it "returns what NationView gathers for that session" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      payload = { country: { money: 27487 }, ships: [], planes: [], land: [], nukes: [] }
+      allow(Empire::NationView).to receive(:fetch)
+        .with(registry.find(session["id"]).session)
+        .and_return(payload)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/nation")
+
+      expect(status).to eq(200)
+      expect(body).to eq(
+        "country" => { "money" => 27487 }, "ships" => [], "planes" => [], "land" => [], "nukes" => []
+      )
+    end
+
+    it "answers 404 for a session it does not hold" do
+      status, = call("GET", "/games/alpha/sessions/nope/nation")
+
+      expect(status).to eq(404)
+    end
+
+    it "answers 409 when the country has not broken sanctuary" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      allow(Empire::NationView).to receive(:fetch).and_raise(Empire::SanctuaryBlocked)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/nation")
 
       expect(status).to eq(409)
       expect(body["error"]).to match(/sanctuary/)

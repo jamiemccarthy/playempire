@@ -1,0 +1,29 @@
+XDUMP meta plane-chr 1787568068
+"type" 1 0 0 23
+"name" 3 0 0 -1
+"c_build" 1 0 0 -1
+"m_build" 1 0 0 -1
+"s_build" 1 0 0 -1
+"g_build" 1 0 0 -1
+"p_build" 1 0 0 -1
+"i_build" 1 0 0 -1
+"d_build" 1 0 0 -1
+"b_build" 1 0 0 -1
+"f_build" 1 0 0 -1
+"o_build" 1 0 0 -1
+"l_build" 1 0 0 -1
+"h_build" 1 0 0 -1
+"u_build" 1 0 0 -1
+"r_build" 1 0 0 -1
+"bwork" 1 0 0 -1
+"tech" 1 0 0 -1
+"cost" 1 0 0 -1
+"acc" 1 0 0 -1
+"load" 1 0 0 -1
+"att" 1 0 0 -1
+"def" 1 0 0 -1
+"range" 1 0 0 -1
+"fuel" 1 0 0 -1
+"stealth" 1 0 0 -1
+"flags" 1 8 0 46
+/27

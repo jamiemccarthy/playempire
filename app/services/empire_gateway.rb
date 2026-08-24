@@ -74,6 +74,13 @@ class EmpireGateway
       get("/games/#{escape(game)}/sessions/#{escape(session_id)}/map").fetch("cells")
     end
 
+    # The session's nation summary and unit roster, live. Returns
+    # {"country" => {...}, "ships" => [...], "planes" => [...],
+    # "land" => [...], "nukes" => [...]}.
+    def nation(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nation")
+    end
+
     def close_session(game:, session_id:)
       request(Net::HTTP::Delete, "/games/#{escape(game)}/sessions/#{escape(session_id)}")
       true

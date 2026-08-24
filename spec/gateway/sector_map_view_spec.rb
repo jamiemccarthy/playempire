@@ -20,10 +20,16 @@ RSpec.describe Empire::SectorMapView do
     { lines: lines, prompt: { type: :command, minutes: 30, btus: 500 }, discarded: nil }
   end
 
-  ROUTES = FixtureXdumpRunner::ROUTES.merge(
-    "xdump sect *" => "player_sect_window.txt",
-    "xdump sect-chr *" => "sect_chr.txt"
-  )
+  # A plain constant here would be a bug: Ruby assigns `FOO = ...` inside a
+  # `describe` block to the top-level `Object::FOO`, lexically, not to the
+  # example group — so a same-named constant in another spec file would
+  # silently win depending on load order. A method scopes it to this group.
+  def routes
+    FixtureXdumpRunner::ROUTES.merge(
+      "xdump sect *" => "player_sect_window.txt",
+      "xdump sect-chr *" => "sect_chr.txt"
+    )
+  end
 
   let(:session) { instance_double(Empire::Session) }
 
@@ -33,7 +39,7 @@ RSpec.describe Empire::SectorMapView do
       when "map *" then batch_for(map_fixture("player-map-world.txt"))
       when "bmap *" then batch_for(map_fixture("player-bmap-window.txt"))
       else
-        file = ROUTES.fetch(command) { raise "no fixture routed for #{command.inspect}" }
+        file = routes.fetch(command) { raise "no fixture routed for #{command.inspect}" }
         batch_for(xdump_fixture(file))
       end
     end
@@ -66,7 +72,7 @@ RSpec.describe Empire::SectorMapView do
       allow(session).to receive(:run).with("xdump sect *")
         .and_return(batch_for("Access to table sect denied\ncommand failed"))
 
-      expect { described_class.fetch(session) }.to raise_error(described_class::SanctuaryBlocked)
+      expect { described_class.fetch(session) }.to raise_error(Empire::SanctuaryBlocked)
       # Fails on the first call, before ever running `map` or `bmap` — which
       # would otherwise mutate state for no reason.
       expect(session).not_to have_received(:run).with("map *")
@@ -80,7 +86,7 @@ RSpec.describe Empire::SectorMapView do
       allow(session).to receive(:run).with("map *")
         .and_return(batch_for(%("map" is not a legal command\nTry "list of commands" or "info")))
 
-      expect { described_class.fetch(session) }.to raise_error(described_class::SanctuaryBlocked)
+      expect { described_class.fetch(session) }.to raise_error(Empire::SanctuaryBlocked)
     end
   end
 end

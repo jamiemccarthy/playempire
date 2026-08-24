@@ -1,0 +1,66 @@
+<% content_for :title, "#{@game.name} nation — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <header class="pe-play__header">
+      <h1><%= @game.name %></h1>
+      <p>
+        <span class="pe-label">Country <%= @country.number %></span>
+        <span class="pe-play__country-name"><%= @country.name %></span>
+        <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
+      </p>
+    </header>
+
+    <%# The same frame the play page's sidebar embeds — see plays/show.html.erb.
+        Standalone here, the frame just wraps content already on the page. %>
+    <%= turbo_frame_tag "nation-pane" do %>
+      <dl class="pe-nation__stats">
+        <% nation_stats(@nation["country"]).each do |label, value| %>
+          <div class="pe-nation__stat">
+            <dt><%= label %></dt>
+            <dd><%= value %></dd>
+          </div>
+        <% end %>
+      </dl>
+
+      <% [ [ "ships", "Ships" ], [ "planes", "Planes" ], [ "land", "Land units" ], [ "nukes", "Nukes" ] ].each do |key, label| %>
+        <section class="pe-nation__roster">
+          <h2><%= label %></h2>
+          <% units = @nation[key] %>
+          <% if units.empty? %>
+            <p>No <%= label.downcase %> built yet.</p>
+          <% else %>
+            <div class="pe-nation__scroll">
+              <table class="pe-nation__table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Location</th>
+                    <th>Efficiency</th>
+                    <th>Mobility</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% units.each do |unit| %>
+                    <tr>
+                      <td><%= unit_label(unit) %></td>
+                      <td><%= unit["type_name"] %></td>
+                      <td><%= unit["xloc"] %>,<%= unit["yloc"] %></td>
+                      <td><%= unit["effic"] %>%</td>
+                      <td><%= unit["mobil"] %></td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% end %>
+        </section>
+      <% end %>
+    <% end %>
+  </main>
+</div>

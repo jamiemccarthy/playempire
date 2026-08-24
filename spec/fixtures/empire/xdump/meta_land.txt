@@ -1,0 +1,37 @@
+XDUMP meta land 1787568068
+"uid" 1 0 0 3
+"owner" 1 0 0 8
+"xloc" 1 0 0 -1
+"yloc" 1 0 0 -1
+"type" 1 0 0 24
+"effic" 1 0 0 -1
+"mobil" 1 0 0 -1
+"off" 1 0 0 -1
+"tech" 1 0 0 -1
+"opx" 1 0 0 -1
+"opy" 1 0 0 -1
+"mission" 1 0 0 37
+"radius" 1 0 0 -1
+"army" 3 0 0 -1
+"ship" 1 0 0 1
+"harden" 1 0 0 -1
+"retreat" 1 0 0 -1
+"rflags" 1 8 0 49
+"rpath" 3 0 0 -1
+"civil" 1 0 0 -1
+"milit" 1 0 0 -1
+"shell" 1 0 0 -1
+"gun" 1 0 0 -1
+"petrol" 1 0 0 -1
+"iron" 1 0 0 -1
+"dust" 1 0 0 -1
+"bar" 1 0 0 -1
+"food" 1 0 0 -1
+"oil" 1 0 0 -1
+"lcm" 1 0 0 -1
+"hcm" 1 0 0 -1
+"uw" 1 0 0 -1
+"rad" 1 0 0 -1
+"land" 1 0 0 3
+"access" 1 0 0 -1
+/35

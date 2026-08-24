@@ -1,0 +1,10 @@
+XDUMP retreat-flags 1787568309
+1 "group"
+2 "injured"
+4 "torpedoed"
+8 "sonared"
+16 "helpless"
+32 "bombed"
+64 "depth-charged"
+128 "boarded"
+/8

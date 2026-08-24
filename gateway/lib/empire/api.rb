@@ -15,6 +15,7 @@ module Empire
     INPUT    = %r{\A/games/([^/]+)/sessions/([^/]+)/input\z}
     COMMAND  = %r{\A/games/([^/]+)/sessions/([^/]+)/command\z}
     MAP      = %r{\A/games/([^/]+)/sessions/([^/]+)/map\z}
+    NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
     CAPITALS = %r{\A/games/([^/]+)/capitals\z}
 
     JSON_HEADERS = { "content-type" => "application/json" }.freeze
@@ -46,7 +47,7 @@ module Empire
       json(502, error: error.message)
     rescue CommandTimeout => error
       json(504, error: error.message)
-    rescue SectorMapView::SanctuaryBlocked
+    rescue SanctuaryBlocked
       json(409, error: "This country has not broken sanctuary yet.")
     rescue JSON::ParserError
       json(400, error: "body is not JSON")
@@ -65,6 +66,8 @@ module Empire
         run_command(match[2], body(env))
       elsif method == "GET" && (match = MAP.match(path))
         sector_map(match[2])
+      elsif method == "GET" && (match = NATION.match(path))
+        nation(match[2])
       elsif method == "GET" && (match = CAPITALS.match(path))
         capitals(match[1])
       elsif method == "DELETE" && (match = SESSION.match(path))
@@ -119,6 +122,13 @@ module Empire
     def sector_map(id)
       cells = SectorMapView.fetch(@registry.find(id).session)
       json(200, cells: cells)
+    end
+
+    # The player's own nation summary and unit roster, live. See NationView
+    # for what it takes to gather and why the tech-gated unit-type tables
+    # need no ownership filtering of their own.
+    def nation(id)
+      json(200, **NationView.fetch(@registry.find(id).session))
     end
 
     def capitals(game)

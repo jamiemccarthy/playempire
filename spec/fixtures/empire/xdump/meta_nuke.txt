@@ -1,0 +1,17 @@
+XDUMP meta nuke 1787568068
+"uid" 1 0 0 4
+"owner" 1 0 0 8
+"xloc" 1 0 0 -1
+"yloc" 1 0 0 -1
+"type" 1 0 0 25
+"effic" 1 0 0 -1
+"mobil" 1 0 0 -1
+"off" 1 0 0 -1
+"tech" 1 0 0 -1
+"opx" 1 0 0 -1
+"opy" 1 0 0 -1
+"mission" 1 0 0 37
+"radius" 1 0 0 -1
+"stockpile" 3 0 0 -1
+"plane" 1 0 0 2
+/15

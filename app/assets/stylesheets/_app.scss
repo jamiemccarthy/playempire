@@ -455,32 +455,126 @@ textarea {
 
 // ── The play screen ───────────────────────────────────────────────────────
 //
-// A transcript that grows downward and an input under it: the shape of the
-// terminal client the game has always had, which is the point. Structure comes
-// from a rule above the input and one below the header, not from panels —
-// three stacked cards would fight the chart ground for depth.
+// Header, sidebar, transcript, and command line each pinned to their own
+// region of the viewport, so the transcript is the only thing that scrolls.
+// The sidebar carries live Map and Nation panes rather than links to
+// separate pages, kept current by `command_controller.js` reloading them
+// (throttled) whenever new output lands in the transcript.
 
-.pe-play {
+.pe-shell {
   position: relative;
   z-index: 1;
-  max-width: 96ch;
-  margin: 0 auto;
-  padding: var(--pe-space-6);
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pe-space-3);
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "header header"
+    "sidebar main"
+    "footer  footer";
 }
 
-// The page proper, under the masthead. `min-height: 0` so the transcript's
-// own scrolling wins over the flex default of growing to fit its content.
-.pe-play__main {
-  flex: 1;
+.pe-shell > .pe-masthead {
+  grid-area: header;
+  padding: var(--pe-space-3) var(--pe-space-6);
+  margin: 0;
+}
+
+.pe-shell__sidebar {
+  grid-area: sidebar;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--pe-space-4);
+  border-right: var(--pe-line-width) solid var(--pe-line-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-6);
+}
+
+.pe-shell__context h1 {
+  margin: 0;
+  font-size: var(--pe-text-lg);
+}
+
+.pe-shell__context p {
+  margin: var(--pe-space-1) 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-2);
+  flex-wrap: wrap;
+}
+
+.pe-shell__pane-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 var(--pe-space-2);
+  padding-bottom: var(--pe-space-1);
+  border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+
+  .pe-link-nav { font-size: var(--pe-text-xs); }
+}
+
+// A fixed viewport onto whatever the full Map/Nation page would show —
+// the same partial content, just cropped and independently scrollable so a
+// wide map or table cannot push the rest of the sidebar out of view.
+.pe-shell__pane-body {
+  max-height: 32vh;
+  overflow: auto;
+  font-size: var(--pe-text-xs);
+
+  // The full-size table paddings and headings read as oversized at sidebar
+  // scale; this pane is a glance, not the primary reading surface.
+  .pe-nation__stats { grid-template-columns: 1fr 1fr; gap: var(--pe-space-2); margin: 0; }
+  .pe-nation__stat { padding: var(--pe-space-2); }
+  .pe-nation__roster { margin-top: var(--pe-space-4); }
+  .pe-nation__roster h2 { font-size: var(--pe-text-xs); }
+  .pe-map__cell { width: 1.2ch; }
+}
+
+.pe-shell__pane-loading {
+  margin: 0;
+  color: var(--pe-text-secondary);
+  font-size: var(--pe-text-xs);
+}
+
+.pe-shell__main {
+  grid-area: main;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--pe-space-3);
+  padding: var(--pe-space-4) var(--pe-space-6);
+}
+
+.pe-shell__footer {
+  grid-area: footer;
+  padding: var(--pe-space-3) var(--pe-space-6);
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-2);
+}
+
+@media (max-width: 48rem) {
+  .pe-shell {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 60vh auto;
+    grid-template-areas:
+      "header"
+      "sidebar"
+      "main"
+      "footer";
+  }
+
+  .pe-shell__sidebar {
+    border-right: none;
+    border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+    max-height: 40vh;
+  }
 }
 
 .pe-play__header {
@@ -512,12 +606,28 @@ textarea {
 // would send a long line off the side rather than wrapping it.
 .pe-transcript {
   flex: 1;
-  overflow-y: auto;
+  min-height: 0;
+  // `scroll` rather than `auto`, and the pseudo-elements below, so the
+  // scrollbar is a permanent reading aid — how far into the session this is —
+  // rather than something that only appears on hover under an OS set to hide
+  // it.
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pe-text-disabled) transparent;
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
   line-height: var(--pe-leading-snug);
   color: var(--pe-text-primary);
   overflow-wrap: anywhere;
+
+  &::-webkit-scrollbar { width: 10px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb {
+    background: var(--pe-text-disabled);
+    border-radius: var(--pe-radius-sm);
+  }
+  &::-webkit-scrollbar-thumb:hover { background: var(--pe-text-secondary); }
 }
 
 .pe-transcript__line {
@@ -733,3 +843,62 @@ textarea {
 .pe-map__swatch.pe-map__cell--own { background: var(--pe-allegiance-own); }
 .pe-map__swatch.pe-map__cell--sighted { background: var(--pe-text-primary); }
 .pe-map__swatch.pe-map__cell--remembered { background: var(--pe-text-secondary); }
+
+// ── The nation status page ────────────────────────────────────────────────
+//
+// A summary card (`xdump country *`) plus one roster table per unit kind.
+// Same deliberately minimal treatment as the sector map — a plain `<dl>` and
+// `<table>`, no visual language of its own yet.
+
+.pe-nation__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--pe-space-4);
+  margin: var(--pe-space-6) 0;
+}
+
+.pe-nation__stat {
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-3) var(--pe-space-4);
+
+  dt {
+    font-size: var(--pe-text-xs);
+    text-transform: uppercase;
+    letter-spacing: var(--pe-tracking-label);
+    color: var(--pe-text-secondary);
+  }
+
+  dd {
+    margin: var(--pe-space-1) 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pe-nation__roster {
+  margin-top: var(--pe-space-8);
+
+  h2 { margin-bottom: var(--pe-space-2); }
+}
+
+.pe-nation__scroll {
+  overflow-x: auto;
+}
+
+.pe-nation__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pe-text-sm);
+
+  th, td {
+    padding: var(--pe-space-2) var(--pe-space-3);
+    text-align: left;
+    border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+  }
+
+  th {
+    color: var(--pe-text-secondary);
+    font-weight: normal;
+  }
+}
