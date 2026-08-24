@@ -27,6 +27,7 @@ class PlaysController < ApplicationController
     @stream = EmpireOutputBroadcast.stream_name(
       game: @game.name, country: @country.gateway_name
     )
+    @scrollback_text = @country.scrollback&.full_text
   end
 
   def create

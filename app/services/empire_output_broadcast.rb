@@ -29,6 +29,8 @@ class EmpireOutputBroadcast
     kind = payload[:kind].to_s
     return false unless KINDS.include?(kind)
 
+    ScrollbackCapture.append(game: game, country: country, payload: payload)
+
     stream = stream_name(game: game, country: country)
 
     Turbo::StreamsChannel.broadcast_append_to(

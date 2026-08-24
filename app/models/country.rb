@@ -13,6 +13,7 @@ class Country < ApplicationRecord
   # Optional because a country exists as soon as the world does — one per
   # capital fairland placed — and waits for someone to claim it.
   belongs_to :user, optional: true
+  has_one :scrollback, dependent: :destroy
 
   validates :number, presence: true,
                      inclusion: { in: NUMBERS },

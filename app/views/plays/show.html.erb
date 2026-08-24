@@ -25,7 +25,7 @@
         rather than assertive because a telegram arriving should not interrupt
         someone mid-sentence. %>
     <div id="empire-transcript" class="pe-transcript" role="log" aria-live="polite"
-         data-command-target="transcript"></div>
+         data-command-target="transcript"><%= empire_scrollback(@scrollback_text) %></div>
 
     <%= render "empire/outputs/prompt", prompt: { type: "command" }, game: @game %>
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_23_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_24_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -160,6 +160,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_23_220000) do
     t.bigint "user_id", null: false
     t.index ["token_digest"], name: "index_password_resets_on_token_digest", unique: true
     t.index ["user_id"], name: "index_password_resets_on_user_id"
+  end
+
+  create_table "scrollbacks", force: :cascade do |t|
+    t.binary "archive"
+    t.bigint "country_id", null: false
+    t.datetime "created_at", null: false
+    t.text "recent", default: "", null: false
+    t.datetime "updated_at", null: false
+    t.index ["country_id"], name: "index_scrollbacks_on_country_id", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -342,6 +351,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_23_220000) do
   add_foreign_key "countries", "games"
   add_foreign_key "countries", "users"
   add_foreign_key "password_resets", "users"
+  add_foreign_key "scrollbacks", "countries"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

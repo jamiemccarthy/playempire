@@ -22,6 +22,15 @@ module EmpireHelper
     end
   end
 
+  # The transcript as it looked before this page load, restored from
+  # Scrollback. Historical lines lose their highlighting — that formatting
+  # isn't stored — but the words are exactly what was sent.
+  def empire_scrollback(text)
+    return "" if text.blank?
+
+    safe_join(text.each_line.map { |line| tag.div(line.chomp, class: "pe-transcript__line") })
+  end
+
   private
 
   def empire_transcript_line(runs)

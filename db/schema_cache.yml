@@ -1152,6 +1152,68 @@ columns:
     default_function:
     collation:
     comment:
+  scrollbacks:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: archive
+    cast_type: &24 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Bytea
+      precision:
+      scale:
+      limit:
+    sql_type_metadata: &25 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
+      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
+        sql_type: bytea
+        type: :binary
+        limit:
+        precision:
+        scale:
+      oid: 17
+      fmod: -1
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: country_id
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function: nextval('scrollbacks_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: recent
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': false
+    default: ''
+    default_function:
+    collation:
+    comment:
+  - *17
   sessions:
   - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
@@ -1255,19 +1317,8 @@ columns:
     identity:
     generated: ''
     name: channel
-    cast_type: &24 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Bytea
-      precision:
-      scale:
-      limit:
-    sql_type_metadata: &25 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
-      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
-        sql_type: bytea
-        type: :binary
-        limit:
-        precision:
-        scale:
-      oid: 17
-      fmod: -1
+    cast_type: *24
+    sql_type_metadata: *25
     'null': false
     default:
     default_function:
@@ -1974,6 +2025,7 @@ primary_keys:
   games: id
   password_resets: id
   schema_migrations: version
+  scrollbacks: id
   sessions: id
   signup_sessions: id
   solid_cable_messages: id
@@ -2004,6 +2056,7 @@ data_sources:
   games: true
   password_resets: true
   schema_migrations: true
+  scrollbacks: true
   sessions: true
   signup_sessions: true
   solid_cable_messages: true
@@ -2381,6 +2434,23 @@ indexes:
     comment:
     valid: true
   schema_migrations: []
+  scrollbacks:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: scrollbacks
+    name: index_scrollbacks_on_country_id
+    unique: true
+    columns:
+    - country_id
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
   sessions:
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
     table: sessions
@@ -3005,4 +3075,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20260823220000
+version: 20260824010000

@@ -34,6 +34,26 @@ RSpec.describe "Plays", type: :request do
       expect(response.body).to include('id="empire-transcript"')
     end
 
+    it "restores the country's scrollback into the transcript" do
+      Scrollback.create!(country: country, archive: Scrollback.gzip("old command\n"), recent: "new command\n")
+      allow(EmpireGateway).to receive(:open_session).and_return(session)
+      sign_in
+
+      get game_play_path(game)
+
+      expect(response.body).to include("old command")
+      expect(response.body).to include("new command")
+    end
+
+    it "leaves the transcript empty when there is no scrollback yet" do
+      allow(EmpireGateway).to receive(:open_session).and_return(session)
+      sign_in
+
+      get game_play_path(game)
+
+      expect(response).to have_http_status(:ok)
+    end
+
     it "offers a rename link only when the :f202608_country_rename flag is on and unused" do
       allow(EmpireGateway).to receive(:open_session).and_return(session)
       sign_in
