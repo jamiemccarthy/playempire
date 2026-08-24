@@ -30,6 +30,7 @@ class EmpireOutputBroadcast
     return false unless KINDS.include?(kind)
 
     ScrollbackCapture.append(game: game, country: country, payload: payload)
+    SanctuaryBreakCapture.observe(game: game, country: country, payload: payload)
 
     stream = stream_name(game: game, country: country)
 

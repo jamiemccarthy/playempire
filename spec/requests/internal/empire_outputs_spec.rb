@@ -161,5 +161,20 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
     end
+
+    # The full wiring SanctuaryBreakCapture relies on: this output endpoint is
+    # the only place a batch a player triggered by typing `break` themselves
+    # ever passes through.
+    it "stamps the country's broke_sanctuary_at when the server confirms break" do
+      record = FactoryBot.create(:country, game: FactoryBot.create(:game, name: "alpha"), name: "Freedonia")
+      break_confirmed = batch.deep_dup
+      break_confirmed[:output][:lines] = [
+        { kind: "data", runs: [ { text: "0,0 is no longer a sanctuary.", highlight: false } ] }
+      ]
+
+      post path, params: break_confirmed, as: :json, headers: headers
+
+      expect(record.reload.broke_sanctuary_at).to be_present
+    end
   end
 end

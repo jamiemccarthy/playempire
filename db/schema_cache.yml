@@ -677,6 +677,18 @@ columns:
     serial:
     identity:
     generated: ''
+    name: broke_sanctuary_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: capital_x
     cast_type: &15 !ruby/object:ActiveModel::Type::Integer
       precision:
@@ -3075,4 +3087,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20260824010000
+version: 20260824060000
