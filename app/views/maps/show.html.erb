@@ -1,0 +1,50 @@
+<% content_for :title, "#{@game.name} map — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <header class="pe-play__header">
+      <h1><%= @game.name %></h1>
+      <p>
+        <span class="pe-label">Country <%= @country.number %></span>
+        <span class="pe-play__country-name"><%= @country.name %></span>
+        <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
+      </p>
+    </header>
+
+    <% if @cells.empty? %>
+      <p>Nothing sighted or remembered yet.</p>
+    <% else %>
+      <p class="pe-map__legend">
+        <span class="pe-map__swatch pe-map__cell--own"></span> Owned
+        <span class="pe-map__swatch pe-map__cell--sighted"></span> In sight
+        <span class="pe-map__swatch pe-map__cell--remembered"></span> Remembered
+      </p>
+
+      <% xs, ys = map_bounds(@cells) %>
+      <div class="pe-map__scroll">
+        <table class="pe-map">
+          <thead>
+            <tr>
+              <th></th>
+              <% xs.each do |x| %><th class="pe-map__axis"><%= x %></th><% end %>
+            </tr>
+          </thead>
+          <tbody>
+            <% map_grid(@cells).each_with_index do |row, i| %>
+              <tr>
+                <th class="pe-map__axis"><%= ys[i] %></th>
+                <% row.each do |cell| %>
+                  <td class="pe-map__cell <%= map_cell_class(cell) %>"><%= cell&.dig("char") %></td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </main>
+</div>

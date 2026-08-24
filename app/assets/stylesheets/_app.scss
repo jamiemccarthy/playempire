@@ -672,3 +672,64 @@ textarea {
   font-size: var(--pe-text-sm);
   color: var(--pe-text-secondary);
 }
+
+// ── The sector map ────────────────────────────────────────────────────────
+//
+// One character per sector, exactly what `map`/`bmap` draw — a `<table>`
+// rather than a laid-out grid, because a table aligns its columns for free
+// and gives each sector's coordinate a real header cell. Its own visual
+// language beyond allegiance is deliberately unfinished — see
+// docs/STYLEGUIDE.md § Open items.
+
+.pe-map__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-2);
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+}
+
+.pe-map__swatch {
+  display: inline-block;
+  width: var(--pe-space-3);
+  height: var(--pe-space-3);
+  border-radius: var(--pe-radius-sm);
+  margin: 0 var(--pe-space-1) 0 var(--pe-space-3);
+
+  &:first-child { margin-left: 0; }
+}
+
+.pe-map__scroll {
+  overflow-x: auto;
+}
+
+.pe-map {
+  border-collapse: collapse;
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+}
+
+.pe-map__axis {
+  padding: 0 var(--pe-space-1);
+  color: var(--pe-text-secondary);
+  font-weight: normal;
+  text-align: center;
+}
+
+// Text color on a table cell, background on the legend's own swatch —
+// the same token either way, just which property reads it that differs.
+.pe-map__cell {
+  width: 1.5ch;
+  height: 1.5em;
+  text-align: center;
+  color: var(--pe-text-primary);
+}
+
+.pe-map__cell--own { color: var(--pe-allegiance-own); font-weight: bold; }
+.pe-map__cell--sighted { color: var(--pe-text-primary); }
+.pe-map__cell--remembered { color: var(--pe-text-secondary); }
+.pe-map__cell--empty { color: var(--pe-text-disabled); }
+
+.pe-map__swatch.pe-map__cell--own { background: var(--pe-allegiance-own); }
+.pe-map__swatch.pe-map__cell--sighted { background: var(--pe-text-primary); }
+.pe-map__swatch.pe-map__cell--remembered { background: var(--pe-text-secondary); }

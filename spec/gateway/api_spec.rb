@@ -241,6 +241,46 @@ RSpec.describe Empire::API do
     end
   end
 
+  describe "GET /games/:game/sessions/:id/map" do
+    # SectorMapView's own gathering and decoding is covered against real
+    # fixtures in sector_map_view_spec.rb; this only has to prove the route
+    # finds the right session and turns what comes back into JSON.
+    it "returns the cells SectorMapView composites for that session" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      cells = [ { x: 0, y: 0, char: "c", tier: "owned", sect: { civil: 1000 } } ]
+      allow(Empire::SectorMapView).to receive(:fetch)
+        .with(registry.find(session["id"]).session)
+        .and_return(cells)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/map")
+
+      expect(status).to eq(200)
+      expect(body["cells"]).to eq(
+        [ { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => { "civil" => 1000 } } ]
+      )
+    end
+
+    it "answers 404 for a session it does not hold" do
+      status, = call("GET", "/games/alpha/sessions/nope/map")
+
+      expect(status).to eq(404)
+    end
+
+    it "answers 409 when the country has not broken sanctuary" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      allow(Empire::SectorMapView).to receive(:fetch).and_raise(Empire::SectorMapView::SanctuaryBlocked)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/map")
+
+      expect(status).to eq(409)
+      expect(body["error"]).to match(/sanctuary/)
+    end
+  end
+
   describe "GET /games/:game/capitals" do
     subject(:app) do
       described_class.new(

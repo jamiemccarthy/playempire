@@ -125,6 +125,30 @@ RSpec.describe EmpireGateway, type: :service do
     end
   end
 
+  describe ".sector_map" do
+    it "returns the cells the gateway composited for that session" do
+      stub_request(:get, "#{base}/games/alpha/sessions/abc/map")
+        .to_return(status: 200,
+                   body: { cells: [ { x: 0, y: 0, char: "c", tier: "owned", sect: { civil: 1000 } } ] }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      cells = described_class.sector_map(game: "alpha", session_id: "abc")
+
+      expect(cells).to eq(
+        [ { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => { "civil" => 1000 } } ]
+      )
+    end
+
+    it "raises SanctuaryBlocked when the country has not run break yet" do
+      stub_request(:get, "#{base}/games/alpha/sessions/abc/map")
+        .to_return(status: 409, body: { error: "This country has not broken sanctuary yet." }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.sector_map(game: "alpha", session_id: "abc") }
+        .to raise_error(described_class::SanctuaryBlocked, /sanctuary/)
+    end
+  end
+
   describe ".capitals" do
     it "returns the capital plan the gateway read for that game" do
       stub_request(:get, "#{base}/games/alpha/capitals")

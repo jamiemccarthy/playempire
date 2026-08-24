@@ -1,10 +1,11 @@
 class PlaysController < ApplicationController
-  before_action :set_game_and_country
-  # This has to run before the rate limits below, which ask the session what the
-  # server is waiting for. `rate_limit` registers its own before_action at the
-  # point it is declared, so the order of these lines is the order they run in.
-  # A spec pins it: "opens the session before the limits run".
-  before_action :open_empire_session
+  # Registers set_game_and_country and open_empire_session as before_actions,
+  # in that order. This has to run before the rate limits below, which ask the
+  # session what the server is waiting for. `rate_limit` registers its own
+  # before_action at the point it is declared, so the order of these lines is
+  # the order they run in. A spec pins it: "opens the session before the
+  # limits run".
+  include EmpireSessionScoped
 
   # Everything the gateway can refuse arrives as one of these. None of them is
   # a bug in this app: the gateway restarts, Empire declines a command, the
@@ -45,25 +46,6 @@ class PlaysController < ApplicationController
   end
 
   private
-
-  def set_game_and_country
-    @game = Game.find_by!(name: params[:game_name])
-    @country = @game.country_for(current_user)
-
-    return if @country
-
-    redirect_to game_claim_path(@game)
-  end
-
-  def open_empire_session
-    @session = EmpireSession.from_gateway(
-      EmpireGateway.open_session(
-        game: @game.name,
-        country: @country.gateway_name,
-        password: @country.empire_password
-      )
-    )
-  end
 
   # Read here rather than in #create, because the rate limits consult it before
   # the action runs.

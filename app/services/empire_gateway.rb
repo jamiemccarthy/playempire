@@ -25,6 +25,10 @@ class EmpireGateway
   # clear of ::Timeout, which is rescued below.
   class ReplyTimeout < Error; end
 
+  # The session's country has not run `break` yet. `xdump sect`, `map` and
+  # `bmap` all refuse a sanctuary country, so there is no map to show.
+  class SanctuaryBlocked < Error; end
+
   OPEN_TIMEOUT = 2
   READ_TIMEOUT = 10
 
@@ -62,6 +66,12 @@ class EmpireGateway
     # when it built the world. Returns an array of {"number", "x", "y"}.
     def capitals(game:)
       get("/games/#{escape(game)}/capitals").fetch("capitals")
+    end
+
+    # The session's three-tier sector map, composited live by the gateway.
+    # Returns an array of {"x", "y", "char", "tier", "sect"}.
+    def sector_map(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/map").fetch("cells")
     end
 
     def close_session(game:, session_id:)
@@ -115,6 +125,7 @@ class EmpireGateway
       case status
       when 200..299 then body
       when 404 then raise UnknownSession, "That session is no longer open."
+      when 409 then raise SanctuaryBlocked, body["error"].presence || "This country has not broken sanctuary yet."
       when 422 then raise Refused, body["error"].presence || "The game server would not accept that."
       when 504 then raise ReplyTimeout, body["error"].presence || "The game server did not reply in time."
       else
