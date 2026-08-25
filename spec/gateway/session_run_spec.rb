@@ -96,7 +96,7 @@ RSpec.describe Empire::Session, "#run" do
     first = Thread.new { results << [ :first, session.run("version") ] }
     sleep 0.05
     second = Thread.new { results << [ :second, session.run("census") ] }
-    outcomes = { }
+    outcomes = {}
     2.times do
       key, batch = results.pop
       outcomes[key] = batch

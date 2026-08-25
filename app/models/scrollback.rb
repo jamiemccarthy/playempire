@@ -10,6 +10,8 @@
 class Scrollback < ApplicationRecord
   belongs_to :country
 
+  validates :country, presence: true, uniqueness: true
+
   SWEEP_THRESHOLD = 4.kilobytes
 
   def self.append!(country:, text:)
