@@ -455,11 +455,12 @@ textarea {
 
 // ── The play screen ───────────────────────────────────────────────────────
 //
-// Header, sidebar, transcript, and command line each pinned to their own
-// region of the viewport, so the transcript is the only thing that scrolls.
-// The sidebar carries live Map and Nation panes rather than links to
-// separate pages, kept current by `command_controller.js` reloading them
-// (throttled) whenever new output lands in the transcript.
+// Header, sidebar, main, and command line each pinned to their own region of
+// the viewport. The main pane splits evenly between a live map (top) and the
+// transcript (bottom); the sidebar carries the live Nation pane. Both are
+// live rather than links to separate pages, kept current by
+// `command_controller.js` reloading them (throttled) whenever new output
+// lands in the transcript.
 
 .pe-shell {
   position: relative;
@@ -516,12 +517,12 @@ textarea {
   .pe-link-nav { font-size: var(--pe-text-xs); }
 }
 
-// A glance at whatever the full Map/Nation page would show, not the whole
+// A glance at whatever the full Nation page would show, not the whole
 // thing — sized to fit the sidebar on its own rather than scrolling. `Open`
 // (next to the pane title) is where the full page, unit rosters included,
 // lives.
 .pe-shell__pane-body {
-  max-height: 32vh;
+  max-height: 70vh;
   overflow: auto;
   font-size: var(--pe-text-xs);
 
@@ -558,22 +559,6 @@ textarea {
     }
   }
 
-  // Fixed columns so a wide row can't force every column wider than the
-  // cells actually need, which is what made the map spread out past the
-  // sidebar's width.
-  .pe-map { table-layout: fixed; }
-  .pe-map__cell { width: 1.2ch; height: 1.2em; }
-  .pe-map__scroll {
-    scrollbar-width: none;
-    &::-webkit-scrollbar { display: none; }
-  }
-
-  .pe-map__legend {
-    flex-wrap: wrap;
-    row-gap: var(--pe-space-1);
-    font-size: var(--pe-text-xs);
-  }
-  .pe-map__swatch { margin: 0 var(--pe-space-1) 0 0; }
 }
 
 .pe-shell__pane-loading {
@@ -588,6 +573,34 @@ textarea {
   display: flex;
   flex-direction: column;
   padding: var(--pe-space-4) var(--pe-space-6);
+}
+
+// The map takes the top half of the main pane, sized evenly against the
+// transcript below it (both `flex: 1`) rather than cropped to a sidebar's
+// width — full-size cells, no hidden legend wrapping.
+.pe-shell__map {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--pe-space-4);
+  margin-bottom: var(--pe-space-4);
+  border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+}
+
+.pe-shell__map-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pe-text-disabled) transparent;
+
+  &::-webkit-scrollbar { width: 10px; height: 10px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb {
+    background: var(--pe-text-disabled);
+    border-radius: var(--pe-radius-sm);
+  }
 }
 
 .pe-shell__footer {
