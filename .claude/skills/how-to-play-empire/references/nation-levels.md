@@ -87,7 +87,8 @@ military's food needs at update time: the update figures out what fraction
 can be fed and kills the rest, up to a maximum of half the sector's civilian
 and military population. There's no partial warning beyond watching the
 stock number — by the update that shows zero, the loss has already
-happened.
+happened. The `starvation` command lists every sector headed for this
+outcome, so it's worth checking proactively rather than after the fact.
 
 ## Plague
 

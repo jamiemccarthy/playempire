@@ -50,7 +50,9 @@ it takes real time to change over once set.
 **Coordinates are per-country.** There's no single "true" grid reference —
 each country sees the world from its own origin, normally its capital at
 `0,0`. The same physical sector has a different name for every player looking
-at it. You'll mostly navigate relative to your own capital.
+at it. You'll mostly navigate relative to your own capital. Not every `x,y`
+pair is a sector, either — only ones where `x+y` is even exist, a side
+effect of squashing the hex grid onto a rectangular coordinate system.
 
 **Movement** uses six direction letters, laid out for a hex grid — there's no
 plain north/south, only up/down paired with left/right — plus two more:
@@ -105,6 +107,24 @@ After breaking:
 That's enough to leave sanctuary, see what you have, claim more land, and
 start pointing sectors at something productive. The rest of this skill fills
 in the concepts behind those five commands.
+
+## Specifying sectors and units
+
+Every command above took a single coordinate, but most commands accept more
+than one sector or unit at a time:
+
+| Form | Means | Example |
+|---|---|---|
+| `x,y` | One sector or unit | `census 2,4` |
+| `x1:x2,y1:y2` | A rectangle of sectors | `census -3:3,-3:3` |
+| `@x,y:dist` | Every sector within `dist` steps of `x,y` | `census @0,0:5` |
+| `*` | Every sector or unit the command applies to | `census *` |
+
+`references/syntax-basics.md` has worked examples of each. Beyond these
+four, `references/syntax-advanced.md` covers named realms (`#1`),
+unit-number lists (`3/7/12`), fleet/army/wing group letters, and
+**selectors** — a filter condition (`?des=h&mil<5`) appended to narrow any of
+the above down to matching sectors or units.
 
 ## Sectors: type, designation, and efficiency
 
@@ -162,8 +182,9 @@ farm-productive sectors and moved to where it's needed (uncompensated
 workers don't consume food). Run a sector dry and starvation kills up to
 half the civilians and military there that update. Keep an eye on food
 stockpiles the way you'd keep an eye on money — running out isn't a warning,
-it's already the loss. `references/nation-levels.md` has the exact
-eat/grow/harvest rates.
+it's already the loss. Run `starvation` to see which sectors are headed for
+trouble before an update hits, rather than waiting for a stockpile to show
+zero. `references/nation-levels.md` has the exact eat/grow/harvest rates.
 
 ## Starter command set
 
@@ -230,8 +251,10 @@ neighbors. Two things are deliberately shallow:
 |---|---|
 | Sector types, designations, resources, production, distribution, taxes, market, infrastructure | `references/economy.md` |
 | BTU/ETL exact numbers, tech/research/education/happiness formulas, food/starvation rates, plague | `references/nation-levels.md` |
-| What each ship/plane/land-unit/nuke class is good for, missions, fortify/supply/mine basics | `references/military.md` |
+| What each ship/plane/land-unit/nuke class is good for, missions, fortify/supply/mine/reserve basics | `references/military.md` |
 | Telegram/announce/wall/flash/reject, relations/declare, news/report/power, realms and territory | `references/diplomacy-and-communication.md` |
+| Rectangle/radius/wildcard sector targeting, worked examples | `references/syntax-basics.md` |
+| Named realm shorthand, unit-number lists, fleet/army/wing group letters, selectors | `references/syntax-advanced.md` |
 | Command permission bits, the wire protocol, the gateway, server-side BTU/ETL mechanics, programmer glossary | `empire-server` skill |
 
 Reach for `info <topic>` inside the game itself for the exhaustive original

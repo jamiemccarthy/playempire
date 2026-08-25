@@ -44,6 +44,17 @@ these against the terrain you're standing on; `show sect stats` prints what a
 fully-efficient one of each produces or provides; `show sect capabilities`
 lists what a designation lets a sector do (e.g., which ones can build ships).
 
+A few designations do something not obvious from the name alone:
+
+- **Highway** (`+`) — cheaper to move through than other terrain.
+- **Bank** (`b`) — smelts gold dust into gold bars.
+- **Enlistment center** (`e`) — converts civilians to military, but itself
+  needs military workforce to run.
+- **Headquarters** (`!`) — builds and repairs land units, and gives a
+  defensive bonus.
+- **Fortress** (`f`) — fires on enemies automatically, and repairs land
+  units.
+
 ## Resources and items
 
 Fourteen items exist, shared by sectors and units:

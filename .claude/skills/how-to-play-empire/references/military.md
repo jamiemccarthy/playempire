@@ -34,6 +34,14 @@ Roughly, from lightest to heaviest:
 `show land capabilities` shows what each type can and can't do (carry cargo,
 build things, etc.).
 
+### Reserves
+
+`enlist` converts active military into reserves, and `demob` converts them
+back — reserves cost only 1/10 the maintenance of active military, so
+mothballing a garrison you don't need right now is far cheaper than either
+disbanding it or leaving it active. A reservist can be re-enlisted
+immediately, in any sector, not just the one it was demobilized in.
+
 ## Ships
 
 Empire's ship classes map to real historical categories, and the naming is
@@ -83,6 +91,33 @@ arises:
 - **Air defense** — respond to incoming air attacks.
 - **Reserve** — held back, available to respond rather than acting
   proactively.
+
+### Without a mission assigned
+
+A unit with no mission set isn't defenseless — it still reacts on its own:
+
+- **Land units** react to an attack by superior force on any sector within
+  their reaction radius (see `range`/`lrange` below), moving to help.
+- **Ships** return fire against artillery, naval gunfire, and boarding
+  attempts within range. Forts always return fire, regardless of range
+  settings.
+- **Fighters** fly interception missions automatically against hostile
+  planes over your own territory. The **air patrol** mission does something
+  similar but narrower: it only triggers against nations you're At War with,
+  and in exchange lets your planes overfly territory they don't own to reach
+  the fight.
+
+### Reaction range: `range`, `lrange`
+
+`range` sets how far a plane will travel to react to a threat or carry out a
+mission — its reaction radius; `lrange` is the land-unit equivalent. A
+mission can't be assigned a distance beyond this cap, which makes both
+commands useful for restricting an expensive point-defense unit (an
+interceptor, ABM, or SAM) to covering just a small area instead of roaming.
+
+Missiles are the one gotcha: they make no return trip, so they reach
+**double** their set range. A missile meant to reach 6 sectors out needs
+`range <missile> 3`, not 6.
 
 ## Fortify, supply, and mines
 
