@@ -74,15 +74,139 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
-  it "refuses a second command while one is still in flight" do
+  it "waits for the first command's slot to free, rather than refusing a second outright" do
+    # ReactiveConnection, not ScriptedConnection: it replies to a line only
+    # once that line is actually sent, so "census"'s reply can't be drained
+    # by the reader thread before the second #run call is what sends it.
+    connection = ReactiveConnection.new(
+      ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
+      replies: {
+        "version" => [ "1 Wolfpack Empire 4.4.1", "6 0 640" ],
+        "census" => [ "1 census output", "6 0 640" ]
+      }
+    )
+    session = described_class.new(
+      connection: connection, country: "POGO", password: "secret", handler: handler
+    )
+    session.login
+    session.poll
+    reader = Thread.new { loop { break unless session.poll } }
+
+    results = Queue.new
+    first = Thread.new { results << [ :first, session.run("version") ] }
+    sleep 0.05
+    second = Thread.new { results << [ :second, session.run("census") ] }
+    outcomes = { }
+    2.times do
+      key, batch = results.pop
+      outcomes[key] = batch
+    end
+
+    expect(outcomes[:first][:lines].first[:runs].first[:text]).to eq("Wolfpack Empire 4.4.1")
+    expect(outcomes[:second][:lines].first[:runs].first[:text]).to eq("census output")
+    # "census" only went out after "version"'s full exchange finished.
+    expect(connection.sent.last(2)).to eq([ "version", "census" ])
+  ensure
+    first&.kill
+    second&.kill
+    stop(session, reader)
+  end
+
+  it "gives up after wait_timeout if the previous command never frees its slot" do
     session, _connection, reader = playing
     waiting = Thread.new { session.run("version", timeout: 2) rescue nil }
     sleep 0.05
 
-    expect { session.run("version") }
-      .to raise_error(Empire::RefusedInput, /already in flight/)
+    expect { session.run("version", wait_timeout: 0.1) }
+      .to raise_error(Empire::CommandTimeout, /0.1s/)
   ensure
     waiting&.kill
+    stop(session, reader)
+  end
+
+  it "never lets a reply meant for an already in-flight async command land in #run's queue" do
+    # A plain #send_line (an ordinary player command) is already in flight
+    # when #run tries to start. #run must wait for that command's own reply
+    # to reach the handler before claiming @waiting for itself -- claiming it
+    # any earlier would let that reply be routed to #run's queue instead.
+    connection = ScriptedConnection.new(
+      ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
+      "1 you have $100", "6 0 640",
+      "1 Wolfpack Empire 4.4.1", "6 0 640",
+      block_at_end: true
+    )
+    session = described_class.new(
+      connection: connection, country: "POGO", password: "secret", handler: handler
+    )
+    session.login
+    session.poll # server ready for the first line
+    handler.batches.clear # the empty batch that first prompt itself delivers
+
+    session.send_line("money")
+
+    results = Queue.new
+    runner = Thread.new { results << session.run("version") }
+    sleep 0.05
+    expect(connection.sent.last).to eq("money") # "version" still waiting its turn
+
+    session.poll # money's output line
+    session.poll # money's prompt -- must reach the handler, not #run's queue
+    sleep 0.05
+    expect(connection.sent.last).to eq("version") # now sent, on its own turn
+
+    session.poll # version's output line
+    session.poll # version's prompt -- completes the #run call
+    batch = results.pop(timeout: 1)
+
+    expect(handler.batches.size).to eq(1)
+    expect(handler.batches.first[:lines].first[:runs].first[:text]).to eq("you have $100")
+    expect(batch[:lines].first[:runs].first[:text]).to eq("Wolfpack Empire 4.4.1")
+  ensure
+    runner&.kill
+    session&.close
+  end
+
+  it "does not treat someone else's argument prompt as its own turn" do
+    # A live command (the player's own, sent via #send_line) has an argument
+    # prompt open and unanswered -- "desig? ", not yet "sea". #run must wait
+    # for that to close before sending its own line: sending "version" while
+    # the question is still open would land as *the answer to that question*
+    # (write_ready_line treats any non-command @awaiting as "answer this"),
+    # not as a fresh command -- which is how "xdump sect *" once ended up
+    # answering an unrelated `designate` prompt and got "Usage: designate
+    # <SECTS> <type>" back as if it were xdump's own reply.
+    connection = ReactiveConnection.new(
+      ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
+      replies: {
+        "designate -1,-1 " => [ "4 desig? " ],
+        "sea" => [ "1 changed to sea", "6 0 640" ],
+        "version" => [ "1 Wolfpack Empire 4.4.1", "6 0 640" ]
+      }
+    )
+    session = described_class.new(
+      connection: connection, country: "POGO", password: "secret", handler: handler
+    )
+    session.login
+    session.poll
+    handler.batches.clear
+    reader = Thread.new { loop { break unless session.poll } }
+
+    session.send_line("designate -1,-1 ")
+    sleep 0.05 # the argument prompt has arrived; @awaiting == :argument
+
+    results = Queue.new
+    runner = Thread.new { results << session.run("version") }
+    sleep 0.05
+    expect(connection.sent.last).to eq("designate -1,-1 ") # "version" still waiting, not sent as the answer
+
+    session.send_line("sea") # the player answers their own question
+    sleep 0.05
+    expect(connection.sent.last).to eq("version") # only now does #run's line go out
+
+    batch = results.pop(timeout: 1)
+    expect(batch[:lines].first[:runs].first[:text]).to eq("Wolfpack Empire 4.4.1")
+  ensure
+    runner&.kill
     stop(session, reader)
   end
 

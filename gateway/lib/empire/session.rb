@@ -93,6 +93,7 @@ module Empire
       @trace = trace
 
       @mutex = Mutex.new
+      @cv = ConditionVariable.new
       @phase = :connecting
       @awaiting = nil
       @prompt = nil
@@ -151,53 +152,15 @@ module Empire
     # `silent` drops the output the line produces. It is for the keepalive,
     # which exists only to stop the server timing the session out and whose
     # output nobody asked for.
-    def send_line(text, silent: false)
-      line = text.to_s
-      raise RefusedInput, "input must be a single line" if line.include?("\n")
-      raise RefusedInput, "input contains control characters" if line.match?(FORBIDDEN_IN_INPUT)
-
-      @mutex.synchronize do
-        raise RefusedInput, "not in the playing phase" unless @phase == :playing
-        # One line at a time. Between sending a command and its prompt the
-        # server is not waiting for anything, and a second line sent then would
-        # be read as the answer to a question it has not asked yet.
-        raise RefusedInput, "the server is not waiting for input" if @awaiting.nil?
-
-        if @awaiting == :command
-          raise RefusedInput, "redirection is not available in this client" if line.match?(REDIRECTION)
-
-          interception = interception_for(line)
-          return answer_locally(interception, line) if interception
-
-          @trace&.sent(line)
-          # A silenced command's batch is dropped for the same reason a
-          # keepalive's is: nobody may see it. The difference is only in why.
-          #
-          # Set only here, where a command begins. A command that asks a
-          # question is still running while it is answered, so the reason has
-          # to outlive the answer -- `edit c <n> r` with no value asks for one
-          # and then prints it back.
-          @discard_reason = silent ? :requested : silence_for(line)&.reason
-        else
-          # An answer to a question the running command asked, and a password
-          # can be the answer. Where it sits in the line is the command's
-          # business, not something this can recognise, so it is withheld from
-          # the trace rather than redacted -- but still marked, so the trace
-          # does not appear to answer a question nobody was asked.
-          if @discard_reason.nil?
-            @trace&.sent(line)
-          else
-            @trace&.withheld(1, @discard_reason)
-          end
-        end
-
-        @awaiting = nil
-        # Writing while holding the mutex would deadlock if the socket's send
-        # buffer filled, because the reading thread needs the mutex to dispatch.
-        # Empire input lines are a few dozen bytes against a buffer measured in
-        # tens of kilobytes, so the write completes without blocking.
-        @connection.write_line(line)
-      end
+    #
+    # `wait_timeout` bounds how long this waits its turn — see
+    # #wait_for_prompt — before giving up. It is deliberately short: this is
+    # "how long to wait for the connection to free up," not "how long the
+    # command itself may take to run," which the caller finds out later,
+    # through the handler or #run's own `timeout`.
+    def send_line(text, silent: false, wait_timeout: 5)
+      line = validate_line(text)
+      @mutex.synchronize { send_when_ready(line, silent: silent, wait_timeout: wait_timeout) }
     end
 
     # Send a line and wait for the batch it produces, handing that batch back
@@ -211,22 +174,48 @@ module Empire
     # Returns {lines:, prompt:, discarded:}. It stops at whichever prompt
     # arrives, so a command that asks a question returns the question rather
     # than hanging.
-    def run(text, timeout: 30)
+    #
+    # `timeout` bounds the wait for the reply, once the line is sent — the
+    # existing behaviour. `wait_timeout` bounds waiting for a turn beforehand
+    # (see #send_line), so a second caller — this session allows only one
+    # command in flight — waits for the first to finish rather than being
+    # refused outright.
+    def run(text, timeout: 30, wait_timeout: 5)
+      line = validate_line(text)
       queue = Queue.new
       @mutex.synchronize do
-        raise RefusedInput, "a synchronous command is already in flight" if @waiting
+        raise RefusedInput, "not in the playing phase" unless @phase == :playing
 
+        wait_for_free_slot(wait_timeout)
+        # Only claim @waiting once the server is actually ready to take this
+        # line — see #write_ready_line's comment. Claiming any earlier would
+        # let a reply that belongs to whatever this waited behind land in
+        # this queue instead of the handler.
+        #
+        # `require: :command`: an *argument* prompt is somebody else's
+        # question — most likely the player's own command, still waiting for
+        # them to answer at the terminal — and #run has no business treating
+        # it as an invitation to send an unrelated line. Sending "xdump sect
+        # *" as the answer to, say, `designate`'s "desig? " doesn't fail
+        # loudly; the server just accepts it as a (nonsense) designation type
+        # and hands back its own "Usage: ..." error, which #run would then
+        # try to read as this command's reply. Waiting for a genuine command
+        # prompt is what stops that misrouting.
+        wait_for_prompt(wait_timeout, require: :command)
         @waiting = queue
+        write_ready_line(line)
       end
 
       begin
-        send_line(text)
         batch = queue.pop(timeout: timeout)
         raise CommandTimeout, "no reply within #{timeout}s" if batch.nil?
 
         batch
       ensure
-        @mutex.synchronize { @waiting = nil }
+        @mutex.synchronize do
+          @waiting = nil
+          @cv.broadcast
+        end
       end
     end
 
@@ -246,11 +235,128 @@ module Empire
     def close
       # Marked closed before the socket goes, so the reading thread can tell a
       # deliberate shutdown from a connection that failed under it.
-      @mutex.synchronize { @phase = :closed }
+      # Broadcasting wakes any #run or #send_line call still waiting its turn.
+      @mutex.synchronize do
+        @phase = :closed
+        @cv.broadcast
+      end
       @connection.close
     end
 
     private
+
+    def validate_line(text)
+      line = text.to_s
+      raise RefusedInput, "input must be a single line" if line.include?("\n")
+      raise RefusedInput, "input contains control characters" if line.match?(FORBIDDEN_IN_INPUT)
+
+      line
+    end
+
+    # Must be called with @mutex held. Waits until the server is actually
+    # ready for a new line (see #wait_for_prompt), then sends it.
+    #
+    # #run cannot use this directly: it needs to claim @waiting in between
+    # the wait and the send, atomically, so that a reply belonging to
+    # whatever this waited behind can never be routed to #run's own queue.
+    # (@waiting has to exist before the line goes out — deliver_batch has
+    # nothing else that would tell it whose reply just arrived.) So #run
+    # calls #wait_for_prompt and #write_ready_line itself, with its own
+    # #wait_for_free_slot and the @waiting assignment sandwiched between —
+    # this method is #send_line's shape of the same two steps.
+    #
+    # No `require: :command` here, unlike #run: a command the player is
+    # already running can leave the session waiting on an *argument* prompt
+    # (`designate`'s "desig? ", `read`'s telegram number, ...), and the very
+    # next thing the player types is the answer to that, not a fresh
+    # command. #send_line is the single live terminal for this session, so
+    # there is never a question mid-flight that belongs to somebody else.
+    def send_when_ready(line, silent: false, wait_timeout:)
+      raise RefusedInput, "not in the playing phase" unless @phase == :playing
+
+      wait_for_prompt(wait_timeout)
+      write_ready_line(line, silent: silent)
+    end
+
+    # Must be called with @mutex held, immediately after #wait_for_prompt
+    # confirmed the server is ready — with the mutex held continuously
+    # across both, nothing else can have changed @awaiting in between.
+    def write_ready_line(line, silent: false)
+      if @awaiting == :command
+        raise RefusedInput, "redirection is not available in this client" if line.match?(REDIRECTION)
+
+        interception = interception_for(line)
+        return answer_locally(interception, line) if interception
+
+        @trace&.sent(line)
+        # A silenced command's batch is dropped for the same reason a
+        # keepalive's is: nobody may see it. The difference is only in why.
+        #
+        # Set only here, where a command begins. A command that asks a
+        # question is still running while it is answered, so the reason has
+        # to outlive the answer -- `edit c <n> r` with no value asks for one
+        # and then prints it back.
+        @discard_reason = silent ? :requested : silence_for(line)&.reason
+      else
+        # An answer to a question the running command asked, and a password
+        # can be the answer. Where it sits in the line is the command's
+        # business, not something this can recognise, so it is withheld from
+        # the trace rather than redacted -- but still marked, so the trace
+        # does not appear to answer a question nobody was asked.
+        if @discard_reason.nil?
+          @trace&.sent(line)
+        else
+          @trace&.withheld(1, @discard_reason)
+        end
+      end
+
+      @awaiting = nil
+      # Writing while holding the mutex would deadlock if the socket's send
+      # buffer filled, because the reading thread needs the mutex to dispatch.
+      # Empire input lines are a few dozen bytes against a buffer measured in
+      # tens of kilobytes, so the write completes without blocking.
+      @connection.write_line(line)
+    end
+
+    # Must be called with @mutex held. Between sending a line and its prompt
+    # the server is not waiting for anything, and a line sent then would be
+    # read as the answer to a question it has not asked yet — so this blocks
+    # until it is, rather than raising immediately. That is what lets a
+    # player's own command and a second caller (the web client's map/nation
+    # reads) share one session without either having to time its request
+    # around the other.
+    #
+    # `require: :command` insists the session be at a genuine idle command
+    # prompt, not merely "some prompt is outstanding" — see #run's comment on
+    # why it passes this and #send_when_ready's on why it does not.
+    def wait_for_prompt(wait_timeout, require: nil)
+      deadline = monotonic_now + wait_timeout
+      while @awaiting.nil? || (require && @awaiting != require)
+        raise RefusedInput, "session closed while waiting for the server to be ready" if @phase == :closed
+
+        remaining = deadline - monotonic_now
+        raise CommandTimeout, "the server was still busy after #{wait_timeout}s" if remaining <= 0
+
+        @cv.wait(@mutex, remaining)
+      end
+    end
+
+    # Must be called with @mutex held. #run allows only one synchronous
+    # exchange at a time per session; this waits for the one in progress to
+    # finish rather than refusing a second caller outright.
+    def wait_for_free_slot(wait_timeout)
+      deadline = monotonic_now + wait_timeout
+      while @waiting
+        raise RefusedInput, "session closed while waiting for the previous command to finish" if @phase == :closed
+
+        remaining = deadline - monotonic_now
+        raise CommandTimeout, "the previous synchronous command was still running after #{wait_timeout}s" if remaining <= 0
+
+        @cv.wait(@mutex, remaining)
+      end
+    end
+
+    def monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     def dispatch(line)
       # Read under the mutex, so the reason cannot be set by another thread
@@ -290,6 +396,11 @@ module Empire
         # says to treat those as ordinary output.
         @batch << line
       end
+
+      # Wakes any #run or #send_line call waiting on @awaiting or @phase —
+      # cheap to call unconditionally even on lines that don't change either,
+      # since a broadcast with nothing waiting is a no-op.
+      @cv.broadcast
     end
 
     def command_prompt

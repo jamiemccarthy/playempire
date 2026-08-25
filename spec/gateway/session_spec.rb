@@ -411,13 +411,35 @@ RSpec.describe Empire::Session do
   end
 
   describe "one line at a time" do
-    it "refuses a second line while the server is still working on the first" do
+    it "waits for the server to finish the first line before sending a second, rather than refusing outright" do
+      connection = ScriptedConnection.new(
+        ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640", "6 0 640", block_at_end: true
+      )
+      session = build_session(connection)
+      session.login
+      session.poll # the first "6 0 640" -- server ready for "version"
+
+      session.send_line("version")
+      waiting = Thread.new { session.send_line("census") }
+      sleep 0.05
+      expect(connection.sent.last).to eq("version") # still waiting, not refused
+
+      session.poll # the second "6 0 640" -- as if "version" just finished
+      waiting.join(1)
+
+      expect(connection.sent.last(2)).to eq([ "version", "census" ])
+    ensure
+      waiting&.kill
+      session&.close
+    end
+
+    it "gives up after wait_timeout if the server never becomes ready for a second line" do
       session, = logged_in("6 0 640")
       session.poll
       session.send_line("version")
 
-      expect { session.send_line("census") }
-        .to raise_error(Empire::RefusedInput, /not waiting for input/)
+      expect { session.send_line("census", wait_timeout: 0.1) }
+        .to raise_error(Empire::CommandTimeout, /0.1s/)
     end
   end
 

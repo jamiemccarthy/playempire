@@ -63,4 +63,14 @@ RSpec.describe Empire::Xdump::Parser do
 
     expect(dump.records).to eq([])
   end
+
+  it "ignores a status notice the server tacks on after the footer" do
+    # What `status()` (src/lib/player/player.c) appends before the next
+    # prompt when the country has an unread telegram waiting.
+    with_notice = "#{fixture('nation_flags.txt')}You have a new telegram waiting ...\n"
+
+    dump = described_class.parse(with_notice)
+
+    expect(dump.records.size).to eq(7)
+  end
 end

@@ -1,7 +1,9 @@
 module MapsHelper
+  TOOLTIP_TIER_LABEL = { "owned" => "Owned", "sighted" => "In sight", "remembered" => "Remembered" }.freeze
+
   # The x and y coordinates the grid spans, in the same top-to-bottom,
-  # left-to-right order .map_grid's rows and columns use — for the table's
-  # own header row and header column.
+  # left-to-right order .map_grid's rows and columns use — so each cell can
+  # be paired back up with its own coordinates for its hover tooltip.
   def map_bounds(cells)
     return [ [], [] ] if cells.empty?
 
@@ -33,5 +35,29 @@ module MapsHelper
     return "pe-map__cell--empty" if cell.nil?
 
     cell["tier"] == "owned" ? "pe-map__cell--own" : "pe-map__cell--#{cell['tier']}"
+  end
+
+  # What a cell's hover tooltip shows, now that the grid no longer prints an
+  # axis row/column for coordinates. `census`/`resource` only ever report a
+  # country's own sectors (`cens.c`/`reso.c` both skip a sector this identity
+  # doesn't own) — so only an owned cell's `sect` data (already fetched in
+  # bulk via `xdump sect`, not a per-sector call) has anything beyond
+  # coordinates and allegiance to show.
+  def map_cell_tooltip(cell, x, y)
+    return "(#{x}, #{y})" if cell.nil?
+
+    lines = [ "(#{x}, #{y})  #{TOOLTIP_TIER_LABEL.fetch(cell['tier'], cell['tier'])}" ]
+    lines.concat(map_cell_sect_lines(cell["sect"])) if cell["sect"]
+    lines.join("\n")
+  end
+
+  private
+
+  def map_cell_sect_lines(sect)
+    [
+      "effic #{sect['effic']}%  mobil #{sect['mobil']}",
+      "civ #{sect['civil']}  mil #{sect['milit']}  uw #{sect['uw']}  food #{sect['food']}",
+      "min #{sect['min']}  gold #{sect['gold']}  fert #{sect['fert']}  oil #{sect['ocontent']}  uran #{sect['uran']}"
+    ]
   end
 end

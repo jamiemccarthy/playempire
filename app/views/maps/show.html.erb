@@ -28,20 +28,16 @@
         </p>
 
         <% xs, ys = map_bounds(@cells) %>
-        <div class="pe-map__scroll">
+        <div class="pe-map__scroll" data-controller="map">
           <table class="pe-map">
-            <thead>
-              <tr>
-                <th></th>
-                <% xs.each do |x| %><th class="pe-map__axis"><%= x %></th><% end %>
-              </tr>
-            </thead>
             <tbody>
               <% map_grid(@cells).each_with_index do |row, i| %>
                 <tr>
-                  <th class="pe-map__axis"><%= ys[i] %></th>
-                  <% row.each do |cell| %>
-                    <td class="pe-map__cell <%= map_cell_class(cell) %>"><%= cell&.dig("char") %></td>
+                  <% row.each_with_index do |cell, j| %>
+                    <td
+                      class="pe-map__cell <%= map_cell_class(cell) %>"
+                      data-tooltip="<%= map_cell_tooltip(cell, xs[j], ys[i]) %>"
+                    ><%= cell&.dig("char") %></td>
                   <% end %>
                 </tr>
               <% end %>

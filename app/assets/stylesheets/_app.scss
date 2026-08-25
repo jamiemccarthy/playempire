@@ -525,6 +525,11 @@ textarea {
   overflow: auto;
   font-size: var(--pe-text-xs);
 
+  // Still scrolls on wheel/trackpad input — this only hides the native bar,
+  // it doesn't disable scrolling.
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+
   // The unit rosters are the standalone page's primary content, not a
   // glance — they're what pushes this pane past a sidebar-sized crop, so the
   // sidebar shows the stat summary only and leaves rosters to `Open`.
@@ -553,12 +558,15 @@ textarea {
     }
   }
 
-  // Fixed columns so the axis labels (e.g. "-6") can't force every column
-  // wider than the cells actually need, which is what made the map spread
-  // out past the sidebar's width.
+  // Fixed columns so a wide row can't force every column wider than the
+  // cells actually need, which is what made the map spread out past the
+  // sidebar's width.
   .pe-map { table-layout: fixed; }
-  .pe-map__axis { width: 1.2ch; padding: 0; }
-  .pe-map__cell { width: 1.2ch; }
+  .pe-map__cell { width: 1.2ch; height: 1.2em; }
+  .pe-map__scroll {
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
 
   .pe-map__legend {
     flex-wrap: wrap;
@@ -821,10 +829,12 @@ textarea {
 // ── The sector map ────────────────────────────────────────────────────────
 //
 // One character per sector, exactly what `map`/`bmap` draw — a `<table>`
-// rather than a laid-out grid, because a table aligns its columns for free
-// and gives each sector's coordinate a real header cell. Its own visual
-// language beyond allegiance is deliberately unfinished — see
-// docs/STYLEGUIDE.md § Open items.
+// rather than a laid-out grid, because a table aligns its columns for free.
+// A cell's coordinates and (for an owned sector) census/resource figures
+// show in a hover tooltip (map_controller.js) rather than an axis row/column,
+// so the grid itself stays as dense as possible. Its own visual language
+// beyond allegiance is deliberately unfinished — see docs/STYLEGUIDE.md §
+// Open items.
 
 .pe-map__legend {
   display: flex;
@@ -854,11 +864,21 @@ textarea {
   font-size: var(--pe-text-sm);
 }
 
-.pe-map__axis {
-  padding: 0 var(--pe-space-1);
-  color: var(--pe-text-secondary);
-  font-weight: normal;
-  text-align: center;
+// pointer-events: none so it never itself becomes the mouseout target that
+// would end the hover it's reporting on.
+.pe-map__tooltip {
+  position: fixed;
+  z-index: 10;
+  max-width: 24rem;
+  padding: var(--pe-space-2) var(--pe-space-3);
+  background-color: var(--pe-surface-overlay);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-primary);
+  white-space: pre;
+  pointer-events: none;
 }
 
 // Text color on a table cell, background on the legend's own swatch —

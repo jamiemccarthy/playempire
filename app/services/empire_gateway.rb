@@ -36,6 +36,13 @@ class EmpireGateway
   # get their own, longer allowance. Nothing a player does uses this.
   SETUP_READ_TIMEOUT = 60
 
+  # The sector map and nation summary each cost several sequential
+  # session.run calls on the gateway side (one per xdump table, plus map or
+  # the unit rosters), and the gateway now waits its turn on a busy session
+  # rather than failing instantly, so one contended call can cost a few real
+  # seconds. READ_TIMEOUT alone is too tight for that to fit.
+  VIEW_READ_TIMEOUT = 25
+
   class << self
     def open_session(game:, country:, password:, deity: false)
       body = post("/games/#{escape(game)}/sessions",
@@ -71,14 +78,15 @@ class EmpireGateway
     # The session's three-tier sector map, composited live by the gateway.
     # Returns an array of {"x", "y", "char", "tier", "sect"}.
     def sector_map(game:, session_id:)
-      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/map").fetch("cells")
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/map", read_timeout: VIEW_READ_TIMEOUT)
+        .fetch("cells")
     end
 
     # The session's nation summary and unit roster, live. Returns
     # {"country" => {...}, "ships" => [...], "planes" => [...],
     # "land" => [...], "nukes" => [...]}.
     def nation(game:, session_id:)
-      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nation")
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nation", read_timeout: VIEW_READ_TIMEOUT)
     end
 
     def close_session(game:, session_id:)
@@ -98,7 +106,7 @@ class EmpireGateway
       request(Net::HTTP::Post, path, payload, read_timeout: read_timeout)
     end
 
-    def get(path) = request(Net::HTTP::Get, path)
+    def get(path, read_timeout: READ_TIMEOUT) = request(Net::HTTP::Get, path, read_timeout: read_timeout)
 
     def request(type, path, payload = nil, read_timeout: READ_TIMEOUT)
       uri = URI.join(base_url, path)

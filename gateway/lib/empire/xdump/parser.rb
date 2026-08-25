@@ -17,10 +17,19 @@ module Empire
         header = HEADER.match(lines.first.to_s)
         raise ArgumentError, "not an xdump header: #{lines.first.inspect}" unless header
 
-        footer = FOOTER.match(lines.last.to_s)
-        raise ArgumentError, "not an xdump footer: #{lines.last.inspect}" unless footer
+        # The footer is the last line matching `/<count>`, not literally the
+        # last line: `status()` (src/lib/player/player.c) can tack a line like
+        # "You have a new telegram waiting ..." onto a command's output, right
+        # before the next prompt, whenever something about the country changed
+        # since the last one — an unread telegram or announcement, a nonzero
+        # cash delta, going broke or unbroke. None of those ever take the
+        # form `/<digits>`, so searching from the end finds the real footer
+        # and anything after it is that trailing chatter, not xdump output.
+        footer_index = lines.rindex { |line| FOOTER.match?(line) }
+        raise ArgumentError, "no xdump footer found: #{lines.last.inspect}" unless footer_index
 
-        records = lines[1..-2].map { |line| parse_record(line) }
+        footer = FOOTER.match(lines[footer_index])
+        records = lines[1...footer_index].map { |line| parse_record(line) }
         count = footer[:count].to_i
         if records.size != count
           raise ArgumentError, "xdump #{header[:table]}: footer says #{count} records, got #{records.size}"
