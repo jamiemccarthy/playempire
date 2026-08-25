@@ -57,6 +57,11 @@ the tool for blocking those, independent of the relations ladder.
 Both are skipped for any recipient who has turned their `flash` flag off,
 regardless of relations.
 
+Every command on this page costs 0 BTU. Talking never competes with your
+BTU budget and is never gated by mobility or the update the way attacking is
+— two players can converse (or trade threats) as fast as they can both type,
+regardless of what state their economies or militaries are in.
+
 ## Reporting and intelligence
 
 - **`report`** — your own accumulated intelligence about other countries,

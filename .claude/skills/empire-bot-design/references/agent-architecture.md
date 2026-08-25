@@ -7,8 +7,8 @@ choices.
 
 ## Summarizing state instead of replaying it
 
-A country a few days old already has more sectors and units than fit
-comfortably in a single decision's context, and that only grows. The
+A country a real-time day old, in a blitz game, already has more sectors and units
+than fit comfortably in a single decision's context, and that only grows. The
 question isn't whether to summarize — it's where the summary lives and how
 it stays current:
 

@@ -64,10 +64,10 @@ lesson Fodderbot's own limitations point at.
 ## What Fodderbot teaches us
 
 Fodderbot (1999, University of Tulsa, CLIPS expert system + a hacked Wolfpack
-client + an Ada controller) is a full prior attempt at this exact problem,
-and its source is sitting in `fodderbot_1_0/` in this repo. The detailed
-writeup is in `references/fodderbot-lessons.md`; the three points worth
-carrying forward without reading further are:
+client + an Ada controller) is a full prior attempt at this exact problem.
+See <https://web.archive.org/web/20070000000000*/https://telepath.com/~dennison/Ted/Fodderbot/Fodderbot.html>.
+The detailed writeup is in `references/fodderbot-lessons.md`; the three points
+worth carrying forward without reading further are:
 
 1. **It never touched diplomacy, communication, or war judgment at all** —
    not because those didn't matter, but because a rule-based system had no
@@ -130,8 +130,9 @@ decision. Two things make this tractable:
 
 ## Decision cadence and cost
 
-The world ticks every few seconds; nobody should be calling a model every few
-seconds. A human player doesn't decide something on every tick either — they
+The world ticks every ten minutes in a blitz game, and game commands take
+effect within seconds; nobody should be calling a model every few seconds.
+A human player doesn't decide something every few seconds either — they
 log in, look around, issue a batch of commands, and leave. Model a bot's
 decision loop the same way: run it once per game update, or on a fixed
 interval that's cheap to tune, not once per line of server output.

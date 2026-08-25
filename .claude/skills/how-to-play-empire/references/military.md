@@ -119,6 +119,16 @@ Missiles are the one gotcha: they make no return trip, so they reach
 **double** their set range. A missile meant to reach 6 sectors out needs
 `range <missile> 3`, not 6.
 
+## Attacking spends mobility, not BTUs
+
+`attack`, `assault`, and similar commands draw from the same per-unit
+mobility budget as movement (see SKILL.md's "Mobility, BTUs, and ETL") — not
+from your country's BTUs. A unit that's spent its mobility can't attack again
+until the next update replenishes it, even in a `BLITZ` game where BTUs are
+never the constraint. In practice this means combat between two players can
+run in real time, but only up to however much mobility is currently banked on
+each side.
+
 ## Fortify, supply, and mines
 
 - **`fortify`** — a land unit digs in, generally trading mobility for

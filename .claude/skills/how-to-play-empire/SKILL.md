@@ -160,9 +160,10 @@ Three separate resources limit what you can do, and new players often
 conflate them:
 
 - **Mobility** is a per-unit budget — every sector, ship, plane, and land
-  unit accrues its own mobility over time and spends it on moving, working,
-  fighting, or fortifying. Run out on a given unit and it's stuck until more
-  accrues.
+  unit holds its own mobility and spends it on moving, working, fighting, or
+  fortifying. It's granted only at the update, not continuously — run out on
+  a given unit mid-session and it's stuck until the *next* update, no matter
+  how much else you have.
 - **BTUs (Bureaucratic Time Units)** are a per-country budget that most
   *commands* cost, not units. It's Empire's throttle on how much you, the
   player, can issue in a session.
@@ -174,6 +175,18 @@ this deployment's parked sessions accrue BTUs and ETL differently from a
 normal client both live in the `empire-server` skill's glossary — load that
 for the numbers. What matters for play: don't panic if a command refuses for
 lack of BTUs, and don't expect to grind indefinitely in one sitting.
+
+Talking has none of these limits — `telegram`, `announce`, `flash`, and
+`wall` all cost 0 BTU, so diplomacy and trash talk happen in real time as
+fast as you can type, whatever state your BTUs or mobility are in.
+
+**A `BLITZ` game only fixes one of the three.** The server's `BLITZ` option
+(distinct from an update schedule that just runs fast — see the
+`empire-server` skill's glossary) gives infinite BTUs, but mobility is a
+separate budget the option doesn't touch. So two players can attack each
+other as fast as they can type only up to whatever mobility their units
+currently have; once that's spent, further attacks with those units wait for
+the next update regardless of BTUs or typing speed.
 
 ## Food and survival
 

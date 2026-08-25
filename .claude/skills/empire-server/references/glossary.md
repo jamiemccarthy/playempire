@@ -28,6 +28,20 @@ BTUs reset to maximum instead of running out, `players` and `country` show
 everything to everyone, and the `sanc` login command works. Check `opt_BLITZ`
 before assuming any BTU or visibility behaviour.
 
+> The BTU rule is literal, not just generous: `dispatch()`
+> (`src/lib/player/dispatch.c:82-89`) resets `nat_btu` to `max_btus` the
+> instant a command's cost would exceed it, rather than refusing the command —
+> so under `opt_BLITZ`, BTU is never actually a limit. **Mobility is untouched
+> by this option** — it isn't reset anywhere `opt_BLITZ` is checked, so
+> movement and combat stay paced by the update (see **mobility**, **update**)
+> even in a blitz game.
+>
+> Don't confuse the **option** with a **blitz schedule** — an update cadence
+> like `every 10 minutes` in the `schedule` file (`doc/schedule`). They're
+> independent settings commonly paired together, not the same knob: a game can
+> run a blitz schedule with the option off (real BTU limits, fast updates) or
+> the option on with a normal schedule (infinite BTU, ordinary pace).
+
 **BTU (Bureaucratic Time Unit)** — the rationing currency. Most commands cost
 some; `list` shows how many. Capped at `max_btus` (640 by default). Accrued from
 the number of civilians in your capital — **no capital means no BTUs at all**.
@@ -93,10 +107,17 @@ currently planted.
 **flash / wall** — real-time chat. `flash` goes to one country and needs at
 least `FRIENDLY` relations (or a deity recipient); `wall` broadcasts to
 connected `ALLIED` countries only. Both skip anyone with the `flash` flag off.
-Delivery filtering is all in `sendmessage`, `src/lib/commands/flash.c`.
+Delivery filtering is all in `sendmessage`, `src/lib/commands/flash.c`. Costs
+0 BTU (`empmod.c`), like `telegram`/`announcement` below — never throttled by
+the BTU budget.
 
-**mobility** — the per-unit budget for moving and working. Sectors, ships,
-planes and land units each accrue mobility over time and spend it on actions.
+**mobility** — the per-unit budget for moving, working, and fighting. Sectors,
+ships, planes and land units each hold their own mobility and spend it on
+actions, including `attack`/`assault` (`src/lib/subs/attsub.c`). Unlike BTU,
+it is granted in exactly one place: **mobility regeneration**, the last step
+of the **update** — never continuously, and never reset by the `BLITZ`
+option. A unit that spends its mobility is done until the next update,
+regardless of how many BTUs its country has.
 
 **p.e. (production efficiency)** — a multiplier that scales a level's growth
 down as population grows, spelled out in `info/Education.t`. Education p.e. is
@@ -137,11 +158,16 @@ production, shown by `version` and `nation`.
 **telegram / announcement** — mail. A telegram goes to named countries, an
 announcement to everybody. Both are flat files, both are written with the same
 command function, and `reject` is how a player blocks either from a given
-country.
+country. Costs 0 BTU (`empmod.c`) — sending mail never competes with a
+country's BTU budget.
 
-**update** — the periodic tick where production, growth, eating, and level
-recalculation all happen. `info Update-sequence` gives the exact order, which
-matters because later steps see the results of earlier ones.
+**update** — the periodic tick where production, growth, eating, level
+recalculation, and finally **mobility regeneration** all happen, in that fixed
+order. `info Update-sequence` gives the exact order, which matters because
+later steps see the results of earlier ones. It is also the only place a
+parked session's BTU gets topped up (see **BTU**) and the only place mobility
+gets granted at all (see **mobility**) — so how often a game updates directly
+bounds how often either resource replenishes.
 
 ---
 

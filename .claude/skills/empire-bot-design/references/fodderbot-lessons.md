@@ -1,10 +1,12 @@
 # Fodderbot: what a 1999 attempt at this problem looked like
 
-Full source is in `fodderbot_1_0/` in this repo (12 CLIPS files, plus a
-Windows client/engine as 32-bit DLLs and executables — those don't run on
-this stack and aren't the point; the rule logic in the `.clp` files is). The
-project page is archived at `fodderbot-page.txt` in the repo root. Everything
-below comes from reading both directly, not from secondhand summary.
+Full source is in `fodderbot_1_0/` downloadable as a zip from
+<https://web.archive.org/web/20070000000000*/https://telepath.com/~dennison/Ted/Fodderbot/Fodderbot.html>
+(12 CLIPS files, plus a Windows client/engine as 32-bit DLLs and executables
+— those don't run on this stack and aren't the point; the rule logic in the
+`.clp` files is). The project page is archived at `fodderbot-page.txt` in
+the repo root. Everything below comes from reading both directly, not from
+secondhand summary.
 
 ## Architecture
 
