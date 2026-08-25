@@ -516,21 +516,56 @@ textarea {
   .pe-link-nav { font-size: var(--pe-text-xs); }
 }
 
-// A fixed viewport onto whatever the full Map/Nation page would show —
-// the same partial content, just cropped and independently scrollable so a
-// wide map or table cannot push the rest of the sidebar out of view.
+// A glance at whatever the full Map/Nation page would show, not the whole
+// thing — sized to fit the sidebar on its own rather than scrolling. `Open`
+// (next to the pane title) is where the full page, unit rosters included,
+// lives.
 .pe-shell__pane-body {
   max-height: 32vh;
   overflow: auto;
   font-size: var(--pe-text-xs);
 
-  // The full-size table paddings and headings read as oversized at sidebar
-  // scale; this pane is a glance, not the primary reading surface.
-  .pe-nation__stats { grid-template-columns: 1fr 1fr; gap: var(--pe-space-2); margin: 0; }
-  .pe-nation__stat { padding: var(--pe-space-2); }
-  .pe-nation__roster { margin-top: var(--pe-space-4); }
-  .pe-nation__roster h2 { font-size: var(--pe-text-xs); }
+  // The unit rosters are the standalone page's primary content, not a
+  // glance — they're what pushes this pane past a sidebar-sized crop, so the
+  // sidebar shows the stat summary only and leaves rosters to `Open`.
+  .pe-nation__roster { display: none; }
+
+  // Flat label/value rows rather than the full page's bordered, padded
+  // cards — those read as oversized at sidebar width and are what forced
+  // this pane to scroll internally.
+  .pe-nation__stats { grid-template-columns: 1fr; gap: var(--pe-space-1); margin: 0; }
+  .pe-nation__stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--pe-space-2);
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 0;
+
+    dt { white-space: nowrap; }
+    dd {
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  // Fixed columns so the axis labels (e.g. "-6") can't force every column
+  // wider than the cells actually need, which is what made the map spread
+  // out past the sidebar's width.
+  .pe-map { table-layout: fixed; }
+  .pe-map__axis { width: 1.2ch; padding: 0; }
   .pe-map__cell { width: 1.2ch; }
+
+  .pe-map__legend {
+    flex-wrap: wrap;
+    row-gap: var(--pe-space-1);
+    font-size: var(--pe-text-xs);
+  }
+  .pe-map__swatch { margin: 0 var(--pe-space-1) 0 0; }
 }
 
 .pe-shell__pane-loading {

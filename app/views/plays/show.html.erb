@@ -22,24 +22,28 @@
     </div>
 
     <section>
-      <h2 class="pe-shell__pane-title">
+      <h4 class="pe-shell__pane-title">
         Map
         <%= link_to "Open", game_map_path(@game), class: "pe-link-nav" %>
-      </h2>
+      </h4>
       <div class="pe-shell__pane-body">
-        <%= turbo_frame_tag "map-pane", src: game_map_path(@game), data: { command_target: "pane" } do %>
+        <%# No src here — the gateway allows only one command in flight per
+            session, so this and the nation pane below load in sequence,
+            driven by command_controller.js, rather than both fetching at
+            once on page load. %>
+        <%= turbo_frame_tag "map-pane", data: { command_target: "pane", pane_url: game_map_path(@game) } do %>
           <p class="pe-shell__pane-loading">Loading…</p>
         <% end %>
       </div>
     </section>
 
     <section>
-      <h2 class="pe-shell__pane-title">
+      <h4 class="pe-shell__pane-title">
         Nation
         <%= link_to "Open", game_nation_path(@game), class: "pe-link-nav" %>
-      </h2>
+      </h4>
       <div class="pe-shell__pane-body">
-        <%= turbo_frame_tag "nation-pane", src: game_nation_path(@game), data: { command_target: "pane" } do %>
+        <%= turbo_frame_tag "nation-pane", data: { command_target: "pane", pane_url: game_nation_path(@game) } do %>
           <p class="pe-shell__pane-loading">Loading…</p>
         <% end %>
       </div>

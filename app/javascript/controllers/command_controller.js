@@ -10,6 +10,13 @@ export default class extends Controller {
   static targets = ["input", "transcript", "prompt", "pane"]
   static values = { paneReloadInterval: { type: Number, default: 6000 } }
 
+  // Runs once, before Stimulus fires connected callbacks for targets already
+  // in the DOM — paneTargetConnected() needs paneLoadChain to exist by then,
+  // which is earlier than connect() runs.
+  initialize() {
+    this.paneLoadChain = Promise.resolve()
+  }
+
   connect() {
     this.lastPaneReload = 0
     this.pendingPaneReload = null
@@ -24,6 +31,13 @@ export default class extends Controller {
   disconnect() {
     this.observer?.disconnect()
     if (this.pendingPaneReload) clearTimeout(this.pendingPaneReload)
+  }
+
+  // Frames carry their URL in data-pane-url rather than src, so Turbo doesn't
+  // fetch them the instant they connect — this queues each one instead,
+  // which keeps the very first page load serialized too.
+  paneTargetConnected(frame) {
+    this.queuePaneLoad(frame)
   }
 
   // Turbo replaces the prompt element each time the server prompts, so Stimulus
@@ -73,6 +87,39 @@ export default class extends Controller {
   reloadPanesNow() {
     this.pendingPaneReload = null
     this.lastPaneReload = Date.now()
-    this.paneTargets.forEach((frame) => frame.reload())
+    this.paneTargets.forEach((frame) => this.queuePaneLoad(frame))
+  }
+
+  // Chains each frame's (re)load after the previous one settles, so the
+  // sidebar never has two requests in flight against the gateway at once —
+  // whether that's the two panes' first load racing on page connect, or a
+  // throttled refresh reloading both.
+  queuePaneLoad(frame) {
+    this.paneLoadChain = this.paneLoadChain.then(() => this.loadPane(frame))
+  }
+
+  loadPane(frame) {
+    return new Promise((resolve) => {
+      let settled = false
+      // A frame that errors out (gateway refusal, network trouble) may never
+      // dispatch turbo:frame-load, so this can't wait on it alone — that
+      // would wedge every pane load queued after it.
+      const giveUp = setTimeout(() => {
+        settled = true
+        resolve()
+      }, 8000)
+      frame.addEventListener("turbo:frame-load", () => {
+        if (settled) return
+        settled = true
+        clearTimeout(giveUp)
+        resolve()
+      }, { once: true })
+
+      if (frame.src) {
+        frame.reload()
+      } else {
+        frame.src = frame.dataset.paneUrl
+      }
+    })
   }
 }
