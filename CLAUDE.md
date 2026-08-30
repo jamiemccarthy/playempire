@@ -25,7 +25,17 @@ designing anything around it:
 - Ruby 4.0.5 via rbenv; development host is macOS on arm64
 - Development Postgres: Docker container `playempire-postgres-dev`
   (`pgvector/pgvector:pg18`) on **host port 5435**, volume `playempire-pgdata`.
-  Connects over TCP — there is no Unix socket at `/tmp`.
+  Connects over TCP — there is no Unix socket at `/tmp`. If the container is
+  gone entirely, this is the line that made it (the volume survives the
+  container, so an existing `playempire-pgdata` is reattached with its data):
+
+  ```bash
+  docker run -d --name playempire-postgres-dev \
+    -e POSTGRES_PASSWORD=postgres \
+    -p 5435:5432 \
+    -v playempire-pgdata:/var/lib/postgresql \
+    pgvector/pgvector:pg18
+  ```
 - Docker provider: Rancher Desktop
 - Image variants through libvips (`ruby-vips`)
 - Full-stack Rails — server-rendered views plus Hotwire, not API-only
@@ -82,6 +92,7 @@ Applies to what Claude writes to the user **and** to durable text in the repo �
 - Names that exist in the code are exempt. If a term is a class, method, column, or symbol in this repo (`FormSubmission`, `params.expect`, `rspec:claude`), keep it — it is what you would grep for. Define it at first use rather than renaming it in prose. The reverse mistake is worse: before coining a name, grep `app/` and `lib/` to see whether the thing already has one. Prose that renames an existing identifier destroys the only word you could have searched for.
 - Don't name a thing after a virtue. No "honest," "clean," "healthy," "trust," "do-no-harm," "incumbent" as terms of art. Name what the thing measures or does. A loaded word smuggles in a judgment and makes the opposite case sound like a vice. Genuinely established terms of art are fine even when they sound loaded ("ground truth," "naive baseline," "trusted input" in the security sense, "health check" for the `/up` endpoint machinery). The rule is about *naming* — a quantity, a mode, a state, a heading. The same word doing ordinary work as a verb or as plain advice is fine: "validate, don't trust blindly" stays. The list above is a sample, not a closed set — "sane," "solid," "proper" fail the same way.
 - No wordplay, puns, or cutesiness. A sentence whose point depends on noticing that a word is used two ways costs the reader a re-read and breaks the moment either term is renamed. Say it straight.
+- Date every claim about the outside world. Prices, free-tier limits, vendor URLs, what a third-party service currently supports, what a named version of a tool does — all of it goes stale silently, and nothing in the text tells a reader whether a figure was checked yesterday or two years ago. Write the date and where to re-check: "as of 2026-08-16; the Hetzner console is authoritative." Keep the reasoning separate from the number, so the argument survives the figure moving.
 - Plainifying must not change what the sentence claims. Hedges are usually load-bearing: "Turbo Drive intercepts the click unless the link opts out" is **not** "Turbo Drive handles navigation." Before simplifying a factual statement, find where it was established and check the simpler version is still true there. Check the new word also attaches to the right noun: the broadcast isn't slow, the connection it arrives over is.
 
 ## Stack
@@ -284,6 +295,7 @@ A database transaction is not a logical transaction — anything outside Postgre
 
 - **Jobs and mailers are already handled.** `config/initializers/active_job.rb` sets `ActiveJob::Base.enqueue_after_transaction_commit = true`, so `perform_later` and `deliver_later` defer until the transaction commits and are dropped if it rolls back. Note this is *not* Rails' default — 8.1 defaults it to `false`, and the old `config.active_job.enqueue_after_transaction_commit` setting was removed in 8.1, so setting it there is a silent no-op.
 - **Everything else** — third-party API calls, cache invalidation, webhooks — goes in `ActiveRecord.after_all_transactions_commit { ... }` (Rails 8, no gem needed). It runs the block immediately when there is no open transaction, so it is safe to call unconditionally.
+- Both facts above are about **Rails 8.1** specifically. Re-check them on a major upgrade: if a later Rails changes the default or brings back the removed setting, this section goes wrong silently, and the symptom is jobs running for transactions that rolled back. `grep -n enqueue_after_transaction_commit config/initializers/active_job.rb` shows what the app actually sets.
 - Prefer both of the above over `after_commit` model callbacks when the side effect belongs to a use case rather than to the record's lifecycle.
 
 ## Agent teams
@@ -308,6 +320,9 @@ A secret printed to a terminal is in the session transcript permanently, and the
   ```bash
   bin/secrets names [FILE]            # which names are set
   bin/secrets check NAME [FILE]       # absent / empty / set (N chars) — never the value
+  bin/secrets lint [FILE]             # empty values, duplicates, malformed lines, CRLF
+  bin/secrets diff FILE1 FILE2        # which names each file defines
+  bin/secrets same NAME FILE1 FILE2   # whether two files agree on a value
   bin/secrets set NAME=VALUE [FILE]   # add or replace one line
   ```
 
@@ -334,14 +349,16 @@ The authoritative list of what the running app receives is
 `config/deploy.yml` itself, under `env: clear:` and `env: secret:` — that
 file is in the repo and stays current, so read it rather than any prose
 list. To add one, see the `deploy-and-verify` skill § "Adding a new prod env
-var or secret", which covers all four places a new var has to be wired
+var or secret", which covers all five places a new var has to be wired
 through. For why the environment tier rather than the repository tier, and
 how CI avoids holding the production master key at all, see the
 `rails-stack` skill's `references/configuration.md` § Secrets.
 
-(During initial setup only, `rails-setup`'s `references/github_secrets.md`
-walks through provisioning each service. That skill is deleted once the site
-is live.)
+Environment variables are not the whole story here, because the app encrypts
+data itself: `EmailAddress#address` uses Active Record encryption, whose three
+keys are read at boot in **every** environment, so the CI spec jobs need values
+too (they set throwaway ones inline — see `.github/workflows/ci.yml`). The
+`rails-secrets` skill maps where each credential lives and who can read it.
 
 `DATABASE_URL_NEON_UNPOOLED` is easy to miss, because it is not in the
 rails-base default list. `KAMAL_REGISTRY_PASSWORD` is deliberately **absent**
@@ -372,6 +389,7 @@ when the relevant work is happening), rather than living here.
 
 | When you're doing... | Load |
 |---|---|
+| Catching up this project to changes in rails-base | `rails-base-catchup` skill |
 | Anything in `config/`, the Dockerfile, or Kamal/deploy infra | `rails-stack` skill § `configuration.md` |
 | Adding, choosing, or configuring a gem; local dev broken (Postgres, dartsass, `bin/dev`) | `rails-stack` skill |
 | Writing or fixing a migration | `strong-migrations-pg18` skill |
@@ -381,15 +399,28 @@ when the relevant work is happening), rather than living here.
 | Keying a hash, grouping rows, reconciling data from another system, or a script that writes a file other code reads | `ruby-lookups-and-grouping` skill |
 | R2 uploads | `r2-upload` skill |
 | Anything in `gateway/`, an Empire command, the line protocol, or empserver C source | `empire-server` skill |
+| How the game is played — commands, sectors, updates, what a new player needs to know | `how-to-play-empire` skill |
+| Designing or building the bot that plays Empire | `empire-bot-design` skill |
 | Auth (signup / signin / password reset / rack-attack) | `rails-authentication` skill |
-| Handling any credential, token, or connection string | § Secrets above — `bin/secrets`, never print the file |
+| Handling any credential, token, or connection string; deciding where a secret belongs; auditing what CI or a pull request can read | `rails-secrets` skill (and § Secrets above for `bin/secrets`) |
 | Deploys / Sentry / BetterStack post-deploy verification | `deploy-and-verify` skill |
+| Building HTML in a helper or view — anything that tempts you toward `html_safe` or `raw` | `rails-html-safety` skill |
+
+`agent-team` is deliberately absent from the table because § Agent teams above
+routes to it.
+
+**Keeping the table current is a manual job.** `ls .claude/skills/` is what this
+project has; the table is a hand-written index of it, and nothing reconciles the
+two. Add a row when you add a skill and drop one when you delete a skill — a
+skill missing from here is a skill that mostly does not get loaded, since this
+table is the main dispatcher.
 
 The few items that don't fit any of the above:
 
 - Dev DB connects via TCP (`host: localhost`), not Unix socket — Docker Postgres has no socket at `/tmp`.
 - `.env` file required: `cp .env.example .env` (gitignored; see `.env.example` for vars).
 - `.mcp.json` is project-scoped and gitignored. Copy `.mcp.json.example` if MCP servers aren't configured.
+- The app trusts `CF-Connecting-IP` without verifying it, which is only safe while the Hetzner firewall keeps ports 80 and 443 closed to everything but Cloudflare. `dotenv bin/check-origin-firewall` checks that, exiting 1 if the origin is directly reachable and 2 if it could not tell — 2 is not a pass. Run it after touching DNS, the firewall, or Cloudflare's proxy settings; the failure is invisible from inside the app, because every rate limit keyed on `request.remote_ip` simply stops protecting anything.
 
 ### Supervising a backgrounded `rails runner` job
 
@@ -415,4 +446,16 @@ rails db:reset RAILS_ENV=test                     # test
 rails db:drop db:create db:migrate RAILS_ENV=test # skip seeds
 ```
 
-If `db:drop` fails with "database is being accessed by other users," `pkill -f "bin/dev"` first.
+If `db:drop` fails with "database is being accessed by other users," stop the dev
+server first. `bin/dev` execs its real command, so its own name never appears in a
+live process and `pkill -f "bin/dev"` matches nothing. Find it by port and signal the
+whole process group, which catches the css watcher and Solid Queue worker too:
+
+```bash
+PGID=$(ps -o pgid= -p "$(lsof -ti :3000)" | tr -d ' ')
+kill -TERM -"$PGID"
+```
+
+See the `rails-stack` skill's `references/local-dev-troubleshooting.md` § "Dev server
+won't die" for the fallback when nothing holds the port, and for orphaned processes,
+which no longer belong to a group you can reach this way.
