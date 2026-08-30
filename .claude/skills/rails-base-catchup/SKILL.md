@@ -1,0 +1,505 @@
+---
+name: rails-base-catchup
+description: Pull changes from the rails-base template repo into a forked project — skills, `bin/`, `CLAUDE.md`, `config/`, and any other files the template ships. Load when asked to catch up to rails-base, sync from the template, apply the upstream diff, or check what has changed upstream. Covers locating the upstream repo, classifying each changed file before touching it, which hunks are template-only by definition, building and maintaining this project's adaptation table, and spotting upstream changes that need an account, token, or DNS record only the user can create.
+---
+
+# Catching up to rails-base
+
+This project was forked from rails-base. It may have been a recent fork or a
+long-ago one; it may have copied files, it may have branched, or the original
+fork history may be unknown. The skill's first job is to find the upstream repo
+and the sync point, then apply upstream changes with judgment.
+
+## Locate the upstream rails-base repository
+
+First, check the common case: a sibling checkout at `../rails-base`.
+
+```bash
+if [ -d "../rails-base/.git" ]; then
+  echo "../rails-base"
+else
+  echo "not found"
+fi
+```
+
+If a sibling checkout exists, use it. If not, ask the user how to proceed:
+
+- Clone rails-base from GitHub into a temporary or sibling location.
+- Point at an existing checkout elsewhere on disk.
+- Proceed with a patch file or archive they supply.
+
+Record the chosen path in the notes file under a `Upstream:` heading so the
+next round does not re-ask.
+
+For the rest of this skill, `RAILS_BASE` refers to that path. In examples it is
+written as `../rails-base`; substitute the actual path.
+
+## Determine the sync point
+
+The sync point is the last upstream commit this project absorbed. It is a
+manual marker, not `origin/main` of the upstream repo. Do not assume the tip of
+the upstream branch is the right starting point — it may include commits that
+were already applied, or it may be behind the true sync point.
+
+Look for previous catch-up notes:
+
+```bash
+ls -t working/rails-base-catchup-*.md 2>/dev/null | head
+```
+
+If one exists, read it first. Its top section should name the sync-point commit.
+If it does not, inspect the file for the last upstream commit it mentions.
+
+If no notes file exists, this is the first catch-up. Find the fork point by
+looking at the oldest shared files:
+
+```bash
+git log --oneline -- .claude/skills/ bin/ config/ | tail
+```
+
+The fork point is usually the oldest commit in this repo that touches files
+also present in rails-base. If that is unclear, ask the user before proceeding.
+
+Then list upstream changes since the sync point:
+
+```bash
+git -C "$RAILS_BASE" diff <sync-point>..HEAD --stat
+git -C "$RAILS_BASE" log --oneline <sync-point>..HEAD
+```
+
+`HEAD` is the current tip of the upstream checkout, which may include unpushed
+local work. If the sync point and `HEAD` have converged, ask which range to use
+before continuing.
+
+**Re-check the range before finishing.** A catch-up that spans hours can
+outlast the diff it started from. Re-run the `--stat` at the end; if new
+commits landed, decide whether to fold them in or leave them for next time, and
+say which in the notes.
+
+**Always address rails-base with `git -C "$RAILS_BASE"`.** A `cd` into the
+upstream directory that stays in effect makes the next `patch` apply to the
+template repo, where every hunk reverse-matches. The tell is `patch` printing
+"Ignoring previously applied (or reversed) patch" for every file — that means
+wrong directory, not work already done. Clean up with `git -C "$RAILS_BASE"
+checkout .` and remove any stray `.rej` files.
+
+## Choose and remember where notes live
+
+The skill writes two kinds of notes:
+
+- `working/rails-base-catchup-<YYYYMM>.md` — what this round applied, rejected,
+  and asked the user, with the user's answers.
+- `working/rails-base-<topic>.md` — one per bug or learning that belongs
+  upstream in rails-base, per CLAUDE.md § "Capturing learnings".
+
+The default location is `working/`, because it is gitignored and because this
+skill is meant to be run repeatedly over months. If `working/` does not exist,
+has been un-gitignored, or the project uses a different scratchpad convention,
+ask the user where to put the notes and record that choice under a `Notes
+directory:` heading.
+
+## Step 0 — sweep up the last round's leftovers
+
+```bash
+find . -name '*.rej' -o -name '*.orig' | grep -v node_modules
+```
+
+A previous catch-up can leave these behind, and `.env*` ones are invisible to
+`git status` because the gitignore hides them. Read any you find before
+starting: a stale `.rej` is an unresolved hunk from last time, and it may
+already contain the answer to a question this round is about to re-ask.
+
+Delete them once resolved, so the next round's sweep stays meaningful.
+
+**Then read the previous rounds' notes:**
+
+```bash
+ls -t working/rails-base-*.md | head
+```
+
+`working/rails-base-catchup-<YYYYMM>.md` says what the last round applied,
+rejected, and left open, and what the user decided when asked. The other
+`rails-base-<topic>.md` files are bugs handed upstream; each one still present
+is either still pending or was never handed over, and each one **absent** since
+last time is one rails-base has absorbed — so its subject may well be in the
+diff you are about to apply.
+
+**Then check for gaps between rounds.** The diff above only covers commits
+after the sync point. If weeks or months passed between the fork and the first
+catch-up, or between catch-ups, previous rounds working from a large diff may
+have missed sections — a DRIFTED file can have some changes applied and others
+skipped.
+
+To check, run the Step 1 classification against the *gap* range
+(`<fork-point>..<sync-point>`) instead of the current range. Any file that
+classifies MISSED may have sections that were never applied — read its diff
+section-by-section, searching the existing skills and code for similar content
+before adding (see "Before adding a section" below).
+
+## Step 1 — classify every changed file before touching anything
+
+This is the step that decides everything else. For each file upstream changed,
+is this project's copy byte-identical to upstream's *old* version, different,
+or absent?
+
+```bash
+cd "$(pwd)"
+for f in $(git -C "$RAILS_BASE" diff <sync-point>..HEAD --name-only); do
+  if [ -f "$f" ]; then
+    base=$(git -C "$RAILS_BASE" show <sync-point>:"$f" | git hash-object --stdin)
+    mine=$(git hash-object "$f")
+    [ "$base" = "$mine" ] && st=IDENTICAL || st=DRIFTED
+  else
+    st=ABSENT
+  fi
+  printf '%-10s %s\n' "$st" "$f"
+done
+```
+
+Also list what upstream added or deleted outright, which the loop cannot tell
+you:
+
+```bash
+git -C "$RAILS_BASE" diff <sync-point>..HEAD --name-status | grep -E '^[AD]'
+```
+
+IDENTICAL, DRIFTED, and ABSENT describe the *file*, not the sections within
+it. A DRIFTED file may have all of the upstream changes applied with local
+adaptations, or it may be missing sections entirely — the classification only
+says the bytes differ. Read the actual diff to find out which.
+
+## Step 2 — IDENTICAL files: copy is the easy part, reading is the work
+
+Copying is safe as a *mechanism*: nothing local is being overwritten, and a
+copy cannot half-apply the way a patch can.
+
+```bash
+git -C "$RAILS_BASE" show HEAD:"$f" > "$f"
+```
+
+**Re-`chmod +x` anything under `bin/`** — `git show` writes a plain file and
+drops the executable bit.
+
+**But identical does not mean the new text belongs here.** rails-base is a
+template, so upstream writes for a project that has not made its choices yet.
+Whenever a hunk lands here it can arrive carrying:
+
+- a **decision presented as open** that this project settled long ago,
+- a **`rails-setup` phase** written as a live instruction,
+- a **pointer to a skill this project deleted**,
+- a **default this project overrode** — mail provider, Postgres variant, CI
+  images — stated as if it were this project's arrangement.
+
+So read the added text and keep only the part that is true here. Both fixes
+are usually one sentence: turn an open question into the answer, or turn a live
+instruction into a past-tense fact. Do not delete the surrounding passage —
+the mechanism it explains is normally still correct.
+
+```bash
+git diff -U0 <the files you copied> | grep -E '^\+' | grep -viE '^\+\+\+' \
+  | grep -inE 'decision point|D[0-9]\.[0-9]|pick one|choose|undecided|at setup|Phase [0-9]|fresh fork|has not (got|written|done)|a project that'
+```
+
+That grep is a prompt to look, not a verdict. Most hits are already
+conditional — "on a project that has not got the initializer yet, … while that
+skill is still present" is correct as written and should stay, because it tells
+a reader an answer exists rather than asserting one.
+
+Worked example: `gems.md` came over byte-identical and its new LLM entry read
+"the Gemfile ships none. **Pick one** from `gem-shortlist.md`; `ai-features`
+covers the gateway." If this project decided against AI features and deleted
+the `ai-features` skill, rewrite the entry to state the decision and keep the
+shortlist as a what-if.
+
+## Step 3 — ABSENT files: find out why before adding
+
+Three cases, and only one of them is "add the file".
+
+```bash
+git log --oneline --diff-filter=D --all -- <path>
+```
+
+- **New upstream** (shows as `A` in step 1's `--name-status`, no delete commit
+  here) → add it, with any `references/` directory it carries.
+- **Deleted here on purpose** → skip the file *and* every hunk that touches it.
+  `rails-setup` is the standing case: the one-time fork-to-production runbook,
+  deleted at launch. Upstream keeps developing it; none of that lands here.
+  A deletion is not always permanent, though — a skill may have been deleted
+  while the code it documents is still running. When a deleted skill's
+  *subject* is still in the app, surface the choice rather than assuming the
+  old delete still stands.
+- **Never forked in** → judgment call; ask.
+
+**Reinstating a deleted skill is not just copying it back.** rails-base's
+build skills are written for a project that has not built the thing. Arriving
+here they need three changes before they are useful, all in `SKILL.md`:
+
+1. **The description.** A trigger like "load when starting auth on a new Rails
+   8 project" describes the one situation that will never occur here, so the
+   skill sits unloaded through every real question. Retrigger it on the files
+   it covers and the questions people actually ask.
+2. **The build checklist.** Phases of `rails generate` and "add these gems"
+   become a table of where each phase's output lives, plus the checks that
+   matter when *changing* it.
+3. **The stack assumptions.** Turn the list into this project's answers.
+
+Leave the reference files alone apart from the ones upstream touched — they
+carry code and reasoning that is still accurate, and rewriting them makes every
+future catch-up conflict. Say in `SKILL.md` where the project diverged and let
+the references stand.
+
+**Check every claim against the code before writing it down.** Adapting from
+memory of what the template said is exactly how a flat-but-wrong statement gets
+in.
+
+## Step 4 — DRIFTED files: patch, then read every hunk it applied
+
+```bash
+git -C "$RAILS_BASE" diff <sync-point>..HEAD -- <paths> > "$SCRATCH/x.patch"
+patch -p1 --no-backup-if-mismatch --batch < "$SCRATCH/x.patch"
+find .claude bin config -name '*.rej'
+```
+
+`--batch` keeps `patch` from stopping for input on a mismatch.
+
+Then `git diff` the applied files and read them. `patch` places text by
+context, and upstream context is not this project's context — a hunk can land
+cleanly in a section where its claims are false here.
+
+`CLAUDE.md` is the exception: it has usually diverged past any mechanical
+merge. Read the upstream diff and decide hunk by hunk. Skip a hunk that adds a
+caveat to a section this project's CLAUDE.md does not have — a caveat with no
+host paragraph says nothing.
+
+## Build and maintain this project's adaptation table
+
+rails-base is a template that presents decisions as open. A forked project has
+already made most of those decisions. On the first catch-up, create a table
+that records the project's settled choices so future catch-ups do not have to
+re-derive them.
+
+The table belongs in the catch-up notes file, under an `Adaptation table:`
+heading. Start from this blank template:
+
+| Upstream assumes | This project |
+|---|---|
+| Postgres 18 with pgvector | |
+| Mail via Resend | |
+| Solid Queue / Solid Cache / Solid Cable on the primary DB | |
+| Storage is Cloudflare R2, image processor is vips | |
+| Sentry and BetterStack are optional | |
+| Transactional email via Resend | |
+
+Fill in the right column by reading `CLAUDE.md`, `Gemfile`, `config/`, and the
+skills actually present in `.claude/skills/`. If the project uses the rails-base
+default for a row, say so explicitly (e.g., "same as upstream"), so it is clear
+the row was considered rather than skipped.
+
+On subsequent catch-ups, read the table first. If a newly arrived upstream hunk
+assumes one of the left-column defaults, check the table before deciding whether
+to apply or adapt it. Update the table when the project's choices change.
+
+If a decision does not match any row, add a new row. If the project later
+reverses a decision, update or strike through the old row and note when it
+changed.
+
+## Hunks that are template-only by definition
+
+Reject these without agonising. They are all rails-base being a template:
+
+- **Placeholder banners.** "PLACEHOLDER — not the config this app deploys
+  with" on `config/deploy.yml`; "fill-in slots until `rails-setup` Phase 6" at
+  the top of `deploy-and-verify` and `r2-upload`. This project's copies carry
+  real values. Applying these is actively harmful.
+- **Anything about `rails-setup` phases** as live instructions. A *past-tense*
+  mention ("Phase 5 cleared this off the host") is fine and can stay.
+- **`README.md`.** A real project's README is a ground-up rewrite about the app.
+  Upstream hunks edit sections this repo no longer has. Read them for facts
+  worth stealing, apply nothing.
+
+## Not every section applies to a forked project
+
+A fork that diverged months ago has already made decisions the template still
+presents as open. Before applying a section, ask whether it references
+infrastructure the project doesn't have (cable monitoring is opt-in), a pattern
+the project already follows (note the existing code rather than restating), a
+build instruction for something already built (a `rails generate` phase is past
+tense here), or a tool-specific workflow (`AskUserQuestion` is a Claude Code
+tool — say "ask the user" instead). Skip or adapt accordingly, and record the
+decision in the notes file.
+
+## Before adding a section: check whether it's already here
+
+Upstream changes may have originated from this project — a learning found here,
+cleaned up, and sent upstream. The text coming back may restate something
+already in a skill, model, or helper, in different words or a different file.
+Search broadly before adding:
+
+```bash
+grep -riE '<key terms from the section>' .claude/skills/ app/
+```
+
+A hit doesn't mean "skip" — the existing version may be less detailed or in
+the wrong place. But it means "read what's there first" and adapt rather than
+paste.
+
+## When an upstream change needs something only the user can provide
+
+Some upstream changes are not finished when the files are in place. A new
+script wants a credential that does not exist yet. A new setting wants a DNS
+record, a GitHub secret, or an account with a service this project has never
+used. You cannot create any of those, and the catch-up is not done until the
+user has decided about each one.
+
+Nothing announces these. They arrive as an ordinary diff hunk, and the file
+that mentions them is usually documentation rather than code, so nothing breaks
+and no test fails.
+
+### Finding them
+
+| Look at | A change here can mean |
+|---|---|
+| `.env.example` gained a name | a new local credential or setting |
+| `config/deploy.yml` under `env: clear:` / `env: secret:` | a new production variable, which also needs a GitHub environment secret |
+| `.github/workflows/*.yml` referencing a new `secrets.X` | a new GitHub secret |
+| `Gemfile` gained a gem that reads a key at boot | an account, a credential, *and* a dummy value for the Docker build |
+| A new script under `bin/` | read its header comment — it states what it expects |
+| Prose naming a service the project has never used | an account signup |
+
+```bash
+bin/secrets diff .env .env.example
+bin/secrets diff .kamal/secrets .env
+git -C "$RAILS_BASE" diff <sync-point>..HEAD -- \
+  .env.example config/deploy.yml .github/workflows/ Gemfile
+```
+
+`bin/secrets diff` is the sharpest of these, because it compares what the
+project *has* against what the template says it should have. Read a name that
+appears only in `.env.example` as a question to answer, not as drift to ignore.
+
+### Then decide which of three things it is
+
+Do this before writing anything to the user:
+
+1. **Does not apply here.** The upstream change assumes a service or an
+   arrangement this project does not use. Record the reason in the notes file
+   and move on — do not ask.
+2. **Applies, and you can do it.** Documenting a name in `.env.example`,
+   writing a public value with `bin/secrets set`, adding a row to a table.
+   Just do it and say you did.
+3. **Applies, and only the user can do it.** Creating an account, minting a
+   token, adding a DNS record, pasting a real secret into a file. This is the
+   case that needs an ask.
+
+### What a request the user can act on contains
+
+Four parts. Anything less sends them off to research it themselves, which was
+the work you were supposed to do:
+
+- **Why this project needs it** — the concrete thing it buys *here*, not the
+  upstream rationale restated. "Catches a firewall that exists but is attached
+  to no server" beats "enables the API check."
+- **How to get it** — the exact place, and the narrowest permission that works.
+  A read-only token is worth naming as read-only.
+- **Where it goes** — which file, which name, and who writes it. Real secrets
+  are the user's to paste (§ Secrets in CLAUDE.md); public values you can write
+  yourself with `bin/secrets set`.
+- **What declining costs** — what stops working, or what stops being checked.
+  Say plainly when declining is a reasonable choice; several of these are
+  genuinely optional and the user should not have to guess which.
+
+Then ask. Do not assume the answer in either direction — not "they'll want
+this" and not "this is probably overkill."
+
+### The quiet kind is the one to watch for
+
+The dangerous shape is a missing credential that makes a tool do *less* rather
+than fail. `bin/check-origin-firewall` without `HCLOUD_TOKEN` still runs, still
+prints mostly green, and still exits 0 — it just skips the check the token
+exists for. A tool that errors will get fixed the first time someone runs it. A
+tool that silently narrows its own scope will not, and the gap it was supposed
+to close stays open indefinitely.
+
+So when a new tool has an optional input, find out what it stops doing without
+it, and put *that* in the ask rather than "optional."
+
+### Batch them, ask once, and record the answer
+
+Collect these while working and put them at the end, together. Stopping at the
+first one leaves the rest of the catch-up unapplied while the user answers a
+question about a Hetzner token.
+
+Write down the decision **either way**. A "no" is a project decision, not an
+absence of one, and if it lives only in the conversation the next round
+rediscovers the same gap and asks again. The notes file is the minimum; if the
+answer is durable — "this project will not use X" — it belongs in CLAUDE.md
+where the next session reads it without being told to look.
+
+## Reconcile CLAUDE.md and the skills index
+
+### Check pointers into CLAUDE.md
+
+Skills routinely point at CLAUDE.md — "recorded in CLAUDE.md § Project
+environment", "document it under Infrastructure State". Those pointers rot in
+both directions: this project's CLAUDE.md gets reorganised, and upstream writes
+new ones against *its* CLAUDE.md, which is laid out differently. Nothing checks
+them, and a wrong pointer sends a reader to a section that does not exist.
+
+```bash
+grep -rn 'CLAUDE\.md' .claude/skills/ | grep -vE 'rails-base-catchup'
+grep -n '^## ' CLAUDE.md
+```
+
+Read the two lists against each other. A claim that CLAUDE.md *records* a
+specific thing is worth opening CLAUDE.md to confirm, not just matching the
+heading.
+
+### Reconcile the skills table
+
+`ls .claude/skills/` is what the project has; CLAUDE.md's "Gotchas — where to
+look" table is a hand-written index of it, and nothing reconciles the two. A
+skill missing from the table is a skill that mostly does not get loaded, and a
+row naming a deleted skill sends a session looking for a file that is not
+there.
+
+Diff the two lists on every catch-up. The project's own CLAUDE.md is
+authoritative for what this project has; rails-base's CLAUDE.md shows the
+upstream shape and may suggest newly added skills that should be adopted here.
+If the project deleted a skill on purpose, the row should also be gone or
+annotated.
+
+## Do not edit rails-base directly
+
+This skill is written for the forked project. If you discover a bug in
+rails-base itself, capture it in a `working/rails-base-<topic>.md` handoff file
+rather than editing the upstream checkout. Describe exactly which file to
+change, what to add or remove, and why. Mention the file's existence to the
+user at the next pause point so they can pass it to a rails-base session.
+
+## Verify by running what just arrived
+
+New scripts are the cheapest check there is, and they find real problems:
+
+```bash
+bin/secrets lint .env
+bin/secrets lint .env.example
+bin/secrets diff .env .env.example     # exits 1 on any difference, which is normal
+```
+
+For scripts that depend on environment variables, use `dotenv <command>`
+instead of `set -a; . ./.env` — the `dotenv-rails` binstub loads `.env` into a
+child process without the file being named on the command line, so the secret
+hook allows it.
+
+## Finish by writing down what you found
+
+Two files:
+
+- `working/rails-base-catchup-<YYYYMM>.md` — what was applied, what was
+  rejected and why, and every decision that went to the user **with the user's
+  answer**, including the noes. The previous round's file is the fastest way to
+  see what has already been argued out, and it is the only thing standing
+  between the next round and re-asking a settled question.
+- `working/rails-base-<topic>.md` — one per bug that belongs **upstream**.
+  Per CLAUDE.md, never edit rails-base directly: name the file to change, the
+  fix, and why. Mention it to the user at the next pause point.
