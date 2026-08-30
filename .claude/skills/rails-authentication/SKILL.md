@@ -23,6 +23,37 @@ If any of these don't match the project, stop and confirm before proceeding:
 - Deployed via GitHub Actions → Kamal
 - `rack-attack` and `recaptcha` will be added as gems; `bcrypt` is already on by Rails 8 default
 
+## Reading this skill in a forked project
+
+The list above is what rails-base ships, not necessarily what your project has
+now. Three of those assumptions are load-bearing — if one has changed, the
+build below is wrong rather than merely styled differently — and each can be
+checked in one command:
+
+- **rack-attack's store has to survive a restart.**
+  `grep -n cache_store config/environments/production.rb`. Solid Cache is
+  Postgres-backed, so bans outlive the container. `:memory_store` drops every
+  ban on restart — and so does *no line at all*, which leaves Rails' `:file_store`
+  default writing to a container filesystem that is replaced on every deploy.
+  Either way auto-banning becomes decoration.
+- **Cloudflare has to be in front, with the origin closed.**
+  `bin/check-origin-firewall`. Both halves of that are load-bearing, and they
+  fail in opposite directions: the middleware without the firewall means
+  `CF-Connecting-IP` is attacker-supplied and any throttle is bypassed by
+  setting a header, while the firewall without the middleware means every
+  throttle keys on Cloudflare's edge addresses and one bot exhausts the limit
+  for everybody.
+- **There is a browser frontend.**
+  `ls app/views/layouts/application.html.erb`. An API-only project has no
+  forms and no Turbo, so the entire view layer of the signup, signin and reset
+  flows below does not apply.
+
+The email provider is the one assumption above that is *not* load-bearing: the
+flows do not care who sends the mail. Only the mailer in
+`references/mailer_and_views.md` names a provider, and
+`grep -n delivery_method config/environments/production.rb` says which one to
+write it for.
+
 ## In scope
 
 - Three-stage signup: shared-secret gate + reCAPTCHA → email verification link → password set
@@ -59,7 +90,7 @@ Several design points are easy to get wrong on autopilot. Read these before scaf
 
 ## Configuration model
 
-Rails encrypted credentials are fine for app-runtime secrets. **However**, anything needed at GitHub Actions or Kamal deploy/build time (Docker build, asset precompile, registry login, Kamal proxy config) MUST be in GitHub Actions secrets and surfaced via `.kamal/secrets` — credentials aren't readable in those contexts. The skill is otherwise agnostic on credentials vs. env vars; pick one accessor pattern per project and stay consistent. See `references/configuration.md`.
+Rails encrypted credentials are fine for app-runtime secrets. **However**, anything needed at GitHub Actions or Kamal deploy/build time (Docker build, asset precompile, registry login, Kamal proxy config) MUST be in GitHub Actions secrets and surfaced to Kamal via `.kamal/secrets-common` — credentials aren't readable in those contexts. The skill is otherwise agnostic on credentials vs. env vars; pick one accessor pattern per project and stay consistent. See `references/configuration.md`.
 
 ## Reference files — where to find what
 
@@ -148,6 +179,77 @@ Add `Debug::SessionsController` per `references/controllers.md` § Debug endpoin
 - Deploy via Kamal (GHA-driven). After deploy, hit a verify URL on production and confirm the bearer token is filtered in production logs (different log path than local Rails logger).
 - Real signup email to your own address, full flow on the production URL.
 
+### Phase L — Tell the human what is left to do
+
+The build is not finished when the specs are green. Everything in this phase
+is something only the project owner can do, and they were not in the session:
+they cannot see which secrets the build invented, which of them are still
+placeholders, or which flag is now sitting off in production. End by writing
+that out. The material is already in the reference files — link to it rather
+than restating it.
+
+**1. Every value the build introduced, named, and grouped by what the human
+has to do about it.** The full list with notes is `references/configuration.md`
+§ "Required configuration values"; what makes this message useful is the
+grouping, because the three groups need three different actions:
+
+| Kind | Values | What the human does |
+|---|---|---|
+| They pick it | `SIGNUP_SHARED_SECRET` | Choose a word memorable to them, paste it in. |
+| A vendor issues it | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, the mail provider's API key | Register and copy — see § "reCAPTCHA v3 setup" and § "Resend + DNS setup". |
+| It is generated | `email_hmac_key`, the three `active_record_encryption` keys | Run `bin/rails db:encryption:init`, and `SecureRandom.hex(32)` for the HMAC key. |
+
+Say explicitly that generating takes seconds, needs no database and no
+production access — otherwise it reads like a task that has to wait for the
+server to exist. Print the command for them to run; do not run it yourself,
+because your output is a permanent record and a key that appears in it has to
+be treated as disclosed. See `rails-secrets`'s `references/threat-model.md`
+§ "Generate keys locally".
+
+Flag `email_hmac_key` separately: changing it later orphans every existing
+lookup row, so it is the one value in the list that cannot be rotated casually.
+
+**2. Where each one goes, and how they can check it arrived.** Production
+secrets belong to the repository's `production` *environment*, not the
+repository-wide secrets page — the two are separate stores, and a name in one
+is not readable from the other. That is checkable from a terminal, which beats
+reading a settings page:
+
+```bash
+gh secret list                      # repository tier — expected to be empty
+gh secret list --env production     # what the deploy job actually reads
+```
+
+A production value also has to be wired through `.github/workflows/ci.yml` and
+`config/deploy.yml` before it reaches the container; the four places are listed
+in `deploy-and-verify` § "Adding a new prod env var or secret". For the local
+copy, `bin/secrets check NAME` distinguishes absent from present-but-empty,
+which `ENV.fetch` does not.
+
+**3. Confirmation — not assumption — that CI has a dummy for every new
+required value.** See § "Every new required value has to reach three places"
+in `references/configuration.md`, which has the two commands that reproduce
+CI's environment locally and the reason `env -u` is not one of them:
+
+```bash
+SIGNUP_SHARED_SECRET=dummy EMAIL_HMAC_KEY=dummy bundle exec rspec
+```
+
+Report what you ran and what came back. "The dummies are in `ci.yml`" is a
+weaker claim than "the suite is green against dummy values", and only the
+second one tells the human the build will survive a clean checkout.
+
+**4. Any flag the build introduced, with its default state and how to change
+it.** For the debug endpoint that is `:debug_session`, off by default because
+an uncreated Flipper feature returns `false`, and turned on for one person at
+a time — the command is in `references/controllers.md` § "Debug endpoint".
+A flag nobody is told about is a flag nobody turns off.
+
+**5. Which Phase K items are still outstanding and are theirs.** Domain
+verification, the DNS records, the Cloudflare firewall, and the real signup
+from a real address cannot be done from here. Name them as remaining work
+rather than leaving them implied by an unticked list.
+
 ## Security and design recap
 
 Every item below is a decision the skill makes deliberately. Read once before scaffolding; come back to this list if you're tempted to "simplify" something.
@@ -180,4 +282,5 @@ When all phases are green, you have:
 - A friendly 429 page when rate-limited.
 - Real signup email delivered through Resend on a real domain in prod.
 - The `mail.<domain>` subdomain has SPF/DKIM/DMARC, Cloudflare proxy off.
-- The app server's port 443 is firewalled to Cloudflare's IP ranges, and `CloudflareRealIp` is the first middleware so rack-attack sees the real client IP.
+- The app server's port 443 is firewalled to Cloudflare's IP ranges, and `CloudflareRealIp` is the first middleware so rack-attack sees the real client IP. `bin/check-origin-firewall` confirms both halves; without them the throttles below still run but stop protecting anything.
+- A written handoff (Phase L) naming every secret the build introduced, which of them are still placeholders, and what only the project owner can finish.

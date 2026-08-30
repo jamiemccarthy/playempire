@@ -2,7 +2,7 @@
 # Active Record models on top of it.
 #
 #   bundle exec database_consistency                     # report
-#   bundle exec database_consistency -g                  # write/refresh the todo file
+#   bundle exec database_consistency -g                  # write the todo file
 #   bundle exec database_consistency -f --only-checkers=NullConstraintChecker
 #
 # CI runs this against the test database (see .github/workflows/ci.yml). It
@@ -14,8 +14,17 @@
 #   - It's wrong for this project everywhere → turn the checker off below, with
 #     a comment saying why.
 #   - It's a real finding you aren't fixing today → leave the checker on and
-#     regenerate the todo file with `-g`. That keeps the check live for new
-#     code while the backlog stays quiet.
+#     regenerate the todo file. That keeps the check live for new code while
+#     the backlog stays quiet. Delete the file first — `-g` writes the first
+#     name that is free (`.database_consistency.todo1.yml`, and up) rather
+#     than replacing what is already there:
+#
+#       rm -f .database_consistency.todo.yml
+#       bundle exec database_consistency -g
+#
+#     An entry is keyed model → column → checker. A checker name placed
+#     directly under a model is read as a column name and does nothing. See
+#     the `rails-stack` skill's references/gems.md for the working forms.
 
 # ── Schemas this project doesn't own ─────────────────────────────────────────
 # Tables created by a gem's own migrations. Findings here can't be acted on

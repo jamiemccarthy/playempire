@@ -2,7 +2,7 @@
 
 Optional follow-up, not part of the default build. If the project needs to *receive* webhooks from a vendor — a mail provider posting bounce/complaint events, a payment provider posting charge events, a CI service posting build results — these are the patterns to use. This is the inverse of issuing API tokens to your own clients (which stays out of scope): here you're **verifying that an inbound request really came from the vendor**, and both ends are machines, which changes the right approach versus the user-facing email links the rest of the skill covers.
 
-Rules 2–4 (path hardening, throttling, defensive consumer jobs) are provider-agnostic — they hold for any inbound webhook. Rule 1 (how you *authenticate* the call) is the part that varies by provider, so read it as "pick the mechanism the vendor offers," not "always use a header token." Brevo is the worked example here because it's the mail provider the rest of this skill assumes; the Brevo-specific API shapes are quarantined to the appendix.
+Rules 2–4 (path hardening, throttling, defensive consumer jobs) are provider-agnostic — they hold for any inbound webhook. Rule 1 (how you *authenticate* the call) is the part that varies by provider, so read it as "pick the mechanism the vendor offers," not "always use a header token." Brevo is the worked example here because its webhook API has the sharp edges worth writing down, not because the project necessarily sends through it — the rest of this skill assumes Resend for *sending*, and the two are independent choices. Everything Brevo-specific is kept to the appendix.
 
 The controller does no business logic: it authenticates, enqueues a job with the raw permitted params, and returns immediately. All the real work happens in a defensively-written job (Rule 4).
 
@@ -69,7 +69,7 @@ Two supporting patterns:
 
 ## Appendix — Brevo specifics
 
-Only relevant if the project's mail provider (D2.2) is Brevo and you're wiring up its bounce/complaint webhook.
+This project sends through Brevo (CLAUDE.md § Third-Party Services), so the appendix applies as written — read it when wiring up Brevo's bounce/complaint webhook.
 
 `POST /v3/webhooks`'s `headers` field is an **array of `{key, value}` objects**, not a flat hash:
 

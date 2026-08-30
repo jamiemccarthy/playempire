@@ -12,15 +12,11 @@ rails-base's `Gemfile` opens with:
 source "https://rubygems.org", cooldown: 3
 ```
 
-The `cooldown: 3` requires Bundler ≥ 4.0.13. It tells Bundler to
-**refuse to install any gem version published less than 3 days ago**
-— a quarantine window so a maliciously-published version (e.g. via
-a hijacked maintainer account) has time to be noticed and yanked
-before it lands in any developer's `bundle install`. After three
-days the version becomes installable normally.
-
-`Gemfile.lock`'s `BUNDLED WITH` must also be ≥ 4.0.13 so CI / Docker
-builds use a Bundler that honors the cooldown directive.
+It tells Bundler to **refuse to install any gem version published less
+than 3 days ago** — a quarantine window so a maliciously-published
+version (e.g. via a hijacked maintainer account) has time to be noticed
+and yanked before it lands in any developer's `bundle install`. After
+three days the version becomes installable normally.
 
 **Escape hatch** — when a known-exploited vulnerability gets a fresh
 fix and waiting 3 days isn't acceptable, override per-gem:
@@ -181,9 +177,7 @@ production:
 ### sentry-rails
 
 `config/initializers/sentry.rb` is the lasting copy — read it rather than
-reconstructing it. On a project that has not got one yet, copy the
-`rails-setup` skill's `references/sentry_initializer.rb` **whole** (that skill
-is deleted after launch). Set `SENTRY_DSN` in `.env`.
+reconstructing it. `SENTRY_DSN` is set in `.env`.
 Verify by raising `1/0` in `bundle exec rails console` — the event should
 appear in the Sentry dashboard within a few seconds.
 
@@ -196,22 +190,26 @@ replayable session cookie.
 
 ### rails_semantic_logger
 
-Multi-file, see `references/semantic_logger_setup.md`. Don't shortcut
-this — the `appenders` block's `add` vs `add_server` choice (which
-controls whether specs and rake tasks stay quiet) matters, and the
-production.rb cleanup (deleting the default `log_tags` / `config.logger`
-lines) is easy to miss.
+`config/initializers/semantic_logger.rb` is the lasting copy — read it
+rather than reconstructing it, and see `references/configuration.md` § Logging
+for the part that is easy to get wrong. Don't shortcut the setup: the
+`appenders` block's `add` vs `add_server` choice (which controls whether specs
+and rake tasks stay quiet) matters, and the production.rb cleanup (deleting the
+default `log_tags` / `config.logger` lines) is easy to miss.
 
 ### rack-attack
 
-Replace the stock initializer (which references endpoints that don't
-exist yet) with `references/rack_attack.rb`. Login/signup-specific
-throttles live in the rails-authentication skill, not here.
+`config/initializers/rack_attack.rb` is the lasting copy. Rails' stock initializer references
+endpoints that don't exist, so this app replaced it outright.
+Login/signup-specific throttles live in the rails-authentication skill, not
+here.
 
-The initializer assumes `request.remote_ip` is the real client IP. That
-only works because of the `CloudflareRealIp` middleware (see Phase 3.9
-of SKILL.md). Without it, all rate limiting keys off Cloudflare's IPs
-and is useless.
+The initializer assumes `request.remote_ip` is the real client IP. That only
+works because of the `CloudflareRealIp` middleware in
+`app/middleware/cloudflare_real_ip.rb`, which in turn is only safe because a
+firewall rule restricts port 443 to Cloudflare's ranges — see
+`references/configuration.md` § "Cloudflare and the firewall". Without that
+chain intact, all rate limiting keys off Cloudflare's IPs and is useless.
 
 ### simplecov + webmock + email_spec
 
@@ -219,13 +217,17 @@ Add at the very top of `spec/rails_helper.rb`, BEFORE any other require:
 
 ```ruby
 require "simplecov"
-SimpleCov.start("rails") { minimum_coverage 0 }
+SimpleCov.start("rails") { minimum_coverage 0 } unless ENV["NO_COVERAGE"]
 ```
 
-Start at 0 — a fresh fork has near-zero project code and any non-zero
-threshold fails the suite immediately. Raise as real code accumulates
-(40 once there are a handful of models/controllers, 80–90 once the
-app is real). Phase 6 handoff reminds the user to revisit.
+The `NO_COVERAGE` gate is not optional: `rake rspec:claude` runs with
+`NO_COVERAGE=1` (`lib/tasks/rspec_claude.rake`) so its runs stay fast
+and don't churn `coverage/`. Without the gate that has no effect, and
+once the threshold is raised above 0 the task's runs can fail on it.
+
+Start the threshold at 0 — a fresh fork has near-zero project code, so
+any non-zero value fails the suite immediately. It is meant to be
+raised as real code accumulates; the `rails-testing` skill says when.
 
 After `require "rspec/rails"`:
 
@@ -266,12 +268,67 @@ wildcard, which is how `SolidQueue::*` covers a dozen tables in one line.
 **Silencing a finding: pick the right mechanism.** If a checker is wrong for
 this project everywhere, turn it off in `.database_consistency.yml` with a
 reason. If it's a real finding you aren't fixing today, leave the checker on
-and run `-g` to refresh `.database_consistency.todo.yml`, which lists current
-findings as disabled. The difference matters: the todo file keeps the check
-live for new code while the backlog stays quiet, and the file's diff shows
-what you took on. Both files are committed. The CI step names the todo file
-with `-c`; a path that doesn't exist is skipped rather than erroring, so a
-project that never generates one is fine.
+and let `-g` write it into `.database_consistency.todo.yml`, which lists
+current findings as disabled. The difference matters: the todo file keeps the
+check live for new code while the backlog stays quiet, and the file's diff
+shows what you took on. Both files are committed. The CI step names the todo
+file with `-c`; a path that doesn't exist is skipped rather than erroring, so
+a project that never generates one is fine.
+
+**`-g` adds a file rather than replacing one.** The writer returns the first
+name not already on disk — `.database_consistency.todo.yml`, then `todo1.yml`,
+and so on to `todo100.yml`. A second `-g` therefore leaves the original
+untouched and drops its output beside it, and both consequences are quiet: you
+read the old file and conclude your fixes changed nothing, while CI goes on
+passing `-c .database_consistency.todo.yml` and reading the stale backlog.
+Delete before regenerating:
+
+```bash
+rm -f .database_consistency.todo.yml && bundle exec database_consistency -g
+```
+
+A `.database_consistency.todo1.yml` turning up in `git status` is the sign that
+a regeneration went somewhere nothing reads.
+
+**An entry is keyed model, then column, then checker.** The lookup walks those
+three levels in order, so a checker name written directly under a model is read
+as a *column* name, matches nothing, and leaves the checker on — no error, no
+warning, and the entry looks right:
+
+```yaml
+# Does nothing: NullConstraintChecker is being read as a column name.
+MyModel:
+  NullConstraintChecker:
+    enabled: false
+```
+
+The forms that work:
+
+```yaml
+MyModel:
+  '*':                        # one checker, every column of this model
+    NullConstraintChecker:
+      enabled: false
+  some_column:                # one checker, one column
+    NullConstraintChecker:
+      enabled: false
+  some_association:           # association-level checkers key off the association
+    ForeignKeyChecker:
+      enabled: false
+
+AnotherModel:
+  enabled: false              # every checker, every column
+
+DatabaseConsistencyCheckers:  # one checker, everywhere in the project
+  ImplicitOrderingChecker:
+    enabled: false
+```
+
+A key containing `*` is matched as a pattern at any level, which is what the
+`SolidQueue::*` entries rely on, and an exact key beats a pattern — so `'*'`
+and a named column can sit side by side under one model. The `'*'` row is what
+turns a long per-column list into one line. Both behaviours checked against
+database_consistency 3.0.11 in 2026-08.
 
 Treat the report as a list to read, not a list to clear — some findings are
 deliberate.
@@ -316,19 +373,26 @@ The `-p 3000` is **load-bearing** — foreman defaults to port 5000, which
 macOS AirPlay Receiver squats on. Without it, `bin/dev` fails with
 EADDRINUSE on Apple hardware.
 
-### Transactional email — Resend or Brevo (per D2.2) + letter_opener
+### Transactional email — Resend or Brevo + letter_opener
 
-Dev always uses letter_opener regardless of provider:
+This is the sending half only. For an address people can write *to* — forwarded
+to an existing inbox, no gem and no mailbox to run — see `configuration.md`
+§ "Receiving mail with Cloudflare Email Routing", which also covers the SPF
+record the two halves share.
+
+Which provider this project uses (or that it sends no email at all) is recorded
+in CLAUDE.md's `## Project environment` section. Dev always uses letter_opener
+regardless of provider:
 
 ```ruby
 # config/environments/development.rb
 config.action_mailer.delivery_method = :letter_opener
 ```
 
-Production mailer config (whichever provider) goes in `production.rb`
-— see `references/production_rb_snippets.rb`.
+Production mailer config (whichever provider) goes in `production.rb`, which
+is the lasting copy.
 
-**If D2.2 = Resend** (rails-base default):
+**If the provider is Resend** (rails-base default):
 
 Keep `gem "resend"` in the Gemfile and create
 `config/initializers/resend.rb`:
@@ -337,7 +401,7 @@ Keep `gem "resend"` in the Gemfile and create
 Resend.api_key = ENV["RESEND_API_KEY"]
 ```
 
-**If D2.2 = Brevo**:
+**If the provider is Brevo**:
 
 - Remove `gem "resend"` from the Gemfile (`bundle remove resend` or
   hand-edit, then `bundle install` to drop it from the lockfile).
@@ -345,7 +409,7 @@ Resend.api_key = ENV["RESEND_API_KEY"]
 - No replacement gem needed — Action Mailer talks SMTP natively
   through the `mail` gem, which is already a Rails dependency.
 
-**If D2.1 included "Skip transactional email"**:
+**If the project sends no transactional email at all**:
 
 Same removal steps as the Brevo branch (drop the gem and initializer).
 Don't configure a delivery method in `production.rb`; Action Mailer's
@@ -436,5 +500,7 @@ a 500.
   variants: `MODELS=User,Post` (specific models), `LIMIT=100` (cap per
   model). From the console: `SeedDump.dump(User, insert_all: true)`
   for faster bulk inserts, `upsert_all: true` to preserve IDs.
-- **ruby-anthropic** / **langchainrb** — defer to `ai-features` skill.
+- **An LLM client** — the Gemfile ships none. Pick one from
+  `gem-shortlist.md` § "AI and LLM clients"; `ai-features` covers the
+  gateway, embeddings, and job handling around it.
 - **rotp** — defer to `rails-authentication` skill (TOTP).

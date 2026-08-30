@@ -6,18 +6,27 @@ when the symptom appears.
 
 ## Postgres (Docker)
 
+The dev Postgres container is named after the project —
+`<myapp>-postgres-dev`, not a bare `postgres-dev` — so that several
+rails-base forks on one Docker host don't share a data volume. Get the
+name first; the commands below assume it's in `$PG`.
+
+```bash
+PG=$(docker ps -a --filter name=postgres-dev --format '{{.Names}}')
+```
+
 If `rails db:create` or any AR command can't reach Postgres:
 
 ```bash
 docker ps | grep postgres       # is the container running?
-docker restart postgres-dev     # try a restart
-docker logs postgres-dev        # check Postgres startup logs
-docker exec -it postgres-dev psql -U postgres  # connect directly
+docker restart "$PG"            # try a restart
+docker logs "$PG"               # check Postgres startup logs
+docker exec -it "$PG" psql -U postgres  # connect directly
 ```
 
 `docker ps -a | grep postgres` (note `-a`) shows the container even if
-stopped. If it doesn't exist at all, re-run the `docker run` from
-Phase 1 step 5.
+stopped. If it doesn't exist at all, re-create it — the `docker run`
+line is recorded in CLAUDE.md § Project environment.
 
 If the user's Docker provider (Docker Desktop / Rancher Desktop /
 Colima) isn't running, the user may need to launch it first — `docker
@@ -56,13 +65,13 @@ VM, no platform flag needed.
 
 ## Devcontainers
 
-If the user picked devcontainers (D0.3 = yes):
+`ls .devcontainer/` shows whether the project uses them. If it does:
 
 - Reopen project in container: VS Code Command Palette → "Dev
   Containers: Reopen in Container".
 - Inside the container, all `bin/*` commands work normally.
 - The container provides its own Postgres (from `compose.yaml`) —
-  the standalone `postgres-dev` container is unused.
+  the standalone `<myapp>-postgres-dev` container is unused.
 - `vim` is not installed in the base image; add to
   `.devcontainer/Dockerfile`:
   ```dockerfile
@@ -143,6 +152,60 @@ macOS AirPlay Receiver squats on port 5000, which foreman defaults to.
 `bin/dev` should pass `-p 3000` to foreman to dodge this — confirm the
 script has that flag. (See `gems.md` § foreman.)
 
+## Dev server won't die
+
+`bin/dev` execs its real command, replacing its own process, so the string
+`bin/dev` appears in no live command line and `pkill -f "bin/dev"` matches
+nothing.
+
+Identify the server by the port it holds, then signal its whole process group:
+
+```bash
+PGID=$(ps -o pgid= -p "$(lsof -ti :3000)" | tr -d ' ')
+kill -TERM -"$PGID"     # note the leading '-' on the pgid: that means "the group"
+```
+
+foreman and every process it starts share one process group, so this reaches
+the css watcher and the Solid Queue worker as well as puma. Signalling the
+group is what makes this complete; the port lookup only has to find one member
+to get there. Allow about a second — foreman forwards TERM, the children exit,
+then foreman exits.
+
+Use the group, not the parent. `ps -o ppid=` on the puma looks like it would
+find foreman, but when foreman has already died its children reparent to PID 1,
+and that is the pid you would then be signalling.
+
+If nothing is listening on the port, or you don't know which port, fall back to
+matching on the command line:
+
+```bash
+pkill -TERM -f "foreman: main"   # this project: bin/dev runs foreman with Procfile.dev
+```
+
+**This matches every rails-base fork on the machine**, not just this project's.
+Prefer the port-and-group form when more than one is running.
+
+### Why orphans happen, and checking for them
+
+If foreman dies without forwarding signals — SIGKILL, a crash, or a `pkill`
+pattern that matched a child instead — the children reparent to PID 1 and keep
+running. puma holds port 3000 and its database connections, the Solid Queue
+supervisor keeps firing recurring jobs and holds connections of its own, and
+dart-sass watchers accumulate; the dart binary routinely outlives its
+`dartsass:watch` parent even on a clean TERM.
+
+A leftover puma or queue worker is what produces "database is being accessed by
+other users" from `rails db:drop`. Stacked dart-sass watchers are what produce
+CSS that rebuilds several times per save.
+
+Once a process is orphaned it is no longer in a group you can find from the
+port, so check for survivors rather than assuming one signal did it:
+
+```bash
+ps -eo pid,ppid,pgid,command | grep -E "foreman|puma|dartsass|solid-queue|dart-sass" | grep -v grep
+# TERM anything still listed, by pid
+```
+
 ## `kamal setup` keeps failing with the same error after I fixed it
 
 Kamal 2 builds from a `git clone` of the repo into a temp directory
@@ -213,3 +276,42 @@ remove `ruby-vips` from the lockfile silently. rails-base pins
 `gem "ruby-vips"` explicitly to prevent this, but the OS-level
 `libvips` is a separate axis — it must be installed at the OS,
 independent of bundle state.
+
+For what the production image can render once libvips is present —
+which fonts it has, setting metadata, joining many frames without
+running out of memory — see `image-processing.md`.
+
+## `LoadError: cannot load such file -- benchmark` in a script or `rails runner`
+
+Symptom: a one-off script that starts `require "benchmark"` fails, with
+a warning ahead of the error that names railties:
+
+```
+warning: benchmark used to be loaded from the standard library, but is not part
+of the default gems since Ruby 4.0.0. You can add benchmark to your Gemfile or
+gemspec to fix this error. Also please contact the author of railties-8.1.3.1 to
+request adding benchmark into its gemspec.
+cannot load such file -- benchmark (LoadError)
+```
+
+Cause: `benchmark` is no longer a default gem as of Ruby 4.0. The
+warning blames railties only because `bin/rails runner` is where the
+`require` gets evaluated — railties is not at fault and there is
+nobody to contact. The gem that needs the dependency is whatever you
+are writing.
+
+The message's own suggestion, adding `benchmark` to the Gemfile,
+works, but taking on a dependency to time a throwaway script is the
+wrong trade here. Use the monotonic clock instead:
+
+```ruby
+def ms
+  t = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  yield
+  ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000).round(1)
+end
+```
+
+`CLOCK_MONOTONIC` is the better choice for measuring a duration in any
+case — unlike wall-clock time, it does not jump when the system clock
+is adjusted.

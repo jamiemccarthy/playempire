@@ -40,8 +40,48 @@ All of these are confirmed present in Rails 8.1.
 | Database views managed as migrations | `scenic`; `fx` if you also need triggers |
 | Typed accessors over a JSONB column | `store_attribute` (casting on a store) or `store_model` (a whole model in JSON) |
 | Grouping rows by day/week/month for a chart | `groupdate` |
-| Iterating a result set too large for memory | `postgresql_cursor` |
+| Iterating a result set too large to hold at all | `find_each` first; `postgresql_cursor` if that isn't enough |
+| Holding tens of thousands of rows resident, as cheaply as possible | No gem — `pluck` into a `Struct`; see below |
 | Backfilling data as a versioned, repeatable step | `data_migrate` |
+
+**Holding many rows in memory: `pluck` into a `Struct`, don't `.to_a`.** An
+ActiveRecord object costs roughly 3 KB whatever its columns; the same row
+plucked and wrapped in a `Struct` costs roughly 350 bytes. Measured 2026-08-28
+on 54,281 rows, resident memory after `GC.start`: 168 MB as model objects,
+18.2 MB as plucked arrays, 18.4 MB wrapped in a `Struct`.
+
+Two things in those numbers decide when to reach for this. The ActiveRecord
+cost barely moves with column count — a three-column model measured ~3,138
+bytes a row against a seven-column one's ~3,245 — because the cost is the
+object's own machinery (attribute set, type casting, dirty tracking, the
+association cache), not the data. So "it's only a few columns" is not a
+defence. And the `Struct` wrapper is free, 0.2 MB across all 54,281 rows, so
+the readable form is also the cheap one; there is no reason to work with bare
+positional arrays and lose the names.
+
+```ruby
+Row  = Struct.new(:id, :starts_on, :value)
+rows = Model.where(...).pluck(:id, :starts_on, :value).map { |r| Row.new(*r) }
+```
+
+A `Struct` answers the same readers the model did, so consumers written against
+the model usually need no change.
+
+Below a few thousand rows this is noise. Above about ten thousand — a preloaded
+lookup table, an in-memory index for a batch job, anything a long-running job
+holds for its whole run — it is the difference between 30 MB and 250 MB.
+
+**Under `fork` it matters twice.** Forked workers share the parent's heap
+copy-on-write, but Ruby's garbage collector writes to object headers while
+marking, so the pages get copied anyway over a long run: a 250 MB preload
+becomes 250 MB per worker in practice. On the 2 GB VM this app deploys to,
+already running Puma with Solid Queue in-process, that is an out-of-memory kill
+that takes the site down rather than just the job — see the `deploy-and-verify`
+skill § "VM out-of-memory" for what that looks like afterwards.
+
+This is a different problem from iterating a result set too large to hold at
+all, which is the row above. This one is about a set you *do* want resident,
+held as cheaply as possible.
 
 ## Application concerns
 

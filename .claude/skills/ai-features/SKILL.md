@@ -86,7 +86,7 @@ workflow.
 | `CF_AIG_TOKEN` | Per-gateway auth token, from the gateway's Settings page |
 | `CF_AIG_BYOK_ALIAS` | The provider-key alias, from the gateway's Integrations page |
 
-**Which to pick.** BYOK is the stronger position — a leaked `.kamal/secrets` or
+**Which to pick.** BYOK is the stronger position — a leaked secrets file or
 a compromised container exposes no provider key, and rotation is a dashboard
 change rather than a deploy. It costs more setup, and it has the `x-api-key`
 failure mode described above, which is the single most common way this gets

@@ -8,12 +8,27 @@ description: >
 
 # Uploading Static Assets to Cloudflare R2
 
-This project uses two R2 buckets, one per environment. After `rails-setup` Phase 6, the placeholders below should be rewritten with the actual bucket names and assets subdomain for this project. Until then, treat the values in `<angle brackets>` as fill-in slots.
+This project uses two R2 buckets, one per environment.
 
-- **Dev:** `<app>-development-1` — endpoint from `AWS_ENDPOINT` env var, accessed locally
-- **Prod:** `<app>-production-1` — same endpoint pattern, different bucket name
+- **Dev:** `playempire-development-2` — accessed from the laptop
+- **Prod:** `playempire-production-2` — same endpoint, different bucket name
 
-Assets are served via a custom domain (typically `assets.<your-domain>`). Static images live under the `/images/` prefix in the bucket.
+Both buckets sit behind one S3-compatible endpoint,
+`https://<account id>.r2.cloudflarestorage.com`, built from
+`CLOUDFLARE_ACCOUNT_ID`.
+
+Assets are served via a custom domain (typically `assets.playempire.org`). Static images live under the `/images/` prefix in the bucket.
+
+## Storage in this project
+
+`config/storage.yml` defines `cloudflare` as an `S3` service pointed at
+`https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com`, and both development
+and production use it — there is no local-disk service outside the test
+environment. So everything below applies as written.
+
+Two settings there exist only because the target is R2 and would be wrong
+against real S3: `region: auto`, and `force_path_style: true`. `rails-stack`'s
+`references/configuration.md` explains each.
 
 ## When and why
 
@@ -26,10 +41,14 @@ All credentials come from `.env` (development) or Kamal's `env.secret` (producti
 ```
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-AWS_ENDPOINT=https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com
-AWS_BUCKET=<app>-development-1   # or <app>-production-1 in prod
+AWS_BUCKET=playempire-development-2   # or playempire-production-2 in prod
 CLOUDFLARE_ACCOUNT_ID=...
 ```
+
+There is no `AWS_ENDPOINT` or `AWS_REGION`. `config/storage.yml` hardcodes
+`region: auto` and builds the endpoint out of `CLOUDFLARE_ACCOUNT_ID`, so the
+commands below build it the same way rather than reading a variable the app
+does not set.
 
 ## Uploading with the AWS CLI
 
@@ -39,12 +58,12 @@ R2 is S3-compatible. Use the `aws` CLI with `--endpoint-url`:
 # Upload a single file to the images path
 aws s3 cp path/to/local-file.jpg \
   s3://${AWS_BUCKET}/images/filename.jpg \
-  --endpoint-url "${AWS_ENDPOINT}"
+  --endpoint-url "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
 
 # Upload to production bucket explicitly
 aws s3 cp path/to/local-file.jpg \
-  s3://<app>-production-1/images/filename.jpg \
-  --endpoint-url "${AWS_ENDPOINT}"
+  s3://playempire-production-2/images/filename.jpg \
+  --endpoint-url "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
 ```
 
 The endpoint URL is the same for both buckets — only the bucket name in the S3 URI changes.
@@ -53,14 +72,14 @@ The endpoint URL is the same for both buckets — only the bucket name in the S3
 
 After upload, files are available at:
 ```
-https://assets.<your-domain>/images/filename.jpg
+https://assets.playempire.org/images/filename.jpg
 ```
 
 In development (before custom domain is configured), use the R2 public bucket URL or the endpoint directly.
 
 ## Referencing static R2 assets in views
 
-Build URLs from `config.active_storage.asset_host` — the environment-aware host rails-setup configures (dev: the bucket's `pub-<hash>.r2.dev` URL; prod: `assets.<your-domain>`). Reading the config rather than hardcoding a host makes dev and prod just work:
+Build URLs from `config.active_storage.asset_host` — the environment-aware host `config/environments/development.rb` and `production.rb` set (dev: the bucket's `pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev` URL; prod: `assets.playempire.org`). Reading the config rather than hardcoding a host makes dev and prod just work:
 
 ```ruby
 # app/helpers/application_helper.rb
@@ -75,7 +94,7 @@ end
 
 ```ruby
 around do |ex|
-  Rails.application.config.active_storage.asset_host = "https://pub-<hash>.r2.dev"
+  Rails.application.config.active_storage.asset_host = "https://pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev"
   ex.run
 ensure
   Rails.application.config.active_storage.asset_host = nil
@@ -84,7 +103,7 @@ end
 
 ## CORS Considerations
 
-The R2 bucket has a CORS policy allowing GET requests from the production origin (`https://<your-domain>`) and `http://localhost:3000`. Whether CORS matters depends on *how* the browser loads the asset, and the failure mode is silent:
+The R2 bucket has a CORS policy allowing GET requests from the production origin (`https://playempire.org`) and `http://localhost:3000`. Whether CORS matters depends on *how* the browser loads the asset, and the failure mode is silent:
 
 - **No CORS needed** (no-cors load): plain `<img src>` and CSS `background-image`. These always display regardless of CORS policy.
 - **CORS required** (bucket must allow the page origin, or it fails *silently*):
@@ -95,7 +114,7 @@ The R2 bucket has a CORS policy allowing GET requests from the production origin
 
 **Rule of thumb:** for mask / canvas / fetch-of-bytes uses, either confirm the bucket CORS allows the origin, or serve that asset **same-origin** via Propshaft (`app/assets/images`, referenced with `asset_path`). Same-origin is the robust default for those; reserve R2 for `<img>`/background display and large, rarely-edited binaries.
 
-If adding a new origin that fetches assets via JavaScript, update the CORS policy in the R2 dashboard (Cloudflare → R2 → bucket → Settings → CORS Policy). This is a manual step — document it in CLAUDE.md under Infrastructure State if it changes.
+If adding a new origin that fetches assets via JavaScript, update the CORS policy in the R2 dashboard (Cloudflare → R2 → bucket → Settings → CORS Policy). This is a manual step — document it in CLAUDE.md under Third-Party Services if it changes.
 
 ## Active Storage vs. Direct Upload
 

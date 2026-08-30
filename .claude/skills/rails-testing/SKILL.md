@@ -1,6 +1,6 @@
 ---
 name: rails-testing
-description: Run, write, and debug the four CI gates in this Rails 8 + FactoryBot + Capybara/Selenium app — RSpec (`rake rspec:claude`), RuboCop (`bin/rubocop`), Brakeman (`bin/brakeman`), and database_consistency (schema vs. models). Load when running any of those, writing model/request/system specs, debugging ordering-dependent failures, using factories, hitting RSpec gotchas (`skip:` vs `skip`, `dom_id` in specs, transactional fixtures, `update_column` for test setup), hitting brakeman's `--ensure-latest` / "not the latest version" error, or when CI's `schema_consistency` job fails. For Turbo/Capybara-specific patterns (`js_click_button`, `robust_fill_in`, broadcast assertions, popover geometry), see also the `rails-turbo` skill.
+description: Run, write, and debug the four CI gates in this Rails 8 + FactoryBot + Capybara/Selenium app — RSpec (`rake rspec:claude`), RuboCop (`bin/rubocop`), Brakeman (`bin/brakeman`), and database_consistency (schema vs. models). Load when running any of those, writing model/request/system specs, debugging ordering-dependent failures, checking that a passing spec could actually have failed, using factories, hitting RSpec gotchas (`skip:` vs `skip`, `dom_id` in specs, transactional fixtures, `update_column` for test setup), hitting brakeman's `--ensure-latest` / "not the latest version" error, or when CI's `schema_consistency` job fails. For Turbo/Capybara-specific patterns (`js_click_button`, `robust_fill_in`, broadcast assertions, popover geometry), see also the `rails-turbo` skill.
 ---
 
 # Rails testing
@@ -78,8 +78,59 @@ If you use SimpleCov, gate it on `unless ENV["NO_COVERAGE"]` so the rake task ca
 ```ruby
 # spec/rails_helper.rb (top)
 require "simplecov"
-SimpleCov.start("rails") { minimum_coverage 1 } unless ENV["NO_COVERAGE"]
+SimpleCov.start("rails") { minimum_coverage 0 } unless ENV["NO_COVERAGE"]
 ```
+
+**The threshold starts at 0 and is meant to move.** A fresh fork has almost no
+project code of its own, so any non-zero value fails the suite on day one —
+but 0 also means the check is doing nothing, and it will go on doing nothing
+for as long as nobody revisits it. Raise it to 40 once there are a handful of
+models and controllers, and to 80–90 once the app is real.
+
+## A spec that has only ever passed has proved nothing yet
+
+A first green run is ambiguous. It is equally consistent with "the code is
+right" and with "this assertion could not have failed." That ambiguity matters
+most where the assertion is that something is **equal**, **unchanged**, or
+**identical**, because those go quiet rather than red when the thing they
+compare turns out to be empty or never to have run.
+
+RSpec will not warn you. Both of these pass:
+
+```ruby
+expect([]).to all(be_invalid_in_every_way)  # no such predicate; all() never calls it
+expect { }.not_to change { counter }        # the block does nothing
+```
+
+So for a guard of that kind, spend the ninety seconds:
+
+1. Break the source in the smallest way the spec claims to catch.
+2. Run it. Check that it goes red, and that the examples that fail are the ones
+   you expected — not fewer, not different ones.
+3. Put the source back. Copy the file aside first and copy it back, so undoing
+   it is mechanical rather than an edit you have to remember:
+
+```bash
+cp app/models/thing.rb tmp/thing.rb.bak
+# break it, run the spec, then:
+cp tmp/thing.rb.bak app/models/thing.rb
+```
+
+Two shapes that pass while testing nothing:
+
+- **An equality over data that isn't there.** A spec asserts that two code
+  paths produce the same output across several cases, and passes — exactly as
+  it would if the fixture held no data for those cases at all. It needs a
+  companion example asserting the fixture really does exercise each case, and a
+  deliberate break proving the equality can fail.
+- **A change you cannot attribute.** A spec moves two settings at once and
+  asserts the output changed. Passing shows that *at least one* of them reached
+  the output; a setting that is silently inert still looks tested. Add a second
+  example that moves only the other setting.
+
+The general practice is called mutation testing. This is the hand-run version,
+worth doing for the few specs whose failure mode is silence. Checked against
+RSpec 3.13 in 2026-08.
 
 ## Load when
 
@@ -97,6 +148,7 @@ SimpleCov.start("rails") { minimum_coverage 1 } unless ENV["NO_COVERAGE"]
 | Symptom | Likely cause | Look in |
 |---|---|---|
 | Spec passes in isolation, fails in full suite | Test pollution (state leak) | `ordering-and-flakes.md` |
+| `warning: already initialized constant NAME` in a run log, and a spec reads another file's data | Two spec files assign the same bare constant inside a `describe` block, so both land on `Object` | `ordering-and-flakes.md` |
 | Same seed fails sometimes, passes others | Non-deterministic browser flake (not ordering) | `rails-turbo/system-specs.md` |
 | `NameError: undefined local variable 'dom_id'` in a spec | `dom_id` is a view helper, not in RSpec example context | `rspec-patterns.md` |
 | `skip "..."` inside `it` body runs `before` hooks first; hook fails | Use `it "...", skip: "reason"` parameter form | `rspec-patterns.md` |

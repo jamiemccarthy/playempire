@@ -519,6 +519,24 @@ Never include cookie values, password digest, session token, or any credential �
 
 The Flipper gate is one option among several — the project might use an admin-role check, a hardcoded user ID, or a separate `:admin_ui` flag. Use whatever the project's existing admin signal is.
 
+**The off state needs no provisioning.** A Flipper feature that was never
+created returns `false` from `Flipper.enabled?`, so this endpoint 404s in
+production from the moment it ships — unlike the launch-gate flag, there is no
+flag to create first.
+
+To actually use it, enable it for one person rather than globally —
+`Flipper.enable(:debug_session)` with no actor opens it to every signed-in
+user. Because this design keeps the address out of a plain column,
+`User.find_by(email_address:)` will not find anyone; the lookup goes through
+`EmailAddress`:
+
+```ruby
+kamal console
+> user = EmailAddress.lookup("your@email.com").users.first
+> Flipper.enable_actor(:debug_session, user)
+> Flipper.disable_actor(:debug_session, user)   # when finished
+```
+
 ---
 
 ## reCAPTCHA wrapper service

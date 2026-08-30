@@ -37,6 +37,43 @@ end
 
 Table: `hmac` (string, unique index, not null), `address` (text, encrypted), `verified_at`, `disabled_at`, `disabled_reason`, timestamps. See `references/migrations.md`.
 
+### `encrypts :address` needs three keys before it will run
+
+`encrypts` requires `primary_key`, `deterministic_key` and `key_derivation_salt`
+to be resolvable before any encrypted attribute is read or written. Without
+them the first call to `EmailAddress.for` or `.lookup` raises
+`ActiveRecord::Encryption::Errors::Configuration: Missing Active Record
+encryption credential`. That is the first signup request, not an edge case —
+the class itself loads fine, so nothing fails until something actually
+encrypts.
+
+Generate the three with `bin/rails db:encryption:init`. It only generates keys
+— no database, no running app, no production access — and prints the YAML to
+paste in. Run it once per environment; development, test and production each
+get their own values, and one environment's keys must never be reused in
+another.
+
+**Put them in credentials, not an initializer.** `ActiveRecord::Railtie` reads
+`credentials.active_record_encryption.*` on its own
+(`active_record/railtie.rb:361-367`), so on the credentials route — Pattern B
+in `references/configuration.md`, and what rails-base assumes — there is
+nothing to wire up beyond adding the keys.
+
+If you supply them from environment variables instead, the assignment has to
+go in `config/application.rb`. A `config/initializers/*.rb` file is too late:
+the value lands in `config.active_record.encryption` but never reaches
+`ActiveRecord::Encryption.config`, and nothing reports a problem until the
+first encrypted read. This is the same constraint as `solid_queue.connects_to`
+in `references/rate_limiting.md` § Pre-flight, for the same reason. (Checked
+on Rails 8.1.3 in 2026-08: the identical assignment takes effect from
+`application.rb` and does not from an initializer.)
+
+Because the railtie reads these in **every** environment, CI needs them too.
+This project gives the spec jobs their own throwaway values rather than the
+production keys: the `test` and `system-test` jobs in `.github/workflows/ci.yml`
+set the three `ACTIVE_RECORD_ENCRYPTION_*` names to `dummy` inline, with a
+comment saying why that is safe.
+
 `has_many :users` is written for symmetry with any other table that references an email identity, but in this skill an email maps to **at most one account** — `users.email_address_id` carries a unique index (`references/migrations.md`), so `ea.users` returns zero or one row. That unique index is also the duplicate-signup race guard (`RecordNotUnique` on the second concurrent account).
 
 `EmailIdentity` is a tiny standalone module (`app/lib/email_identity.rb`):

@@ -6,11 +6,6 @@ description: >
   checking a deploy, or monitoring for post-deploy errors.
 ---
 
-> Several values below — production hostname, Sentry org/project slugs, BetterStack source
-> IDs, the launch-gate Flipper flag name — are rewritten from placeholders during
-> `rails-setup` Phase 6. Until then, treat `<your-domain>`, `<your-sentry-org>`, `<your-app>`,
-> `sXXXXXX`, and `<launch_gate_flag>` as fill-in slots.
-
 # Deploy and Verify
 
 ## Deploying
@@ -23,11 +18,23 @@ git push origin main
 
 Watch the deploy: go to the repository's Actions tab on GitHub to monitor progress. Kamal runs `docker-entrypoint` which runs pending migrations before the new container goes live.
 
+## What this project actually runs
+
+`config/deploy.yml` is what the running app receives, under `env: clear:` and
+`env: secret:` — read that file wherever it and this page disagree. The two
+services the verification steps below lean on are both in use here:
+
+- **Sentry** — the `sentry-rails` gem is in the Gemfile and
+  `config/initializers/sentry.rb` reports from production only.
+- **BetterStack** — logs only, no traces. The app holds no token for it; logs
+  leave the VM through a Vector service, so the check is
+  `ssh root@192.0.2.1 systemctl is-active vector`.
+
 ## Post-Deploy Verification
 
 ### 1. Smoke-test the site
 
-Open `https://<your-domain>/` and confirm:
+Open `https://playempire.org/` and confirm:
 - The page loads (no 500, no blank screen)
 - If the launch-gate Flipper flag is disabled: coming soon page appears
 - If enabled: homepage renders correctly
@@ -38,8 +45,8 @@ Use the Sentry MCP to look for errors introduced by this deploy:
 
 ```
 mcp__sentry__search_issues
-  organization_slug: <your-sentry-org>
-  project_slug: <your-app>
+  organization_slug: mccarthy-consulting
+  project_slug: playempire
   query: is:unresolved
 ```
 
@@ -55,26 +62,51 @@ at boot, and the site otherwise looks fine. If `rails-turbo`'s
 `references/cable-monitoring.md` is wired up, confirm `cable.delivery` lines
 are still arriving; that check is worth an alert rather than a manual look.
 
-### 4. Verify OTel traces are flowing
+### 4. Confirm logs are still arriving
 
-After the first few requests post-deploy, check that Rails traces are arriving in BetterStack (the Rails OTel source dashboard for this project).
+This project sends **logs only** — no OpenTelemetry. `rails_semantic_logger`
+writes structured JSON to stdout, Vector on the VM collects the container logs
+and ships them to BetterStack. There are no traces or spans to look for, and
+nothing in `config/deploy.yml` carries an OTel token. The reason is capacity:
+the free tier is 1 GB/month and this app polls continuously even at zero
+traffic, so traces would exhaust it in days.
 
-If spans are absent after a few minutes of traffic, check whether the token reached the container — its length, not its value:
+So the check is that the shipper is alive:
+
 ```bash
-kamal app exec --reuse -- sh -c 'printenv BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN | wc -c'
+ssh root@192.0.2.1 systemctl is-active vector
 ```
-`0` means missing or empty; anything larger is the length of the value plus one. If it's empty or missing, the SDK silently skips all configuration — see Gotchas below.
 
-Don't run `printenv | grep <NAME>` — that prints the live value into the terminal and therefore into the session transcript, and the only remedy afterwards is rotating the secret. The `sh -c` wrapper is required either way: `docker exec` doesn't invoke a shell, so an unwrapped pipe isn't a pipe (see Gotchas).
-
-If a separate Cloudflare AI Gateway OTel source is configured, note that it's wired entirely in the CF dashboard and does not depend on the Rails deploy.
+`.kamal/hooks/post-deploy` re-patches Vector's config on every deploy, so a
+change made by hand on the host is gone after the next one.
 
 ### 5. Verify assets loaded correctly
 
-Open the browser DevTools Network tab on `https://<your-domain>/` and confirm:
+Open the browser DevTools Network tab on `https://playempire.org/` and confirm:
 - `application.css` loads with a digest fingerprint (e.g. `application-abc123.css`)
 - No 404s for JS or CSS assets
-- Any R2-hosted assets load from `assets.<your-domain>` (confirms R2 + CORS working)
+- Any R2-hosted assets load from `assets.playempire.org` (confirms R2 + CORS working)
+
+### 6. After a DNS or firewall change — not every deploy
+
+The origin firewall is what makes the app's unconditional trust of
+`CF-Connecting-IP` safe, and it does not change when you deploy. Re-check it
+when something that *could* have moved it did: a DNS record flipped to
+grey-cloud, a firewall rule loosened while debugging, a second origin added, or
+Cloudflare dropped entirely.
+
+```bash
+dotenv bin/check-origin-firewall
+```
+
+The `dotenv` prefix hands the script `HCLOUD_TOKEN`, which it reads from the
+process environment rather than from the file; a bare invocation skips the
+firewall-rules half of the check and still exits 0.
+
+Exit 0 means the origin is reachable only through Cloudflare. Exit 1 means it is
+directly reachable and every rate limit keyed on `request.remote_ip` is
+bypassable by setting a header. Exit 2 means the check could not tell, which is
+not a pass — most often the VM is unreachable from where you ran it.
 
 ## Useful Kamal commands (from laptop)
 
@@ -119,6 +151,30 @@ take no further arguments.
 For `kamal app exec` commands that need inline env var overrides, see
 the `sh -c` gotcha below.
 
+### Check which project you are pointed at
+
+Kamal reads `config/deploy.yml` from the current working directory, and nothing
+in the command names the app. Every command above, run from a different
+project's checkout, targets **that** project's production server. The harmless
+version of the mistake is a `Net::SSH::ConnectionTimeout` against a host you
+have no key for; `kamal app exec 'bin/rails db:migrate'` reaching a live
+unrelated app is not harmless.
+
+Kamal does say where it went, after the fact: every line it logs from the
+server ends in `on <ip>`, and each block of output is headed `App Host: <ip>`.
+Read that rather than assuming.
+
+With several checkouts on one machine, name the config instead of relying on
+the working directory:
+
+```bash
+kamal app details -c ../otherproject/config/deploy.yml
+```
+
+`-c` is a global flag (`--config-file`, default `config/deploy.yml`), so it
+works on every `kamal` command, and from any directory — including one whose
+own `config/deploy.yml` is a placeholder.
+
 ## Rollback
 
 If the deploy is broken, Kamal can roll back to the previous container:
@@ -138,9 +194,9 @@ This restarts the previously-running Docker image without running migrations. If
 
 ### Adding a new prod env var or secret
 
-A new prod env var must be wired through in **five places**, or it will silently be empty in the running container (and you'll diagnose it the hard way, perhaps via a `ConfigurationError` in `SolidQueue::FailedExecution`, OTel SDK skipping configuration, migrations falling back to the polled URL, etc.):
+A new prod env var must be wired through in **five places**, or it will silently be empty in the running container (and you'll diagnose it the hard way, perhaps via a `ConfigurationError` in `SolidQueue::FailedExecution`, Active Storage failing on the first upload, or migrations falling back to the pooled URL):
 
-1. **GitHub Actions secrets UI** — for anything the deploy job consumes, use the **`production` environment**: https://github.com/<user>/<project-name>/settings/environments → `production` → Add secret (or Add variable for a non-secret). Not the repository page at `/settings/secrets/actions` — secrets there are readable by every job on every pushed branch, including pull-request jobs, and the deploy job is the only one that should see production credentials. Reach for the repository page only for a secret CI itself needs, which with per-environment test credentials should be none. See the `rails-stack` skill's `references/configuration.md` § Secrets.
+1. **GitHub Actions secrets UI** — for anything the deploy job consumes, use the **`production` environment**: https://github.com/jamiemccarthy/playempire/settings/environments → `production` → Add secret (or Add variable for a non-secret). Not the repository page at `/settings/secrets/actions` — secrets there are readable by every job on every pushed branch, including pull-request jobs, and the deploy job is the only one that should see production credentials. Reach for the repository page only for a secret CI itself needs, which with per-environment test credentials should be none. See the `rails-stack` skill's `references/configuration.md` § Secrets. While on that page, confirm the environment is restricted to `main` — `gh api repos/jamiemccarthy/playempire/environments/production --jq .deployment_branch_policy`, where `null` means any pushed branch can claim the environment and read every secret in it. Setting it is free on a private repo; the `rails-secrets` skill's `references/github-secrets.md` § "Declaring the environment is not the same as restricting it" has the two commands.
 2. **`.github/workflows/ci.yml`** — the deploy job's `env:` block (`FOO: ${{ secrets.FOO }}`), and the guard loop below it if the var is one the app cannot run without.
 3. **`.kamal/secrets-common`** — a `FOO=$FOO` line, for a secret. This file is committed and holds no values; it is what tells Kamal to read `FOO` from the deploy job's environment. Omit the line and the deploy stops with `Secret 'FOO' not found` before anything ships. Skip this one for an `env: clear:` var, which is a literal in `config/deploy.yml` and never looked up in a secrets file.
 4. **`config/deploy.yml`** — add it to the `env: secret:` (or `env: clear:` for non-secrets) list, so Kamal copies it into the container.
@@ -155,12 +211,6 @@ kamal app exec --reuse -- sh -c 'printenv <VAR_NAME> | wc -c'
 `0` means missing or empty. Never `printenv | grep <VAR_NAME>` — that puts the live secret in the transcript, and rotation is then the only remedy.
 
 `--reuse` runs inside the container already serving traffic; without it Kamal starts a new one and leaves the laptop's registry token on the host (see § Useful Kamal commands).
-
-### OTel spans not appearing
-
-1. Check the env var as above — if `BETTERSTACK_OTEL_RAILS_SOURCE_TOKEN` is empty, no spans will ever be sent.
-2. If the token is set but spans are still absent, check the BetterStack log source for OTel-related ERROR lines from the exporter thread.
-3. No collector is needed — the app sends OTLP directly to BetterStack's ingestion endpoint.
 
 ### Identifying which registry credential the VM is holding
 
@@ -189,10 +239,6 @@ non-`--reuse` `kamal app exec` forms rewrite this file, so run the check
 **before** any Kamal command, or you'll be measuring the token that
 command just installed rather than the one that was there.
 
-### CF AI Gateway OTel secret
-
-`BETTERSTACK_OTEL_CFAIG_SOURCE_TOKEN` is configured as a secret in the Cloudflare AI Gateway dashboard (Settings → Secrets) — it never goes through Kamal or the Rails container. Do not add it to `deploy.yml` secrets or the CI workflow.
-
 ### `kamal app exec` and inline env vars: wrap in `sh -c`
 
 `kamal app exec --reuse 'CMD'` ultimately runs `docker exec CONTAINER <argv>`, where `<argv>` is the command after Shellwords-style splitting. `docker exec` does **not** invoke a shell, so a leading `VAR=value` token is not parsed as an env assignment — it's treated as the executable name, and you get:
@@ -215,6 +261,26 @@ kamal app exec --reuse 'sh -c '\''DATABASE_URL="${VAR:-$DATABASE_URL}" bin/rails
 ```
 
 The expansion of `$VAR` happens inside the container, where the env var is defined — not on the deploy host. The same pattern applies to pre-deploy and post-deploy hooks in `.kamal/hooks/`.
+
+**The `-e` flag is not a shortcut past this.** `kamal app exec -e NAME:value` becomes `docker exec --env NAME=value`. What it cannot reach is the container's own environment. `Kamal::Utils.escape_shell_value` escapes a bare `$VAR` but deliberately leaves `${VAR}` alone, so the braced form is expanded by a shell **on the VM** before `docker exec` runs, and the unbraced form arrives as those literal characters. Checked against a live host: `-e 'SLEEP:${PWD}'` reports `/root`, the VM's working directory, where the container's own is `/rails`; `-e 'SLEEP:$RAILS_ENV'` reports the literal string `$RAILS_ENV`. So `-e` is for constants, and the `DATABASE_URL` example above has to stay on `sh -c`.
+
+It also parses in a way that eats the command. `--env` takes a Thor hash, and Thor keeps consuming following words for as long as each one contains a colon — which a quoted Rails or rake command almost always does:
+
+```sh
+# Fails: 'bundle exec rake some:task' is swallowed into the hash, leaving no command
+kamal app exec --reuse -e SLEEP:15 'bundle exec rake some:task'
+#   ArgumentError: No command provided. You must specify a command to execute.
+```
+
+`--` before the command makes it worse, not better: Thor stops parsing options there and then consumes the next word whatever it contains. Put the flag **after** the command, which parses correctly and keeps the quoting used everywhere else here:
+
+```sh
+kamal app exec --reuse 'bundle exec rake some:task' -e SLEEP:15
+```
+
+(Leaving the command unquoted also works, because its first word — `bundle`, `bin/rails` — has no colon in it.)
+
+Better still is to need no variable at all: give the rake task a default, and plain `kamal app exec --reuse 'bundle exec rake some:task'` is the whole command. Every form above was run against Kamal 2.12.0 / Thor 1.5.0 and a live deployment in 2026-08.
 
 ### Sentry alert grouping: static message, variable detail in `extra`
 
@@ -293,8 +359,9 @@ For a rake task or job that parses a large blob and bulk-inserts on a small VM:
   end
   ```
 - **Document the RAM requirement** in the task's header comment (e.g. "parses the full feed into memory; peaks ~1.5 GB; needs >2 GB free — the 2 GB prod VM needs a temporary resize or swap").
+- **Rows held as ActiveRecord objects cost ~3 KB each** whatever their columns; plucked into a `Struct`, ~350 bytes. A preload of tens of thousands of rows is often the whole overrun on its own. The `rails-stack` skill's `references/gem-shortlist.md` § "Holding many rows in memory" has the measurements and the fork interaction.
 
 ### Other
 
-- The Hetzner firewall allows all connections on ports 22, 80 and 443 as of 2026-04-28. If that's locked down later, it could cause problems for deploy SSH from the GitHub runner.
+- The Hetzner firewall leaves **port 22 open to the world on purpose** — GitHub Actions runner IPs rotate daily and can't be allowlisted, so locking it down breaks deploy SSH. Ports 80 and 443 are a different matter: they are restricted to Cloudflare's ranges, and that restriction is what makes `CF-Connecting-IP` trustworthy. `bin/check-origin-firewall` checks both halves.
 - dartsass compiles CSS at image build time — if assets look wrong in production, check the Dockerfile `dartsass:build` step output in the Actions log.

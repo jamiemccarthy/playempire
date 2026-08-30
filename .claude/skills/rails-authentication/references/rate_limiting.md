@@ -14,10 +14,16 @@ Two specific gotchas worth verifying before this phase:
 If you're unsure either is right, run:
 
 ```sh
-kamal app exec --interactive 'bin/rails console'
+kamal console
 > Rails.cache.class            # should be SolidCache::Store
 > SolidQueue::Process.count    # should be > 0 in production
 ```
+
+Use the `console` alias, not a bare `kamal app exec`. The alias passes
+`--reuse`, which runs inside the container already serving traffic; the
+`app exec` branches that start a *new* container first run `docker login` on
+the production host, leaving that registry token in `/root/.docker/config.json`
+until someone removes it.
 
 ## The full file
 
@@ -89,6 +95,13 @@ end
 `req.ip` in rack-attack ultimately reads `REMOTE_ADDR` from the Rack env. If the app is behind Cloudflare without the `CloudflareRealIp` middleware (`references/configuration.md` § Cloudflare), then **every throttle keys on Cloudflare's edge IPs**, not the user's. A single bot will exhaust the throttle for everyone.
 
 The fix MUST be at the middleware layer (run before rack-attack), not in a Rails `before_action` (rack-attack runs first). Verify by sending a request with `CF-Connecting-IP: 203.0.113.42` and confirming `request.remote_ip` reflects it.
+
+The middleware and the firewall fail in opposite directions, and every throttle here depends on both:
+
+- **Middleware missing, firewall in place** — every throttle keys on Cloudflare's edge IPs, so one bot exhausts the limit for everybody.
+- **Middleware in place, firewall open** — `CF-Connecting-IP` is attacker-controlled, so a throttle is bypassed by changing one header.
+
+`bin/check-origin-firewall` reports on both, and neither shows up in the app's own behavior.
 
 ## Auto-ban tuning
 

@@ -25,6 +25,7 @@ The skill needs the following, regardless of where you store them:
 | Value | Notes |
 |---|---|
 | `SIGNUP_SHARED_SECRET` | The "secret word" the gate form checks. Pick something memorable to the project owner. |
+| `active_record_encryption` keys | Three values — `primary_key`, `deterministic_key`, `key_derivation_salt` — required by `encrypts :address` on `EmailAddress`. `bin/rails db:encryption:init` generates them and prints the YAML. Needed in **every** environment, not just production. See `references/email_addresses.md`. |
 | `email_hmac_key` | Key for `EmailIdentity.hmac` — the lookup digest for the `EmailAddress` table. `SecureRandom.hex(32)`. **Must not change once rows exist** — rotating it orphans every existing lookup. Credential, not a public env var. See `references/email_addresses.md`. |
 | `RECAPTCHA_SITE_KEY` | Public-ish (it ships to the browser). Can live in `env.clear` or credentials. |
 | `RECAPTCHA_SECRET_KEY` | Server-side only. |
@@ -38,7 +39,7 @@ The skill needs the following, regardless of where you store them:
 
 Rule of thumb:
 
-- **Build/deploy-time values → GitHub Actions secrets + `.kamal/secrets`.** These are needed by the Dockerfile (for `assets:precompile`), by the GHA workflow itself, by Kamal proxy config, or for registry login. They include the registry password, the SSH key, and `RAILS_MASTER_KEY`. Rails encrypted credentials are NOT readable in those contexts.
+- **Build/deploy-time values → GitHub Actions secrets + `.kamal/secrets-common`.** These are needed by the Dockerfile (for `assets:precompile`), by the GHA workflow itself, by Kamal proxy config, or for registry login. They include the registry password, the SSH key, and `RAILS_MASTER_KEY`. Rails encrypted credentials are NOT readable in those contexts.
 - **App-runtime secrets → either credentials OR env vars.** The skill takes no strong position. reCAPTCHA secret, signup shared secret, Resend API key, Sentry DSN. Pick one accessor pattern and stay consistent within the project.
 - **Public-ish runtime values** (`APP_HOST`, mail FQDN, etc.) are fine in `env.clear:` in `config/deploy.yml` or in credentials — author's choice.
 
@@ -114,6 +115,7 @@ required = {
   "Signup shared secret" => Rails.application.credentials.dig(:signup, :shared_secret),
   "Resend API key"       => Rails.application.credentials.dig(:resend, :api_key),
   "Email HMAC key"       => Rails.application.credentials.dig(:email_hmac_key),
+  "Encryption primary key" => Rails.application.credentials.dig(:active_record_encryption, :primary_key),
 }
 
 missing = required.select { |_, v| v.blank? }.keys
@@ -125,6 +127,72 @@ end
 ```
 
 Adjust the source (credentials vs. ENV) to match your accessor pattern. The point is: a misconfigured deploy fails immediately at boot, not on the first user request.
+
+### Every new required value has to reach three places
+
+A value this skill introduces — `SIGNUP_SHARED_SECRET`, `email_hmac_key`, the
+three `active_record_encryption` keys — is needed in three separate places, and
+wiring up two of them is the common mistake:
+
+1. **Local development and test** — `.env`, or the per-environment credentials
+   file, depending on which pattern above the project uses.
+2. **Production** — the `production`-environment GitHub secrets, read by the
+   deploy job.
+3. **CI's `test` and `system-test` jobs** — these check out the repo with no
+   `.env` (it is gitignored) and, correctly, no access to production's secrets.
+
+The third is the one that gets missed, because specs pass locally against
+`.env` and nothing signals the gap until CI runs. The failure is a bare
+`KeyError: key not found` from an `ENV.fetch` in application code, or from a
+spec that reads the expected value the same way — and nothing in the message
+names which of the three places was missed.
+
+Add a harmless dummy to each job's `env:` block, following the pattern the
+`lint` job's `zeitwerk:check` step already uses:
+
+```yaml
+# .github/workflows/ci.yml — the test and system-test jobs
+env:
+  RAILS_ENV: test
+  DATABASE_URL: postgres://postgres:postgres@localhost:5432
+  SIGNUP_SHARED_SECRET: dummy
+  EMAIL_HMAC_KEY: dummy
+```
+
+Any short fixed string works: reCAPTCHA never fires outside production
+(`config.x.enable_recaptcha` is only `true` there), and `EmailAddress` and
+`SignupSession` need only *some* string to hash with. Encryption keys follow whichever
+route the project took (`references/email_addresses.md` has both). Kept in
+credentials, the test environment gets its own credentials file rather than a
+dummy env var; kept in `ENV`, they need dummies here like everything else —
+`ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `_DETERMINISTIC_KEY` and
+`_KEY_DERIVATION_SALT`. Active Record derives its keys from the string it is
+given, so a short fixed word works in test.
+
+Not every job needs them. `lint`'s `zeitwerk:check` and the
+`schema_consistency` job eager-load the app without these values and pass,
+because loading the `EmailAddress` class is not the same as calling it. Only
+jobs that run specs touching signup need the dummies.
+
+Reproduce CI's environment locally rather than waiting on a round trip — by
+setting the dummies on the command line, **not** by unsetting the real values.
+`dotenv-rails` loads `.env` in the test environment as well as development, so
+`env -u NAME` just lets `.env` put the value back. It leaves alone a name the
+process environment already has (`overwrite: false`), so assigning wins:
+
+```bash
+SIGNUP_SHARED_SECRET=dummy EMAIL_HMAC_KEY=dummy bundle exec rspec
+```
+
+For the stricter case — the variable set to nothing, which is what a missing
+GitHub secret produces — assign an empty string rather than unsetting, for the
+same reason:
+
+```bash
+SIGNUP_SHARED_SECRET= EMAIL_HMAC_KEY= bundle exec rspec
+```
+
+Checked against dotenv 3.2.0 in 2026-08.
 
 This initializer is the single place where production prerequisites are enforced. There is no separate `config/initializers/recaptcha.rb` — folding the captcha check in here keeps the failure modes in one file.
 
@@ -216,14 +284,31 @@ config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "h
 # config/environments/development.rb
 config.action_mailer.delivery_method = :letter_opener
 config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
+config.action_mailer.raise_delivery_errors = true   # rails-base already sets this
 ```
+
+`raise_delivery_errors` matters more here than in most apps, because this
+skill's signup flow is unusable if mail silently doesn't arrive. Rails'
+generated default is `false`, which swallows delivery-method exceptions inside
+`Mail::Message#deliver`: the request succeeds, the row is written, the mailer
+logs a fully rendered message, and no letter_opener tab opens, no file lands in
+`tmp/letter_opener`, and nothing is logged as an error. rails-base ships `true`
+in `config/environments/development.rb` — confirm it survived any edits to that
+file.
+
+The exception this most often catches is "SMTP From address may not be blank",
+from the `default from:` below resolving to `nil` or `""`.
 
 ```ruby
 # config/environments/test.rb
 config.action_mailer.default_url_options = { host: "www.example.com" }  # Rails default; leave alone
 ```
 
-Default sender (in `ApplicationMailer`) uses the from-address value. Subject lines must NOT leak account state — "Welcome back" vs. "Welcome" is enumeration-adjacent. Keep them neutral.
+Default sender (in `ApplicationMailer`) uses the from-address value; whichever source
+it reads, give it a literal fallback so it is never blank — a missing credentials key
+yields `nil` and a `.env` name copied from `.env.example` yields `""`, which `ENV.fetch`
+with a default block will not replace. Use `ENV["MAIL_FROM"].presence || "..."`. (See the
+`rails-secrets` skill's `references/secret-map.md` § "The blank-value trap".) Subject lines must NOT leak account state — "Welcome back" vs. "Welcome" is enumeration-adjacent. Keep them neutral.
 
 ---
 
@@ -338,7 +423,7 @@ The order assertion is what saves you when someone reorders the middleware stack
 
 ## Logging (rails_semantic_logger)
 
-This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — lives in the `rails-setup` skill's `references/semantic_logger_setup.md` (deleted after launch; on a launched project `config/initializers/semantic_logger.rb` is already the lasting copy, and `rails-stack`'s `references/configuration.md` § Logging describes it). Do that first; this section covers only what the **auth** layer depends on.
+This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — is already done here: `config/initializers/semantic_logger.rb` is the lasting copy, and `rails-stack`'s `references/configuration.md` § Logging describes the parts that are easy to get wrong. this section covers only what the **auth** layer depends on.
 
 ### `secret_token` redaction must survive the log pipeline
 
@@ -368,8 +453,7 @@ path at all.
 
 Sentry is covered instead by the `before_send` / `before_send_transaction` hook
 in `config/initializers/sentry.rb` — the app's own initializer is the lasting
-copy; `rails-setup`'s `references/sentry_initializer.rb` is only the template
-it was created from, and that skill is deleted after launch. That hook drops the whole request
+copy. That hook drops the whole request
 body, the cookie jar, and the `Authorization` header from every event, so it
 covers `secret_token`, `password`, and anything added later without needing a
 name list.

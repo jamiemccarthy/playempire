@@ -1,6 +1,6 @@
 ---
 name: agent-team
-description: Orchestrate a Claude Code agent team (backend / frontend / testing) for parallelizable Rails work on this app. Load when starting a multi-pane session, dispatching a phase of work across agents, or deciding whether to spawn a team vs. work solo. Covers team setup, role split, skills each role should load, dispatch lifecycle, and the behavioral patterns to watch for when reviewing agent reports.
+description: Orchestrate a Claude Code agent team (backend / frontend / testing) for parallelizable Rails work on this app. Load when starting a team session, dispatching a phase of work across agents, or deciding whether to spawn a team vs. work solo. Covers team setup, role split, skills each role should load, dispatch lifecycle, and the behavioral patterns to watch for when reviewing agent reports.
 ---
 
 # Agent team
@@ -44,15 +44,18 @@ Frontend agents will sometimes overstep into a backend-owned template if they're
 
 ## Team lifecycle
 
-The mechanics (env var, tool flow) are recorded in your memory and shouldn't need restating each session. The shape is:
+There is nothing to create or delete: the session has one implicit team, and every `Agent` call puts a subagent in it. The shape is:
 
-1. `TeamCreate` — name the team after the feature/phase, not the date.
-2. `Agent` (with `name: "backend"|"frontend"|"testing"`, `model: "sonnet"`, `run_in_background: true`) for each role.
+1. **Propose, then spawn.** Starting agents is the user's call — CLAUDE.md asks you to raise the idea unprompted, which is not the same as spawning unprompted. Describe the split and wait for a yes.
+2. One `Agent` call per role, with `name: "backend" | "frontend" | "testing"` and `model: "sonnet"`. Agents run in the background on their own and you are notified when one finishes — there is no flag to pass for that, and nothing to poll.
 3. Brief each agent in one message: goal, files they own, files they MUST NOT touch (the other agents' territory), the success criterion.
-4. Dispatch work via `SendMessage` to the named agent.
-5. When the phase is done: `SendMessage` a shutdown request, then `TeamDelete`.
+4. Dispatch follow-up work with `SendMessage` to the agent's name, which keeps its context. A fresh `Agent` call starts one from cold instead.
+5. `ListAgents` shows who is addressable, if a name stops working.
+6. There is no shutdown step. An agent's life ends with its task.
 
-**Display backend varies** (`teammateMode: "auto"` picks): tmux split panes inside tmux, iTerm2 native panes if the `it2` CLI is present, in-process otherwise. Don't assume tmux. Never `claude -p` panes by hand; always go through the team tools.
+**Never state a pending agent's results.** If the user asks before the completion notice arrives, the answer is that it is still running.
+
+**Don't hand-roll `claude -p` in panes.** How the harness displays agents varies by terminal and is not something to arrange yourself; go through `Agent` and `SendMessage`.
 
 **Agent model**: always pass `model: "sonnet"`. Opus is overkill for the per-agent role and chews tokens; the orchestrator is the only Opus seat that matters.
 

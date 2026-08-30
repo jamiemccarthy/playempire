@@ -1,13 +1,23 @@
 # Configuration facts that bite
 
 Settings in this app that are non-obvious, load-bearing, or both. Each one has
-cost someone a debugging session. They stay true for the life of the project —
-this is the "why is it like that" reference, not a setup checklist.
+cost someone a debugging session. This is the "why is it like that" reference,
+not a setup checklist.
+
+Much of it is stated flatly, because it rests on three things that are true of
+this project: one Postgres database serves both the app and the Solid tables,
+Cloudflare terminates TLS in front of the origin, and Active Storage is backed
+by R2. Each section below says which of the three it depends on. Change one and
+the settings it justified change with it.
 
 Read before changing anything in `config/`, the `Dockerfile`, or the Kamal
 deploy configuration.
 
 ## Active Storage and R2
+
+Both settings here exist because the store is R2 — `grep -n 'service:'
+config/storage.yml` says whether it still is. Against real S3 both are wrong:
+S3 wants a genuine region, and rejects path-style addressing on newer buckets.
 
 **`region: auto` is hardcoded in `config/storage.yml`, not read from an env
 var.** The AWS SDK validates the region *before* it honors a custom
@@ -32,6 +42,18 @@ fails somewhere much less obvious.
 compiles from the `.scss`; a `.css` file of the same name silently wins in
 Propshaft's load path and your styles stop updating.
 
+**CI builds CSS in a step of its own; `db:test:prepare` does not do it.**
+`app/assets/builds/` is gitignored, so a fresh checkout has no compiled CSS.
+dartsass-rails hooks `dartsass:build` onto `assets:precompile` and onto
+`test:prepare`, but `.github/workflows/ci.yml` runs `db:test:prepare`, which
+is a different task — so both spec jobs there run `bin/rails dartsass:build`
+first. Without that step, a layout using `stylesheet_link_tag :app` renders no
+`<link>` tags at all, since `:app` lists whatever is in the builds directory
+rather than looking up a name, and the specs pass against entirely unstyled
+pages. A named `stylesheet_link_tag "admin"` raises `The asset 'admin.css' was
+not found in the load path` instead, which is usually how the empty directory
+gets noticed.
+
 **`assets:precompile` in the Dockerfile runs under a row of dummy env vars, and
 the list grows as you add gems.** Precompilation boots Rails in production
 mode, which eager-loads the whole app — every initializer, and
@@ -43,10 +65,8 @@ deliberately not a build argument, and everything else is resolved through
 The current set is `DATABASE_URL`, `SECRET_KEY_BASE_DUMMY`, `AWS_BUCKET`,
 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `CLOUDFLARE_ACCOUNT_ID`, with
 `dartsass:build` named explicitly ahead of `assets:precompile` so a Sass error
-fails the build loudly instead of yielding a missing stylesheet at runtime. The
-`rails-setup` skill's `references/dockerfile_patches.md` explains what each one
-prevents, while that skill is still present — it is deleted after launch, and
-the rule below is the part that has to survive it.
+fails the build loudly instead of yielding a missing stylesheet at runtime. The rule below is
+what matters when the list grows.
 
 **The rule to carry forward:** a new gem that reads an env var at boot needs a
 dummy value added here, or the next image build breaks — usually with an error
@@ -65,12 +85,60 @@ back to EC2 instance-metadata lookup and spends 60+ seconds timing out.
 gates `plugin :solid_queue` on that variable. Without it jobs enqueue normally
 and never run — no error, just a queue that grows.
 
-**Solid Queue's and Solid Cache's `connects_to :primary` belongs in
+**Solid Queue's and Solid Cache's `connects_to` belongs in
 `config/application.rb`, never in `config/environments/*.rb`.** Environment
 files load *after* application.rb and re-override the setting, which is
 confusing precisely because putting it there looks more correct.
 
+It currently reads `:primary`, and that part is a fact about this project
+rather than a rule: the queue and the cache share the app's database. Moving
+either onto its own database is a normal thing to do once write volume
+justifies it, and `connects_to` then names that database instead. Where the
+setting lives does not change — application.rb, for the reason above.
+
+## `config/database.yml` and `DATABASE_URL`
+
+**`DATABASE_URL` is merged over the `primary` entry only.** Every other named
+entry in the `production:` block keeps whatever this file gives it. Booting
+production with `DATABASE_URL=postgresql://urluser:urlpass@urlhost/urldb`
+resolves the four entries like this:
+
+```
+primary   host: urlhost    username: urluser   database: urldb
+cache     host: localhost  username: postgres  database: <app>_production_cache
+queue     host: localhost  username: postgres  database: <app>_production_queue
+cable     host: localhost  username: postgres  database: <app>_production_cable
+```
+
+Rails builds a non-primary entry's URL from a variable of its own —
+`CACHE_DATABASE_URL`, `QUEUE_DATABASE_URL`, `CABLE_DATABASE_URL` — and this
+project sets none of them. That is fine only because the `connects_to` override
+above routes all three at `:primary`, so those entries are never connected to.
+Moving the queue or the cache onto its own database means supplying its URL as
+well as changing `connects_to`.
+
+For the primary entry the consequence is that nothing written under it survives
+— host, username, password and database name all come from the URL. So it
+carries no credentials, just a comment saying why. A `username` or `password`
+sitting there reads like a secret someone forgot to provision, and the obvious
+repair — adding an `<APP>_DATABASE_PASSWORD` GitHub secret — puts a live
+database password somewhere nothing reads and nothing rotates.
+
+Measured against Rails 8.1 in 2026-08. To re-check:
+
+```bash
+RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 DATABASE_URL=postgresql://u:p@h/d \
+  bin/rails runner 'ActiveRecord::Base.configurations.configs_for(env_name: "production").each { |c| p [c.name, c.configuration_hash.slice(:host, :username, :database)] }'
+```
+
 ## HTTPS, hosts, and the health check
+
+This section assumes something terminates TLS in front of the app — Cloudflare
+here, though any proxy doing the same job works the same way. Put the app
+somewhere it speaks TLS itself, or serves plain HTTP with nothing in front, and
+`assume_ssl` stops being a configuration detail and becomes a security bug: the
+app then treats every request as having arrived securely, including the ones
+that did not.
 
 **`config.assume_ssl = true` is required behind Cloudflare.** Cloudflare
 terminates TLS and forwards plain HTTP; without this, `force_ssl` sees an
@@ -95,7 +163,83 @@ isn't.
 load-bearing security, not tidiness.** The `CloudflareRealIp` middleware trusts
 the `CF-Connecting-IP` header unconditionally. If 443 is open to the world,
 anyone can set that header to whatever they like, and every rate limit keyed on
-`request.remote_ip` — including rack-attack's login throttles — collapses.
+`request.remote_ip` — including rack-attack's login throttles — collapses. The
+site keeps serving normally either way, which is why this needs checking rather
+than remembering:
+
+```bash
+dotenv bin/check-origin-firewall
+```
+
+It probes the origin directly, confirms DNS still resolves to Cloudflare, and —
+given a read-only `HCLOUD_TOKEN` — reads the firewall rules and compares their
+sources against Cloudflare's published ranges. Run it after any change to DNS,
+the firewall, or the set of origins.
+
+The `dotenv` prefix is load-bearing when you have a token: the script reads the
+process environment and never opens `.env` itself, so a bare
+`bin/check-origin-firewall` skips the rules half and still exits 0. `dotenv` is
+the binstub `dotenv-rails` already installs.
+
+## Receiving mail with Cloudflare Email Routing
+
+Sending transactional mail and receiving mail are separate arrangements that
+share a domain. If the project wants a real address people can write to —
+`support@<domain>`, or a contact address on an about page — Cloudflare Email
+Routing forwards it to an existing personal inbox, free, with no gem, no app
+code and no mailbox to run. The transactional sender keeps doing what it does.
+
+In the dashboard it is **Compute → Email Service → Email Routing** as of
+2026-08-30; it used to sit directly under Email, and Cloudflare moves it, so
+navigate rather than following this path literally.
+
+**SPF: merge, don't replace — except in one case.** Routing adds
+`v=spf1 include:_spf.mx.cloudflare.net ~all` at the name it routes, because a
+forwarded message is re-sent by Cloudflare's servers and fails SPF at the
+recipient if that name doesn't authorize them. A name may hold only one SPF
+record — a second makes the check fail outright — so Cloudflare's own guidance
+for a name that already has senders is to merge the `include:` into the
+existing record, watching the limit of 10 DNS lookups per record.
+
+The exception is a name whose record is a hardening `v=spf1 -all`, meaning no
+sender is authorized at all. There is nothing to merge, and leaving it would
+make every forward fail, so replacing it is right. That changes only the exact
+hostname it sits on: SPF is not inherited between a domain and its subdomains
+in either direction, so a `mail.` subdomain used for sending keeps its own
+records — as long as Routing is enabled at the apex alone. See the next
+paragraph for when that stops being true.
+
+**A subdomain needs its own MX; enabling the apex does not reach it.** DNS
+inherits nothing, so an address at `mail.<domain>` requires adding that
+subdomain in the Routing UI as an entry of its own, which puts MX and SPF on
+that name. Observed on a project doing exactly this (2026-08-30): the apex and
+`mail.` each carry their own `route1/2/3.mx.cloudflare.net` set.
+
+The catch is that the subdomain you add may be the one the transactional
+provider sends from, and then Routing is writing SPF at a name the sender also
+cares about — so check what your provider requires there, before and after.
+On the project above, the only SPF at the sending subdomain is Cloudflare's
+routing one, and DMARC there is the provider's with `p=none`. Provider
+verification tokens are unaffected: several TXT records may share a name, and
+only SPF is limited to one.
+
+Four operational details, from Cloudflare's documentation on 2026-08-30:
+
+- Records Email Routing manages are **locked** after onboarding and cannot be
+  edited or deleted from DNS → Records until unlocked in the Routing settings.
+- Disabling Routing on a name removes every record it added — MX, SPF and DKIM.
+  Moving to another provider without a gap means unlocking, adding the new
+  records alongside, then disabling.
+- Cloudflare does not proxy SMTP. Mail records must be DNS-only, not proxied.
+  Where an MX points at a proxied hostname, Cloudflare inserts a
+  `_dc-mx.<hash>` record so senders reach the origin directly — surprising to
+  find in a zone you did not put it in.
+- Routing signs with its own DKIM selector, `cf2024-1._domainkey`, separate
+  from whatever selector the sending side uses.
+
+Everything above about Cloudflare's behaviour is from its documentation and
+from read-only `dig` queries on 2026-08-30; no record was changed to test it.
+The dashboard is authoritative when it disagrees.
 
 ## Secrets
 
@@ -164,12 +308,81 @@ Two consequences worth keeping in mind:
 - **The fallback is per file, not per key.** A credential present in
   `credentials.yml.enc` but missing from `test.yml.enc` reads as `nil` rather
   than falling through, and raises the first time something asks for it
-  (`active_record/encryption/config.rb:44`). Anything read during boot has to
-  exist in both.
+  (`active_record/encryption/config.rb:44`). Anything a spec reaches has to
+  exist in both — the command further down enumerates that set.
 
-Set-up steps for a project that has not done this yet are in
-`rails-setup/references/github_secrets.md` § "Test jobs and credentials"
-(that skill is deleted after launch; this section is the lasting copy).
+A wrong key and an absent key fail differently, which is worth knowing when
+reading the failure. A wrong key raises during boot, before any spec runs
+(`ActiveSupport::MessageEncryptor::InvalidMessage`, from
+`active_support/messages/codec.rb`). An absent key boots fine — `credentials`
+reads as `nil` throughout — and fails at the first use of an encrypted
+attribute, so a job that only eager-loads, such as `zeitwerk:check`, passes
+either way. The fix is the same in both cases: the test environment gets its
+own credentials.
+
+**Standing up per-environment credentials**, on a project that has not done
+it yet:
+
+```bash
+bin/rails credentials:edit --environment test
+```
+
+Put only dummy values in it. On a fresh fork the encryption keys are the whole
+list; on an app with history, enumerate what the code actually reads rather
+than guessing:
+
+```bash
+git grep -n 'Rails.application.credentials' -- app lib config spec
+```
+
+A read with `.fetch` or a trailing `!` raises when the value is absent, so
+those are mandatory. A plain reader returns `nil`, which usually surfaces as a
+puzzling assertion failure rather than an error — include those too. Specs
+reach a wider set of names than the boot path does.
+
+Rails deliberately skips generating a `secret_key_base` for test and
+development credentials
+(`rails/commands/credentials/credentials_command.rb:111`), so that one is not
+needed.
+
+Then have the user commit the key, which is the whole point of the exercise.
+`credentials:edit` appends `/config/credentials/*.key` to `.gitignore` without
+noticing that rails-base already carries that rule further up the file, so grep
+for every copy rather than assuming there are two:
+
+```bash
+grep -n 'credentials/\*.key\|/config/\*.key' .gitignore
+```
+
+Only `/config/credentials/*.key` can match the test key — the `*` in
+`/config/*.key` does not cross a `/` — so the negation has to come after every
+copy of that pattern. Extra copies of `/config/*.key` are noise, not a problem.
+
+```
+!/config/credentials/test.key
+```
+
+Confirm the negation took, with a command whose output is not ambiguous:
+
+```bash
+git status --short --ignored -uall config/credentials/
+```
+
+`??` means untracked and addable, which is what you want; `!!` means still
+ignored. Avoid `git check-ignore -v` here — it exits 0 whenever any pattern
+matches, negations included, so a working setup and a broken one both look
+like success.
+
+Leave `RAILS_MASTER_KEY` commented out in the `test` and `system-test` jobs in
+`ci.yml`. Per the first consequence above, setting it there overrides the test
+key file and breaks decryption — there is nothing to uncomment and no
+repository secret to create.
+
+Checked on Rails 8.1.3.1 in rails-base: with `config/credentials/test.key`
+present and `config/master.key` moved out of the tree entirely, a
+`RAILS_ENV=test` boot read `test.yml.enc` and the suite passed, while a
+`RAILS_ENV=production` boot in the same state still resolved to
+`config/credentials.yml.enc` and `config/master.key`.
 
 ## Logging
 
@@ -181,6 +394,4 @@ crash.
 The working shape is: build a new exception of the same class with the same
 message, `set_backtrace` on *that*, and assign it back to `log.exception`.
 `config/initializers/semantic_logger.rb` in this repo already does it that way
-— read the file rather than reconstructing it from this description. (The
-`rails-setup` skill carries the same code as a starting template, but that
-skill is deleted after launch; the app's own initializer is the lasting copy.)
+— read the file rather than reconstructing it from this description.
