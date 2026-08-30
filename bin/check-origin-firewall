@@ -1,0 +1,279 @@
+#!/usr/bin/env bash
+# Is the origin still closed to everything except Cloudflare?
+#
+#   bin/check-origin-firewall [--ip ORIGIN_IP] [--domain DOMAIN] [--quiet]
+#
+# The app trusts the CF-Connecting-IP header without verifying it
+# (app/middleware/cloudflare_real_ip.rb). That is only safe while the Hetzner
+# firewall drops traffic to ports 80 and 443 from anything outside Cloudflare's
+# published ranges. If the origin becomes directly reachable, anyone can set
+# that header to any value, and every rate limit keyed on request.remote_ip --
+# rack-attack's login and signup throttles included -- silently stops working.
+#
+# Nothing about that failure is visible from inside the app: the site keeps
+# serving, the throttles keep running, and they simply stop protecting
+# anything. This script is the check.
+#
+# IP and domain default to `servers.web[0]` and `proxy.host` in
+# config/deploy.yml.
+#
+# HCLOUD_TOKEN (a read-only Hetzner API token is enough) additionally reads the
+# firewall rules directly, which is the only check that catches a firewall that
+# exists but is attached to no server. This script reads the process
+# environment and does not load .env, so with the token in .env, run it as:
+#
+#   dotenv bin/check-origin-firewall
+#
+# Exit: 0 all checks passed, 1 origin is exposed, 2 could not determine.
+
+set -uo pipefail
+
+IP=""; DOMAIN=""; QUIET=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ip)     IP="${2:-}"; shift 2 ;;
+    --domain) DOMAIN="${2:-}"; shift 2 ;;
+    --quiet)  QUIET=1; shift ;;
+    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+cd "$(dirname "$0")/.." || exit 2
+
+RED=""; GRN=""; YEL=""; OFF=""
+if [ -t 1 ]; then RED=$'\033[31m'; GRN=$'\033[32m'; YEL=$'\033[33m'; OFF=$'\033[0m'; fi
+pass() { [ "$QUIET" = 1 ] || echo "  ${GRN}ok${OFF}      $*"; }
+fail() { echo "  ${RED}EXPOSED${OFF} $*"; }
+warn() { echo "  ${YEL}unknown${OFF} $*"; }
+note() { [ "$QUIET" = 1 ] || echo "          $*"; }
+
+EXPOSED=0
+UNKNOWN=0
+
+# --- inputs ------------------------------------------------------------------
+
+read_deploy() { # $1 = dotted key path, e.g. servers.web.0 -- data only, no code
+  ruby -ryaml -e '
+    begin
+      node = YAML.safe_load(File.read("config/deploy.yml"), aliases: true)
+    rescue StandardError
+      exit 1
+    end
+    ARGV[0].split(".").each do |key|
+      node = case node
+             when Hash  then node[key]
+             when Array then (key =~ /\A\d+\z/ ? node[key.to_i] : nil)
+             end
+      exit 1 if node.nil?
+    end
+    exit 1 unless node.is_a?(String) || node.is_a?(Numeric)
+    puts node
+  ' "$1" 2>/dev/null
+}
+
+# Kamal accepts two shapes for a role: a bare list of hosts, or a hash with
+# `hosts:` alongside role options such as `network-alias`. Try both.
+[ -n "$IP" ]     || IP=$(read_deploy servers.web.0 | grep -E '^[0-9a-fA-F:.]+$')
+[ -n "$IP" ]     || IP=$(read_deploy servers.web.hosts.0 | grep -E '^[0-9a-fA-F:.]+$')
+[ -n "$DOMAIN" ] || DOMAIN=$(read_deploy proxy.host)
+
+if [ -z "$IP" ]; then
+  echo "Could not read the origin IP from config/deploy.yml." >&2
+  echo "Pass it explicitly:  bin/check-origin-firewall --ip 1.2.3.4 --domain example.com" >&2
+  exit 2
+fi
+
+echo "origin ${IP}${DOMAIN:+  via ${DOMAIN}}"
+echo
+
+# --- does the app actually trust the header? ---------------------------------
+
+echo "Header trust"
+if [ -f app/middleware/cloudflare_real_ip.rb ] && grep -rqs "CloudflareRealIp" config/; then
+  note "app/middleware/cloudflare_real_ip.rb is present and inserted; CF-Connecting-IP is trusted."
+  note "The firewall below is what makes that safe."
+  TRUSTS_HEADER=1
+else
+  note "CloudflareRealIp is not in the middleware stack, so no header is being trusted"
+  note "on faith. The firewall still matters, but a failure below is not the"
+  note "IP-spoofing problem this script was written for."
+  TRUSTS_HEADER=0
+fi
+echo
+
+# --- is the origin reachable directly? ---------------------------------------
+#
+# Port 22 is the control. It stays open to the world for GitHub Actions
+# deploys, so it proves the host is up and the IP is right. Without it, a
+# timeout on 443 is ambiguous -- a dead VM looks exactly like a good firewall.
+
+probe() { # $1 host, $2 port -> prints open|filtered|refused
+  # Key off time_connect, not the exit code. A port that accepts the connection
+  # and then says nothing (443) and one that sends a banner and waits (22) both
+  # end at --max-time with exit 28, exactly like a dropped packet -- but only
+  # the dropped one never completed a handshake, so its time_connect stays 0.
+  local t rc
+  t=$(curl -sS --connect-timeout 5 --max-time 6 -o /dev/null \
+      -w '%{time_connect}' "telnet://$1:$2" </dev/null 2>/dev/null)
+  rc=$?
+  case "$t" in
+    ""|0|0.000000) [ "$rc" = 28 ] && echo filtered || echo refused ;;
+    *)             echo open ;;
+  esac
+}
+
+echo "Direct reachability of the origin"
+CTL=$(probe "$IP" 22)
+if [ "$CTL" != "open" ]; then
+  warn "port 22 is $CTL, so the host is unreachable from here and 80/443 cannot be judged."
+  note "A dead VM and a working firewall look identical from outside. Check the VM is"
+  note "running, the IP is current, and you are not on a network that blocks outbound 22."
+  UNKNOWN=1
+else
+  pass "port 22 open -- host is up and the IP is right, so the results below mean something."
+  for PORT in 80 443; do
+    R=$(probe "$IP" "$PORT")
+    case "$R" in
+      filtered)
+        pass "port $PORT filtered from here -- not reachable outside Cloudflare." ;;
+      open)
+        fail "port $PORT is OPEN to the public internet."
+        EXPOSED=1 ;;
+      refused)
+        fail "port $PORT refused the connection, which means the packet arrived."
+        note "Nothing is listening right now, but the firewall is not filtering this port."
+        EXPOSED=1 ;;
+    esac
+  done
+fi
+echo
+
+# --- is DNS still going through Cloudflare? ----------------------------------
+
+CF4=$(curl -sS -m 15 https://www.cloudflare.com/ips-v4 2>/dev/null)
+CF6=$(curl -sS -m 15 https://www.cloudflare.com/ips-v6 2>/dev/null)
+
+in_cf_v4() { # $1 = address or CIDR; is it inside Cloudflare's published v4 set?
+  printf '%s\n' "$CF4" | awk -v probe="$1" '
+    function ip2int(ip,   a) {
+      split(ip, a, "."); return a[1]*16777216 + a[2]*65536 + a[3]*256 + a[4]
+    }
+    function lo(cidr,   p, size) {
+      split(cidr, p, "/"); if (p[2] == "") p[2] = 32
+      size = 2 ^ (32 - p[2]); return int(ip2int(p[1]) / size) * size
+    }
+    function hi(cidr,   p, size) {
+      split(cidr, p, "/"); if (p[2] == "") p[2] = 32
+      size = 2 ^ (32 - p[2]); return lo(cidr) + size - 1
+    }
+    BEGIN { pl = lo(probe); ph = hi(probe); found = 0 }
+    /[0-9]/ { if (pl >= lo($1) && ph <= hi($1)) found = 1 }
+    END { exit (found ? 0 : 1) }
+  '
+}
+
+in_cf() { # v4 by containment; v6 by exact match against the published list
+  case "$1" in
+    *:*) printf '%s\n' "$CF6" | grep -qxF "$1" ;;
+    *)   in_cf_v4 "$1" ;;
+  esac
+}
+
+if [ -z "$CF4" ]; then
+  warn "could not fetch https://www.cloudflare.com/ips-v4; skipping the DNS and rule checks."
+  UNKNOWN=1
+elif [ -n "$DOMAIN" ]; then
+  echo "DNS for $DOMAIN"
+  ADDRS=$(dig +short A "$DOMAIN" 2>/dev/null | grep -E '^[0-9.]+$')
+  if [ -z "$ADDRS" ]; then
+    warn "no A records resolved."
+    UNKNOWN=1
+  else
+    for A in $ADDRS; do
+      if [ "$A" = "$IP" ]; then
+        fail "resolves straight to the origin ($A) -- the record is grey-clouded,"
+        note "so visitors reach the VM without passing through Cloudflare at all."
+        EXPOSED=1
+      elif in_cf "$A"; then
+        pass "$A is a Cloudflare address -- traffic is proxied."
+      else
+        warn "$A is neither the origin nor a published Cloudflare address."
+        note "Something else is fronting this domain; CF-Connecting-IP is not trustworthy from it."
+        UNKNOWN=1
+      fi
+    done
+  fi
+  echo
+fi
+
+# --- authoritative: read the rules, if a token is available ------------------
+
+echo "Hetzner firewall rules"
+if [ -z "${HCLOUD_TOKEN:-}" ]; then
+  note "HCLOUD_TOKEN is not in this process's environment, so the rules themselves"
+  note "were not read. The reachability check above covers the common case; a"
+  note "read-only token additionally catches a firewall attached to no server."
+  note "If the token is in .env:  dotenv bin/check-origin-firewall"
+elif [ -z "$CF4" ]; then
+  note "skipped -- Cloudflare's published ranges were not available."
+else
+  API=$(curl -sS -m 20 -H "Authorization: Bearer $HCLOUD_TOKEN" \
+        https://api.hetzner.cloud/v1/firewalls 2>/dev/null)
+  if ! printf '%s' "$API" | jq -e '.firewalls' >/dev/null 2>&1; then
+    warn "the API call failed or the token was rejected. No value is printed here;"
+    note "check the token with:  bin/secrets check HCLOUD_TOKEN"
+    UNKNOWN=1
+  else
+    COUNT=$(printf '%s' "$API" | jq '.firewalls | length')
+    if [ "$COUNT" = "0" ]; then
+      fail "the project has no firewalls at all. Ports 80 and 443 are open to the world."
+      EXPOSED=1
+    fi
+    # Rules for 80/443 whose sources must all fall inside Cloudflare's set.
+    while IFS=$'\t' read -r FW PORT SRC ATTACHED; do
+      [ -n "$FW" ] || continue
+      if [ "$ATTACHED" = "0" ]; then
+        fail "firewall \"$FW\" is not attached to any server, so it filters nothing."
+        EXPOSED=1
+        continue
+      fi
+      if [ "$SRC" = "0.0.0.0/0" ] || [ "$SRC" = "::/0" ]; then
+        fail "firewall \"$FW\" allows port $PORT from $SRC -- that is the whole internet."
+        EXPOSED=1
+      elif in_cf "$SRC"; then
+        pass "\"$FW\" port $PORT from $SRC is within Cloudflare's published ranges."
+      else
+        fail "firewall \"$FW\" allows port $PORT from $SRC, which is not a Cloudflare range."
+        EXPOSED=1
+      fi
+    done < <(printf '%s' "$API" | jq -r '
+      .firewalls[] as $f
+      | ($f.applied_to // [] | length) as $n
+      | $f.rules[]
+      | select(.direction == "in" and .protocol == "tcp")
+      | select((.port // "") | test("^(80|443)$"))
+      | . as $r
+      | $r.source_ips[]
+      | [$f.name, $r.port, ., ($n | tostring)] | @tsv
+    ')
+  fi
+fi
+echo
+
+# --- verdict -----------------------------------------------------------------
+
+if [ "$EXPOSED" = 1 ]; then
+  echo "${RED}The origin is reachable without going through Cloudflare.${OFF}"
+  if [ "$TRUSTS_HEADER" = 1 ]; then
+    echo "CF-Connecting-IP can be forged, so every remote_ip-based rate limit is bypassable."
+    echo "Close ports 80 and 443 to Cloudflare's ranges before relying on those limits again."
+  fi
+  exit 1
+fi
+if [ "$UNKNOWN" = 1 ]; then
+  echo "${YEL}Could not confirm the origin is closed.${OFF} Resolve the items above and re-run."
+  exit 2
+fi
+echo "${GRN}Origin is reachable only through Cloudflare.${OFF}"
+exit 0
