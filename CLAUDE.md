@@ -302,7 +302,7 @@ Deploys happen via GitHub Actions on push to `main`. For the full deploy + post-
 
 A secret printed to a terminal is in the session transcript permanently, and the only remedy afterwards is rotating it. Two enforcement layers ship in this repo:
 
-- A `PreToolUse` hook, `.claude/hooks/deny-secret-reads.py`, blocks any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. `.claude/settings.json` registers the hook and also denies the Read tool on those paths. After changing either, run `.claude/hooks/test_deny_secret_reads.py` — its allow cases are as important as its block cases, since a hook that blocks ordinary setup work gets switched off and then protects nothing.
+- A `PreToolUse` hook, `.claude/hooks/deny-secret-reads.py`, blocks any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. The committed `.kamal/secrets-common` is exempt — every line in it is `NAME=$NAME`, so it holds nothing to disclose. `.claude/settings.json` registers the hook and also denies the Read tool on those paths. After changing either, run `.claude/hooks/test_deny_secret_reads.py` — its allow cases are as important as its block cases, since a hook that blocks ordinary setup work gets switched off and then protects nothing.
 - `bin/secrets` is the safe outlet:
 
   ```bash
@@ -325,7 +325,10 @@ Production values (Rails master key, both Neon URLs, Sentry, Brevo, and R2) are
 set as GitHub Actions secrets, in the repo's **`production` environment** —
 not the repository-wide secrets page, which every job on every branch can read.
 They're cross-checked against `.github/workflows/ci.yml`. `.env.example` lists
-the names; `.kamal/secrets` maps them into the container.
+the names. The committed `.kamal/secrets-common` maps each one into the
+container: every line is `NAME=$NAME`, which Kamal resolves from the deploy
+job's environment. On the laptop the gitignored `.kamal/secrets` holds the real
+values and wins over it, so `kamal console` works with nothing else set up.
 
 The authoritative list of what the running app receives is
 `config/deploy.yml` itself, under `env: clear:` and `env: secret:` — that

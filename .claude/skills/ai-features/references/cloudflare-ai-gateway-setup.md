@@ -94,11 +94,11 @@ GitHub repo → Settings → Environments → "production"
 Runner shell environment (the deploy job's container)
                               │
                               ▼
-echo "FOO=$FOO" >> .kamal/secrets    (one line per var, on the runner)
+committed .kamal/secrets-common holds `FOO=$FOO` (an indirection, no value)
                               │
                               ▼
 kamal deploy
-  ├─ reads .kamal/secrets on the runner
+  ├─ reads .kamal/secrets-common, resolving each name from the job's env
   ├─ builds the Docker image (image does NOT contain these values — they're injected at run time, not bake time)
   ├─ pushes the image to the registry
   ├─ SSHes to the Hetzner VM
@@ -114,7 +114,7 @@ config/initializers/anthropic.rb reads ENV[...]
 Two non-obvious points in the prod path:
 
 - **`secrets.*` vs `vars.*` matters.** GitHub keeps the two namespaces separate. `${{ secrets.CLOUDFLARE_GATEWAY_ID }}` resolves to an empty string if that name only exists under Variables. Available because the deploy job has `environment: production` (without that, neither `secrets` nor `vars` from the production environment scope are visible).
-- **`config/deploy.yml` is the gatekeeper.** Kamal only forwards env vars to the container that are explicitly named under `env.clear` (visible to anyone with shell access to the VM) or `env.secret` (read from `.kamal/secrets` and not echoed). A var in `.kamal/secrets` that isn't listed in `deploy.yml` is silently ignored. Whenever you add a new env var, you must touch all three: GH (Secret or Variable), `ci.yml` (which `${{ }}` namespace and the `echo` line), and `deploy.yml` (which env section).
+- **`config/deploy.yml` is the gatekeeper.** Kamal only forwards env vars to the container that are explicitly named under `env.clear` (visible to anyone with shell access to the VM) or `env.secret` (read from `.kamal/secrets` and not echoed). A var named in the secrets files that isn't listed in `deploy.yml` is silently ignored. Whenever you add a new env var, you must touch all four: GH (Secret or Variable), `ci.yml` (which `${{ }}` namespace), `.kamal/secrets-common` (a `FOO=$FOO` line), and `deploy.yml` (which env section).
 - **Image is not the channel.** The Docker image itself doesn't contain prod env values; they're passed via `docker run --env` at container start. So a leaked image is much less interesting than a leaked `.kamal/secrets`.
 - **Workflow log masking is namespace-dependent.** Anything pulled via `secrets.*` is auto-masked in CI logs (any accidental `echo` shows up as `***`). Variables (`vars.*`) are not masked. Don't `set -x` in the deploy script unless you've audited every value as non-sensitive.
 

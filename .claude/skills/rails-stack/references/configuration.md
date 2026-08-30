@@ -37,8 +37,8 @@ the list grows as you add gems.** Precompilation boots Rails in production
 mode, which eager-loads the whole app — every initializer, and
 `config/storage.yml`. Any gem that validates its configuration at boot fails
 here, even though the build has no real credentials: the master key is
-deliberately not a build argument, and everything else lives in
-`.kamal/secrets` and only exists at runtime.
+deliberately not a build argument, and everything else is resolved through
+`.kamal/secrets-common` and only exists at runtime.
 
 The current set is `DATABASE_URL`, `SECRET_KEY_BASE_DUMMY`, `AWS_BUCKET`,
 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `CLOUDFLARE_ACCOUNT_ID`, with
@@ -99,10 +99,22 @@ anyone can set that header to whatever they like, and every rate limit keyed on
 
 ## Secrets
 
-**`.kamal/secrets` must name every key listed under `env: secret`**, even ones
-whose value is blank. `kamal setup` fails on a missing name rather than
-skipping it. This is the step people forget when adding a *new* secret months
-later.
+**Kamal reads two files.** The committed `.kamal/secrets-common` holds one
+`NAME=$NAME` line per secret and no values; the gitignored `.kamal/secrets`
+holds the real values on the laptop. Kamal merges them in that order, so the
+laptop file wins where it defines a name, and in CI — where only
+`secrets-common` exists — every name resolves from the deploy job's
+environment.
+
+**`.kamal/secrets-common` must name every key listed under `env: secret`.**
+Kamal stops with `Secret 'NAME' not found` rather than skipping it. This is the
+step people forget when adding a *new* secret months later. A name that is in
+`secrets-common` but not in `config/deploy.yml` is ignored, so extras there are
+harmless; a missing one stops the deploy before anything ships.
+
+A name whose value is blank is *not* an error — it resolves to an empty string.
+The deploy job in `.github/workflows/ci.yml` guards against that explicitly,
+with a fatal list and a warning list.
 
 Inspect the file with `bin/secrets`, never with `cat` or `grep` —
 `bin/secrets names .kamal/secrets` lists what's there and

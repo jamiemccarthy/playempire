@@ -38,6 +38,9 @@ MUST_BLOCK = [
     "kamal app exec 'cat .env'",
     # A heredoc body that runs elsewhere is still a read.
     "ssh root@host <<'EOF'\ncat /app/.env\nEOF",
+    # Pins the -common boundary: only that exact name is exempt.
+    "cat .kamal/secrets.staging",
+    "cat .kamal/secrets-commonplace",
 ]
 
 MUST_ALLOW = [
@@ -62,6 +65,9 @@ MUST_ALLOW = [
     "wc -c config/master.key",
     # Writing a file that merely mentions the paths in its text.
     "cat > docs/notes.md <<'EOF'\nSecrets live in .kamal/secrets and .env.\nEOF",
+    # Committed, holds only NAME=$NAME indirections, so reading it is fine.
+    "cat .kamal/secrets-common",
+    "grep -n RAILS_MASTER_KEY .kamal/secrets-common",
 ]
 
 

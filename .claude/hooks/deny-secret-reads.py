@@ -24,7 +24,9 @@ import sys
 SECRET_PATH = re.compile(
     r"(?:^|[^A-Za-z0-9_.\-])"
     r"(?:"
-    r"\.kamal/secrets[^\s]*"
+    # `.kamal/secrets-common` is deliberately excluded: it is committed and
+    # holds only NAME=$NAME indirections, so reading it discloses nothing.
+    r"\.kamal/secrets(?!-common(?![A-Za-z0-9_.\-]))[^\s]*"
     r"|\.env(?:\.[A-Za-z0-9_\-]+)?(?![A-Za-z0-9_.\-])"
     r"|config/master\.key"
     r"|config/credentials/[^\s]*\.key"

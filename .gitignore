@@ -46,7 +46,9 @@
 /config/credentials/*.key
 
 # Ignore Kamal secrets (production env vars for local admin commands).
+# .kamal/secrets-common stays tracked: it holds only NAME=$NAME indirections.
 /.kamal/secrets
+/.kamal/secrets.*
 
 # Ignore rspec coverage
 /coverage/*

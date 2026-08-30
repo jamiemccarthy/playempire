@@ -75,6 +75,8 @@ env:
     # other direction.
     EMPIRE_GATEWAY_URL: http://playempire-gateway:8080
   secret:
+    # Every name listed here needs a NAME=$NAME line in the committed
+    # .kamal/secrets-common, or the deploy stops with "Secret 'NAME' not found".
     - RAILS_MASTER_KEY
     - DATABASE_URL
     # Used only by bin/docker-entrypoint for db:prepare at boot. It bypasses
@@ -87,7 +89,6 @@ env:
     - AWS_ACCESS_KEY_ID
     - AWS_SECRET_ACCESS_KEY
     # Read by config/storage.yml to build the R2 endpoint.
-    # Every name listed here must also exist in .kamal/secrets, even if blank.
     - CLOUDFLARE_ACCOUNT_ID
     # Auth (rails-authentication skill).
     - SIGNUP_SHARED_SECRET

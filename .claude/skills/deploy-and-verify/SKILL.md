@@ -79,7 +79,9 @@ Open the browser DevTools Network tab on `https://<your-domain>/` and confirm:
 ## Useful Kamal commands (from laptop)
 
 These all read `.kamal/secrets` for the ghcr.io PAT + SSH key — they
-work from a freshly cloned repo as long as that file is populated.
+work from a freshly cloned repo as long as that file is populated. It wins
+over the committed `.kamal/secrets-common`, so nothing has to be exported
+into the shell first.
 
 ```bash
 kamal app logs                      # tail recent logs
@@ -136,16 +138,15 @@ This restarts the previously-running Docker image without running migrations. If
 
 ### Adding a new prod env var or secret
 
-A new prod env var must be wired through in **four places**, or it will silently be empty in the running container (and you'll diagnose it the hard way, perhaps via a `ConfigurationError` in `SolidQueue::FailedExecution`, OTel SDK skipping configuration, migrations falling back to the polled URL, etc.):
+A new prod env var must be wired through in **five places**, or it will silently be empty in the running container (and you'll diagnose it the hard way, perhaps via a `ConfigurationError` in `SolidQueue::FailedExecution`, OTel SDK skipping configuration, migrations falling back to the polled URL, etc.):
 
 1. **GitHub Actions secrets UI** — for anything the deploy job consumes, use the **`production` environment**: https://github.com/<user>/<project-name>/settings/environments → `production` → Add secret (or Add variable for a non-secret). Not the repository page at `/settings/secrets/actions` — secrets there are readable by every job on every pushed branch, including pull-request jobs, and the deploy job is the only one that should see production credentials. Reach for the repository page only for a secret CI itself needs, which with per-environment test credentials should be none. See the `rails-stack` skill's `references/configuration.md` § Secrets.
-2. **`.github/workflows/ci.yml`** — add it in **two** sub-spots:
-   - the deploy job's `env:` block (`FOO: ${{ secrets.FOO }}`)
-   - the `.kamal/secrets` echo step (`echo "FOO=$FOO" >> .kamal/secrets`)
-3. **`config/deploy.yml`** — add it to the `env: secret:` (or `env: clear:` for non-secrets) list, so Kamal copies it into the container.
-4. **`.env.example`** — add a blank line so devs know it's expected locally too.
+2. **`.github/workflows/ci.yml`** — the deploy job's `env:` block (`FOO: ${{ secrets.FOO }}`), and the guard loop below it if the var is one the app cannot run without.
+3. **`.kamal/secrets-common`** — a `FOO=$FOO` line, for a secret. This file is committed and holds no values; it is what tells Kamal to read `FOO` from the deploy job's environment. Omit the line and the deploy stops with `Secret 'FOO' not found` before anything ships. Skip this one for an `env: clear:` var, which is a literal in `config/deploy.yml` and never looked up in a secrets file.
+4. **`config/deploy.yml`** — add it to the `env: secret:` (or `env: clear:` for non-secrets) list, so Kamal copies it into the container.
+5. **`.env.example`** — add a blank line so devs know it's expected locally too.
 
-Skipping any of the four produces a silent empty-string in prod.
+Skipping step 3 stops the deploy. Skipping any of the others produces a silent empty-string in prod.
 
 To verify any secret is actually present in the running container, ask for its length rather than its value:
 ```bash
