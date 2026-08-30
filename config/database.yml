@@ -74,5 +74,9 @@ production:
   primary:
     <<: *default
     database: playempire_production
-    username: playempire
-    password: <%= ENV["PLAYEMPIRE_DATABASE_PASSWORD"] %>
+    # Deliberately no username or password. Production connects through
+    # DATABASE_URL, and Rails merges that URL over this entry — host, username,
+    # password and database name all come from the URL, so anything written
+    # here (including the values inherited from *default above) is discarded.
+    # The URL is a GitHub `production` environment secret, handed to the
+    # container by config/deploy.yml.

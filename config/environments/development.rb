@@ -37,8 +37,10 @@ Rails.application.configure do
   # Open sent mail in a browser tab instead of delivering it.
   config.action_mailer.delivery_method = :letter_opener
 
-  # Don't care if the mailer can't send.
-  config.action_mailer.raise_delivery_errors = false
+  # Surface delivery-method exceptions instead of swallowing them inside
+  # Mail::Message#deliver. A blank From address is the common one, and without
+  # this the only symptom is that no mail appears anywhere.
+  config.action_mailer.raise_delivery_errors = true
 
   # Make template changes take effect immediately.
   config.action_mailer.perform_caching = false
