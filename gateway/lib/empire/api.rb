@@ -47,6 +47,10 @@ module Empire
       json(502, error: error.message)
     rescue CommandTimeout => error
       json(504, error: error.message)
+    # 423 rather than 504: nothing timed out and retrying changes nothing until
+    # the player answers the question their own command asked.
+    rescue AwaitingAnswer => error
+      json(423, error: error.message)
     rescue SanctuaryBlocked
       json(409, error: "This country has not broken sanctuary yet.")
     rescue JSON::ParserError

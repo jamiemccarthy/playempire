@@ -279,6 +279,19 @@ RSpec.describe Empire::API do
       expect(status).to eq(409)
       expect(body["error"]).to match(/sanctuary/)
     end
+
+    # Distinct from the 504 a busy session gets: nothing timed out, and the
+    # caller should stop asking until the player has answered.
+    it "answers 423 while the session is waiting on the player's answer" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      allow(Empire::SectorMapView).to receive(:fetch).and_raise(Empire::AwaitingAnswer)
+
+      status, = call("GET", "/games/alpha/sessions/#{session['id']}/map")
+
+      expect(status).to eq(423)
+    end
   end
 
   describe "GET /games/:game/sessions/:id/nation" do

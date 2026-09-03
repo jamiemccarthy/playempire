@@ -8,13 +8,20 @@ import { Controller } from "@hotwired/stimulus"
 // broadcast fill the transcript whenever it gets there.
 export default class extends Controller {
   static targets = ["input", "transcript", "prompt", "pane"]
-  static values = { paneReloadInterval: { type: Number, default: 6000 } }
+  static values = {
+    paneReloadInterval: { type: Number, default: 6000 },
+    // Whether the server is waiting on an answer at the moment the page
+    // renders. After that the prompt element is the source of truth, but the
+    // panes connect before it does, so the first answer has to come from here.
+    asking: { type: Boolean, default: false }
+  }
 
   // Runs once, before Stimulus fires connected callbacks for targets already
   // in the DOM — paneTargetConnected() needs paneLoadChain to exist by then,
   // which is earlier than connect() runs.
   initialize() {
     this.paneLoadChain = Promise.resolve()
+    this.asking = this.askingValue
   }
 
   connect() {
@@ -37,6 +44,8 @@ export default class extends Controller {
   // fetch them the instant they connect — this queues each one instead,
   // which keeps the very first page load serialized too.
   paneTargetConnected(frame) {
+    if (this.asking) return
+
     this.queuePaneLoad(frame)
   }
 
@@ -45,10 +54,15 @@ export default class extends Controller {
   // a command or for the answer to a question it asked mid-command; the
   // placeholder should say which.
   promptTargetConnected(element) {
+    const wasAsking = this.asking
+    this.asking = element.dataset.promptType === "argument"
+    // The panes could not be read while the question stood, so whatever they
+    // show is from before the command that asked it. Refresh now that they can.
+    if (wasAsking && !this.asking) this.refreshPanes()
+
     if (!this.hasInputTarget) return
 
-    const asking = element.dataset.promptType === "argument"
-    this.inputTarget.placeholder = asking
+    this.inputTarget.placeholder = this.asking
       ? (element.dataset.promptText || "Answer").trim()
       : "Command"
   }
@@ -72,6 +86,11 @@ export default class extends Controller {
   // limit rather than firing once per line of output.
   refreshPanes() {
     if (!this.hasPaneTarget) return
+    // Both panes are read by sending Empire commands, which the server only
+    // accepts at a command prompt. While it is waiting for the answer to a
+    // question the player's own command asked, a pane request cannot succeed,
+    // so don't make one — promptTargetConnected refreshes once they answer.
+    if (this.asking) return
 
     const elapsed = Date.now() - this.lastPaneReload
     if (elapsed >= this.paneReloadIntervalValue) {

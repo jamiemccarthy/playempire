@@ -147,6 +147,15 @@ RSpec.describe EmpireGateway, type: :service do
       expect { described_class.sector_map(game: "alpha", session_id: "abc") }
         .to raise_error(described_class::SanctuaryBlocked, /sanctuary/)
     end
+
+    it "raises AwaitingAnswer while the session is waiting on the player's answer" do
+      stub_request(:get, "#{base}/games/alpha/sessions/abc/map")
+        .to_return(status: 423, body: { error: "the session is waiting for an answer" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { described_class.sector_map(game: "alpha", session_id: "abc") }
+        .to raise_error(described_class::AwaitingAnswer, /waiting for an answer/)
+    end
   end
 
   describe ".nation" do

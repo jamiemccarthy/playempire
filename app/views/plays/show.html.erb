@@ -4,7 +4,10 @@
 
 <%= turbo_stream_from @stream %>
 
-<div class="pe-shell" data-controller="command">
+<%# asking-value: reloading the page mid-question must not send the panes off
+    to fetch something the server cannot answer until the player replies. %>
+<div class="pe-shell" data-controller="command"
+     data-command-asking-value="<%= @session.awaiting_argument? %>">
   <%= render "shared/masthead" %>
 
   <aside class="pe-shell__sidebar">
@@ -59,7 +62,10 @@
   </main>
 
   <footer class="pe-shell__footer">
-    <%= render "empire/outputs/prompt", prompt: { type: "command" }, game: @game %>
+    <%# Only the type survives a reload — the question's own text lives in the
+        broadcast that delivered it, and the transcript above still shows it. %>
+    <%= render "empire/outputs/prompt", game: @game,
+               prompt: { type: @session.awaiting_argument? ? "argument" : "command" } %>
 
     <%= form_with url: game_play_input_path(@game), scope: :command, class: "pe-command",
                   data: { action: "turbo:submit-end->command#sent" } do |form| %>

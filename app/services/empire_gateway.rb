@@ -25,6 +25,11 @@ class EmpireGateway
   # clear of ::Timeout, which is rescued below.
   class ReplyTimeout < Error; end
 
+  # The session is at an argument prompt: a command the player is already
+  # running has asked them a question. Reading the map or the nation needs a
+  # command prompt, so neither can be read until they answer.
+  class AwaitingAnswer < Error; end
+
   # The session's country has not run `break` yet. `xdump sect`, `map` and
   # `bmap` all refuse a sanctuary country, so there is no map to show.
   class SanctuaryBlocked < Error; end
@@ -141,6 +146,7 @@ class EmpireGateway
       when 200..299 then body
       when 404 then raise UnknownSession, "That session is no longer open."
       when 409 then raise SanctuaryBlocked, body["error"].presence || "This country has not broken sanctuary yet."
+      when 423 then raise AwaitingAnswer, body["error"].presence || "The game server is waiting for an answer."
       when 422 then raise Refused, body["error"].presence || "The game server would not accept that."
       when 504 then raise ReplyTimeout, body["error"].presence || "The game server did not reply in time."
       else

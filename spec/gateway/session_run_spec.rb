@@ -112,6 +112,23 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
+  # The map and nation panes read a player's live session through #run while
+  # that player is typing at it. A command of theirs that asked a question
+  # parks the session at an argument prompt until they answer, which no amount
+  # of waiting shortens, so #run says so at once instead of burning its
+  # wait_timeout on it.
+  it "refuses at once, rather than waiting, while the server holds a question" do
+    session, _connection, reader = playing("4 Are you sure? ")
+    session.run("add 1 Freedonia secret p")
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    expect { session.run("version", wait_timeout: 5) }
+      .to raise_error(Empire::AwaitingAnswer, /waiting for an answer/)
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 1
+  ensure
+    stop(session, reader)
+  end
+
   it "gives up after wait_timeout if the previous command never frees its slot" do
     session, _connection, reader = playing
     waiting = Thread.new { session.run("version", timeout: 2) rescue nil }
@@ -168,13 +185,17 @@ RSpec.describe Empire::Session, "#run" do
 
   it "does not treat someone else's argument prompt as its own turn" do
     # A live command (the player's own, sent via #send_line) has an argument
-    # prompt open and unanswered -- "desig? ", not yet "sea". #run must wait
-    # for that to close before sending its own line: sending "version" while
-    # the question is still open would land as *the answer to that question*
+    # prompt open and unanswered -- "desig? ", not yet "sea". #run must not
+    # send its own line into that: sending "version" while the question is
+    # still open would land as *the answer to that question*
     # (write_ready_line treats any non-command @awaiting as "answer this"),
     # not as a fresh command -- which is how "xdump sect *" once ended up
     # answering an unrelated `designate` prompt and got "Usage: designate
     # <SECTS> <type>" back as if it were xdump's own reply.
+    #
+    # It refuses rather than queueing behind the question: only the player
+    # closes that prompt, on their own schedule, and the caller here is a web
+    # request that would otherwise hold a thread until they got round to it.
     connection = ReactiveConnection.new(
       ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
       replies: {
@@ -194,19 +215,16 @@ RSpec.describe Empire::Session, "#run" do
     session.send_line("designate -1,-1 ")
     sleep 0.05 # the argument prompt has arrived; @awaiting == :argument
 
-    results = Queue.new
-    runner = Thread.new { results << session.run("version") }
-    sleep 0.05
-    expect(connection.sent.last).to eq("designate -1,-1 ") # "version" still waiting, not sent as the answer
+    expect { session.run("version") }.to raise_error(Empire::AwaitingAnswer)
+    expect(connection.sent.last).to eq("designate -1,-1 ") # "version" was never sent as the answer
 
     session.send_line("sea") # the player answers their own question
     sleep 0.05
-    expect(connection.sent.last).to eq("version") # only now does #run's line go out
 
-    batch = results.pop(timeout: 1)
+    batch = session.run("version") # and now there is a command prompt to use
+    expect(connection.sent.last).to eq("version")
     expect(batch[:lines].first[:runs].first[:text]).to eq("Wolfpack Empire 4.4.1")
   ensure
-    runner&.kill
     stop(session, reader)
   end
 

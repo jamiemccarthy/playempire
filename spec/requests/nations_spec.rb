@@ -79,6 +79,46 @@ RSpec.describe "Nations", type: :request do
       expect(response).to redirect_to(game_claim_path(game))
     end
 
+    it "sends the player back to play when a question is outstanding" do
+      allow(EmpireGateway).to receive(:nation)
+        .and_raise(EmpireGateway::AwaitingAnswer, "the session is waiting for an answer")
+      sign_in
+
+      get game_nation_path(game)
+
+      expect(response).to redirect_to(game_play_path(game))
+      expect(flash[:alert]).to match(/Answer the question/)
+    end
+
+    # The play page's sidebar asks for this route inside a Turbo frame, and the
+    # play page's own copy of that frame is the "Loading…" placeholder — so a
+    # redirect would be followed and would wipe the status the player is
+    # looking at. Nothing at all leaves the frame as it was.
+    context "when the play page's nation pane is asking" do
+      let(:frame) { { "Turbo-Frame" => "nation-pane" } }
+
+      it "leaves the pane alone rather than redirecting when a question is outstanding" do
+        allow(EmpireGateway).to receive(:nation)
+          .and_raise(EmpireGateway::AwaitingAnswer, "the session is waiting for an answer")
+        sign_in
+
+        get game_nation_path(game), headers: frame
+
+        expect(response).to have_http_status(:no_content)
+        expect(response.body).to be_empty
+      end
+
+      it "leaves the pane alone when the gateway is not answering" do
+        allow(EmpireGateway).to receive(:nation)
+          .and_raise(EmpireGateway::Unavailable, "The game server is not responding.")
+        sign_in
+
+        get game_nation_path(game), headers: frame
+
+        expect(response).to have_http_status(:no_content)
+      end
+    end
+
     it "404s for a game that does not exist" do
       sign_in
 

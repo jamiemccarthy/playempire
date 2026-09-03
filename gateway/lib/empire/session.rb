@@ -8,6 +8,11 @@ module Empire
   # Raised when a synchronous exchange ran out of time waiting for its batch.
   class CommandTimeout < StandardError; end
 
+  # Raised when a synchronous exchange cannot start because the session is at
+  # an argument prompt: a command the player is already running has asked them
+  # a question, and only their answer clears it.
+  class AwaitingAnswer < StandardError; end
+
   # One logged-in Empire session: the login handshake, then the state machine
   # that tracks whether the server is waiting for a command, waiting for an
   # argument, or busy.
@@ -333,6 +338,14 @@ module Empire
       deadline = monotonic_now + wait_timeout
       while @awaiting.nil? || (require && @awaiting != require)
         raise RefusedInput, "session closed while waiting for the server to be ready" if @phase == :closed
+
+        # Waiting is only worth doing for a command still running, which ends
+        # on its own. An argument prompt ends when the player answers it and
+        # not before, so a caller that needs a command prompt is told now
+        # rather than after a pointless wait.
+        if require == :command && @awaiting == :argument
+          raise AwaitingAnswer, "the session is waiting for an answer to the server's question"
+        end
 
         remaining = deadline - monotonic_now
         raise CommandTimeout, "the server was still busy after #{wait_timeout}s" if remaining <= 0

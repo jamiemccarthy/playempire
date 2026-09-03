@@ -54,6 +54,34 @@ RSpec.describe "Plays", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    # Reloading mid-question has to come back mid-question. Otherwise the page
+    # says the server wants a command, and the sidebar panes — which can only
+    # be read at a command prompt — set off fetching something that cannot be
+    # answered until the player replies.
+    context "when the server is waiting on an answer" do
+      let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" } }
+
+      it "renders the prompt as a question and tells the panes not to fetch" do
+        allow(EmpireGateway).to receive(:open_session).and_return(session)
+        sign_in
+
+        get game_play_path(game)
+
+        expect(response.body).to include('data-command-asking-value="true"')
+        expect(response.body).to include('data-prompt-type="argument"')
+      end
+    end
+
+    it "tells the panes to fetch when the server is at a command prompt" do
+      allow(EmpireGateway).to receive(:open_session).and_return(session)
+      sign_in
+
+      get game_play_path(game)
+
+      expect(response.body).to include('data-command-asking-value="false"')
+      expect(response.body).to include('data-prompt-type="command"')
+    end
+
     it "offers a rename link only when the :f202608_country_rename flag is on and unused" do
       allow(EmpireGateway).to receive(:open_session).and_return(session)
       sign_in
