@@ -47,6 +47,18 @@ git ls-files | grep -Ei '(^|/)[.]env($|[.])'  # fine — same match, different s
 too, so a `# written to .kamal/secrets` note above a line will block the whole
 block; say "the Kamal secrets file" instead.
 
+Labels count as well, and this is the one that surprises people mid-audit. The
+hook judges each `;`-separated segment on its own, so an `echo` that names the
+path blocks the whole line even though the command it introduces is allowlisted:
+
+```bash
+echo "### lint .env"; bin/secrets lint .env   # blocked — by the echo, not the lint
+bin/secrets lint .env                         # fine
+```
+
+Run the checks without a label, or write the label so it does not spell the
+path.
+
 **The fix is always to rewrite the pattern, never to work around the hook.**
 Do not disable it, do not pass a path in a way designed to slip past the
 matcher, and do not ask the user to turn it off for an audit. If a check

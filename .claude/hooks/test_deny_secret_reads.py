@@ -38,6 +38,9 @@ MUST_BLOCK = [
     "kamal app exec 'cat .env'",
     # A heredoc body that runs elsewhere is still a read.
     "ssh root@host <<'EOF'\ncat /app/.env\nEOF",
+    # An echo used as a label blocks the whole compound command: each
+    # semicolon-separated segment is judged alone, and echo is not allowlisted.
+    'echo "### lint .env"; bin/secrets lint .env',
     # Pins the -common boundary: only that exact name is exempt.
     "cat .kamal/secrets.staging",
     "cat .kamal/secrets-commonplace",

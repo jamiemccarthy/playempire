@@ -208,3 +208,11 @@ deploy job consumes it, it goes in the `production` environment. The repository
 tier is only for something CI itself needs — and before putting anything there,
 check whether it genuinely does, because a fresh rails-base fork needs
 nothing.
+
+## Further reading
+
+GitHub's own secure-use reference for Actions covers ground beyond this file —
+third-party action pinning, `pull_request_target` risks, self-hosted runner
+exposure, OIDC as an alternative to long-lived cloud credentials:
+https://docs.github.com/en/actions/reference/security/secure-use.md (accurate
+as of 2026-09-03; re-check the URL if GitHub has reorganized its docs since).

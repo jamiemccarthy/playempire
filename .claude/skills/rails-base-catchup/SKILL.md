@@ -50,15 +50,36 @@ ls -t working/rails-base-catchup-*.md 2>/dev/null | head
 If one exists, read it first. Its top section should name the sync-point commit.
 If it does not, inspect the file for the last upstream commit it mentions.
 
-If no notes file exists, this is the first catch-up. Find the fork point by
-looking at the oldest shared files:
+If no notes file exists, this is the first catch-up and the sync point has to
+be inferred.
+
+Do **not** try to infer it by asking which upstream commit this project's files
+match byte for byte. A fork edits nearly every shared file within its first few
+months, after which only a handful match at any commit in the history — a flat
+count with no peak to read. Two cheaper methods survive that drift:
+
+**Marker files.** List the files each upstream commit *added*, then check
+whether this project has them. A file that is absent here puts the sync point
+below the commit that added it; the oldest such commit bounds it.
 
 ```bash
-git log --oneline -- .claude/skills/ bin/ config/ | tail
+git -C "$RAILS_BASE" log --oneline --diff-filter=A --name-only -30
 ```
 
-The fork point is usually the oldest commit in this repo that touches files
-also present in rails-base. If that is unclear, ask the user before proceeding.
+**Commit subjects and dates.** A fork absorbing upstream work usually reuses the
+subject line, so the two logs read side by side line up.
+
+```bash
+git log --format='%h %ad %s' --date=short -40
+git -C "$RAILS_BASE" log --format='%h %ad %s' --date=short -40
+```
+
+The newest upstream subject that also appears in this project's log, on or near
+the same date, is the sync point. If neither method is conclusive, ask the user
+before proceeding.
+
+Byte-identity still does real work in Step 1 below, where the question is "did
+*this file* change here", not "when did we last sync".
 
 Then list upstream changes since the sync point:
 
@@ -168,6 +189,35 @@ it. A DRIFTED file may have all of the upstream changes applied with local
 adaptations, or it may be missing sections entirely — the classification only
 says the bytes differ. Read the actual diff to find out which.
 
+## On a large range, list everything before applying anything
+
+When the range runs past roughly ten commits or twenty files, do not work
+straight through the steps and save every question for the end. Finish Step 1's
+classification, read the per-commit `--stat`, and put a prioritized list of
+everything found in front of the user first, grouped by kind, with a
+recommendation for each group:
+
+- bugs in app code or config that affect what runs,
+- new tooling that needs a decision — an account, a token, a file the project
+  may not want at all,
+- skill and documentation content,
+- project housekeeping.
+
+Get confirmation, then apply in chunks with a commit between them.
+
+The list costs one pass, not two — it is Step 1's classification plus the
+`--stat`, and it is most of the notes file you have to write at the end anyway.
+What it buys:
+
+- **Scope gets corrected before the work rather than after.** A user reading the
+  list can cut a change that is already done and approve a large new skill in
+  the same reply. Applying first and asking afterwards gets both of those wrong.
+- **A bad hunk stays revertable.** Four commits of a dozen files each means a
+  mistake is one `git revert`. One 51-file commit is not.
+
+Below roughly that size, collecting the questions and asking once at the end
+(§ "Batch them, ask once") is still the right shape.
+
 ## Step 2 — IDENTICAL files: copy is the easy part, reading is the work
 
 Copying is safe as a *mechanism*: nothing local is being overwritten, and a
@@ -197,8 +247,12 @@ the mechanism it explains is normally still correct.
 
 ```bash
 git diff -U0 <the files you copied> | grep -E '^\+' | grep -viE '^\+\+\+' \
-  | grep -inE 'decision point|D[0-9]\.[0-9]|pick one|choose|undecided|at setup|Phase [0-9]|fresh fork|has not (got|written|done)|a project that'
+  | grep -inE 'decision point|D[0-9]\.[0-9]|pick one|choose|undecided|at setup|Phase [0-9]|fill-in slot|PLACEHOLDER|angle bracket|fresh fork|has not (got|written|done)|a project that'
 ```
+
+The two banner shapes in § "Hunks that are template-only by definition" are the
+highest-value hits here — a project past launch should never keep either, and a
+byte-for-byte copy re-imports them silently.
 
 That grep is a prompt to look, not a verdict. Most hits are already
 conditional — "on a project that has not got the initializer yet, … while that
@@ -254,13 +308,47 @@ in.
 
 ## Step 4 — DRIFTED files: patch, then read every hunk it applied
 
+**First find out whether part of the range is already in.** A file classifies
+DRIFTED whether it drifted locally or absorbed an upstream commit early, and the
+two need opposite handling. A partly-applied range is the normal case, not an
+edge case: any earlier session that cherry-picked one upstream fix — which is
+exactly what a `working/rails-base-<topic>.md` handoff leads to — leaves those
+hunks inside the range diff, where they reverse-match, conflict, or worst of all
+apply a second time somewhere the context happens to fit.
+
+Two signs that some commits already landed: a commit in *this* project's log
+naming an upstream change (`git log --oneline --grep=<topic>`), and a
+`working/rails-base-<topic>.md` file that exists or recently stopped existing.
+
+When the range is whole, one patch is right:
+
 ```bash
 git -C "$RAILS_BASE" diff <sync-point>..HEAD -- <paths> > "$SCRATCH/x.patch"
 patch -p1 --no-backup-if-mismatch --batch < "$SCRATCH/x.patch"
 find .claude bin config -name '*.rej'
 ```
 
+When part of it is already in, apply that file's commits one at a time instead,
+skipping the ones already here:
+
+```bash
+git -C "$RAILS_BASE" log --oneline <sync-point>..HEAD -- "$f"   # oldest last; read upward
+for c in <the commits you want, oldest first>; do
+  git -C "$RAILS_BASE" show "$c" -- "$f" > "$SCRATCH/p.patch"
+  [ -s "$SCRATCH/p.patch" ] && patch -p1 --batch --no-backup-if-mismatch < "$SCRATCH/p.patch"
+done
+```
+
+A commit that touched a same-named file in a different directory produces an
+empty patch, which the `-s` test skips — worth knowing, because `rails-stack`
+and `rails-authentication` both carry a `references/configuration.md`.
+
 `--batch` keeps `patch` from stopping for input on a mismatch.
+
+**Read each `.rej` before treating it as a failure.** A hunk often rejects
+because an earlier session already rewrote that passage — the hunk's *content*
+can still be wanted even though its context is gone. Decide whether what it adds
+applies here, and add it by hand if so.
 
 Then `git diff` the applied files and read them. `patch` places text by
 context, and upstream context is not this project's context — a hunk can land
@@ -427,7 +515,9 @@ it, and put *that* in the ask rather than "optional."
 
 Collect these while working and put them at the end, together. Stopping at the
 first one leaves the rest of the catch-up unapplied while the user answers a
-question about a Hetzner token.
+question about a Hetzner token. (On a large range, § "On a large range, list
+everything before applying anything" moves this to the front instead — the
+questions are still batched, just batched before the work.)
 
 Write down the decision **either way**. A "no" is a project decision, not an
 absence of one, and if it lives only in the conversation the next round
@@ -476,9 +566,14 @@ rather than editing the upstream checkout. Describe exactly which file to
 change, what to add or remove, and why. Mention the file's existence to the
 user at the next pause point so they can pass it to a rails-base session.
 
-## Verify by running what just arrived
+## Step 5 — verify by running what just arrived
 
-New scripts are the cheapest check there is, and they find real problems:
+Not an afterthought and not the user's job. New scripts are the cheapest check
+in the round and they find things no amount of reading the diff would. On one
+catch-up these commands turned up four separate problems: a newly arrived script
+that failed outright on this project's `config/deploy.yml`, three names with
+empty values, a live credential in the Kamal secrets file that nothing consumes,
+and a variable the example file never documented.
 
 ```bash
 bin/secrets lint .env
@@ -490,6 +585,11 @@ For scripts that depend on environment variables, use `dotenv <command>`
 instead of `set -a; . ./.env` — the `dotenv-rails` binstub loads `.env` into a
 child process without the file being named on the command line, so the secret
 hook allows it.
+
+Run those checks without a label in front. The hook judges each `;`-separated
+segment on its own, so an `echo "### lint .env"` ahead of an otherwise allowed
+`bin/secrets` call blocks the whole line. See the `rails-secrets` skill's
+`references/audit.md` § "Write patterns that don't spell the protected paths".
 
 ## Finish by writing down what you found
 

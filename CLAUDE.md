@@ -314,7 +314,7 @@ Deploys happen via GitHub Actions on push to `main`. For the full deploy + post-
 
 A secret printed to a terminal is in the session transcript permanently, and the only remedy afterwards is rotating it. Two enforcement layers ship in this repo:
 
-- A `PreToolUse` hook, `.claude/hooks/deny-secret-reads.py`, blocks any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. The committed `.kamal/secrets-common` is exempt — every line in it is `NAME=$NAME`, so it holds nothing to disclose. `.claude/settings.json` registers the hook and also denies the Read tool on those paths. After changing either, run `.claude/hooks/test_deny_secret_reads.py` — its allow cases are as important as its block cases, since a hook that blocks ordinary setup work gets switched off and then protects nothing.
+- A `PreToolUse` hook, `.claude/hooks/deny-secret-reads.py`, blocks any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. Each `;`-separated segment is judged on its own, so an `echo` label that spells one of those paths blocks the whole line even when the command it labels is allowed — run `bin/secrets` without a label in front. The committed `.kamal/secrets-common` is exempt — every line in it is `NAME=$NAME`, so it holds nothing to disclose. `.claude/settings.json` registers the hook and also denies the Read tool on those paths. After changing either, run `.claude/hooks/test_deny_secret_reads.py` — its allow cases are as important as its block cases, since a hook that blocks ordinary setup work gets switched off and then protects nothing.
 - `bin/secrets` is the safe outlet:
 
   ```bash

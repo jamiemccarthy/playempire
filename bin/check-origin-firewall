@@ -14,7 +14,8 @@
 # serving, the throttles keep running, and they simply stop protecting
 # anything. This script is the check.
 #
-# IP and domain default to `servers.web[0]` and `proxy.host` in
+# IP and domain default to `servers.web[0]` (or `servers.web.hosts[0]`, the
+# shape a role takes once it carries options) and `proxy.host` in
 # config/deploy.yml.
 #
 # HCLOUD_TOKEN (a read-only Hetzner API token is enough) additionally reads the
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     --ip)     IP="${2:-}"; shift 2 ;;
     --domain) DOMAIN="${2:-}"; shift 2 ;;
     --quiet)  QUIET=1; shift ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done

@@ -8,10 +8,13 @@ head, awk, sed, xxd, python -c, a redirect -- rather than a list of tools.
 
 Exit 2 blocks the call and hands stderr back to Claude as the reason.
 
-Known false positive: searching *for* one of these path strings, as in
-`grep -rn "cat .env" docs/`, trips the check because the path is in the command
-text. Write the pattern so it doesn't spell the path -- `grep -rn "cat [.]env"`
--- rather than loosening the rule.
+Known false positive: naming one of these paths in a command that could not
+print it -- searching *for* the string, as in `grep -rn "cat .env" docs/`, or
+labelling output with `echo "### lint .env"; bin/secrets lint .env`. Each
+semicolon-separated segment is judged on its own, so the echo blocks the whole
+line even though the command it labels is allowlisted. Write the path so it
+isn't spelled -- `grep -rn "cat [.]env"` -- or drop it from the label, rather
+than loosening the rule.
 
 Run .claude/hooks/test_deny_secret_reads.py after editing.
 """
