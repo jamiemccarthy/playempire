@@ -52,6 +52,28 @@ module Admin
       EmpireGateway.close_session(game: @game.name, session_id: session.fetch("id")) if session
     end
 
+    def edit_schedule
+      @game = Game.find_by!(name: params[:id])
+      @schedule_content = File.read(schedule_path)
+    rescue Errno::ENOENT
+      @schedule_content = ""
+    end
+
+    def update_schedule
+      @game = Game.find_by!(name: params[:id])
+      content = params.expect(game: [ :schedule_content ]).fetch(:schedule_content)
+
+      File.write(schedule_path, content)
+
+      @update_info = reload_and_check
+      flash.now[:notice] = "Schedule updated and reloaded."
+      render :edit_schedule
+    rescue EmpireGateway::Error => e
+      flash.now[:alert] = "Schedule written, but reload failed: #{e.message}"
+      @schedule_content = content
+      render :edit_schedule, status: :unprocessable_content
+    end
+
     def start
       game = Game.find_by!(name: params[:id])
       ContainerManager.new.start(container_id: game.container_name)
@@ -93,6 +115,29 @@ module Admin
 
       container = manager.list.find { |c| c[:labels]["empire.game_id"] == game.id.to_s }
       container ? container[:status] : "not found"
+    end
+
+    def schedule_path
+      Rails.root.join("tmp/empire-configs/#{@game.name}/schedule")
+    end
+
+    def reload_and_check
+      session = EmpireGateway.open_session(
+        game: @game.name,
+        country: Game::DEITY_NAME,
+        password: @game.deity_login_password,
+        deity: true
+      )
+      EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "reload")
+      batch = EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "xdump updates")
+      parse_update_info(batch)
+    ensure
+      EmpireGateway.close_session(game: @game.name, session_id: session.fetch("id")) if session
+    end
+
+    def parse_update_info(batch)
+      lines = (batch["lines"] || []).map { |line| (line["runs"] || []).map { |run| run["text"] }.join }
+      lines.select { |line| line.start_with?("XDUMP") }.first&.then { |l| l.sub(/\s*$/, "") } || "(no output)"
     end
   end
 end

@@ -90,6 +90,8 @@ Rails.application.routes.draw do
         post :start
         post :stop
         get :nations
+        get :schedule, to: "games#edit_schedule"
+        patch :schedule, to: "games#update_schedule"
       end
     end
 

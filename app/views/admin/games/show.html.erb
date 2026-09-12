@@ -59,6 +59,7 @@
         <% end %>
 
         <%= link_to "Nations", nations_admin_game_path(@game), class: "pe-btn pe-btn-secondary" %>
+        <%= link_to "Schedule", schedule_admin_game_path(@game), class: "pe-btn pe-btn-secondary" %>
 
         <%= button_to "Destroy game", admin_game_path(@game), method: :delete,
               class: "pe-btn pe-btn-danger",
