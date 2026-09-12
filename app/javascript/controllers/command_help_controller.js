@@ -23,29 +23,30 @@ export default class extends Controller {
 
   connect() {
     this.clear()
-    // Listen for asking-state and input changes dispatched by command_controller.
-    this.element.parentElement?.addEventListener("command:asking", (event) => {
+    // Listen for asking-state and input changes dispatched by command_controller
+    // on the command controller's element (the .pe-shell div). These events
+    // bubble up to document, so we hear them here regardless of where the
+    // help pane sits in the DOM.
+    this.onAsking = (event) => {
       this.asking = event.detail.asking
       if (this.asking) this.clear()
-    })
-    this.element.parentElement?.addEventListener("command:input", (event) => {
-      this.onInput(event.detail.text)
-    })
+    }
+    this.onInput = (event) => {
+      this.onInputChanged(event.detail.text)
+    }
+    document.addEventListener("command:asking", this.onAsking)
+    document.addEventListener("command:input", this.onInput)
   }
 
   disconnect() {
     this.clearTimer()
-  }
-
-  // Called by command_controller when the prompt type changes.
-  askingValueChanged(value) {
-    this.asking = value
-    if (value) this.clear()
+    document.removeEventListener("command:asking", this.onAsking)
+    document.removeEventListener("command:input", this.onInput)
   }
 
   // Called when the command input changes, via the command_controller's
   // custom event.
-  onInput(text) {
+  onInputChanged(text) {
     if (this.asking) return
 
     this.clearTimer()
