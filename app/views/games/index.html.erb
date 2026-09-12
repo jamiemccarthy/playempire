@@ -8,15 +8,18 @@
   <main>
     <h1>Games</h1>
 
-    <% if @games.empty? %>
+    <% if @running_games.empty? && @finished_games.empty? %>
       <p>No game is running yet.</p>
-    <% else %>
+    <% end %>
+
+    <% unless @running_games.empty? %>
+      <h2 class="pe-games__section">Running</h2>
       <ul class="pe-games">
-        <% @games.each do |game| %>
+        <% @running_games.each do |game| %>
           <% country = @countries[game.id] %>
           <li class="pe-games__game">
             <div>
-              <h2 class="pe-games__name"><%= game.name %></h2>
+              <h3 class="pe-games__name"><%= game.name %></h3>
               <p class="pe-games__detail">
                 <% if country %>
                   <span class="pe-label">Your country</span>
@@ -34,6 +37,36 @@
             <% else %>
               <p class="pe-games__detail">Full.</p>
             <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% unless @finished_games.empty? %>
+      <h2 class="pe-games__section">Finished</h2>
+      <ul class="pe-games">
+        <% @finished_games.each do |game| %>
+          <% country = @countries[game.id] %>
+          <li class="pe-games__game">
+            <div>
+              <h3 class="pe-games__name"><%= game.name %></h3>
+              <p class="pe-games__detail">
+                <% if game.finished_at %>
+                  Finished <%= time_ago_in_words(game.finished_at) %> ago
+                <% end %>
+                <% if game.ending_reason %>
+                  · <%= game.ending_reason %>
+                <% end %>
+              </p>
+              <% if game.standings&.any? %>
+                <p class="pe-games__detail">
+                  Final standings:
+                  <% game.standings.each_with_index do |entry, i| %>
+                    <%= entry["name"] %><%= ", " unless i == game.standings.size - 1 %>
+                  <% end %>
+                </p>
+              <% end %>
+            </div>
           </li>
         <% end %>
       </ul>

@@ -101,4 +101,59 @@ RSpec.describe Game, type: :model do
       expect(FactoryBot.build(:game, empire_port: nil)).to be_valid
     end
   end
+
+  describe "ending rules" do
+    it "accepts a valid ending rule" do
+      expect(FactoryBot.build(:game, ending_rule: "scheduled")).to be_valid
+      expect(FactoryBot.build(:game, ending_rule: "last_standing")).to be_valid
+      expect(FactoryBot.build(:game, ending_rule: "admin_declared")).to be_valid
+    end
+
+    it "refuses an invalid ending rule" do
+      expect(FactoryBot.build(:game, ending_rule: "coin_flip")).not_to be_valid
+    end
+
+    it "allows no ending rule" do
+      expect(FactoryBot.build(:game, ending_rule: nil)).to be_valid
+    end
+  end
+
+  describe "#finished?" do
+    it "is true when the status is finished" do
+      expect(FactoryBot.build(:game, status: "finished")).to be_finished
+    end
+
+    it "is false when the status is running" do
+      expect(FactoryBot.build(:game, status: "running")).not_to be_finished
+    end
+  end
+
+  describe "#finish!" do
+    it "sets the status, finished_at, reason, and standings" do
+      game = FactoryBot.create(:game, status: "running")
+      standings = [ { number: 1, name: "Freedonia", status: "active" } ]
+
+      game.finish!(reason: "Test ending", standings: standings)
+
+      expect(game.reload).to be_finished
+      expect(game.finished_at).to be_present
+      expect(game.ending_reason).to eq("Test ending")
+      expect(game.standings).to eq([ { "number" => 1, "name" => "Freedonia", "status" => "active" } ])
+    end
+
+    it "refuses to finish a game that is already finished" do
+      game = FactoryBot.create(:game, status: "finished", finished_at: Time.current)
+
+      expect { game.finish!(reason: "again") }.to raise_error(ArgumentError)
+    end
+
+    it "works without standings" do
+      game = FactoryBot.create(:game, status: "running")
+
+      game.finish!(reason: "No standings needed")
+
+      expect(game.reload).to be_finished
+      expect(game.standings).to be_nil
+    end
+  end
 end

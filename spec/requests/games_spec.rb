@@ -65,5 +65,20 @@ RSpec.describe "Games", type: :request do
 
       expect(response.body).to include("Sign out")
     end
+
+    it "shows finished games with their ending reason" do
+      finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
+                                           finished_at: Time.current,
+                                           ending_reason: "Scheduled end",
+                                           standings: [ { "number" => 1, "name" => "Freedonia" } ])
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("Finished")
+      expect(response.body).to include("finished-game")
+      expect(response.body).to include("Scheduled end")
+      expect(response.body).to include("Freedonia")
+    end
   end
 end

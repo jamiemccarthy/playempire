@@ -1,6 +1,13 @@
 class Game < ApplicationRecord
   STATUSES = %w[pending running stopped finished].freeze
 
+  # How a game can end. Chosen at creation time and stored on the game.
+  # "scheduled" — the schedule's `until T` fires and the standings at that
+  #   moment are the result.
+  # "last_standing" — one country is the only one still holding sectors.
+  # "admin_declared" — an admin ends the game, always available as a fallback.
+  ENDING_RULES = %w[scheduled last_standing admin_declared].freeze
+
   # Empire's deity country, number 0. The name and the starting password are
   # both compiled in, so every server in the world begins with the same pair
   # and the first thing setup does is replace the password.
@@ -21,9 +28,10 @@ class Game < ApplicationRecord
             numericality: { only_integer: true, greater_than: 0 }
   validates :empire_port, numericality: { only_integer: true, greater_than: 0, less_than: 65536 },
                           allow_nil: true
+  validates :ending_rule, inclusion: { in: ENDING_RULES }, allow_nil: true
 
   def running? = status == "running"
-
+  def finished? = status == "finished"
   def set_up? = set_up_at.present?
 
   # The password the gateway logs the deity in with: the replacement once
@@ -47,4 +55,18 @@ class Game < ApplicationRecord
   end
 
   def to_param = name
+
+  # Record that this game has finished, capturing when, why, and the standings
+  # at that moment. The caller is responsible for deciding that the ending
+  # rule's condition has been met; this method writes the result.
+  def finish!(reason:, standings: nil)
+    raise ArgumentError, "#{name} is already finished" if finished?
+
+    update!(
+      status: "finished",
+      finished_at: Time.current,
+      ending_reason: reason,
+      standings: standings
+    )
+  end
 end
