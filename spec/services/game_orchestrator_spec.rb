@@ -9,10 +9,8 @@ RSpec.describe GameOrchestrator, type: :service do
   before do
     allow(container_manager).to receive(:create).and_return("container-abc")
     allow(container_manager).to receive(:start)
+    allow(container_manager).to receive(:logs).and_return("Empire server ready\n")
     allow(GameSetupJob).to receive(:perform_later)
-    allow(Open3).to receive(:capture2e)
-      .with("docker", "logs", "empire-beta", "2>&1")
-      .and_return([ "Empire server ready\n", double(success?: true) ])
   end
 
   describe "#call" do
@@ -29,7 +27,7 @@ RSpec.describe GameOrchestrator, type: :service do
     it "creates and starts a container" do
       expect(container_manager).to receive(:create).with(
         game_id: kind_of(Integer),
-        name: "empire-beta",
+        name: match(/^playempire-game-\d+$/),
         env: kind_of(Hash),
         config_dir: kind_of(String)
       ).and_return("container-abc")
@@ -42,8 +40,8 @@ RSpec.describe GameOrchestrator, type: :service do
       orchestrator.call
 
       game = Game.find_by(name: "beta")
-      expect(game.container_name).to eq("empire-beta")
-      expect(game.empire_host).to eq("empire-beta")
+      expect(game.container_name).to match(/^playempire-game-\d+$/)
+      expect(game.empire_host).to match(/^playempire-game-\d+$/)
       expect(game.empire_port).to eq(6665)
     end
 
@@ -67,11 +65,8 @@ RSpec.describe GameOrchestrator, type: :service do
     end
 
     it "waits for the container to be ready" do
-      expect(Open3).to receive(:capture2e)
-        .with("docker", "logs", "empire-beta", "2>&1")
-        .and_return(
-          [ "Empire server ready\n", double(success?: true) ]
-        )
+      expect(container_manager).to receive(:logs).at_least(:once)
+        .and_return("Empire server ready\n")
 
       orchestrator.call
     end

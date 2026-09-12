@@ -8,9 +8,10 @@ class GameReconciliationJob < ApplicationJob
   queue_as :default
 
   def perform
-    return unless docker_available?
+    manager = ContainerManager.new
+    return unless manager.available?
 
-    drift = GameReconciler.new(container_lister: ContainerManager.new).call
+    drift = GameReconciler.new(container_lister: manager).call
 
     return unless drift.any?
 
@@ -20,14 +21,5 @@ class GameReconciliationJob < ApplicationJob
     Sentry.capture_message("Game container drift detected",
                            level: :warning,
                            extra: { drift: drift.map(&:to_h) }) if defined?(Sentry)
-  end
-
-  private
-
-  def docker_available?
-    _, status = Open3.capture2e("docker", "info")
-    status.success?
-  rescue Errno::ENOENT
-    false
   end
 end

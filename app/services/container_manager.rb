@@ -35,18 +35,34 @@ class ContainerManager
   # The label every game container carries.
   GAME_LABEL = "empire.game_id".freeze
 
-  # The files every container needs mounted. These are rendered from
-  # GameOptions and the existing config/empire templates.
-  CONFIG_FILES = %w[econfig schedule pre_update_hook].freeze
+  # The prefix for container and volume names.
+  NAME_PREFIX = "playempire-game".freeze
 
   def initialize(image: nil)
     @image = image || default_image
+  end
+
+  # Whether Docker is reachable. The reconciler uses this to skip silently
+  # when Docker is not installed (e.g., in CI or on a fresh dev machine).
+  def available?
+    _, status = run_docker("info")
+    status.success?
+  rescue Error
+    false
+  end
+
+  # The full container name for a game, using its numeric primary key:
+  # playempire-game-<id>. Volumes use the same prefix:
+  # playempire-game-<id>-data, playempire-game-<id>-backup.
+  def self.container_name(game_id)
+    "#{NAME_PREFIX}-#{game_id}"
   end
 
   # Create a container for a game. Returns the container id.
   # `env` is the hash from GameOptions#container_env.
   # `config_dir` is a directory containing rendered econfig, schedule, and
   # pre_update_hook files to mount read-only into the container.
+  # `name` is the full container name (use ContainerManager.container_name).
   def create(game_id:, name:, env:, config_dir:, port: nil)
     args = %W[
       create
@@ -116,6 +132,14 @@ class ContainerManager
     raise NotFound, "Container #{container_id} not found" unless status.success?
 
     JSON.parse(output).first
+  end
+
+  # Return the container's log output (stdout + stderr combined).
+  def logs(container_name:)
+    output, _status = run_docker("logs", container_name)
+    output
+  rescue Error
+    ""
   end
 
   private

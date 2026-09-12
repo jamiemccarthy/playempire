@@ -96,6 +96,12 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  describe "container naming" do
+    it "uses the game id" do
+      expect(ContainerManager.container_name(42)).to eq("playempire-game-42")
+    end
+  end
+
   describe "default image" do
     it "uses the dev image in development" do
       allow(Rails.env).to receive(:production?).and_return(false)

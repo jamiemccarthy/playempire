@@ -93,7 +93,7 @@ class GameOrchestrator
   end
 
   def container_ready?
-    output, _status = Open3.capture2e("docker", "logs", container_name, "2>&1")
+    output = @container_manager.logs(container_name: container_name)
     output.include?("Empire server ready")
   end
 
@@ -103,7 +103,7 @@ class GameOrchestrator
   end
 
   def container_name
-    "empire-#{options.name}"
+    ContainerManager.container_name(@game.id)
   end
 
   def config_dir
