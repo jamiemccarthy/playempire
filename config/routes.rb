@@ -92,5 +92,7 @@ Rails.application.routes.draw do
         get :nations
       end
     end
+
+    mount MissionControl::Jobs::Engine, at: "/jobs"
   end
 end

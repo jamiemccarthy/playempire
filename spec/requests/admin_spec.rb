@@ -117,4 +117,28 @@ RSpec.describe "Admin", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  describe "mission_control-jobs" do
+    it "is reachable for an admin" do
+      sign_in_as(admin)
+
+      get "/admin/jobs"
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "returns 404 for a non-admin" do
+      sign_in_as(non_admin)
+
+      get "/admin/jobs"
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "redirects to sign in for an unauthenticated visitor" do
+      get "/admin/jobs"
+
+      expect(response).to redirect_to(%r{/session/new\z})
+    end
+  end
 end
