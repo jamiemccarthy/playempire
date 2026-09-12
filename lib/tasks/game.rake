@@ -1,0 +1,150 @@
+namespace :game do
+  desc "List all games and their container status"
+  task list: :environment do
+    manager = ContainerManager.new
+    docker_available = manager.available?
+    containers = docker_available ? manager.list.index_by { |c| c[:labels]["empire.game_id"]&.to_i } : {}
+
+    games = Game.order(:id).to_a
+    if games.empty?
+      puts "No games in the database."
+      return
+    end
+
+    printf "%-4s %-12s %-10s %-18s %-12s %s\n",
+           "ID", "Name", "Status", "Container", "Docker", "Set up"
+    puts "-" * 80
+
+    games.each do |game|
+      container_name = game.container_name || "(none)"
+      if docker_available && game.id
+        container = containers[game.id]
+        docker_status = container ? container[:status] : "not found"
+      else
+        docker_status = docker_available ? "not found" : "unreachable"
+      end
+
+      set_up = game.set_up? ? "yes" : "no"
+
+      printf "%-4s %-12s %-10s %-18s %-12s %s\n",
+             game.id, game.name, game.status, container_name, docker_status, set_up
+    end
+
+    puts "\nDocker: #{docker_available ? 'reachable' : 'unreachable'}"
+  end
+
+  desc "Show detailed status for a game (GAME_ID=1 or GAME_NAME=alpha)"
+  task status: :environment do
+    game = find_game
+    manager = ContainerManager.new
+
+    puts "Game: #{game.name} (id=#{game.id})"
+    puts "Status: #{game.status}"
+    puts "Set up: #{game.set_up? ? 'yes' : 'no'}"
+    puts "World: #{game.world_x}x#{game.world_y}, #{game.etu_per_update} ETUs/update, #{game.blitz ? 'blitz' : 'normal'}"
+    puts "Container name: #{game.container_name || '(none)'}"
+    puts "Empire host: #{game.empire_host_or_env}:#{game.empire_port_or_env}"
+    puts "Countries: #{game.countries.count}"
+    puts "Ending rule: #{game.ending_rule || '(none)'}"
+
+    if manager.available?
+      container_name = game.container_name
+      if container_name
+        container = manager.list.find { |c| c[:labels]["empire.game_id"] == game.id.to_s }
+        if container
+          puts "Docker status: #{container[:status]}"
+          puts "Container ID: #{container[:id]}"
+        else
+          puts "Docker status: not found"
+        end
+      else
+        puts "Docker status: no container name on game row"
+      end
+    else
+      puts "Docker: unreachable"
+    end
+  end
+
+  desc "Start a game's container (GAME_ID=1 or GAME_NAME=alpha)"
+  task start: :environment do
+    game = find_game
+    abort "Game #{game.name} has no container name" unless game.container_name
+
+    manager = ContainerManager.new
+    begin
+      manager.start(container_id: game.container_name)
+      puts "Started container #{game.container_name} for game #{game.name}."
+    rescue ContainerManager::NotFound
+      abort "Container #{game.container_name} not found."
+    rescue ContainerManager::Error => e
+      abort "Failed to start: #{e.message}"
+    end
+  end
+
+  desc "Stop a game's container (GAME_ID=1 or GAME_NAME=alpha)"
+  task stop: :environment do
+    game = find_game
+    abort "Game #{game.name} has no container name" unless game.container_name
+
+    manager = ContainerManager.new
+    begin
+      manager.stop(container_id: game.container_name)
+      puts "Stopped container #{game.container_name} for game #{game.name}."
+    rescue ContainerManager::NotFound
+      abort "Container #{game.container_name} not found."
+    rescue ContainerManager::Error => e
+      abort "Failed to stop: #{e.message}"
+    end
+  end
+
+  desc "Destroy a game's container and volumes (GAME_ID=1 or GAME_NAME=alpha)"
+  task destroy: :environment do
+    game = find_game
+    abort "Game #{game.name} has no container name" unless game.container_name
+
+    print "This will destroy container #{game.container_name} and its volumes. Continue? [y/N] "
+    abort "Cancelled." unless $stdin.gets.chomp.downcase == "y"
+
+    manager = ContainerManager.new
+    begin
+      manager.destroy(container_id: game.container_name)
+      game.update!(container_name: nil, empire_host: nil, empire_port: nil)
+      puts "Destroyed container #{game.container_name} for game #{game.name}."
+    rescue ContainerManager::NotFound
+      abort "Container not found."
+    rescue ContainerManager::Error => e
+      abort "Failed to destroy: #{e.message}"
+    end
+  end
+
+  desc "Check for drift between games and Docker containers"
+  task reconcile: :environment do
+    manager = ContainerManager.new
+    unless manager.available?
+      abort "Docker is not reachable."
+    end
+
+    reconciler = GameReconciler.new(container_lister: manager)
+    drift = reconciler.call
+
+    if drift.empty?
+      puts "No drift detected. All games match their containers."
+    else
+      puts "Drift detected (#{drift.count} issue#{drift.count == 1 ? '' : 's'}):"
+      puts
+      drift.each do |entry|
+        puts "  [#{entry.kind}] #{entry.detail}"
+      end
+    end
+  end
+
+  def find_game
+    if ENV["GAME_ID"]
+      Game.find(ENV["GAME_ID"])
+    elsif ENV["GAME_NAME"]
+      Game.find_by!(name: ENV["GAME_NAME"])
+    else
+      abort "Specify a game with GAME_ID=1 or GAME_NAME=alpha"
+    end
+  end
+end
