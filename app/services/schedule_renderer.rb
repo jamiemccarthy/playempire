@@ -25,9 +25,20 @@ class ScheduleRenderer
 
   def render
     lines = []
-    lines << options.starts_at.iso8601 if options.starts_at
-    lines << "every #{options.update_minutes} minutes"
-    lines << "until #{options.ends_at.iso8601}" if options.ends_at
+    lines << format_time(options.starts_at) if options.starts_at
+
+    every_line = "every #{options.update_minutes} minutes"
+    every_line += " until #{format_time(options.ends_at)}" if options.ends_at
+    lines << every_line
+
     lines.join("\n")
+  end
+
+  private
+
+  # Empire's schedule parser accepts ISO 8601 as "YYYY-MM-DD HH:MM" (see
+  # doc/schedule), not Ruby's .iso8601 which produces "YYYY-MM-DDTHH:MM:SSZ".
+  def format_time(time)
+    time.utc.strftime("%Y-%m-%d %H:%M")
   end
 end
