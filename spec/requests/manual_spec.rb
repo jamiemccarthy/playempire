@@ -1,0 +1,170 @@
+require "rails_helper"
+
+RSpec.describe "Manual", type: :request do
+  before do
+    # Ensure generated pages exist for the index/show specs. The rake task
+    # may not have been run in CI, so generate a minimal set if the directory
+    # is empty.
+    ensure_manual_pages_exist
+  end
+
+  describe "GET /manual" do
+    it "renders successfully" do
+      get manual_path
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "shows page names" do
+      get manual_path
+      expect(response.body).to include("move")
+      expect(response.body).to include("attack")
+    end
+
+    it "groups pages by class" do
+      get manual_path
+      expect(response.body).to include("Commands")
+      expect(response.body).to include("Concepts")
+    end
+
+    it "excludes obsolete pages from the index" do
+      get manual_path
+      # 'level' is a page marked Obsolete in the real source.
+      # It should not appear in the index listing.
+      obsolete_names = manual_page_names.select { |n| manual_page_level(n) == "Obsolete" }
+      skip "no obsolete pages in generated output" if obsolete_names.empty?
+
+      obsolete_names.each do |name|
+        expect(response.body).not_to include(%(href="/manual/#{name}"))
+      end
+    end
+
+    it "filters by name when q is provided" do
+      get manual_path, params: { q: "move" }
+      expect(response.body).to include("move")
+      expect(response.body).not_to include("attack")
+    end
+
+    it "works without authentication" do
+      get manual_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "GET /manual/:name" do
+    it "renders a page" do
+      get manual_page_path("move")
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "shows the page title and body" do
+      get manual_page_path("move")
+      expect(response.body).to include("MOVE")
+      expect(response.body).to include("move command")
+    end
+
+    it "shows the synopsis" do
+      get manual_page_path("move")
+      expect(response.body).to include("move")
+      expect(response.body).to include("ITEM")
+    end
+
+    it "shows see-also links" do
+      get manual_page_path("move")
+      expect(response.body).to include("See also")
+      expect(response.body).to include("navigate")
+    end
+
+    it "returns 404 for a non-existent page" do
+      get manual_page_path("nonexistent_page_xyz")
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "works without authentication" do
+      get manual_page_path("move")
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "renders an obsolete page (not excluded from show)" do
+      obsolete_names = manual_page_names.select { |n| manual_page_level(n) == "Obsolete" }
+      skip "no obsolete pages in generated output" if obsolete_names.empty?
+
+      get manual_page_path(obsolete_names.first.downcase)
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  private
+
+  def manual_pages_dir
+    Rails.root.join("app/views/manual/pages")
+  end
+
+  def manual_page_names
+    Dir.glob(manual_pages_dir.join("*.html.erb")).map do |path|
+      File.basename(path, ".html.erb")
+    end
+  end
+
+  def manual_page_level(name)
+    path = manual_pages_dir.join("#{name}.html.erb")
+    return nil unless path.exist?
+
+    content = path.read
+    return nil unless content =~ /\A---\n(.*?)\n---\n/m
+
+    YAML.safe_load($1)&.dig("level")
+  end
+
+  # If the generated pages don't exist (e.g. CI without the empserver source),
+  # write a few minimal stubs so the specs can exercise the controller.
+  def ensure_manual_pages_exist
+    return if manual_page_names.any?
+
+    dir = manual_pages_dir
+    FileUtils.mkdir_p(dir)
+
+    stubs = {
+      "move" => {
+        "name" => "move", "klass" => "Command", "title" => "MOVE",
+        "level" => "Basic", "summary" => "Transport ore, civilians, guns, etc",
+        "synopsis" => "move <ITEM> <SECT> <NUMBER> <ROUTE|DESTINATION>",
+        "see_also" => %w[navigate transport test explore],
+        "upstream_commit" => "test", "generated_at" => "test"
+      },
+      "attack" => {
+        "name" => "attack", "klass" => "Command", "title" => "ATTACK",
+        "level" => "Basic", "summary" => "Sector vs. sector combat",
+        "synopsis" => "attack <SECT>",
+        "see_also" => %w[Attacking Combat],
+        "upstream_commit" => "test", "generated_at" => "test"
+      },
+      "syntax" => {
+        "name" => "Syntax", "klass" => "Concept", "title" => "Command Syntax",
+        "level" => "Basic", "summary" => "The Empire command syntax",
+        "synopsis" => nil,
+        "see_also" => %w[realm Selector],
+        "upstream_commit" => "test", "generated_at" => "test"
+      },
+      "level" => {
+        "name" => "level", "klass" => "Command", "title" => "LEVEL",
+        "level" => "Obsolete", "summary" => "An obsolete command",
+        "synopsis" => nil,
+        "see_also" => [],
+        "upstream_commit" => "test", "generated_at" => "test"
+      }
+    }
+
+    stubs.each do |name, meta|
+      yaml = YAML.dump(meta)
+      body = case name
+      when "move"
+               "<p>The move command is crucial to Empire.</p>"
+      when "attack"
+               "<p>The attack command attacks a sector.</p>"
+      else
+               "<p>Body text.</p>"
+      end
+      File.write(dir.join("#{name}.html.erb"), "#{yaml}---\n#{body}\n")
+    end
+  end
+end

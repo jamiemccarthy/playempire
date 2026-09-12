@@ -74,4 +74,9 @@ Rails.application.routes.draw do
   namespace :debug do
     resource :session, only: :show
   end
+
+  # Manual — Empire's player manual, generated from the empserver .t sources.
+  # Works signed out; see ManualController.
+  get "manual", to: "manual#index", as: :manual
+  get "manual/:name", to: "manual#show", as: :manual_page
 end

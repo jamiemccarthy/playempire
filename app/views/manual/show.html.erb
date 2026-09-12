@@ -1,0 +1,41 @@
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-page pe-manual">
+  <header class="pe-masthead">
+    <%= link_to "Playempire", root_path, class: "pe-masthead__wordmark" %>
+    <nav class="pe-masthead__nav" aria-label="Main">
+      <%= link_to "Manual", manual_path, class: "pe-link-nav" %>
+    </nav>
+  </header>
+
+  <article class="pe-manual__page">
+    <p class="pe-label">
+      <%= @page["klass"] %><% if @page["level"] %> &middot; <%= @page["level"] %><% end %>
+    </p>
+
+    <h1><%= @page["title"] || @page["name"] %></h1>
+
+    <% if @page["summary"] %>
+      <p class="pe-manual__summary"><%= @page["summary"] %></p>
+    <% end %>
+
+    <% if @page["synopsis"] %>
+      <pre class="pe-manual__synopsis"><code><%= @page["synopsis"] %></code></pre>
+    <% end %>
+
+    <div class="pe-manual__body">
+      <%= @body_html.html_safe %>
+    </div>
+
+    <% if @page["see_also"]&.any? %>
+      <section class="pe-manual__see-also">
+        <h2>See also</h2>
+        <ul>
+          <% @page["see_also"].each do |topic| %>
+            <li><%= link_to topic, manual_page_path(topic.downcase) %></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  </article>
+</main>

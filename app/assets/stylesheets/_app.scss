@@ -970,3 +970,135 @@ textarea {
     font-weight: normal;
   }
 }
+
+// ── Manual pages ──────────────────────────────────────────────────────────
+//
+// The Empire player manual, generated from the empserver .t sources. Same
+// page skeleton as the other content pages (.pe-page + .pe-masthead); the
+// only additions are the search form, the class-grouped index list, and
+// typography for the rendered manual body itself.
+
+.pe-manual {
+  max-width: 72ch;
+}
+
+.pe-manual__search {
+  display: flex;
+  gap: var(--pe-space-3);
+  margin-bottom: var(--pe-space-8);
+
+  input[type="search"] {
+    flex: 1;
+    width: auto;
+  }
+}
+
+.pe-manual__section {
+  margin-bottom: var(--pe-space-12);
+}
+
+.pe-manual__class-title {
+  font-size: var(--pe-text-lg);
+  margin-bottom: var(--pe-space-4);
+  padding-bottom: var(--pe-space-2);
+  border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
+}
+
+.pe-manual__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-2);
+}
+
+.pe-manual__entry {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--pe-space-3);
+}
+
+.pe-manual__entry-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pe-manual__entry-summary {
+  color: var(--pe-text-secondary);
+  font-size: var(--pe-text-sm);
+}
+
+.pe-manual__entry-level {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.pe-manual__empty {
+  color: var(--pe-text-secondary);
+}
+
+.pe-manual__summary {
+  font-size: var(--pe-text-lg);
+  color: var(--pe-text-secondary);
+  line-height: var(--pe-leading-snug);
+}
+
+.pe-manual__synopsis {
+  margin: 0 0 var(--pe-space-6);
+  padding: var(--pe-space-3) var(--pe-space-4);
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  overflow-x: auto;
+
+  code {
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+    color: var(--pe-text-primary);
+  }
+}
+
+.pe-manual__body {
+  margin-bottom: var(--pe-space-12);
+
+  h2 {
+    font-size: var(--pe-text-xl);
+    margin-top: var(--pe-space-8);
+    margin-bottom: var(--pe-space-3);
+  }
+
+  pre {
+    padding: var(--pe-space-3) var(--pe-space-4);
+    background-color: var(--pe-surface-raised);
+    border: var(--pe-line-width) solid var(--pe-line-hairline);
+    border-radius: var(--pe-radius-sm);
+    overflow-x: auto;
+    font-size: var(--pe-text-sm);
+    line-height: var(--pe-leading-snug);
+  }
+
+  code {
+    font-family: var(--pe-font-mono);
+  }
+}
+
+.pe-manual__see-also {
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+  padding-top: var(--pe-space-6);
+
+  h2 {
+    font-size: var(--pe-text-lg);
+    margin-bottom: var(--pe-space-3);
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pe-space-3);
+  }
+}
