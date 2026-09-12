@@ -8,9 +8,9 @@ class GameReconciliationJob < ApplicationJob
   queue_as :default
 
   def perform
-    return unless container_lister_configured?
+    return unless docker_available?
 
-    drift = GameReconciler.new(container_lister: container_lister).call
+    drift = GameReconciler.new(container_lister: ContainerManager.new).call
 
     return unless drift.any?
 
@@ -24,15 +24,10 @@ class GameReconciliationJob < ApplicationJob
 
   private
 
-  def container_lister
-    @container_lister ||= ContainerManager.new(url: docker_url)
-  end
-
-  def container_lister_configured?
-    docker_url.present?
-  end
-
-  def docker_url
-    ENV["DOCKER_API_URL"]
+  def docker_available?
+    _, status = Open3.capture2e("docker", "info")
+    status.success?
+  rescue Errno::ENOENT
+    false
   end
 end
