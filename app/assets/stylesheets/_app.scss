@@ -1102,3 +1102,67 @@ textarea {
     gap: var(--pe-space-3);
   }
 }
+
+// Command help pane: shows what the typed command expects next.
+.pe-shell__cmdhelp {
+  .pe-cmdhelp__command {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: var(--pe-space-1);
+
+    code {
+      font-family: var(--pe-font-mono);
+      font-size: var(--pe-text-sm);
+      color: var(--pe-text-accent);
+    }
+  }
+
+  .pe-cmdhelp__manual {
+    font-size: var(--pe-text-xs);
+    color: var(--pe-text-dim);
+    text-decoration: none;
+
+    &:hover { color: var(--pe-text-accent); }
+  }
+}
+
+.pe-cmdhelp__args {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-1);
+}
+
+.pe-cmdhelp__arg {
+  font-size: var(--pe-text-xs);
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-2);
+  flex-wrap: wrap;
+
+  code {
+    font-family: var(--pe-font-mono);
+    color: var(--pe-text-base);
+  }
+
+  &--current {
+    code {
+      color: var(--pe-text-accent);
+      font-weight: 600;
+    }
+  }
+}
+
+.pe-cmdhelp__opt,
+.pe-cmdhelp__rep {
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-dim);
+  font-style: italic;
+}
+
+.pe-cmdhelp__desc {
+  color: var(--pe-text-dim);
+}

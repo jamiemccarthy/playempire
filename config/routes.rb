@@ -53,6 +53,8 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
 
+    get  "command_help", to: "command_help#show", as: :command_help
+
     get  "map",        to: "maps#show",    as: :map
     get  "nation",     to: "nations#show", as: :nation
   end

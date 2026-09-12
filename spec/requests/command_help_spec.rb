@@ -1,0 +1,105 @@
+require "rails_helper"
+
+RSpec.describe "CommandHelp", type: :request do
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha", set_up_at: Time.current) }
+  let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia", broke_sanctuary_at: Time.current) }
+
+  def sign_in
+    post session_path, params: { email_address: user.email_address, password: "password123" }
+  end
+
+  describe "GET /games/:game_name/command_help" do
+    before { sign_in }
+
+    it "returns the command and its arguments for a typed prefix" do
+      get "/games/alpha/command_help", params: { input: "mov" }
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["command"]).to eq("move")
+      expect(body["arguments"].length).to be >= 3
+      expect(body["arguments"].first["name"]).to eq("COMM")
+    end
+
+    it "marks the next argument as current based on what is typed" do
+      get "/games/alpha/command_help", params: { input: "move c 2,2 18" }
+
+      body = JSON.parse(response.body)
+      # Four args: COMM, SECT, NUM, PATH|DESTINATION
+      # Typed: move (command) c (COMM) 2,2 (SECT) 18 (NUM) — next is PATH|DESTINATION
+      current = body["arguments"].find { |a| a["current"] }
+      # PATH|DESTINATION is a choice; the parser names it after the first alternative
+      expect(current["alternatives"]).to include("PATH", "DESTINATION")
+    end
+
+    it "returns the manual page link when one exists" do
+      get "/games/alpha/command_help", params: { input: "move" }
+
+      body = JSON.parse(response.body)
+      expect(body["manual_page"]).to eq("move")
+    end
+
+    it "includes glossary descriptions for known placeholders" do
+      get "/games/alpha/command_help", params: { input: "move" }
+
+      body = JSON.parse(response.body)
+      comm = body["arguments"].find { |a| a["name"] == "COMM" }
+      expect(comm["description"]).to be_present
+    end
+
+    it "returns empty JSON for empty input" do
+      get "/games/alpha/command_help", params: { input: "" }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)).to eq({})
+    end
+
+    it "returns no match for an unknown prefix" do
+      get "/games/alpha/command_help", params: { input: "zzz" }
+
+      body = JSON.parse(response.body)
+      expect(body["error"]).to eq("no match")
+    end
+
+    it "resolves x to xdump" do
+      get "/games/alpha/command_help", params: { input: "x" }
+
+      body = JSON.parse(response.body)
+      expect(body["command"]).to eq("xdump")
+    end
+
+    it "does not suggest deity commands to players" do
+      get "/games/alpha/command_help", params: { input: "add" }
+
+      body = JSON.parse(response.body)
+      # "add" has GOD permit, so it's invisible to a player
+      expect(body["error"]).to eq("no match")
+    end
+
+    it "handles a command with no arguments" do
+      get "/games/alpha/command_help", params: { input: "version" }
+
+      body = JSON.parse(response.body)
+      expect(body["command"]).to eq("version")
+      expect(body["arguments"]).to eq([])
+    end
+
+    it "handles optional arguments" do
+      get "/games/alpha/command_help", params: { input: "accept" }
+
+      body = JSON.parse(response.body)
+      expect(body["command"]).to eq("accept")
+      optional = body["arguments"].select { |a| a["optional"] }
+      expect(optional).not_to be_empty
+    end
+
+    it "handles repeatable arguments" do
+      get "/games/alpha/command_help", params: { input: "telegram" }
+
+      body = JSON.parse(response.body)
+      repeatable = body["arguments"].select { |a| a["repeatable"] }
+      expect(repeatable).not_to be_empty
+    end
+  end
+end

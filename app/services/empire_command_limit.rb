@@ -14,6 +14,12 @@
 # Each entry carries the shortest form that resolves on the 4.4.1 server this
 # deployment pins.
 #
+# EmpireCommands::PrefixResolver (lib/empire_commands/prefix_resolver.rb)
+# implements the same comtch matching for the help pane. This class is about
+# rate limiting, not help; PrefixResolver is about help, not rate limiting.
+# PrefixResolver could eventually provide the matching here, but for now the
+# two coexist.
+#
 # Those lengths are computed against the commands an active country can *see*,
 # not against the whole table, because comtch filters by permit before it
 # matches: 14 deity commands and one testing command are invisible to a player,
