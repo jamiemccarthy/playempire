@@ -2,6 +2,7 @@ class ManualController < ApplicationController
   allow_unauthenticated_access
 
   PAGE_DIR = Rails.root.join("app/views/manual/pages")
+  OVERLAY_DIR = Rails.root.join("app/views/manual/overlays")
   CLASSES = %w[Command Concept Introduction Server].freeze
 
   def index
@@ -25,6 +26,9 @@ class ManualController < ApplicationController
 
     @page = YAML.safe_load($1)
     @body_html = $2.sub(/\A<!-- .*? -->\n/, "")
+
+    overlay_path = OVERLAY_DIR.join("#{name}.html.erb")
+    @overlay_html = overlay_path.exist? ? overlay_path.read : nil
   end
 
   private

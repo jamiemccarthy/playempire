@@ -102,4 +102,48 @@ RSpec.describe "CommandHelp", type: :request do
       expect(repeatable).not_to be_empty
     end
   end
+
+  describe "info/help manual lookup" do
+    before { sign_in }
+
+    it "returns the manual page for info <topic>" do
+      get "/games/alpha/command_help", params: { input: "info move" }
+
+      body = JSON.parse(response.body)
+      expect(body["info"]).to be(true)
+      expect(body["manual_page"]["name"]).to eq("move")
+      expect(body["manual_page"]["body"]).to be_present
+    end
+
+    it "returns the manual page for help <topic>" do
+      get "/games/alpha/command_help", params: { input: "help move" }
+
+      body = JSON.parse(response.body)
+      expect(body["info"]).to be(true)
+      expect(body["manual_page"]["name"]).to eq("move")
+    end
+
+    it "includes the overlay when one exists" do
+      get "/games/alpha/command_help", params: { input: "info break" }
+
+      body = JSON.parse(response.body)
+      expect(body["manual_page"]["overlay"]).to be_present
+    end
+
+    it "returns not_found for a topic with no page" do
+      get "/games/alpha/command_help", params: { input: "info nonexistent" }
+
+      body = JSON.parse(response.body)
+      expect(body["info"]).to be(true)
+      expect(body["not_found"]).to eq("nonexistent")
+    end
+
+    it "returns a prompt when info has no topic" do
+      get "/games/alpha/command_help", params: { input: "info" }
+
+      body = JSON.parse(response.body)
+      expect(body["info"]).to be(true)
+      expect(body["message"]).to be_present
+    end
+  end
 end

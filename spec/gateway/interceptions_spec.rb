@@ -51,6 +51,30 @@ RSpec.describe Empire::Interceptions do
       expect(reaches_server?("change country Sylvania")).to be(false)
       expect(reaches_server?("country 1..5")).to be(false)
     end
+
+    it "catches every abbreviation of info the server would accept" do
+      %w[i inf info INFO].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+      expect(reaches_server?("info move")).to be(false)
+    end
+
+    it "catches every abbreviation of help the server would accept" do
+      %w[he hel help].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+      expect(reaches_server?("help move")).to be(false)
+    end
+
+    it "answers info with a message pointing to the help pane" do
+      expect(described_class::INFO[0].respond.call("info move"))
+        .to be_any { |t| t.include?("help pane") }
+    end
+
+    it "answers info with no topic" do
+      expect(described_class::INFO[0].respond.call("info"))
+        .to be_any { |t| t.include?("topic") }
+    end
   end
 
   describe "what it lets through" do

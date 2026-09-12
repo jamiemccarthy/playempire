@@ -74,7 +74,18 @@ export default class extends Controller {
   }
 
   render(data) {
-    if (!data || data.error || !data.command) {
+    if (!data) {
+      this.clear()
+      return
+    }
+
+    // info/help shows a manual page instead of argument hints.
+    if (data.info) {
+      this.renderManual(data)
+      return
+    }
+
+    if (data.error || !data.command) {
       this.clear()
       return
     }
@@ -99,6 +110,57 @@ export default class extends Controller {
         <code>${this.escape(data.command)}</code>${manual}
       </div>
       ${args ? `<ul class="pe-cmdhelp__args">${args}</ul>` : ""}
+    `
+  }
+
+  renderManual(data) {
+    if (data.message) {
+      this.outputTarget.innerHTML = `<p class="pe-cmdhelp__message">${this.escape(data.message)}</p>`
+      return
+    }
+
+    if (data.not_found) {
+      this.outputTarget.innerHTML = `<p class="pe-cmdhelp__message">No manual page for "${this.escape(data.not_found)}".</p>`
+      return
+    }
+
+    const page = data.manual_page
+    if (!page) {
+      this.clear()
+      return
+    }
+
+    const overlay = page.overlay
+      ? `<div class="pe-cmdhelp__overlay">${page.overlay}</div>`
+      : ""
+
+    const summary = page.summary
+      ? `<p class="pe-cmdhelp__summary">${this.escape(page.summary)}</p>`
+      : ""
+
+    const synopsis = page.synopsis
+      ? `<pre class="pe-cmdhelp__synopsis"><code>${this.escape(page.synopsis)}</code></pre>`
+      : ""
+
+    const seeAlso = page.see_also && page.see_also.length
+      ? `<p class="pe-cmdhelp__see-also">See also: ${page.see_also.map(t => `<a href="/manual/${this.escape(t.toLowerCase())}">${this.escape(t)}</a>`).join(", ")}</p>`
+      : ""
+
+    const fullLink = `<p class="pe-cmdhelp__full"><a href="/manual/${this.escape(page.name.toLowerCase())}">Full manual page</a></p>`
+
+    this.outputTarget.innerHTML = `
+      <div class="pe-cmdhelp__manual-page">
+        <div class="pe-cmdhelp__command">
+          <code>${this.escape(page.title || page.name)}</code>
+          <a class="pe-cmdhelp__manual" href="/manual/${this.escape(page.name.toLowerCase())}">open</a>
+        </div>
+        ${summary}
+        ${synopsis}
+        ${overlay}
+        <div class="pe-cmdhelp__manual-body">${page.body}</div>
+        ${seeAlso}
+        ${fullLink}
+      </div>
     `
   }
 
