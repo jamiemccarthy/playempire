@@ -61,6 +61,9 @@ RSpec.describe GameEnder, type: :service do
     it "finishes the game when one country holds all remaining sectors" do
       game.update!(ending_rule: "last_standing")
 
+      FactoryBot.create(:country, game: game, number: 1)
+      FactoryBot.create(:country, game: game, number: 2)
+
       ender = GameEnder.new(game)
 
       # Stub the gateway interactions
@@ -95,6 +98,9 @@ RSpec.describe GameEnder, type: :service do
     it "does not finish when more than one country holds sectors" do
       game.update!(ending_rule: "last_standing")
 
+      FactoryBot.create(:country, game: game, number: 1)
+      FactoryBot.create(:country, game: game, number: 2)
+
       ender = GameEnder.new(game)
 
       allow(ender).to receive(:open_deity_session).and_return({ "id" => "session-1" })
@@ -118,6 +124,9 @@ RSpec.describe GameEnder, type: :service do
     it "finishes when no countries hold any sectors" do
       game.update!(ending_rule: "last_standing")
 
+      FactoryBot.create(:country, game: game, number: 1)
+      FactoryBot.create(:country, game: game, number: 2)
+
       ender = GameEnder.new(game)
 
       allow(ender).to receive(:open_deity_session).and_return({ "id" => "session-1" })
@@ -133,6 +142,19 @@ RSpec.describe GameEnder, type: :service do
       expect(result).to be(true)
       expect(game.reload).to be_finished
       expect(game.ending_reason).to include("No countries hold")
+    end
+
+    it "does not fire on a game that started with only one country" do
+      game.update!(ending_rule: "last_standing")
+
+      FactoryBot.create(:country, game: game, number: 1)
+
+      ender = GameEnder.new(game)
+
+      result = ender.call
+
+      expect(result).to be(false)
+      expect(game.reload).to be_running
     end
   end
 

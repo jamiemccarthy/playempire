@@ -61,6 +61,11 @@ class GameEnder
   end
 
   def check_last_standing
+    # Don't fire on a game that started with one country — a solo game is
+    # still a game. The rule is for when a multiplayer game has reduced to
+    # one survivor, not for a game that was never multiplayer.
+    return false if game.countries.count <= 1
+
     nations = read_nations
     return false if nations.nil?
 
