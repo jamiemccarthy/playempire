@@ -1,0 +1,42 @@
+<% content_for :title, "Admin — #{@game.name} — Nations — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1><%= @game.name %> — Nations</h1>
+
+    <%= link_to "Back to game", admin_game_path(@game), class: "pe-link-nav" %>
+
+    <% if @nations.any? %>
+      <table class="pe-admin-table">
+        <thead>
+          <tr>
+            <th>Cnum</th>
+            <th>Name</th>
+            <th>Status</th>
+            <th>Capital</th>
+            <th>BTU</th>
+            <th>Money</th>
+            <th>Tech</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @nations.each do |nation| %>
+            <tr>
+              <td><%= nation["cnum"] %></td>
+              <td><%= nation["cname"] %></td>
+              <td><%= nation["stat"] %></td>
+              <td><%= nation["xcap"] %>,<%= nation["ycap"] %></td>
+              <td><%= nation["btu"] %></td>
+              <td><%= nation["money"] %></td>
+              <td><%= nation["tech"] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p>No nations data available.</p>
+    <% end %>
+  </main>
+</div>

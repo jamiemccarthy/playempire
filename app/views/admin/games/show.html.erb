@@ -58,6 +58,8 @@
           <%= button_to "Start container", start_admin_game_path(@game), method: :post, class: "pe-btn pe-btn-secondary" %>
         <% end %>
 
+        <%= link_to "Nations", nations_admin_game_path(@game), class: "pe-btn pe-btn-secondary" %>
+
         <%= button_to "Destroy game", admin_game_path(@game), method: :delete,
               class: "pe-btn pe-btn-danger",
               form: { data: { turbo_confirm: "Destroy #{@game.name} and its container? This cannot be undone." } } %>

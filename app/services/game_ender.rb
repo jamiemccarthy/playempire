@@ -95,9 +95,10 @@ class GameEnder
     end
   end
 
-  # Read the nation table from the deity session. The nation table includes
-  # every country's password in clear text — that column is stripped here
-  # until the gateway decoder does it (Phase T3).
+  # Read the nation table from the deity session. The gateway decoder strips
+  # the passwd column from xdump nat output, so the password never reaches
+  # this method. This ad-hoc parser extracts only the fields needed for
+  # standings; a future pass can switch to the gateway's decoder entirely.
   def read_nations
     session = open_deity_session
     return nil if session.nil?

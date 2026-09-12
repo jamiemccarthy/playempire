@@ -89,6 +89,7 @@ Rails.application.routes.draw do
       member do
         post :start
         post :stop
+        get :nations
       end
     end
   end

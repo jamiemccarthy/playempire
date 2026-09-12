@@ -36,6 +36,22 @@ module Admin
       @container_status = container_status_for(@game)
     end
 
+    def nations
+      @game = Game.find_by!(name: params[:id])
+      session = EmpireGateway.open_session(
+        game: @game.name,
+        country: Game::DEITY_NAME,
+        password: @game.deity_login_password,
+        deity: true
+      )
+      @nations = EmpireGateway.nations(game: @game.name, session_id: session.fetch("id")).fetch("nations")
+    rescue EmpireGateway::Error => e
+      flash.now[:alert] = e.message
+      @nations = []
+    ensure
+      EmpireGateway.close_session(game: @game.name, session_id: session.fetch("id")) if session
+    end
+
     def start
       game = Game.find_by!(name: params[:id])
       ContainerManager.new.start(container_id: game.container_name)

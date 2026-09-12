@@ -18,6 +18,7 @@ class FixtureXdumpRunner
     "xdump sect-chr *" => "sect_chr.txt",
     "xdump sect-chr-flags *" => "sect_chr_flags.txt",
     "xdump meta nat" => "meta_nat.txt",
+    "xdump nat *" => "nat.txt",
     "xdump meta nation-status" => "meta_nation_status.txt",
     "xdump nation-status *" => "nation_status.txt",
     "xdump meta country" => "meta_country.txt",

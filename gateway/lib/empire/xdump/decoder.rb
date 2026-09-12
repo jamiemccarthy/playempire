@@ -22,6 +22,7 @@ module Empire
 
         present = fields_present_in(fields, dump.records.first.size)
         dump.records.map { |record| decode_record(present, record) }
+          .each { |record| record.delete(:passwd) }
       end
 
       private
