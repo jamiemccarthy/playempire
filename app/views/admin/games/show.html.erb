@@ -31,6 +31,9 @@
       <dt>Ending rule</dt>
       <dd><%= @game.ending_rule || "—" %></dd>
 
+      <dt>Reminder offset</dt>
+      <dd><%= @game.reminder_offset_minutes %> minutes</dd>
+
       <% if @game.starts_at %>
         <dt>Starts at</dt>
         <dd><%= @game.starts_at.utc.iso8601 %></dd>

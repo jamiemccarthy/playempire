@@ -1330,3 +1330,16 @@ textarea {
   gap: var(--pe-space-3);
   margin: var(--pe-space-4) 0;
 }
+
+// ── Reservation form on the games list ────────────────────────────────────
+
+.pe-reserve-form {
+  display: flex;
+  gap: var(--pe-space-2);
+  align-items: center;
+
+  input[type="text"] {
+    width: auto;
+    min-width: 12ch;
+  }
+}

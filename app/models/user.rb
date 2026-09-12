@@ -10,6 +10,7 @@ class User < ApplicationRecord
   # it back in the pool for the next claim to rename and take.
   has_many :countries, dependent: :nullify
   has_many :games, through: :countries
+  has_many :game_reservations, dependent: :destroy
 
   # NOT `email_address` — an association of that name would shadow the delegated
   # getter/setter below and silently win. See app/lib/email_identity.rb.

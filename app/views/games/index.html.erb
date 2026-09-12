@@ -8,8 +8,53 @@
   <main>
     <h1>Games</h1>
 
-    <% if @running_games.empty? && @finished_games.empty? %>
+    <% if @pending_games.empty? && @running_games.empty? && @finished_games.empty? %>
       <p>No game is running yet.</p>
+    <% end %>
+
+    <% unless @pending_games.empty? %>
+      <h2 class="pe-games__section">Starting soon</h2>
+      <ul class="pe-games">
+        <% @pending_games.each do |game| %>
+          <% reservation = @reservations[game.id] %>
+          <li class="pe-games__game">
+            <div>
+              <h3 class="pe-games__name"><%= game.name %></h3>
+              <p class="pe-games__detail">
+                <% if game.starts_at %>
+                  <span data-controller="countdown"
+                        data-countdown-starts-at-value="<%= game.starts_at.iso8601 %>">
+                    Starts <span data-countdown-target="label"><%= game.starts_at.iso8601 %></span>
+                  </span>
+                  ·
+                <% end %>
+                <%= game.seats_taken %>/<%= game.seat_cap %> seats reserved
+              </p>
+              <% if reservation %>
+                <p class="pe-games__detail">
+                  <span class="pe-label">Your reservation</span>
+                  <%= reservation.country_name %>
+                </p>
+              <% end %>
+            </div>
+
+            <% if reservation %>
+              <%= button_to "Cancel reservation", game_game_reservation_path(game),
+                    method: :delete, class: "pe-btn pe-btn-secondary" %>
+            <% elsif game.seats_available? %>
+              <%= form_with url: game_game_reservation_path(game), method: :post, class: "pe-reserve-form",
+                    local: true do |f| %>
+                <%= f.text_field :country_name, required: true, pattern: "[A-Za-z0-9][A-Za-z0-9_-]*",
+                      maxlength: 19, placeholder: "country name", autocomplete: "off",
+                      autocapitalize: "off", spellcheck: false %>
+                <%= f.submit "Reserve", class: "pe-btn pe-btn-primary" %>
+              <% end %>
+            <% else %>
+              <p class="pe-games__detail">Full.</p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
     <% end %>
 
     <% unless @running_games.empty? %>

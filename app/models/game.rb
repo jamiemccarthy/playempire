@@ -19,6 +19,7 @@ class Game < ApplicationRecord
 
   has_many :countries, dependent: :destroy
   has_many :users, through: :countries
+  has_many :game_reservations, dependent: :destroy
 
   # The name reaches the gateway as a URL path segment and identifies an Empire
   # container, so keep it to something that needs no escaping anywhere.
@@ -29,9 +30,11 @@ class Game < ApplicationRecord
   validates :empire_port, numericality: { only_integer: true, greater_than: 0, less_than: 65536 },
                           allow_nil: true
   validates :ending_rule, inclusion: { in: ENDING_RULES }, allow_nil: true
+  validates :reminder_offset_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   def running? = status == "running"
   def finished? = status == "finished"
+  def pending? = status == "pending"
   def set_up? = set_up_at.present?
 
   # The password the gateway logs the deity in with: the replacement once
@@ -40,10 +43,28 @@ class Game < ApplicationRecord
 
   def country_for(user) = countries.find_by(user: user)
 
+  def reservation_for(user) = game_reservations.active.find_by(user: user)
+
+  # The maximum number of players. For a set-up game this is the number of
+  # countries fairland placed; for a game still being set up it is zero.
+  def seat_cap = countries.count
+
+  def seats_taken = game_reservations.active.count
+
+  def seats_available? = seats_taken < seat_cap
+
   # Empire refills a country's BTUs instead of refusing a command it cannot
   # afford when BLITZ is on, so the number in every prompt is a figure the
   # player will never actually reach. Worth showing only when it constrains.
   def btus_matter? = !blitz?
+
+  # When the reminder email should go out, relative to starts_at. Returns
+  # nil if starts_at is not set.
+  def reminder_time
+    return nil unless starts_at
+
+    starts_at - reminder_offset_minutes.minutes
+  end
 
   # Where the gateway connects to this game's Empire server. Falls back to
   # the gateway's own env vars when the columns are nil, so the existing

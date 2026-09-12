@@ -41,7 +41,7 @@ class GameSetup
     rotate_deity_password
     create_countries
     verify_countries
-    game.update!(set_up_at: Time.current, status: "running")
+    finalize_status
     game
   ensure
     close_deity_session
@@ -68,6 +68,31 @@ class GameSetup
   rescue EmpireGateway::Error
     # Setup's result does not depend on the goodbye landing.
     nil
+  end
+
+  # A game with a future starts_at stays pending — its schedule file holds
+  # back updates until that time. GameStartJob, scheduled for starts_at,
+  # converts reservations to claims and flips the status to running.
+  # GameReminderJob sends the reminder email reminder_offset_minutes before.
+  # A game with no starts_at (or one already in the past) goes running now.
+  def finalize_status
+    game.update!(set_up_at: Time.current)
+
+    if game.starts_at && game.starts_at > Time.current
+      GameStartJob.set(wait_until: game.starts_at).perform_later(game)
+      schedule_reminder(game)
+      note "game is pending, starts at #{game.starts_at.iso8601}"
+    else
+      game.update!(status: "running")
+      note "game is running"
+    end
+  end
+
+  def schedule_reminder(game)
+    reminder_time = game.reminder_time
+    return if reminder_time.nil? || reminder_time <= Time.current
+
+    GameReminderJob.set(wait_until: reminder_time).perform_later(game)
   end
 
   # Stored before it is sent, so that a reply lost in transit leaves Postgres

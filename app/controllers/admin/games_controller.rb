@@ -9,7 +9,8 @@ module Admin
 
     def create
       params.expect(game: %i[name num_countries world_x world_y etu_per_update
-                              update_minutes blitz starts_at ends_at ending_rule])
+                              update_minutes blitz starts_at ends_at ending_rule
+                              reminder_offset_minutes])
       options = GameOptions.new(
         name: params[:game][:name],
         num_countries: params[:game][:num_countries].to_i,
@@ -20,7 +21,8 @@ module Admin
         blitz: params[:game][:blitz] == "1",
         starts_at: parse_time(params[:game][:starts_at]),
         ends_at: parse_time(params[:game][:ends_at]),
-        ending_rule: params[:game][:ending_rule].presence
+        ending_rule: params[:game][:ending_rule].presence,
+        reminder_offset_minutes: params[:game][:reminder_offset_minutes].to_i
       )
       orchestrator = GameOrchestrator.new(options)
       orchestrator.call

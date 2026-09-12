@@ -67,6 +67,13 @@
         <p class="pe-field-hint">Leave blank to use the default (scheduled if ends_at is set, admin_declared otherwise).</p>
       </div>
 
+      <div>
+        <%= form.label :reminder_offset_minutes, "Reminder offset (minutes before start)" %>
+        <%= form.number_field :reminder_offset_minutes, value: GameOptions::DEFAULTS[:reminder_offset_minutes],
+              min: 0, required: true %>
+        <p class="pe-field-hint">Players get one email this many minutes before the game starts. Default is 1440 (24 hours).</p>
+      </div>
+
       <%= form.submit "Create game", class: "pe-btn pe-btn-primary" %>
     <% end %>
 

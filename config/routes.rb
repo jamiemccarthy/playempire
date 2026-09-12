@@ -53,6 +53,9 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
 
+    # Reserving a seat in a game that has not started yet.
+    resource :reservation, only: %i[create destroy], as: :game_reservation
+
     get  "command_help", to: "command_help#show", as: :command_help
 
     get  "map",        to: "maps#show",    as: :map

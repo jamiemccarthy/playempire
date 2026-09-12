@@ -16,7 +16,8 @@ class GameOptions
     max_btus: 640,
     blitz: false,
     update_minutes: 10,
-    num_countries: 10
+    num_countries: 10,
+    reminder_offset_minutes: 1440
   }.freeze
 
   PRIVNAME = "playempire"
@@ -27,7 +28,7 @@ class GameOptions
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
               :blitz, :update_minutes, :starts_at, :ends_at,
-              :num_countries, :ending_rule
+              :num_countries, :ending_rule, :reminder_offset_minutes
 
   def initialize(name:, **opts)
     @name = name
@@ -41,6 +42,7 @@ class GameOptions
     @ends_at = opts[:ends_at]
     @num_countries = opts.fetch(:num_countries, DEFAULTS[:num_countries])
     @ending_rule = opts[:ending_rule] || default_ending_rule
+    @reminder_offset_minutes = opts.fetch(:reminder_offset_minutes, DEFAULTS[:reminder_offset_minutes])
     validate!
   end
 
@@ -85,7 +87,8 @@ class GameOptions
       max_btus: max_btus,
       blitz: blitz,
       status: "pending",
-      ending_rule: ending_rule
+      ending_rule: ending_rule,
+      reminder_offset_minutes: reminder_offset_minutes
     }
     attrs[:starts_at] = starts_at if starts_at
     attrs[:ends_at] = ends_at if ends_at
@@ -138,6 +141,10 @@ class GameOptions
 
     unless Game::ENDING_RULES.include?(ending_rule)
       errors << "ending_rule must be one of #{Game::ENDING_RULES.inspect} (got: #{ending_rule.inspect})"
+    end
+
+    unless reminder_offset_minutes.is_a?(Integer) && reminder_offset_minutes >= 0
+      errors << "reminder_offset_minutes must be a non-negative integer (got: #{reminder_offset_minutes.inspect})"
     end
 
     raise Invalid, errors.join("; ") if errors.any?

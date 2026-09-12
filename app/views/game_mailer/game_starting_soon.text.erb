@@ -1,0 +1,9 @@
+The game <%= @game.name %> starts soon.
+
+You reserved the country <%= @reservation.country_name %>.
+
+<% if @game.starts_at %>Start time: <%= @game.starts_at.utc.iso8601 %> (UTC).<% end %>
+
+Open Playempire: <%= games_url %>
+
+If you no longer want to play, you can cancel your reservation from the games list.
