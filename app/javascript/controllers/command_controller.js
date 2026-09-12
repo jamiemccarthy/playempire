@@ -61,7 +61,7 @@ export default class extends Controller {
     if (wasAsking && !this.asking) this.refreshPanes()
 
     // Tell the help pane to switch off while the server is mid-question.
-    this.element.dispatchEvent(new CustomEvent("command:asking", { detail: { asking: this.asking } }))
+    this.element.dispatchEvent(new CustomEvent("command:asking", { detail: { asking: this.asking }, bubbles: true }))
 
     if (!this.hasInputTarget) return
 
@@ -76,14 +76,14 @@ export default class extends Controller {
     this.inputTarget.value = ""
     this.inputTarget.focus()
     // Clear the help pane when the command is sent.
-    this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: "" } }))
+    this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: "" }, bubbles: true }))
   }
 
   // Forward input events to the help pane via a custom event, so the help
   // controller (which is a child of this controller's element) can react
   // without needing its own action on the input.
   inputChanged() {
-    this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: this.inputTarget.value } }))
+    this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: this.inputTarget.value }, bubbles: true }))
   }
 
   scrollToLatest() {

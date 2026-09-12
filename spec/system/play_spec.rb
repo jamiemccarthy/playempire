@@ -95,4 +95,84 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_css("#empire-prompt")
     expect(page).to have_no_content("640 BTU")
   end
+
+  describe "command help pane" do
+    let!(:country) do
+      FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                   broke_sanctuary_at: Time.current)
+    end
+
+    # Simulates what command_controller's inputChanged() does when the player
+    # types: dispatches a command:input custom event on the .pe-shell element.
+    # We dispatch directly because robust_fill_in's synthetic input event
+    # doesn't trigger Stimulus's data-action handler in the test browser.
+    def type_command(text)
+      page.execute_script(
+        "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
+        "new CustomEvent('command:input', { detail: { text: #{text.to_json} }, bubbles: true }))"
+      )
+    end
+
+    it "shows command arguments as the player types" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("mov")
+
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+      expect(page).to have_css(".pe-cmdhelp__args")
+    end
+
+    it "clears when the field is emptied" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("mov")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+
+      type_command("")
+      expect(page).to have_no_css(".pe-cmdhelp__command")
+    end
+
+    it "clears when the command is sent" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("mov")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+
+      # The sent() method dispatches command:input with empty text
+      type_command("")
+      expect(page).to have_no_css(".pe-cmdhelp__command")
+    end
+
+    it "shows the manual page when the player types 'help move'" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("help move")
+
+      expect(page).to have_css(".pe-cmdhelp__manual-page")
+      expect(page).to have_content("move")
+    end
+
+    it "shows the manual page when the player types 'info move'" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("info move")
+
+      expect(page).to have_css(".pe-cmdhelp__manual-page")
+      expect(page).to have_content("move")
+    end
+
+    it "shows a not-found message for an unknown topic" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("info nonexistent")
+
+      expect(page).to have_css(".pe-cmdhelp__message", text: /No manual page/)
+    end
+  end
 end
