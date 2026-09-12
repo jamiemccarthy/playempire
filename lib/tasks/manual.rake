@@ -44,6 +44,8 @@ namespace :manual do
 
     FileUtils.mkdir_p(output_dir)
 
+    removals = load_removals
+
     pages.each do |filename, page|
       page_name = page.name&.downcase || filename.sub(/\.t$/, "")
       output_path = File.join(output_dir, "#{page_name}.html.erb")
@@ -64,7 +66,7 @@ namespace :manual do
       comment = "<!-- Generated from empserver .t sources. Do not edit. " \
                 "Run `bin/rails manual:generate` to regenerate. -->"
 
-      content = "#{yaml}---\n#{comment}\n#{page.body}\n"
+      content = "#{yaml}---\n#{comment}\n#{apply_removals(page.body, removals)}\n"
 
       File.write(output_path, content)
     end
@@ -75,5 +77,32 @@ namespace :manual do
 
     puts "Generated #{pages.length} pages in #{output_dir}"
     puts "Upstream commit: #{upstream_commit}"
+  end
+
+  # Loads the list of text removals from config/empire/manual_removals.yml.
+  # Each entry has a description and a regex pattern. Returns an array of
+  # Regexp objects, or an empty array if the file doesn't exist.
+  def load_removals
+    path = Rails.root.join("config/empire/manual_removals.yml")
+    return [] unless File.exist?(path)
+
+    YAML.load_file(path).map do |entry|
+      Regexp.new(entry["pattern"], Regexp::MULTILINE)
+    end
+  end
+
+  # Applies each removal regex to the body text, replacing matches with
+  # an empty string. Logs what was removed so the conversion output shows
+  # which pages had text excised.
+  def apply_removals(body, removals)
+    return body if removals.empty?
+
+    result = body
+    removals.each do |regex|
+      if regex.match?(result)
+        result = result.gsub(regex, "")
+      end
+    end
+    result
   end
 end

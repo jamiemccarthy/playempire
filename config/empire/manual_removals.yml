@@ -1,0 +1,23 @@
+# Sections of text removed from the upstream Empire manual when converting
+# to Playempire's HTML pages. Each entry is a literal string (regular
+# expression) applied to the parsed body text before it is written to the
+# .erb file.
+#
+# The original Wolfpack Empire manual is a product of its era. Some passages
+# are tasteless in a way the original authors likely intended as humor but
+# that doesn't belong on this site. Removing them here — at the conversion
+# step, with a record of what was removed — is better than hand-editing the
+# generated pages (which would be lost on the next regeneration).
+#
+# To add a removal:
+#   1. Find the exact text in the generated .erb file.
+#   2. Copy enough surrounding context to make the string unambiguous.
+#   3. Add it as a regex below.
+#
+# The regexes are applied to the HTML body string (after parsing, before
+# writing). They use multiline mode so . matches newlines.
+
+- description: "Grey stripes on genitalia — crude plague symptom description"
+  pattern: 'sometimes [^,]*genitalia,\s*'
+- description: "Brownie Scout / Close Encounters anecdote — tasteless digression in the plague article"
+  pattern: '\s*\.\.\.\s*\[here Dr\. Welby[^\]]*\]\s*\.\.\.'
