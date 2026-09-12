@@ -19,6 +19,8 @@ class Game < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
   validates :world_x, :world_y, :etu_per_update, :max_btus,
             numericality: { only_integer: true, greater_than: 0 }
+  validates :empire_port, numericality: { only_integer: true, greater_than: 0, less_than: 65536 },
+                          allow_nil: true
 
   def running? = status == "running"
 
@@ -34,6 +36,15 @@ class Game < ApplicationRecord
   # afford when BLITZ is on, so the number in every prompt is a figure the
   # player will never actually reach. Worth showing only when it constrains.
   def btus_matter? = !blitz?
+
+  # Where the gateway connects to this game's Empire server. Falls back to
+  # the gateway's own env vars when the columns are nil, so the existing
+  # single game keeps working without a migration of its row.
+  def empire_host_or_env = empire_host.presence || ENV["EMPIRE_SERVER_HOST"].presence || "127.0.0.1"
+
+  def empire_port_or_env
+    empire_port.presence || Integer(ENV["EMPIRE_SERVER_PORT"].presence || 6665)
+  end
 
   def to_param = name
 end

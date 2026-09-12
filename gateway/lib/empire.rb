@@ -17,6 +17,7 @@ require_relative "empire/sector_map_view"
 require_relative "empire/nation_view"
 require_relative "empire/registry"
 require_relative "empire/rails_client"
+require_relative "empire/endpoint_resolver"
 require_relative "empire/output_handler"
 require_relative "empire/api"
 

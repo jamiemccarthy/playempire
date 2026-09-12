@@ -9,7 +9,7 @@ RSpec.describe Empire::API do
 
   let(:registry) do
     Empire::Registry.new(
-      connect: lambda {
+      connect: lambda { |_game|
         ScriptedConnection.new([ ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640" ],
                                block_at_end: true)
           .tap { |connection| connections << connection }
@@ -101,7 +101,7 @@ RSpec.describe Empire::API do
     it "reports a rejected password as a bad gateway rather than a bad request" do
       failing = described_class.new(
         registry: Empire::Registry.new(
-          connect: -> { ScriptedConnection.new([ "2 ready", "0 ok", "0 ok", "0 ok",
+          connect: ->(_game) { ScriptedConnection.new([ "2 ready", "0 ok", "0 ok", "0 ok",
                                                  "a password bad, logging entry" ]) },
           handler_for: ->(_entry) { RecordingHandler.new }
         ),
@@ -191,7 +191,7 @@ RSpec.describe Empire::API do
     # than waiting for it to arrive at Rails through the callback.
     let(:registry) do
       Empire::Registry.new(
-        connect: lambda {
+        connect: lambda { |_game|
           ReactiveConnection.new(
             [ ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640" ],
             replies: { "version" => [ "1 Wolfpack Empire 4.4.1", "6 0 640" ] }

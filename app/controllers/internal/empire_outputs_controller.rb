@@ -7,6 +7,8 @@ module Internal
   # neither of which applies to a server-to-server call from a process on the
   # private network.
   class EmpireOutputsController < ActionController::API
+    include GatewayAuthentication
+
     before_action :authenticate_gateway
 
     def create
@@ -30,18 +32,6 @@ module Internal
             lines: [ [ :kind, { runs: [ [ :text, :highlight ] ] } ] ] }
         ]
       )
-    end
-
-    # The gateway and Rails hold the same secret. It is the only thing standing
-    # between this endpoint and anyone who can reach the private network.
-    def authenticate_gateway
-      expected = ENV["EMPIRE_GATEWAY_SECRET"].to_s
-      provided = request.headers["Authorization"].to_s.delete_prefix("Bearer ")
-
-      return if expected.present? &&
-                ActiveSupport::SecurityUtils.secure_compare(provided, expected)
-
-      head :unauthorized
     end
   end
 end

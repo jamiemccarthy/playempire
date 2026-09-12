@@ -57,12 +57,17 @@ Rails.application.routes.draw do
     get  "nation",     to: "nations#show", as: :nation
   end
 
-  # The gateway process posts each session's output here. Server-to-server on
-  # the private network, authenticated by a shared secret, and deliberately
-  # outside the launch gate — see Internal::EmpireOutputsController.
+  # The gateway process posts each session's output here, and asks for per-game
+  # connection details. Server-to-server on the private network, authenticated
+  # by a shared secret, and deliberately outside the launch gate — see
+  # Internal::EmpireOutputsController and Internal::GamesController.
   namespace :internal do
     post "games/:game_name/countries/:country/output",
          to: "empire_outputs#create", as: :empire_country_output
+    get "games/:game_name/connection",
+        to: "games#connection", as: :game_connection
+    get "games/:game_name/capitals",
+        to: "games#capitals", as: :game_capitals
   end
 
   # Dev / prod-but-flag-gated debug endpoint — see app/controllers/debug/sessions_controller.rb
