@@ -30,6 +30,7 @@ module Admin
       redirect_to admin_game_path(options.name), notice: "Game created."
     rescue GameOptions::Invalid, GameOrchestrator::Error => e
       flash.now[:alert] = e.message
+      @game_params = params[:game]
       render :new, status: :unprocessable_content
     end
 
