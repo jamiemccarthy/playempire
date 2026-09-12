@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_12_133247) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_12_155236) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -141,12 +141,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_133247) do
     t.integer "empire_port"
     t.string "ending_reason"
     t.string "ending_rule"
+    t.datetime "ends_at"
     t.integer "etu_per_update", default: 60, null: false
     t.datetime "finished_at"
     t.integer "max_btus", default: 640, null: false
     t.string "name", null: false
     t.datetime "set_up_at"
     t.jsonb "standings"
+    t.datetime "starts_at"
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.integer "world_x", default: 64, null: false
