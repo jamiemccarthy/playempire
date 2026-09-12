@@ -1,0 +1,75 @@
+<% content_for :title, "Admin — New game — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>New game</h1>
+
+    <%= form_with url: admin_games_path, method: :post, scope: :game, local: true do |form| %>
+      <div>
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, pattern: "[a-z0-9][a-z0-9-]*",
+              autocomplete: "off", autocapitalize: "off", spellcheck: false %>
+        <p class="pe-field-hint">Lowercase letters, digits, and hyphens. Used in URLs.</p>
+      </div>
+
+      <div>
+        <%= form.label :num_countries, "Number of countries" %>
+        <%= form.number_field :num_countries, value: GameOptions::DEFAULTS[:num_countries],
+              min: 1, max: 99, required: true %>
+      </div>
+
+      <div>
+        <%= form.label :world_x, "World width" %>
+        <%= form.number_field :world_x, value: GameOptions::DEFAULTS[:world_x],
+              min: 1, required: true %>
+      </div>
+
+      <div>
+        <%= form.label :world_y, "World height" %>
+        <%= form.number_field :world_y, value: GameOptions::DEFAULTS[:world_y],
+              min: 1, required: true %>
+      </div>
+
+      <div>
+        <%= form.label :etu_per_update, "ETUs per update" %>
+        <%= form.number_field :etu_per_update, value: GameOptions::DEFAULTS[:etu_per_update],
+              min: 1, required: true %>
+      </div>
+
+      <div>
+        <%= form.label :update_minutes, "Minutes per update" %>
+        <%= form.number_field :update_minutes, value: GameOptions::DEFAULTS[:update_minutes],
+              min: 1, required: true %>
+      </div>
+
+      <div>
+        <%= form.label :blitz %>
+        <%= form.check_box :blitz %>
+      </div>
+
+      <div>
+        <%= form.label :starts_at, "Starts at (UTC)" %>
+        <%= form.datetime_local_field :starts_at %>
+        <p class="pe-field-hint">Leave blank to start immediately.</p>
+      </div>
+
+      <div>
+        <%= form.label :ends_at, "Ends at (UTC)" %>
+        <%= form.datetime_local_field :ends_at %>
+        <p class="pe-field-hint">Leave blank for no scheduled end.</p>
+      </div>
+
+      <div>
+        <%= form.label :ending_rule, "Ending rule" %>
+        <%= form.select :ending_rule, Game::ENDING_RULES, include_blank: true %>
+        <p class="pe-field-hint">Leave blank to use the default (scheduled if ends_at is set, admin_declared otherwise).</p>
+      </div>
+
+      <%= form.submit "Create game", class: "pe-btn pe-btn-primary" %>
+    <% end %>
+
+    <%= link_to "Back", admin_games_path, class: "pe-link-nav" %>
+  </main>
+</div>

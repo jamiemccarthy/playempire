@@ -1,0 +1,40 @@
+<% content_for :title, "Admin — Games — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Games</h1>
+
+    <%= link_to "New game", new_admin_game_path, class: "pe-btn pe-btn-secondary" %>
+
+    <% if @games.any? %>
+      <table class="pe-admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Status</th>
+            <th>Set up</th>
+            <th>Countries</th>
+            <th>Container</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @games.each do |game| %>
+            <tr>
+              <td><%= game.id %></td>
+              <td><%= link_to game.name, admin_game_path(game) %></td>
+              <td><%= game.status %></td>
+              <td><%= game.set_up? ? "yes" : "no" %></td>
+              <td><%= game.countries.count %></td>
+              <td><%= game.container_name || "—" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p>No games yet.</p>
+    <% end %>
+  </main>
+</div>

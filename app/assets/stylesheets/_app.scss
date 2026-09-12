@@ -1278,3 +1278,55 @@ textarea {
     &:hover { color: var(--pe-text-accent); }
   }
 }
+
+// ── Admin ─────────────────────────────────────────────────────────────────
+
+.pe-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pe-text-sm);
+
+  th, td {
+    text-align: left;
+    padding: var(--pe-space-2) var(--pe-space-3);
+    border-bottom: 1px solid var(--pe-surface-raised);
+  }
+
+  th {
+    color: var(--pe-text-secondary);
+    text-transform: uppercase;
+    font-size: var(--pe-text-xs);
+    letter-spacing: 0.05em;
+  }
+
+  a {
+    color: var(--pe-text-accent);
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
+  }
+}
+
+.pe-admin-detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--pe-space-1) var(--pe-space-4);
+  margin: var(--pe-space-4) 0;
+
+  dt {
+    color: var(--pe-text-secondary);
+    font-size: var(--pe-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.pe-admin-actions {
+  display: flex;
+  gap: var(--pe-space-3);
+  margin: var(--pe-space-4) 0;
+}

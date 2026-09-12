@@ -1,0 +1,69 @@
+<% content_for :title, "Admin — #{@game.name} — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1><%= @game.name %></h1>
+
+    <dl class="pe-admin-detail">
+      <dt>ID</dt>
+      <dd><%= @game.id %></dd>
+
+      <dt>Status</dt>
+      <dd><%= @game.status %></dd>
+
+      <dt>Set up</dt>
+      <dd><%= @game.set_up? ? "yes" : "no" %></dd>
+
+      <dt>World</dt>
+      <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %></dd>
+
+      <dt>Countries</dt>
+      <dd><%= @game.countries.count %></dd>
+
+      <dt>Container</dt>
+      <dd><%= @game.container_name || "—" %> (<%= @container_status %>)</dd>
+
+      <dt>Empire host</dt>
+      <dd><%= @game.empire_host_or_env %>:<%= @game.empire_port_or_env %></dd>
+
+      <dt>Ending rule</dt>
+      <dd><%= @game.ending_rule || "—" %></dd>
+
+      <% if @game.starts_at %>
+        <dt>Starts at</dt>
+        <dd><%= @game.starts_at.utc.iso8601 %></dd>
+      <% end %>
+
+      <% if @game.ends_at %>
+        <dt>Ends at</dt>
+        <dd><%= @game.ends_at.utc.iso8601 %></dd>
+      <% end %>
+
+      <% if @game.finished_at %>
+        <dt>Finished at</dt>
+        <dd><%= @game.finished_at.utc.iso8601 %></dd>
+
+        <dt>Ending reason</dt>
+        <dd><%= @game.ending_reason || "—" %></dd>
+      <% end %>
+    </dl>
+
+    <% if @game.container_name %>
+      <div class="pe-admin-actions">
+        <% if @container_status == "running" %>
+          <%= button_to "Stop container", stop_admin_game_path(@game), method: :post, class: "pe-btn pe-btn-secondary" %>
+        <% elsif @container_status == "exited" || @container_status == "not found" %>
+          <%= button_to "Start container", start_admin_game_path(@game), method: :post, class: "pe-btn pe-btn-secondary" %>
+        <% end %>
+
+        <%= button_to "Destroy game", admin_game_path(@game), method: :delete,
+              class: "pe-btn pe-btn-danger",
+              form: { data: { turbo_confirm: "Destroy #{@game.name} and its container? This cannot be undone." } } %>
+      </div>
+    <% end %>
+
+    <%= link_to "Back to games", admin_games_path, class: "pe-link-nav" %>
+  </main>
+</div>
