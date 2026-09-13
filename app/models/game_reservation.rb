@@ -46,9 +46,11 @@ class GameReservation < ApplicationRecord
     errors.add(:country_name, "is already taken") if conflict
   end
 
-  # The partial unique index on (game_id, user_id) WHERE cancelled_at IS NULL
-  # enforces this at the database level. This validation mirrors it in the
-  # model so the user sees a readable error rather than a 500.
+  # Mirrors the partial unique index on (game_id, user_id) WHERE
+  # cancelled_at IS NULL. A standard uniqueness validator cannot express
+  # the partial condition, so this custom validation checks only active
+  # reservations. database_consistency silences the UniqueIndexChecker for
+  # this model — see .database_consistency.todo.yml.
   def one_active_reservation_per_user
     return if game_id.nil? || user_id.nil?
 

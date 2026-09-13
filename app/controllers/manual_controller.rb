@@ -28,7 +28,9 @@ class ManualController < ApplicationController
     @body_html = $2.sub(/\A<!-- .*? -->\n/, "")
 
     overlay_path = OVERLAY_DIR.join("#{name}.html.erb")
-    @overlay_html = overlay_path.exist? ? overlay_path.read : nil
+    @overlay_html = if overlay_path.exist?
+      render_to_string(file: overlay_path.to_s, layout: false)
+    end
   end
 
   private

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_12_190100) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_12_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -174,6 +174,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_190100) do
     t.check_constraint "world_x > 0", name: "games_world_x_positive"
     t.check_constraint "world_y > 0", name: "games_world_y_positive"
   end
+
+  add_check_constraint "games", "empire_port > 0 AND empire_port < 65536", name: "games_empire_port_range", validate: false
+  add_check_constraint "games", "reminder_offset_minutes >= 0", name: "games_reminder_offset_minutes_non_negative", validate: false
 
   create_table "password_resets", force: :cascade do |t|
     t.datetime "consumed_at"

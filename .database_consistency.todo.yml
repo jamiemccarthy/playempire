@@ -1,8 +1,8 @@
-# has_secure_password adds a presence validation on password_digest
-# dynamically (unless: -> { password_digest.blank? && ... }-style internals),
-# so the checker's static analysis can't see it even though the validation is
-# real. See app/models/user.rb.
 ---
+GameReservation:
+  index_game_reservations_active_unique:
+    UniqueIndexChecker:
+      enabled: false
 User:
   password_digest:
     NullConstraintChecker:
