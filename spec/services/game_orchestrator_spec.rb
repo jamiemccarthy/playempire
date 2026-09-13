@@ -9,7 +9,7 @@ RSpec.describe GameOrchestrator, type: :service do
   before do
     allow(container_manager).to receive(:create).and_return("container-abc")
     allow(container_manager).to receive(:start)
-    allow(container_manager).to receive(:logs).and_return("Empire server ready\n")
+    allow(container_manager).to receive(:logs).and_return("Listening on 0.0.0.0\n")
     allow(GameSetupJob).to receive(:perform_later)
   end
 
@@ -66,7 +66,7 @@ RSpec.describe GameOrchestrator, type: :service do
 
     it "waits for the container to be ready" do
       expect(container_manager).to receive(:logs).at_least(:once)
-        .and_return("Empire server ready\n")
+        .and_return("Listening on 0.0.0.0\n")
 
       orchestrator.call
     end

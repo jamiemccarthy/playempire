@@ -94,7 +94,7 @@ class GameOrchestrator
 
   def container_ready?
     output = @container_manager.logs(container_name: container_name)
-    output.include?("Empire server ready")
+    output.include?("Listening on")
   end
 
   def enqueue_setup
