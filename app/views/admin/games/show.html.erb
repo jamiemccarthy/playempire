@@ -26,7 +26,7 @@
       <dd><%= @game.container_name || "—" %> (<%= @container_status %>)</dd>
 
       <dt>Empire host</dt>
-      <dd><%= @game.empire_host_or_env %>:<%= @game.empire_port_or_env %></dd>
+      <dd><%= @game.empire_host_or_default %>:<%= @game.empire_port_or_default %></dd>
 
       <dt>Ending rule</dt>
       <dd><%= @game.ending_rule || "—" %></dd>

@@ -43,7 +43,7 @@ namespace :game do
     puts "Set up: #{game.set_up? ? 'yes' : 'no'}"
     puts "World: #{game.world_x}x#{game.world_y}, #{game.etu_per_update} ETUs/update, #{game.blitz ? 'blitz' : 'normal'}"
     puts "Container name: #{game.container_name || '(none)'}"
-    puts "Empire host: #{game.empire_host_or_env}:#{game.empire_port_or_env}"
+    puts "Empire host: #{game.empire_host_or_default}:#{game.empire_port_or_default}"
     puts "Countries: #{game.countries.count}"
     puts "Ending rule: #{game.ending_rule || '(none)'}"
 
@@ -117,6 +117,48 @@ namespace :game do
     end
   end
 
+  desc "Check backup archives for every game"
+  task backups: :environment do
+    manager = ContainerManager.new
+    docker_available = manager.available?
+
+    games = Game.order(:id).to_a
+    if games.empty?
+      puts "No games in the database."
+      return
+    end
+
+    printf "%-4s %-12s %-10s %-20s %-10s %s\n",
+           "ID", "Name", "Status", "Newest archive", "Age", "Count"
+    puts "-" * 80
+
+    games.each do |game|
+      container_name = game.container_name
+      if !docker_available
+        printf "%-4s %-12s %-10s %-20s %-10s %s\n",
+               game.id, game.name, game.status, "(docker unreachable)", "-", "-"
+        next
+      elsif container_name.nil?
+        printf "%-4s %-12s %-10s %-20s %-10s %s\n",
+               game.id, game.name, game.status, "(no container)", "-", "-"
+        next
+      end
+
+      archives = manager.list_archives(container_name: container_name)
+      if archives.empty?
+        printf "%-4s %-12s %-10s %-20s %-10s %s\n",
+               game.id, game.name, game.status, "(none)", "-", "0"
+      else
+        newest = archives.first
+        age = newest[:timestamp] ? time_ago(newest[:timestamp]) : "?"
+        printf "%-4s %-12s %-10s %-20s %-10s %d\n",
+               game.id, game.name, game.status, newest[:name], age, archives.size
+      end
+    end
+
+    puts "\nDocker: #{docker_available ? 'reachable' : 'unreachable'}"
+  end
+
   desc "Check for drift between games and Docker containers"
   task reconcile: :environment do
     manager = ContainerManager.new
@@ -146,5 +188,11 @@ namespace :game do
     else
       abort "Specify a game with GAME_ID=1 or GAME_NAME=alpha"
     end
+  end
+
+  def time_ago(timestamp)
+    mins = ((Time.current - timestamp) / 60).round
+    return "#{mins}m" if mins < 60
+    "#{mins / 60}h"
   end
 end

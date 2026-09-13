@@ -29,8 +29,8 @@ module Internal
 
       render json: {
         name: game.name,
-        host: game.empire_host_or_env,
-        port: game.empire_port_or_env,
+        host: game.empire_host_or_default,
+        port: game.empire_port_or_default,
         deity_password: game.deity_login_password,
         blitz: game.blitz,
         world_x: game.world_x,

@@ -53,17 +53,15 @@ RSpec.describe "Internal::GamesController", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "falls back to env vars when the game has no stored host or port" do
+    it "defaults to localhost and 6665 when the game has no stored host or port" do
       with_secret(secret)
-      allow(ENV).to receive(:[]).with("EMPIRE_SERVER_HOST").and_return("fallback-host")
-      allow(ENV).to receive(:[]).with("EMPIRE_SERVER_PORT").and_return("7777")
       FactoryBot.create(:game, name: "alpha")
 
       get "/internal/games/alpha/connection", headers: headers
 
       body = JSON.parse(response.body)
-      expect(body["host"]).to eq("fallback-host")
-      expect(body["port"]).to eq(7777)
+      expect(body["host"]).to eq("127.0.0.1")
+      expect(body["port"]).to eq(6665)
     end
 
     describe "authentication" do

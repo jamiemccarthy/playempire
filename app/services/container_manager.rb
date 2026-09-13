@@ -147,6 +147,26 @@ class ContainerManager
     ""
   end
 
+  # List archive files in a game's /backup volume by exec-ing into the
+  # running container. Returns an array of {name:, size:} hashes sorted
+  # newest-first, or an empty array if the container is not running or
+  # has no archives.
+  def list_archives(container_name:)
+    output, status = run_docker(
+      "exec", container_name,
+      "sh", "-c", "ls -t /backup/*.tar.gz 2>/dev/null"
+    )
+    return [] unless status.success?
+
+    files = output.lines.map(&:chomp).reject(&:empty?)
+    files.map do |path|
+      name = File.basename(path)
+      { name: name, timestamp: parse_archive_timestamp(name) }
+    end
+  rescue Error
+    []
+  end
+
   private
 
   def default_image
@@ -164,5 +184,13 @@ class ContainerManager
   def parse_status(raw)
     return "running" if raw&.start_with?("Up")
     "exited"
+  end
+
+  # Archive filenames are ISO 8601 timestamps: 20260913T142300Z.tar.gz
+  def parse_archive_timestamp(name)
+    match = name.match(/\A(\d{8}T\d{6}Z)\.tar\.gz\z/)
+    return nil unless match
+
+    Time.parse(match[1])
   end
 end

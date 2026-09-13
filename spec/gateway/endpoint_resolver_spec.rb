@@ -45,22 +45,16 @@ RSpec.describe Empire::EndpointResolver do
       expect(beta.host).to eq("beta-host")
     end
 
-    it "falls back to env vars when Rails has no game by that name" do
+    it "returns nil when Rails has no game by that name" do
       allow(rails_client).to receive(:fetch_connection).with(game: "unknown").and_return(nil)
 
-      details = resolver.resolve("unknown")
-
-      expect(details.host).to eq(ENV["EMPIRE_SERVER_HOST"] || "127.0.0.1")
-      expect(details.port).to eq(Integer(ENV["EMPIRE_SERVER_PORT"] || "6665"))
+      expect(resolver.resolve("unknown")).to be_nil
     end
 
-    it "falls back to env vars when Rails is unreachable" do
+    it "returns nil when Rails is unreachable" do
       allow(rails_client).to receive(:fetch_connection).with(game: "alpha").and_raise(StandardError)
 
-      details = resolver.resolve("alpha")
-
-      expect(details).not_to be_nil
-      expect(details.host).to eq(ENV["EMPIRE_SERVER_HOST"] || "127.0.0.1")
+      expect(resolver.resolve("alpha")).to be_nil
     end
   end
 

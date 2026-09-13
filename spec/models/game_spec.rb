@@ -59,40 +59,18 @@ RSpec.describe Game, type: :model do
   end
 
   describe "connection details" do
-    around do |example|
-      original_host = ENV["EMPIRE_SERVER_HOST"]
-      original_port = ENV["EMPIRE_SERVER_PORT"]
-      example.run
-    ensure
-      ENV["EMPIRE_SERVER_HOST"] = original_host
-      ENV["EMPIRE_SERVER_PORT"] = original_port
-    end
-
     it "reports the host and port stored on the game" do
       game = FactoryBot.build(:game, empire_host: "playempire-empire-beta", empire_port: 6666)
 
-      expect(game.empire_host_or_env).to eq("playempire-empire-beta")
-      expect(game.empire_port_or_env).to eq(6666)
+      expect(game.empire_host_or_default).to eq("playempire-empire-beta")
+      expect(game.empire_port_or_default).to eq(6666)
     end
 
-    it "falls back to the gateway env vars when the columns are nil" do
-      ENV["EMPIRE_SERVER_HOST"] = "playempire-empire-alpha"
-      ENV["EMPIRE_SERVER_PORT"] = "6665"
-
+    it "defaults to localhost and 6665 when the columns are nil" do
       game = FactoryBot.build(:game)
 
-      expect(game.empire_host_or_env).to eq("playempire-empire-alpha")
-      expect(game.empire_port_or_env).to eq(6665)
-    end
-
-    it "defaults to localhost and 6665 when neither the column nor the env is set" do
-      ENV["EMPIRE_SERVER_HOST"] = nil
-      ENV["EMPIRE_SERVER_PORT"] = nil
-
-      game = FactoryBot.build(:game)
-
-      expect(game.empire_host_or_env).to eq("127.0.0.1")
-      expect(game.empire_port_or_env).to eq(6665)
+      expect(game.empire_host_or_default).to eq("127.0.0.1")
+      expect(game.empire_port_or_default).to eq(6665)
     end
 
     it "refuses a port outside the valid range" do

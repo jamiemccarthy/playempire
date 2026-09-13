@@ -66,13 +66,12 @@ class Game < ApplicationRecord
     starts_at - reminder_offset_minutes.minutes
   end
 
-  # Where the gateway connects to this game's Empire server. Falls back to
-  # the gateway's own env vars when the columns are nil, so the existing
-  # single game keeps working without a migration of its row.
-  def empire_host_or_env = empire_host.presence || ENV["EMPIRE_SERVER_HOST"].presence || "127.0.0.1"
+  # Where the gateway connects to this game's Empire server. Defaults to
+  # localhost:6665 when the columns are nil, which is the dev default.
+  def empire_host_or_default = empire_host.presence || "127.0.0.1"
 
-  def empire_port_or_env
-    empire_port.presence || Integer(ENV["EMPIRE_SERVER_PORT"].presence || 6665)
+  def empire_port_or_default
+    empire_port.presence || 6665
   end
 
   def to_param = name

@@ -32,15 +32,18 @@ servers:
       network-alias: playempire-gateway
       # The game's data directory, read-only, for exactly one file:
       # newcap_script, which is the only record of where each country's
-      # capital belongs. The gateway runs as uid 1000, which can read that
-      # file (0644) and none of the game tables (0640, owned by root).
+      # capital belongs before setup stores the coordinates in Postgres.
+      # The gateway runs as uid 1000, which can read that file (0644) and
+      # none of the game tables (0640, owned by root).
+      #
+      # This mount is per-game (alpha only) because R4 is unfinished: the
+      # capital list was supposed to move into Postgres at creation time,
+      # eliminating the file. Until that happens, a game that has not been
+      # set up still needs the gateway to read this file. See
+      # working/ROADMAP.md Phase R, unit R4.
       volume: playempire-empire-alpha-data:/empire/alpha:ro
     env:
       clear:
-        # The accessory's container name, which is how it answers on the
-        # kamal network. 6665 is never published to the host.
-        EMPIRE_SERVER_HOST: playempire-empire-alpha
-        EMPIRE_SERVER_PORT: 6665
         EMPIRE_GATEWAY_PORT: 8080
         EMPIRE_NEWCAP_SCRIPT: /empire/alpha/newcap_script
         RAILS_INTERNAL_URL: http://playempire-internal
