@@ -36,6 +36,8 @@
                   <% row.each_with_index do |cell, j| %>
                     <td
                       class="pe-map__cell <%= map_cell_class(cell) %>"
+                      data-x="<%= xs[j] %>"
+                      data-y="<%= ys[i] %>"
                       data-tooltip="<%= map_cell_tooltip(cell, xs[j], ys[i]) %>"
                     ><%= cell&.dig("char") %></td>
                   <% end %>
