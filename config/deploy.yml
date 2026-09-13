@@ -77,6 +77,10 @@ env:
     # Where Rails reaches the gateway. See the gateway role above for the
     # other direction.
     EMPIRE_GATEWAY_URL: http://playempire-gateway:8080
+    # Points the Docker CLI at the socket proxy accessory (Phase S4), so
+    # ContainerManager can create and manage game containers. The proxy
+    # allows only CONTAINERS and INFO; EXEC is denied.
+    DOCKER_HOST: tcp://docker-socket-proxy:2375
   secret:
     # Every name listed here needs a NAME=$NAME line in the committed
     # .kamal/secrets-common, or the deploy stops with "Secret 'NAME' not found".

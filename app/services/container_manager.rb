@@ -10,15 +10,10 @@ require "json"
 # socket is a Unix domain socket and Ruby's stdlib has no Net::HTTP::Unix.
 # The CLI handles the socket natively.
 #
-# Development only, so far. Rails runs on the host there, so the `docker` on
-# PATH is Rancher Desktop's and talks to the local daemon.
-#
-# Production is not wired: the image installs no `docker` CLI, and the web role
-# mounts no Docker socket and sets no DOCKER_HOST. Every production game is
-# still the hand-declared `empire-alpha` accessory in `config/deploy.yml`.
-# Making this class work there needs the CLI in the Dockerfile plus a socket
-# proxy allowing only the endpoints used here — never the raw socket, which is
-# root on the host. See `working/ROADMAP.md` Phase S, unit S7.
+# In production, `DOCKER_HOST` points the CLI at the socket proxy accessory
+# (Phase S4), which allows only CONTAINERS and INFO. EXEC is denied, so
+# `list_archives` (which uses `docker exec`) returns [] there. In development,
+# the CLI talks to the local Docker daemon directly.
 #
 # The class is deliberately thin: it creates, starts, stops, destroys, and
 # lists containers. It never takes an image name, command, or bind mount from
