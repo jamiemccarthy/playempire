@@ -123,5 +123,144 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("Full")
       expect(response.body).not_to include("Reserve")
     end
+
+    it "shows world shape and update frequency for running games" do
+      FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("64\u00d732")
+      expect(response.body).to include("every 60 ETUs")
+    end
+
+    it "shows blitz in the world shape for a blitz game" do
+      blitz_game = FactoryBot.create(:game, name: "blitz-game", blitz: true, set_up_at: Time.current)
+      FactoryBot.create(:country, game: blitz_game, user: nil, number: 1, name: "Country1")
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("blitz")
+    end
+
+    it "links each game name to its show page" do
+      FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("href=\"#{game_path(game)}\"")
+    end
+  end
+
+  describe "GET a game's show page" do
+    it "sends someone who is not signed in to sign in" do
+      get game_path(game)
+
+      expect(response).to redirect_to(new_session_path)
+    end
+
+    it "shows the game name and status" do
+      FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
+      sign_in
+
+      get game_path(game)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("alpha")
+      expect(response.body).to include("running")
+    end
+
+    it "shows the roster for a running game" do
+      FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Freedonia",
+                                  capital_x: 10, capital_y: 5)
+      FactoryBot.create(:country, game: game, user: nil, number: 2, name: "Ruritania",
+                                  capital_x: 20, capital_y: 15)
+      sign_in
+
+      get game_path(game)
+
+      expect(response.body).to include("Freedonia")
+      expect(response.body).to include("Ruritania")
+      expect(response.body).to include("10,5")
+      expect(response.body).to include("20,15")
+    end
+
+    it "marks the player's own country" do
+      FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                  capital_x: 10, capital_y: 5)
+      sign_in
+
+      get game_path(game)
+
+      expect(response.body).to include("(you)")
+    end
+
+    it "shows a Play link for the player's country in a running game" do
+      FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia")
+      sign_in
+
+      get game_path(game)
+
+      expect(response.body).to include(game_play_path(game))
+    end
+
+    it "shows final standings for a finished game" do
+      finished = FactoryBot.create(:game, name: "old-game", status: "finished",
+                                           finished_at: Time.current,
+                                           ending_reason: "Scheduled end",
+                                           standings: [ { "number" => 1, "name" => "Freedonia" },
+                                                        { "number" => 2, "name" => "Ruritania" } ])
+      sign_in
+
+      get game_path(finished)
+
+      expect(response.body).to include("Final standings")
+      expect(response.body).to include("Freedonia")
+      expect(response.body).to include("Ruritania")
+    end
+
+    it "shows reservation form for a pending game with seats available" do
+      pending_game = FactoryBot.create(:game, name: "pending-show", status: "pending",
+                                               set_up_at: Time.current,
+                                               starts_at: 2.days.from_now)
+      FactoryBot.create(:country, game: pending_game, user: nil, number: 1, name: "Country1")
+      sign_in
+
+      get game_path(pending_game)
+
+      expect(response.body).to include("Reserve")
+    end
+
+    it "shows the player's reservation for a pending game they reserved" do
+      pending_game = FactoryBot.create(:game, name: "pending-show", status: "pending",
+                                               set_up_at: Time.current,
+                                               starts_at: 2.days.from_now)
+      FactoryBot.create(:country, game: pending_game, user: nil, number: 1, name: "Country1")
+      FactoryBot.create(:game_reservation, game: pending_game, user: user, country_name: "Freedonia")
+      sign_in
+
+      get game_path(pending_game)
+
+      expect(response.body).to include("Freedonia")
+      expect(response.body).to include("Cancel reservation")
+    end
+
+    it "links back to the games list" do
+      sign_in
+
+      get game_path(game)
+
+      expect(response.body).to include(games_path)
+    end
+
+    it "returns 404 for a game that does not exist" do
+      sign_in
+
+      get game_path("nonexistent")
+
+      expect(response).to have_http_status(:not_found)
+    end
   end
 end

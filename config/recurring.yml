@@ -16,3 +16,6 @@ production:
   sweep_scrollbacks:
     class: ScrollbackSweepJob
     schedule: every 2 minutes
+  refresh_game_status:
+    class: GameStatusRefreshJob
+    schedule: every minute

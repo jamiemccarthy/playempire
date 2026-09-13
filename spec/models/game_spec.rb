@@ -156,4 +156,50 @@ RSpec.describe Game, type: :model do
       expect(game.standings).to be_nil
     end
   end
+
+  describe "#status_in_words" do
+    it "describes a pending game with a start time" do
+      game = FactoryBot.build(:game, status: "pending", starts_at: 3.days.from_now)
+      expect(game.status_in_words).to start_with("starts in")
+    end
+
+    it "describes a pending game without a start time" do
+      game = FactoryBot.build(:game, status: "pending", starts_at: nil)
+      expect(game.status_in_words).to eq("pending")
+    end
+
+    it "describes a running game with a turn number" do
+      game = FactoryBot.build(:game, status: "running", turn: 41)
+      expect(game.status_in_words).to eq("running, turn 41")
+    end
+
+    it "describes a running game without a turn number" do
+      game = FactoryBot.build(:game, status: "running", turn: nil)
+      expect(game.status_in_words).to eq("running")
+    end
+
+    it "describes a finished game" do
+      game = FactoryBot.build(:game, status: "finished", finished_at: 2.days.ago)
+      expect(game.status_in_words).to start_with("finished")
+    end
+  end
+
+  describe "#world_shape" do
+    it "includes dimensions and blitz flag for a blitz game" do
+      game = FactoryBot.build(:game, world_x: 64, world_y: 32, blitz: true)
+      expect(game.world_shape).to eq("64\u00d732 blitz")
+    end
+
+    it "includes only dimensions for a non-blitz game" do
+      game = FactoryBot.build(:game, world_x: 64, world_y: 32, blitz: false)
+      expect(game.world_shape).to eq("64\u00d732")
+    end
+  end
+
+  describe "#update_frequency" do
+    it "describes the ETU rate" do
+      game = FactoryBot.build(:game, etu_per_update: 60)
+      expect(game.update_frequency).to eq("every 60 ETUs")
+    end
+  end
 end

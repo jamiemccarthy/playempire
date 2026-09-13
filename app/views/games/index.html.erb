@@ -17,9 +17,10 @@
       <ul class="pe-games">
         <% @pending_games.each do |game| %>
           <% reservation = @reservations[game.id] %>
+          <% countries = @countries_by_game[game.id] || [] %>
           <li class="pe-games__game">
-            <div>
-              <h3 class="pe-games__name"><%= game.name %></h3>
+            <div class="pe-games__info">
+              <h3 class="pe-games__name"><%= link_to game.name, game_path(game) %></h3>
               <p class="pe-games__detail">
                 <% if game.starts_at %>
                   <span data-controller="countdown"
@@ -29,6 +30,7 @@
                   ·
                 <% end %>
                 <%= game.seats_taken %>/<%= game.seat_cap %> seats reserved
+                · <%= game.world_shape %>
               </p>
               <% if reservation %>
                 <p class="pe-games__detail">
@@ -38,20 +40,22 @@
               <% end %>
             </div>
 
-            <% if reservation %>
-              <%= button_to "Cancel reservation", game_game_reservation_path(game),
-                    method: :delete, class: "pe-btn pe-btn-secondary" %>
-            <% elsif game.seats_available? %>
-              <%= form_with url: game_game_reservation_path(game), method: :post, class: "pe-reserve-form",
-                    local: true do |f| %>
-                <%= f.text_field :country_name, required: true, pattern: "[A-Za-z0-9][A-Za-z0-9_-]*",
-                      maxlength: 19, placeholder: "country name", autocomplete: "off",
-                      autocapitalize: "off", spellcheck: false %>
-                <%= f.submit "Reserve", class: "pe-btn pe-btn-primary" %>
+            <div class="pe-games__action">
+              <% if reservation %>
+                <%= button_to "Cancel reservation", game_game_reservation_path(game),
+                      method: :delete, class: "pe-btn pe-btn-secondary" %>
+              <% elsif game.seats_available? %>
+                <%= form_with url: game_game_reservation_path(game), method: :post, class: "pe-reserve-form",
+                      local: true do |f| %>
+                  <%= f.text_field :country_name, required: true, pattern: "[A-Za-z0-9][A-Za-z0-9_-]*",
+                        maxlength: 19, placeholder: "country name", autocomplete: "off",
+                        autocapitalize: "off", spellcheck: false %>
+                  <%= f.submit "Reserve", class: "pe-btn pe-btn-primary" %>
+                <% end %>
+              <% else %>
+                <p class="pe-games__detail">Full.</p>
               <% end %>
-            <% else %>
-              <p class="pe-games__detail">Full.</p>
-            <% end %>
+            </div>
           </li>
         <% end %>
       </ul>
@@ -61,27 +65,35 @@
       <h2 class="pe-games__section">Running</h2>
       <ul class="pe-games">
         <% @running_games.each do |game| %>
-          <% country = @countries[game.id] %>
+          <% country = @my_countries[game.id] %>
+          <% countries = @countries_by_game[game.id] || [] %>
           <li class="pe-games__game">
-            <div>
-              <h3 class="pe-games__name"><%= game.name %></h3>
+            <div class="pe-games__info">
+              <h3 class="pe-games__name"><%= link_to game.name, game_path(game) %></h3>
+              <p class="pe-games__detail">
+                <%= game.status_in_words %>
+                · <%= game.world_shape %>
+                · <%= game.update_frequency %>
+              </p>
               <p class="pe-games__detail">
                 <% if country %>
                   <span class="pe-label">Your country</span>
-                  <%= country.name %> · capital <%= country.capital_x %>,<%= country.capital_y %>
+                  <%= country.name %>
                 <% else %>
                   <%= pluralize(@unclaimed.fetch(game.id, 0), "country") %> unclaimed
                 <% end %>
               </p>
             </div>
 
-            <% if country %>
-              <%= link_to "Play", game_play_path(game), class: "pe-btn pe-btn-primary" %>
-            <% elsif @unclaimed.fetch(game.id, 0).positive? %>
-              <%= link_to "Claim a country", game_claim_path(game), class: "pe-btn pe-btn-secondary" %>
-            <% else %>
-              <p class="pe-games__detail">Full.</p>
-            <% end %>
+            <div class="pe-games__action">
+              <% if country %>
+                <%= link_to "Play", game_play_path(game), class: "pe-btn pe-btn-primary" %>
+              <% elsif @unclaimed.fetch(game.id, 0).positive? %>
+                <%= link_to "Claim a country", game_claim_path(game), class: "pe-btn pe-btn-secondary" %>
+              <% else %>
+                <p class="pe-games__detail">Full.</p>
+              <% end %>
+            </div>
           </li>
         <% end %>
       </ul>
@@ -91,17 +103,16 @@
       <h2 class="pe-games__section">Finished</h2>
       <ul class="pe-games">
         <% @finished_games.each do |game| %>
-          <% country = @countries[game.id] %>
+          <% country = @my_countries[game.id] %>
           <li class="pe-games__game">
-            <div>
-              <h3 class="pe-games__name"><%= game.name %></h3>
+            <div class="pe-games__info">
+              <h3 class="pe-games__name"><%= link_to game.name, game_path(game) %></h3>
               <p class="pe-games__detail">
-                <% if game.finished_at %>
-                  Finished <%= time_ago_in_words(game.finished_at) %> ago
-                <% end %>
+                <%= game.status_in_words %>
                 <% if game.ending_reason %>
                   · <%= game.ending_reason %>
                 <% end %>
+                · <%= game.world_shape %>
               </p>
               <% if game.standings&.any? %>
                 <p class="pe-games__detail">
@@ -111,6 +122,10 @@
                   <% end %>
                 </p>
               <% end %>
+            </div>
+
+            <div class="pe-games__action">
+              <%= link_to "View", game_path(game), class: "pe-btn pe-btn-secondary" %>
             </div>
           </li>
         <% end %>
