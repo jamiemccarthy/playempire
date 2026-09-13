@@ -18,10 +18,9 @@
 #   EMPIRE_NEWCAP_SCRIPT      fairland's capital list, optional
 #   EMPIRE_TRACE              log every protocol line       (default off)
 #
-# EMPIRE_SERVER_HOST and EMPIRE_SERVER_PORT are no longer read directly. The
-# gateway asks Rails which Empire server to connect to per game, through the
-# internal /connection endpoint. If Rails is unreachable, the resolver falls
-# back to these env vars so the existing single game keeps working.
+# The gateway asks Rails which Empire server to connect to per game, through
+# the internal /connection endpoint. If Rails is unreachable, it cannot
+# resolve the game and the connection fails.
 #
 # EMPIRE_NEWCAP_SCRIPT is the path to the `newcap_script` the Empire server
 # wrote when it built its world. It holds the only record of where each

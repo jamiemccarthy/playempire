@@ -53,7 +53,9 @@
         Map
         <%= link_to "Open", game_map_path(@game), class: "pe-link-nav" %>
       </h4>
-      <div class="pe-shell__map-body">
+      <div class="pe-shell__map-body"
+           data-controller="map-interaction"
+           data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>">
         <%= turbo_frame_tag "map-pane", data: { command_target: "pane", pane_url: game_map_path(@game) } do %>
           <p class="pe-shell__pane-loading">Loading…</p>
         <% end %>

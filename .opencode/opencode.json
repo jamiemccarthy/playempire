@@ -1,0 +1,49 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "references": {
+    "rails-base": {
+      "path": "../rails-base",
+      "description": "The upstream Rails 8 template this project was forked from. Use for comparing skill files, bin/ scripts, config defaults, and CLAUDE.md conventions when catching up upstream changes."
+    }
+  },
+  "lsp": {
+    "ruby-lsp": {
+      "command": [
+        "bundle",
+        "exec",
+        "ruby-lsp"
+      ],
+      "extensions": [
+        ".rb",
+        ".rake",
+        ".gemspec",
+        ".ru"
+      ]
+    }
+  },
+  "permission": {
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+      "*.kamal/secrets": "deny",
+      "*.kamal/secrets.*": "deny",
+      "*config/master.key*": "deny",
+      "*config/credentials/*.key*": "deny"
+    },
+    "edit": {
+      "*": "ask",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+      "*.kamal/secrets": "deny",
+      "*.kamal/secrets.*": "deny",
+      "*config/master.key*": "deny",
+      "*config/credentials/*.key*": "deny"
+    },
+    "bash": {
+      "*": "allow"
+    }
+  }
+}

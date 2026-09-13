@@ -8,10 +8,6 @@ module Empire
   # restart. The cache is dropped when a connection to that server fails, so
   # the next attempt re-fetches — which matters when a game's container has
   # moved to a new host.
-  #
-  # If Rails is unreachable, the resolver falls back to the EMPIRE_SERVER_HOST
-  # and EMPIRE_SERVER_PORT env vars, so the existing single-game setup keeps
-  # working during the transition.
   class EndpointResolver
     include MonitorMixin
 
@@ -29,7 +25,7 @@ module Empire
         return @cache[game] if @cache.key?(game)
       end
 
-      details = fetch(game) || fetch_from_env(game)
+      details = fetch(game)
       return nil unless details
 
       synchronize { @cache[game] = details }
@@ -58,15 +54,6 @@ module Empire
     rescue => error
       @logger&.warn("endpoint resolver: failed to fetch #{game}: #{error.class}")
       nil
-    end
-
-    def fetch_from_env(game)
-      host = ENV["EMPIRE_SERVER_HOST"].to_s
-      host = "127.0.0.1" if host.empty?
-      port_str = ENV["EMPIRE_SERVER_PORT"].to_s
-      port = port_str.empty? ? 6665 : Integer(port_str)
-      @logger&.warn("endpoint resolver: using env defaults for #{game} (#{host}:#{port})")
-      Details.new(host: host, port: port, deity_password: nil)
     end
   end
 end

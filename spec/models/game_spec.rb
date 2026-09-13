@@ -59,40 +59,18 @@ RSpec.describe Game, type: :model do
   end
 
   describe "connection details" do
-    around do |example|
-      original_host = ENV["EMPIRE_SERVER_HOST"]
-      original_port = ENV["EMPIRE_SERVER_PORT"]
-      example.run
-    ensure
-      ENV["EMPIRE_SERVER_HOST"] = original_host
-      ENV["EMPIRE_SERVER_PORT"] = original_port
-    end
-
     it "reports the host and port stored on the game" do
       game = FactoryBot.build(:game, empire_host: "playempire-empire-beta", empire_port: 6666)
 
-      expect(game.empire_host_or_env).to eq("playempire-empire-beta")
-      expect(game.empire_port_or_env).to eq(6666)
+      expect(game.empire_host_or_default).to eq("playempire-empire-beta")
+      expect(game.empire_port_or_default).to eq(6666)
     end
 
-    it "falls back to the gateway env vars when the columns are nil" do
-      ENV["EMPIRE_SERVER_HOST"] = "playempire-empire-alpha"
-      ENV["EMPIRE_SERVER_PORT"] = "6665"
-
+    it "defaults to localhost and 6665 when the columns are nil" do
       game = FactoryBot.build(:game)
 
-      expect(game.empire_host_or_env).to eq("playempire-empire-alpha")
-      expect(game.empire_port_or_env).to eq(6665)
-    end
-
-    it "defaults to localhost and 6665 when neither the column nor the env is set" do
-      ENV["EMPIRE_SERVER_HOST"] = nil
-      ENV["EMPIRE_SERVER_PORT"] = nil
-
-      game = FactoryBot.build(:game)
-
-      expect(game.empire_host_or_env).to eq("127.0.0.1")
-      expect(game.empire_port_or_env).to eq(6665)
+      expect(game.empire_host_or_default).to eq("127.0.0.1")
+      expect(game.empire_port_or_default).to eq(6665)
     end
 
     it "refuses a port outside the valid range" do
@@ -154,6 +132,52 @@ RSpec.describe Game, type: :model do
 
       expect(game.reload).to be_finished
       expect(game.standings).to be_nil
+    end
+  end
+
+  describe "#status_in_words" do
+    it "describes a pending game with a start time" do
+      game = FactoryBot.build(:game, status: "pending", starts_at: 3.days.from_now)
+      expect(game.status_in_words).to start_with("starts in")
+    end
+
+    it "describes a pending game without a start time" do
+      game = FactoryBot.build(:game, status: "pending", starts_at: nil)
+      expect(game.status_in_words).to eq("pending")
+    end
+
+    it "describes a running game with a turn number" do
+      game = FactoryBot.build(:game, status: "running", turn: 41)
+      expect(game.status_in_words).to eq("running, turn 41")
+    end
+
+    it "describes a running game without a turn number" do
+      game = FactoryBot.build(:game, status: "running", turn: nil)
+      expect(game.status_in_words).to eq("running")
+    end
+
+    it "describes a finished game" do
+      game = FactoryBot.build(:game, status: "finished", finished_at: 2.days.ago)
+      expect(game.status_in_words).to start_with("finished")
+    end
+  end
+
+  describe "#world_shape" do
+    it "includes dimensions and blitz flag for a blitz game" do
+      game = FactoryBot.build(:game, world_x: 64, world_y: 32, blitz: true)
+      expect(game.world_shape).to eq("64\u00d732 blitz")
+    end
+
+    it "includes only dimensions for a non-blitz game" do
+      game = FactoryBot.build(:game, world_x: 64, world_y: 32, blitz: false)
+      expect(game.world_shape).to eq("64\u00d732")
+    end
+  end
+
+  describe "#update_frequency" do
+    it "describes the ETU rate" do
+      game = FactoryBot.build(:game, etu_per_update: 60)
+      expect(game.update_frequency).to eq("every 60 ETUs")
     end
   end
 end

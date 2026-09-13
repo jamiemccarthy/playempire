@@ -39,6 +39,7 @@ Rails.application.routes.draw do
   # output comes back over Action Cable, not in the response to the input.
   # Where a signed-in player lands: the games they can play or join.
   get "games", to: "games#index", as: :games
+  get "games/:game_name", to: "games#show", as: :game
 
   scope "games/:game_name", as: :game do
     # Taking a country. Both verbs share the path, so only the GET names it.

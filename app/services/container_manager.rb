@@ -8,12 +8,17 @@ require "json"
 #
 # Uses the `docker` CLI rather than the Docker HTTP API, because the Docker
 # socket is a Unix domain socket and Ruby's stdlib has no Net::HTTP::Unix.
-# The CLI handles the socket natively and is already installed everywhere
-# this app runs.
+# The CLI handles the socket natively.
 #
-# In production, the `docker` CLI inside the container talks to a Docker
-# socket proxy (Phase S4) that allows only the endpoints this class uses.
-# In development, it talks to the local Docker daemon directly.
+# Development only, so far. Rails runs on the host there, so the `docker` on
+# PATH is Rancher Desktop's and talks to the local daemon.
+#
+# Production is not wired: the image installs no `docker` CLI, and the web role
+# mounts no Docker socket and sets no DOCKER_HOST. Every production game is
+# still the hand-declared `empire-alpha` accessory in `config/deploy.yml`.
+# Making this class work there needs the CLI in the Dockerfile plus a socket
+# proxy allowing only the endpoints used here — never the raw socket, which is
+# root on the host. See `working/ROADMAP.md` Phase S, unit S7.
 #
 # The class is deliberately thin: it creates, starts, stops, destroys, and
 # lists containers. It never takes an image name, command, or bind mount from
@@ -142,6 +147,30 @@ class ContainerManager
     ""
   end
 
+  # List archive files in a game's /backup volume by exec-ing into the
+  # running container. Returns an array of {name:, timestamp:} hashes
+  # sorted newest-first, or an empty array if the container is not running
+  # or has no archives.
+  #
+  # Dev only: the production socket proxy (Phase S4) blocks EXEC, so this
+  # returns [] in production. A production approach to archive monitoring
+  # is separate (Phase AA5).
+  def list_archives(container_name:)
+    output, status = run_docker(
+      "exec", container_name,
+      "sh", "-c", "ls -t /backup/*.tar.gz 2>/dev/null"
+    )
+    return [] unless status.success?
+
+    files = output.lines.map(&:chomp).reject(&:empty?)
+    files.map do |path|
+      name = File.basename(path)
+      { name: name, timestamp: parse_archive_timestamp(name) }
+    end
+  rescue Error
+    []
+  end
+
   private
 
   def default_image
@@ -159,5 +188,13 @@ class ContainerManager
   def parse_status(raw)
     return "running" if raw&.start_with?("Up")
     "exited"
+  end
+
+  # Archive filenames are ISO 8601 timestamps: 20260913T142300Z.tar.gz
+  def parse_archive_timestamp(name)
+    match = name.match(/\A(\d{8}T\d{6}Z)\.tar\.gz\z/)
+    return nil unless match
+
+    Time.parse(match[1])
   end
 end

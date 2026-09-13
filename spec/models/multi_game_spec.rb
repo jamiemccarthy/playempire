@@ -53,10 +53,10 @@ RSpec.describe "Multiple games side by side", type: :model do
                                        empire_host: "empire-beta-host",
                                        empire_port: 6666)
 
-      expect(alpha.empire_host_or_env).to eq("empire-alpha-host")
-      expect(alpha.empire_port_or_env).to eq(6665)
-      expect(beta.empire_host_or_env).to eq("empire-beta-host")
-      expect(beta.empire_port_or_env).to eq(6666)
+      expect(alpha.empire_host_or_default).to eq("empire-alpha-host")
+      expect(alpha.empire_port_or_default).to eq(6665)
+      expect(beta.empire_host_or_default).to eq("empire-beta-host")
+      expect(beta.empire_port_or_default).to eq(6666)
     end
   end
 

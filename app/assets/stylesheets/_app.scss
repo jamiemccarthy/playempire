@@ -839,6 +839,81 @@ textarea {
   color: var(--pe-text-secondary);
 }
 
+.pe-games__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pe-games__action {
+  flex-shrink: 0;
+}
+
+// ── The game show page ────────────────────────────────────────────────────
+
+.pe-game-show {
+  max-width: var(--pe-width-prose);
+}
+
+.pe-game-show__status {
+  font-size: var(--pe-text-lg);
+  color: var(--pe-text-secondary);
+  margin-top: calc(-1 * var(--pe-space-3));
+  margin-bottom: var(--pe-space-4);
+}
+
+.pe-game-show__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--pe-space-1) var(--pe-space-4);
+  margin: 0 0 var(--pe-space-5);
+
+  dt {
+    font-size: var(--pe-text-sm);
+    text-transform: uppercase;
+    letter-spacing: var(--pe-tracking-label);
+    color: var(--pe-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.pe-game-show__section {
+  margin-bottom: var(--pe-space-5);
+}
+
+.pe-game-show__detail {
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+  margin: var(--pe-space-1) 0;
+}
+
+.pe-game-show__standings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-2);
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--pe-space-3);
+    padding: var(--pe-space-2) var(--pe-space-3);
+    background: var(--pe-surface-raised);
+    border: var(--pe-line-width) solid var(--pe-line-hairline);
+    border-radius: var(--pe-radius-sm);
+  }
+}
+
+.pe-game-show__rank {
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+  min-width: 2ch;
+}
+
 // ── The sector map ────────────────────────────────────────────────────────
 //
 // One character per sector, exactly what `map`/`bmap` draw — a `<table>`
@@ -907,6 +982,20 @@ textarea {
 .pe-map__cell--sighted { color: var(--pe-text-primary); }
 .pe-map__cell--remembered { color: var(--pe-text-secondary); }
 .pe-map__cell--empty { color: var(--pe-text-disabled); }
+
+// Highlighted by the map↔command-line wiring when the player types or
+// clicks a coordinate. Outlined rather than filled so the cell's own
+// allegiance color is still visible underneath.
+.pe-map__cell--highlight {
+  outline: 2px solid var(--pe-text-accent);
+  outline-offset: -2px;
+}
+
+// SVG overlay drawn over the map for direction-letter routes.
+.pe-map__path {
+  z-index: 5;
+  pointer-events: none;
+}
 
 .pe-map__swatch.pe-map__cell--own { background: var(--pe-allegiance-own); }
 .pe-map__swatch.pe-map__cell--sighted { background: var(--pe-text-primary); }
@@ -1281,7 +1370,7 @@ textarea {
 
 // ── Admin ─────────────────────────────────────────────────────────────────
 
-.pe-admin-table {
+.pe-admin-table, .pe-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--pe-text-sm);

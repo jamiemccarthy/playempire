@@ -66,16 +66,43 @@ class Game < ApplicationRecord
     starts_at - reminder_offset_minutes.minutes
   end
 
-  # Where the gateway connects to this game's Empire server. Falls back to
-  # the gateway's own env vars when the columns are nil, so the existing
-  # single game keeps working without a migration of its row.
-  def empire_host_or_env = empire_host.presence || ENV["EMPIRE_SERVER_HOST"].presence || "127.0.0.1"
+  # Where the gateway connects to this game's Empire server. Defaults to
+  # localhost:6665 when the columns are nil, which is the dev default.
+  def empire_host_or_default = empire_host.presence || "127.0.0.1"
 
-  def empire_port_or_env
-    empire_port.presence || Integer(ENV["EMPIRE_SERVER_PORT"].presence || 6665)
+  def empire_port_or_default
+    empire_port.presence || 6665
   end
 
   def to_param = name
+
+  # A short human-readable description of the game's clock state, for the
+  # games list. "starts in 3 days", "running, turn 41", "finished 2 days ago".
+  def status_in_words
+    case status
+    when "pending"
+      starts_at ? "starts #{relative_time(starts_at)}" : "pending"
+    when "running"
+      turn ? "running, turn #{turn}" : "running"
+    when "finished"
+      finished_at ? "finished #{relative_time(finished_at)}" : "finished"
+    when "stopped"
+      "stopped"
+    end
+  end
+
+  # "64×32 blitz" or "64×32", for the games list.
+  def world_shape
+    shape = "#{world_x}\u00d7#{world_y}"
+    blitz? ? "#{shape} blitz" : shape
+  end
+
+  # How often updates happen, derived from etu_per_update. Empire's update
+  # interval is configured in ETUs (elapsed time units) per update, and the
+  # schedule determines real time. This is a rough description for the list.
+  def update_frequency
+    "every #{etu_per_update} ETUs"
+  end
 
   # Record that this game has finished, capturing when, why, and the standings
   # at that moment. The caller is responsible for deciding that the ending
@@ -89,5 +116,33 @@ class Game < ApplicationRecord
       ending_reason: reason,
       standings: standings
     )
+  end
+
+  private
+
+  def relative_time(time)
+    now = Time.current
+    diff = time - now
+
+    if diff < 0
+      "#{distance_of_time_in_words(now, time)} ago"
+    elsif diff < 1.minute
+      "soon"
+    else
+      "in #{distance_of_time_in_words(now, time)}"
+    end
+  end
+
+  def distance_of_time_in_words(from, to)
+    mins = ((to - from) / 60).round
+    if mins < 60
+      "#{mins} minute#{mins == 1 ? "" : "s"}"
+    elsif mins < 1440
+      hours = mins / 60
+      "#{hours} hour#{hours == 1 ? "" : "s"}"
+    else
+      days = mins / 1440
+      "#{days} day#{days == 1 ? "" : "s"}"
+    end
   end
 end

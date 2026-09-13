@@ -96,6 +96,37 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  describe "#list_archives" do
+    it "lists archives sorted newest-first with parsed timestamps" do
+      expect(Open3).to receive(:capture2e)
+        .with("docker", "exec", "empire-alpha",
+              "sh", "-c", "ls -t /backup/*.tar.gz 2>/dev/null")
+        .and_return([ "/backup/20260913T142300Z.tar.gz\n/backup/20260913T132300Z.tar.gz\n",
+                      double(success?: true) ])
+
+      archives = manager.list_archives(container_name: "empire-alpha")
+
+      expect(archives.length).to eq(2)
+      expect(archives[0][:name]).to eq("20260913T142300Z.tar.gz")
+      expect(archives[0][:timestamp]).to eq(Time.parse("20260913T142300Z"))
+      expect(archives[1][:name]).to eq("20260913T132300Z.tar.gz")
+    end
+
+    it "returns empty array when container is not running" do
+      expect(Open3).to receive(:capture2e)
+        .and_return([ "", double(success?: false) ])
+
+      expect(manager.list_archives(container_name: "stopped")).to eq([])
+    end
+
+    it "returns empty array when there are no archives" do
+      expect(Open3).to receive(:capture2e)
+        .and_return([ "", double(success?: true) ])
+
+      expect(manager.list_archives(container_name: "empty")).to eq([])
+    end
+  end
+
   describe "container naming" do
     it "uses the game id" do
       expect(ContainerManager.container_name(42)).to eq("playempire-game-42")

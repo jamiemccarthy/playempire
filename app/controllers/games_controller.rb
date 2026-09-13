@@ -7,8 +7,18 @@ class GamesController < ApplicationController
     @finished_games = Game.where(status: "finished").order(finished_at: :desc)
 
     games = @pending_games + @running_games + @finished_games
-    @countries = current_user.countries.where(game: games).index_by(&:game_id)
-    @unclaimed = Country.unclaimed.where(game: games).group(:game_id).count
-    @reservations = current_user.game_reservations.active.where(game: games).index_by(&:game_id)
+    game_ids = games.map(&:id)
+
+    @countries_by_game = Country.where(game_id: game_ids).order(:number).group_by(&:game_id)
+    @my_countries = current_user.countries.where(game_id: game_ids).index_by(&:game_id)
+    @unclaimed = Country.unclaimed.where(game_id: game_ids).group(:game_id).count
+    @reservations = current_user.game_reservations.active.where(game_id: game_ids).index_by(&:game_id)
+  end
+
+  def show
+    @game = Game.find_by!(name: params[:game_name])
+    @countries = @game.countries.order(:number)
+    @my_country = @game.country_for(current_user)
+    @reservation = @game.reservation_for(current_user)
   end
 end
