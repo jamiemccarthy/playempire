@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require_relative "command_table"
+
+module EmpireCommands
+  # Works out which Empire command a typed word names. The whole name always
+  # does; the start of a name does when no other command the player can see
+  # starts the same way. Empire accepts the same abbreviations.
+  #
+  # A plain Ruby class with no Rails dependency.
+  #
+  # A player sees a command when they hold everything its permit_bits ask for.
+  # What a player holds depends on their standing (.held).
+  #
+  # Relationship to EmpireCommandLimit (app/services/empire_command_limit.rb):
+  # both implement prefix matching against the same command table, but for
+  # different purposes. EmpireCommandLimit rate-limits seven free commands;
+  # PrefixResolver drives the help pane. EmpireCommandLimit could later
+  # delegate to PrefixResolver for the matching itself, but for now they
+  # coexist. Do not change EmpireCommandLimit without updating both.
+  class PrefixResolver
+    class AmbiguousError < StandardError; end
+
+    class << self
+      def resolve(prefix, **context)
+        new.resolve(prefix, **context)
+      end
+    end
+
+    # prefix    — the typed string (case-insensitive)
+    # deity:    — true if the player is a deity (STAT_GOD)
+    # sanctuary:— true if the player is in sanctuary (STAT_SANCT)
+    # active:   — true if the player is active (STAT_ACTIVE); default
+    # testing:  — true if running the test suite
+    # has_capital: — true if the player has a capital sector
+    # not_broke:   — true if the player has money
+    # commands: — override the command list (for testing)
+    def resolve(prefix, deity: false, sanctuary: false, active: true,
+                testing: false, has_capital: true, not_broke: true,
+                commands: CommandTable::ALL)
+      return nil if prefix.nil? || prefix.strip.empty?
+
+      bits = held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
+      visible = commands.select { |command| (command.permit_bits - bits).empty? }
+
+      typed = prefix.downcase
+      candidates = visible.select { |command| command.name.downcase.start_with?(typed) }
+      whole = candidates.find { |command| command.name.downcase == typed }
+      return whole if whole
+      return candidates.first if candidates.size < 2
+
+      raise AmbiguousError, "Ambiguous prefix #{prefix.inspect}: matches #{candidates.map(&:name).join(", ")}"
+    end
+
+    private
+
+    # The permit bits a player in this standing holds.
+    def held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
+      bits =
+        if deity then %i[GOD NORM NONVIS CAP MONEY]
+        elsif active then [ :NORM, :NONVIS, (:CAP if has_capital), (:MONEY if not_broke) ].compact
+        elsif sanctuary then %i[SANCT NONVIS]
+        else []
+        end
+      bits + [ :EXEC, (:TESTING if testing) ].compact
+    end
+  end
+end

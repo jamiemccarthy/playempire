@@ -1,0 +1,32 @@
+<% content_for :title, "Admin — #{@game.name} — Schedule — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1><%= @game.name %> — Schedule</h1>
+
+    <%= link_to "Back to game", admin_game_path(@game), class: "pe-link-nav" %>
+
+    <%= form_with url: schedule_admin_game_path(@game), method: :patch, scope: :game, local: true do |form| %>
+      <div>
+        <%= form.label :schedule_content, "Schedule file content" %>
+        <%= form.text_area :schedule_content, value: @schedule_content, rows: 10, cols: 60,
+              autocomplete: "off", autocapitalize: "off", spellcheck: false %>
+        <p class="pe-field-hint">
+          Lines: <code>every N minutes</code>, <code>YYYY-MM-DDTHH:MM:SSZ</code> (single update),
+          <code>until T</code> (stop repeating at T), <code>skip T</code> (skip one update).
+        </p>
+      </div>
+
+      <%= form.submit "Update and reload", class: "pe-btn pe-btn-primary" %>
+    <% end %>
+
+    <% if @update_info %>
+      <div class="pe-admin-detail">
+        <dt>Reload result</dt>
+        <dd><%= @update_info %></dd>
+      </div>
+    <% end %>
+  </main>
+</div>

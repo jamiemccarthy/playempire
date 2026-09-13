@@ -94,6 +94,12 @@ class EmpireGateway
       get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nation", read_timeout: VIEW_READ_TIMEOUT)
     end
 
+    # All nations from a deity session, decoded by the gateway with the
+    # passwd field stripped. Returns {"nations" => [{:cnum, :stat, ...}, ...]}.
+    def nations(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nations", read_timeout: VIEW_READ_TIMEOUT)
+    end
+
     def close_session(game:, session_id:)
       request(Net::HTTP::Delete, "/games/#{escape(game)}/sessions/#{escape(session_id)}")
       true

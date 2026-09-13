@@ -68,3 +68,4 @@
 
 # Byte-compiled Python from the Claude Code hooks.
 /.claude/hooks/__pycache__/
+public/assets/

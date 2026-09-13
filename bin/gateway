@@ -13,12 +13,15 @@
 #   EMPIRE_GATEWAY_SECRET     shared with Rails, required, used both directions
 #   EMPIRE_GATEWAY_BIND       address to listen on        (default 0.0.0.0)
 #   EMPIRE_GATEWAY_PORT       port to listen on           (default 8080)
-#   EMPIRE_SERVER_HOST        the Empire container        (default 127.0.0.1)
-#   EMPIRE_SERVER_PORT        its port                    (default 6665)
 #   RAILS_INTERNAL_URL        where to post output, required
 #   EMPIRE_KEEPALIVE_SECONDS  how often to poke an idle session (default 300)
 #   EMPIRE_NEWCAP_SCRIPT      fairland's capital list, optional
 #   EMPIRE_TRACE              log every protocol line       (default off)
+#
+# EMPIRE_SERVER_HOST and EMPIRE_SERVER_PORT are no longer read directly. The
+# gateway asks Rails which Empire server to connect to per game, through the
+# internal /connection endpoint. If Rails is unreachable, the resolver falls
+# back to these env vars so the existing single game keeps working.
 #
 # EMPIRE_NEWCAP_SCRIPT is the path to the `newcap_script` the Empire server
 # wrote when it built its world. It holds the only record of where each
@@ -52,36 +55,52 @@ logger.progname = "gateway"
 
 secret = required("EMPIRE_GATEWAY_SECRET")
 rails_url = required("RAILS_INTERNAL_URL")
-server_host = ENV.fetch("EMPIRE_SERVER_HOST", "127.0.0.1")
-server_port = Integer(ENV.fetch("EMPIRE_SERVER_PORT", Empire::DEFAULT_PORT))
 newcap_script = ENV["EMPIRE_NEWCAP_SCRIPT"]
 tracing = %w[1 true yes].include?(ENV["EMPIRE_TRACE"].to_s.strip.downcase)
 redact = Empire::Interceptions.method(:redact)
 
 rails = Empire::RailsClient.new(base_url: rails_url, secret: secret, logger: logger)
 
+resolver = Empire::EndpointResolver.new(rails_client: rails, logger: logger)
+
 registry = Empire::Registry.new(
-  connect: -> { Empire::Connection.new(host: server_host, port: server_port) },
+  connect: lambda do |game|
+    details = resolver.resolve(game)
+    unless details
+      raise Errno::ECONNREFUSED, "no Empire server known for game #{game}"
+    end
+
+    Empire::Connection.new(host: details.host, port: details.port)
+  end,
   handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
   interceptions: Empire::Interceptions::DEFAULT,
   silences: Empire::Interceptions::SILENCES,
   trace_for: tracing ? ->(entry) { Empire::Trace.new(logger: logger, label: entry.id, redact: redact) } : ->(_entry) { nil },
+  connect_failed: ->(game) { resolver.drop(game) },
   keepalive_interval: Integer(ENV.fetch("EMPIRE_KEEPALIVE_SECONDS", 300)),
   client_id: "empgw/0.1",
   logger: logger
 )
 registry.start_keepalive
 
-# One server, so one capital plan, and the game name is not consulted. When a
-# second game exists this becomes a lookup, alongside the one that picks which
-# Empire server to connect to.
+# The capital plan: ask Rails first (a set-up game has its capitals in
+# Postgres), fall back to fairland's newcap_script file for a game that is
+# not set up yet. The file is the only record of where each country's capital
+# belongs before setup runs, so the mount stays until Phase S stores capitals
+# at creation time.
 #
 # Read on request rather than at startup. The file appears only once the Empire
 # server has built its world, which may be after this process starts, and a game
-# already set up never needs it — so a gateway that cannot find it should still
-# serve every playing session. Missing means "no plan", which the API answers
+# already set up never needs it. Missing means "no plan", which the API answers
 # with a 404 naming the game.
-capitals = lambda do |_game|
+capitals = lambda do |game|
+  from_rails = rails.fetch_capitals(game: game)
+  if from_rails && from_rails["capitals"]
+    next from_rails["capitals"].map do |c|
+      Empire::CapitalPlan::Capital.new(number: c["number"], x: c["x"], y: c["y"])
+    end
+  end
+
   next nil unless newcap_script
 
   Empire::CapitalPlan.read(newcap_script)
@@ -120,7 +139,7 @@ at_exit do
   registry.close_all
 end
 
-logger.info("talking to Empire at #{server_host}:#{server_port}, posting to #{rails_url}")
+logger.info("gateway posting to #{rails_url}; resolving game endpoints through Rails")
 logger.info(
   if newcap_script.nil?
     "no EMPIRE_NEWCAP_SCRIPT; this gateway cannot set a game up"

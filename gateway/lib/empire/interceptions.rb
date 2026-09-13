@@ -41,7 +41,37 @@ module Empire
       )
     ].freeze
 
-    DEFAULT = (PRESENCE + IDENTITY).freeze
+    # `info` and `help` are the same command in Empire (both call c_info).
+    # The web client has its own manual at /manual, so these are intercepted
+    # rather than forwarded. The help pane on the play screen shows the
+    # manual page for the topic as the player types it; the interception
+    # answer is what the transcript shows when they press Enter.
+    INFO = [
+      Session::Interception.new(
+        command: "info", minimum_abbreviation: 1,
+        respond: lambda { |line|
+          topic = line.split(/\s+/, 2)[1]&.strip
+          if topic.to_s.empty?
+            [ "Type a topic name after info, e.g. 'info move'." ]
+          else
+            [ "Manual page for #{topic} is shown in the help pane." ]
+          end
+        }
+      ),
+      Session::Interception.new(
+        command: "help", minimum_abbreviation: 2,
+        respond: lambda { |line|
+          topic = line.split(/\s+/, 2)[1]&.strip
+          if topic.to_s.empty?
+            [ "Type a topic name after help, e.g. 'help move'." ]
+          else
+            [ "Manual page for #{topic} is shown in the help pane." ]
+          end
+        }
+      )
+    ].freeze
+
+    DEFAULT = (PRESENCE + IDENTITY + INFO).freeze
 
     # Deity `edit` on a country can put a password on the wire coming back.
     # With no key it prints the whole nation record, and "Representative <r>"

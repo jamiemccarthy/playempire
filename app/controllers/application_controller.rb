@@ -16,9 +16,11 @@ class ApplicationController < ActionController::Base
 
   # Until the launch flag is on, the site shows only the coming-soon page and
   # every other path 404s. Development always sees the real app, so this never
-  # gets in the way locally.
+  # gets in the way locally. An admin can reach any path while the gate is
+  # down, so they can set up games and enable the flag themselves.
   def enforce_launch_gate
     return if launched? || Rails.env.development?
+    return if current_user&.admin?
 
     if request.path == "/"
       render "homepage/coming_soon", status: :ok

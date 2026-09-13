@@ -1,0 +1,139 @@
+# Serves command help as the player types, so the pane can show what the
+# command expects next without waiting for Empire to ask.
+#
+# This endpoint never touches the Empire server. It reads the typed text,
+# resolves the prefix against the command table, and returns the command's
+# arguments with glossary entries. The pane debounces requests so this is
+# called at most once per pause in typing, not once per keystroke.
+#
+# When the typed command is `info <topic>` or `help <topic>`, the response
+# carries the manual page for that topic instead of argument hints, so the
+# pane shows the page the player is asking for.
+class CommandHelpController < ApplicationController
+  before_action :set_game_and_country
+
+  MANUAL_PAGE_DIR = Rails.root.join("app/views/manual/pages")
+  MANUAL_OVERLAY_DIR = Rails.root.join("app/views/manual/overlays")
+
+  # GET /games/:game_name/command_help?input=mov
+  def show
+    input = params[:input].to_s.strip
+    render json: {} and return if input.empty?
+
+    # info/help are intercepted: the pane shows the manual page for the topic.
+    word = input.split(/\s+/).first.to_s.downcase
+    if word == "info" || word == "help"
+      render json: manual_lookup(input) and return
+    end
+
+    command = resolve_command(input)
+
+    if command
+      render json: help_payload(command, input)
+    else
+      render json: { error: "no match" }
+    end
+  end
+
+  private
+
+  def set_game_and_country
+    @game = Game.find_by!(name: params[:game_name])
+    @country = @game.country_for(current_user)
+
+    return if @country
+
+    redirect_to game_claim_path(@game)
+  end
+
+  def resolve_command(input)
+    prefix = input.split(/\s+/).first.to_s.downcase
+    return nil if prefix.empty?
+
+    broke = @country&.broke_sanctuary?
+    EmpireCommands::PrefixResolver.resolve(
+      prefix,
+      deity: false,
+      sanctuary: !broke,
+      active: !!broke
+    )
+  rescue EmpireCommands::PrefixResolver::AmbiguousError
+    nil
+  end
+
+  # When the player types `info <topic>` or `help <topic>`, look up the
+  # manual page for that topic and return it so the pane can render it.
+  def manual_lookup(input)
+    topic = input.split(/\s+/, 2)[1]&.strip&.downcase&.gsub(/[^a-z0-9_-]/, "")
+    return { info: true, message: "Type a topic name, e.g. 'info move'." } if topic.blank?
+
+    page_path = MANUAL_PAGE_DIR.join("#{topic}.html.erb")
+    return { info: true, not_found: topic } unless page_path.exist?
+
+    content = page_path.read
+    unless content =~ /\A---\n(.*?)\n---\n(.*)\z/m
+      return { info: true, not_found: topic }
+    end
+
+    page = YAML.safe_load($1)
+    body = $2.sub(/\A<!-- .*? -->\n/, "")
+
+    overlay_path = MANUAL_OVERLAY_DIR.join("#{topic}.html.erb")
+    overlay = overlay_path.exist? ? overlay_path.read : nil
+
+    {
+      info: true,
+      manual_page: {
+        name: page["name"],
+        title: page["title"] || page["name"],
+        klass: page["klass"],
+        level: page["level"],
+        summary: page["summary"],
+        synopsis: page["synopsis"],
+        body: body,
+        overlay: overlay,
+        see_also: page["see_also"]
+      }
+    }
+  end
+
+  def help_payload(command, input)
+    parsed = EmpireCommands::FormParser.parse(command.form)
+    typed_args = input.split(/\s+/).drop(1) # drop the command name
+    next_index = typed_args.size
+
+    arguments = parsed.arguments.map.with_index do |arg, i|
+      entry = {
+        name: arg[:name],
+        type: arg[:type],
+        optional: arg[:optional],
+        repeatable: arg[:repeatable],
+        current: i == next_index
+      }
+
+      if arg[:type] == :choice
+        entry[:alternatives] = arg[:alternatives]
+      end
+
+      if EmpireCommands::Glossary.has?(arg[:name])
+        gloss = EmpireCommands::Glossary.for(arg[:name])
+        entry[:description] = gloss[:description]
+        entry[:manual_page] = gloss[:manual_page]
+      end
+
+      entry
+    end
+
+    {
+      command: command.name,
+      form: command.form,
+      manual_page: manual_page_for(command.name),
+      arguments: arguments
+    }
+  end
+
+  def manual_page_for(name)
+    page = name.downcase
+    page if File.exist?(Rails.root.join("app/views/manual/pages/#{page}.html.erb"))
+  end
+end

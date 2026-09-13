@@ -9,7 +9,7 @@ RSpec.describe Empire::Registry do
   # prompt, then a live server with nothing more to say.
   def build_registry(script: [ ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640" ], block_at_end: true)
     described_class.new(
-      connect: lambda {
+      connect: lambda { |_game|
         ScriptedConnection.new(script, block_at_end: block_at_end)
           .tap { |connection| connections << connection }
       },
@@ -92,6 +92,36 @@ RSpec.describe Empire::Registry do
 
       expect(entry).to be_deity
     end
+
+    it "holds deity sessions for two games at once without interference" do
+      registry = build_registry
+      alpha = registry.open(game: "alpha", country: "POGO", password: "secret", deity: true)
+      beta = registry.open(game: "beta", country: "POGO", password: "secret", deity: true)
+
+      expect(alpha.id).not_to eq(beta.id)
+      expect(alpha).to be_deity
+      expect(beta).to be_deity
+
+      # Closing one does not disturb the other.
+      registry.close(alpha.id)
+      expect(registry.find(beta.id)).to eq(beta)
+    end
+
+    it "drops the endpoint cache when a connection fails" do
+      failures = []
+      registry = described_class.new(
+        connect: lambda { |game|
+          failures << game
+          raise Errno::ECONNREFUSED, "connection refused"
+        },
+        handler_for: ->(_entry) { RecordingHandler.new },
+        connect_failed: ->(game) { failures << "dropped:#{game}" }
+      )
+
+      expect { registry.open(game: "alpha", country: "1", password: "secret") }
+        .to raise_error(Errno::ECONNREFUSED)
+      expect(failures).to include("dropped:alpha")
+    end
   end
 
   describe "#find" do
@@ -145,7 +175,7 @@ RSpec.describe Empire::Registry do
     # a parked session means losing the push that is the whole point of it.
     it "pokes an idle session with a command that costs nothing and shows nothing" do
       registry = described_class.new(
-        connect: lambda {
+        connect: lambda { |_game|
           ScriptedConnection.new([ ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640" ],
                                  block_at_end: true)
             .tap { |connection| connections << connection }

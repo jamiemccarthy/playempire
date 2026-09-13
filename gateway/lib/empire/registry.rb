@@ -22,20 +22,28 @@ module Empire
       def alive? = session.phase != :closed
     end
 
-    # `connect` builds a Connection; `handler_for` builds the Session::Handler
-    # that will receive that session's output, given the entry. Both are passed
-    # in so this class can be exercised without a socket or an HTTP server.
+    # `connect` builds a Connection for the game being opened; it receives the
+    # game name so it can resolve which Empire server to talk to.
+    # `handler_for` builds the Session::Handler that will receive that
+    # session's output, given the entry. Both are passed in so this class can
+    # be exercised without a socket or an HTTP server.
+    #
+    # `connect_failed` is called with the game name when opening a session
+    # raises a connection error, so the endpoint resolver can drop its cached
+    # entry for that game.
     #
     # `trace_for` builds that session's Empire::Trace, or returns nil for no
     # trace, which is the default and what production runs with.
     def initialize(connect:, handler_for:, interceptions: [], silences: [],
-                   trace_for: ->(_entry) { nil },
-                   keepalive_interval: 300, client_id: "empgw/0.1", logger: nil)
+                    trace_for: ->(_entry) { nil },
+                    connect_failed: ->(_game) { },
+                    keepalive_interval: 300, client_id: "empgw/0.1", logger: nil)
       @connect = connect
       @handler_for = handler_for
       @interceptions = interceptions
       @silences = silences
       @trace_for = trace_for
+      @connect_failed = connect_failed
       @keepalive_interval = keepalive_interval
       @client_id = client_id
       @logger = logger
@@ -77,7 +85,7 @@ module Empire
       )
 
       session = Session.new(
-        connection: @connect.call,
+        connection: @connect.call(game),
         country: country,
         password: password,
         handler: @handler_for.call(entry),
@@ -92,6 +100,10 @@ module Empire
       entry.thread = read_loop(entry)
       @mutex.synchronize { @entries[entry.id] = entry }
       entry
+    rescue Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH,
+           Errno::ENETUNREACH, IOError, SystemCallError => error
+      @connect_failed.call(game)
+      raise
     end
 
     def send_line(id, text)

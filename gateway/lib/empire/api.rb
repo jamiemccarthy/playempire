@@ -16,6 +16,7 @@ module Empire
     COMMAND  = %r{\A/games/([^/]+)/sessions/([^/]+)/command\z}
     MAP      = %r{\A/games/([^/]+)/sessions/([^/]+)/map\z}
     NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
+    NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
     CAPITALS = %r{\A/games/([^/]+)/capitals\z}
 
     JSON_HEADERS = { "content-type" => "application/json" }.freeze
@@ -72,6 +73,8 @@ module Empire
         sector_map(match[2])
       elsif method == "GET" && (match = NATION.match(path))
         nation(match[2])
+      elsif method == "GET" && (match = NATIONS.match(path))
+        nations(match[2])
       elsif method == "GET" && (match = CAPITALS.match(path))
         capitals(match[1])
       elsif method == "DELETE" && (match = SESSION.match(path))
@@ -133,6 +136,21 @@ module Empire
     # need no ownership filtering of their own.
     def nation(id)
       json(200, **NationView.fetch(@registry.find(id).session))
+    end
+
+    # All nations from a deity session. The decoder strips the passwd field
+    # before the records leave the gateway, so the password never reaches
+    # Rails. Returns 403 if the session is not a deity session.
+    def nations(id)
+      entry = @registry.find(id)
+      return json(403, error: "nations requires a deity session") unless entry.deity?
+
+      session = entry.session
+      catalog = Xdump::Catalog.new { |command| Xdump.raw_text(session.run(command)) }
+      decoder = Xdump::Decoder.new(catalog)
+      records = Xdump.decode(decoder, session, "nat")
+
+      json(200, nations: records)
     end
 
     def capitals(game)

@@ -1,0 +1,152 @@
+# Holds every option for creating a game and renders them into the things that
+# must agree: the container environment, the econfig file, and the Game row.
+#
+# Today a Game row is typed into a console and the Kamal accessory is
+# hand-written in config/deploy.yml, with nothing checking that the row's
+# world_x / world_y / etu_per_update / blitz match the accessory's env: clear:.
+# This class is the single object that fixes that: one set of options renders
+# into all three, so they cannot drift.
+class GameOptions
+  class Invalid < StandardError; end
+
+  DEFAULTS = {
+    world_x: 64,
+    world_y: 32,
+    etu_per_update: 60,
+    max_btus: 640,
+    blitz: false,
+    update_minutes: 10,
+    num_countries: 10,
+    reminder_offset_minutes: 1440
+  }.freeze
+
+  PRIVNAME = "playempire"
+  PRIVLOG = "deity@mail.playempire.org"
+  BACKUP_KEEP = "288"
+  CONTINENT_SIZE = 30
+  ISLAND_SIZE = 2
+
+  attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
+              :blitz, :update_minutes, :starts_at, :ends_at,
+              :num_countries, :ending_rule, :reminder_offset_minutes
+
+  def initialize(name:, **opts)
+    @name = name
+    @world_x = opts.fetch(:world_x, DEFAULTS[:world_x])
+    @world_y = opts.fetch(:world_y, DEFAULTS[:world_y])
+    @etu_per_update = opts.fetch(:etu_per_update, DEFAULTS[:etu_per_update])
+    @max_btus = opts.fetch(:max_btus, DEFAULTS[:max_btus])
+    @blitz = opts.fetch(:blitz, DEFAULTS[:blitz])
+    @update_minutes = opts.fetch(:update_minutes, DEFAULTS[:update_minutes])
+    @starts_at = opts[:starts_at]
+    @ends_at = opts[:ends_at]
+    @num_countries = opts.fetch(:num_countries, DEFAULTS[:num_countries])
+    @ending_rule = opts[:ending_rule] || default_ending_rule
+    @reminder_offset_minutes = opts.fetch(:reminder_offset_minutes, DEFAULTS[:reminder_offset_minutes])
+    validate!
+  end
+
+  # The EMPIRE_* env vars the container needs. These go into the Kamal
+  # accessory's env: clear: block and are read by the image entrypoint (for
+  # world generation) and by the econfig/schedule ERB templates.
+  def container_env
+    {
+      "EMPIRE_CONTINENTS" => num_countries.to_s,
+      "EMPIRE_CONTINENT_SIZE" => CONTINENT_SIZE.to_s,
+      "EMPIRE_ISLANDS" => (num_countries * 2).to_s,
+      "EMPIRE_ISLAND_SIZE" => ISLAND_SIZE.to_s,
+      "EMPIRE_WORLD_X" => world_x.to_s,
+      "EMPIRE_WORLD_Y" => world_y.to_s,
+      "EMPIRE_ETU_PER_UPDATE" => etu_per_update.to_s,
+      "EMPIRE_BLITZ" => blitz ? "1" : "0",
+      "EMPIRE_UPDATE_MINUTES" => update_minutes.to_s,
+      "EMPIRE_PRIVNAME" => PRIVNAME,
+      "EMPIRE_PRIVLOG" => PRIVLOG,
+      "EMPIRE_BACKUP_KEEP" => BACKUP_KEEP
+    }
+  end
+
+  # The rendered econfig file, matching what Kamal would produce from
+  # config/empire/econfig.erb with the accessory's env: clear: in ENV. The
+  # values come from this object directly, not from ENV, so the rendering is
+  # self-contained and thread-safe.
+  def econfig_content
+    template = File.read(Rails.root.join("config/empire/econfig.erb"))
+    env = container_env
+    template.gsub(/<%= ENV\.fetch\("(\w+)"\) %>/) { env[Regexp.last_match(1)] }
+  end
+
+  # Attributes for Game.create!. starts_at and ends_at are included only when
+  # set, so the Game row matches the options exactly.
+  def game_attributes
+    attrs = {
+      name: name,
+      world_x: world_x,
+      world_y: world_y,
+      etu_per_update: etu_per_update,
+      max_btus: max_btus,
+      blitz: blitz,
+      status: "pending",
+      ending_rule: ending_rule,
+      reminder_offset_minutes: reminder_offset_minutes
+    }
+    attrs[:starts_at] = starts_at if starts_at
+    attrs[:ends_at] = ends_at if ends_at
+    attrs
+  end
+
+  private
+
+  def default_ending_rule
+    ends_at ? "scheduled" : "admin_declared"
+  end
+
+  def validate!
+    errors = []
+
+    unless name.is_a?(String) && name.match?(/\A[a-z0-9][a-z0-9-]*\z/)
+      errors << "name must match [a-z0-9][a-z0-9-]* (got: #{name.inspect})"
+    end
+
+    %i[world_x world_y etu_per_update max_btus].each do |attr|
+      val = public_send(attr)
+      unless val.is_a?(Integer) && val.positive?
+        errors << "#{attr} must be a positive integer (got: #{val.inspect})"
+      end
+    end
+
+    unless update_minutes.is_a?(Integer) && update_minutes.positive?
+      errors << "update_minutes must be a positive integer (got: #{update_minutes.inspect})"
+    end
+
+    unless num_countries.is_a?(Integer) && (1..99).cover?(num_countries)
+      errors << "num_countries must be 1..99 (got: #{num_countries.inspect})"
+    end
+
+    unless [ true, false ].include?(blitz)
+      errors << "blitz must be boolean (got: #{blitz.inspect})"
+    end
+
+    unless starts_at.nil? || starts_at.respond_to?(:iso8601)
+      errors << "starts_at must be a Time or nil (got: #{starts_at.inspect})"
+    end
+
+    unless ends_at.nil? || ends_at.respond_to?(:iso8601)
+      errors << "ends_at must be a Time or nil (got: #{ends_at.inspect})"
+    end
+
+    if starts_at && ends_at && ends_at <= starts_at
+      errors << "ends_at must be after starts_at (starts_at: #{starts_at.iso8601}, ends_at: #{ends_at.iso8601})"
+    end
+
+    unless Game::ENDING_RULES.include?(ending_rule)
+      errors << "ending_rule must be one of #{Game::ENDING_RULES.inspect} (got: #{ending_rule.inspect})"
+    end
+
+    unless reminder_offset_minutes.is_a?(Integer) && reminder_offset_minutes >= 0
+      errors << "reminder_offset_minutes must be a non-negative integer (got: #{reminder_offset_minutes.inspect})"
+    end
+
+    raise Invalid, errors.join("; ") if errors.any?
+  end
+end

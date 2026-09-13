@@ -53,20 +53,51 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
 
+    # Reserving a seat in a game that has not started yet.
+    resource :reservation, only: %i[create destroy], as: :game_reservation
+
+    get  "command_help", to: "command_help#show", as: :command_help
+
     get  "map",        to: "maps#show",    as: :map
     get  "nation",     to: "nations#show", as: :nation
   end
 
-  # The gateway process posts each session's output here. Server-to-server on
-  # the private network, authenticated by a shared secret, and deliberately
-  # outside the launch gate — see Internal::EmpireOutputsController.
+  # The gateway process posts each session's output here, and asks for per-game
+  # connection details. Server-to-server on the private network, authenticated
+  # by a shared secret, and deliberately outside the launch gate — see
+  # Internal::EmpireOutputsController and Internal::GamesController.
   namespace :internal do
     post "games/:game_name/countries/:country/output",
          to: "empire_outputs#create", as: :empire_country_output
+    get "games/:game_name/connection",
+        to: "games#connection", as: :game_connection
+    get "games/:game_name/capitals",
+        to: "games#capitals", as: :game_capitals
   end
 
   # Dev / prod-but-flag-gated debug endpoint — see app/controllers/debug/sessions_controller.rb
   namespace :debug do
     resource :session, only: :show
+  end
+
+  # Manual — Empire's player manual, generated from the empserver .t sources.
+  # Works signed out; see ManualController.
+  get "manual", to: "manual#index", as: :manual
+  get "manual/:name", to: "manual#show", as: :manual_page
+
+  # Admin — requires a signed-in admin. Non-admins get 404.
+  namespace :admin do
+    root "dashboard#index", as: :root
+    resources :games, only: %i[index new create show destroy] do
+      member do
+        post :start
+        post :stop
+        get :nations
+        get :schedule, to: "games#edit_schedule"
+        patch :schedule, to: "games#update_schedule"
+      end
+    end
+
+    mount MissionControl::Jobs::Engine, at: "/jobs"
   end
 end

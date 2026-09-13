@@ -1,0 +1,270 @@
+require "rails_helper"
+
+RSpec.describe GameOptions, type: :service do
+  describe "validation" do
+    it "accepts default options with only a name" do
+      options = GameOptions.new(name: "alpha")
+
+      expect(options.name).to eq("alpha")
+      expect(options.world_x).to eq(64)
+      expect(options.world_y).to eq(32)
+      expect(options.etu_per_update).to eq(60)
+      expect(options.max_btus).to eq(640)
+      expect(options.blitz).to be(false)
+      expect(options.update_minutes).to eq(10)
+      expect(options.num_countries).to eq(10)
+      expect(options.starts_at).to be_nil
+      expect(options.ends_at).to be_nil
+      expect(options.ending_rule).to eq("admin_declared")
+    end
+
+    it "defaults ending_rule to scheduled when ends_at is set" do
+      options = GameOptions.new(name: "alpha", ends_at: 1.week.from_now)
+
+      expect(options.ending_rule).to eq("scheduled")
+    end
+
+    it "allows overriding ending_rule" do
+      options = GameOptions.new(name: "alpha", ends_at: 1.week.from_now, ending_rule: "last_standing")
+
+      expect(options.ending_rule).to eq("last_standing")
+    end
+
+    it "rejects a nil name" do
+      expect { GameOptions.new(name: nil) }.to raise_error(GameOptions::Invalid, /name/)
+    end
+
+    it "rejects an empty name" do
+      expect { GameOptions.new(name: "") }.to raise_error(GameOptions::Invalid, /name/)
+    end
+
+    it "rejects a name with uppercase letters" do
+      expect { GameOptions.new(name: "Alpha") }.to raise_error(GameOptions::Invalid, /name/)
+    end
+
+    it "rejects a name starting with a hyphen" do
+      expect { GameOptions.new(name: "-alpha") }.to raise_error(GameOptions::Invalid, /name/)
+    end
+
+    it "rejects a name with special characters" do
+      expect { GameOptions.new(name: "alpha!") }.to raise_error(GameOptions::Invalid, /name/)
+    end
+
+    it "rejects a non-positive world_x" do
+      expect { GameOptions.new(name: "alpha", world_x: 0) }.to raise_error(GameOptions::Invalid, /world_x/)
+    end
+
+    it "rejects a negative world_y" do
+      expect { GameOptions.new(name: "alpha", world_y: -1) }.to raise_error(GameOptions::Invalid, /world_y/)
+    end
+
+    it "rejects a float for etu_per_update" do
+      expect { GameOptions.new(name: "alpha", etu_per_update: 60.5) }.to raise_error(GameOptions::Invalid, /etu_per_update/)
+    end
+
+    it "rejects a string for max_btus" do
+      expect { GameOptions.new(name: "alpha", max_btus: "640") }.to raise_error(GameOptions::Invalid, /max_btus/)
+    end
+
+    it "rejects a non-positive update_minutes" do
+      expect { GameOptions.new(name: "alpha", update_minutes: 0) }.to raise_error(GameOptions::Invalid, /update_minutes/)
+    end
+
+    it "rejects num_countries below 1" do
+      expect { GameOptions.new(name: "alpha", num_countries: 0) }.to raise_error(GameOptions::Invalid, /num_countries/)
+    end
+
+    it "rejects num_countries above 99" do
+      expect { GameOptions.new(name: "alpha", num_countries: 100) }.to raise_error(GameOptions::Invalid, /num_countries/)
+    end
+
+    it "rejects a non-boolean blitz" do
+      expect { GameOptions.new(name: "alpha", blitz: "true") }.to raise_error(GameOptions::Invalid, /blitz/)
+    end
+
+    it "rejects blitz as 1" do
+      expect { GameOptions.new(name: "alpha", blitz: 1) }.to raise_error(GameOptions::Invalid, /blitz/)
+    end
+
+    it "rejects a string for starts_at" do
+      expect { GameOptions.new(name: "alpha", starts_at: "2026-09-12T20:00:00Z") }.to raise_error(GameOptions::Invalid, /starts_at/)
+    end
+
+    it "accepts a Time for starts_at" do
+      time = Time.current
+      options = GameOptions.new(name: "alpha", starts_at: time)
+
+      expect(options.starts_at).to eq(time)
+    end
+
+    it "rejects ends_at before starts_at" do
+      starts_at = 1.week.from_now
+      ends_at = starts_at - 1.hour
+
+      expect { GameOptions.new(name: "alpha", starts_at: starts_at, ends_at: ends_at) }
+        .to raise_error(GameOptions::Invalid, /ends_at must be after starts_at/)
+    end
+
+    it "rejects an invalid ending_rule" do
+      expect { GameOptions.new(name: "alpha", ending_rule: "bogus") }.to raise_error(GameOptions::Invalid, /ending_rule/)
+    end
+
+    it "collects multiple errors" do
+      expect { GameOptions.new(name: "Alpha", world_x: 0, blitz: "yes") }
+        .to raise_error(GameOptions::Invalid, /name.*world_x.*blitz/)
+    end
+  end
+
+  describe "#container_env" do
+    it "returns all EMPIRE_* keys as strings" do
+      options = GameOptions.new(name: "alpha")
+      env = options.container_env
+
+      expect(env).to eq({
+        "EMPIRE_CONTINENTS" => "10",
+        "EMPIRE_CONTINENT_SIZE" => "30",
+        "EMPIRE_ISLANDS" => "20",
+        "EMPIRE_ISLAND_SIZE" => "2",
+        "EMPIRE_WORLD_X" => "64",
+        "EMPIRE_WORLD_Y" => "32",
+        "EMPIRE_ETU_PER_UPDATE" => "60",
+        "EMPIRE_BLITZ" => "0",
+        "EMPIRE_UPDATE_MINUTES" => "10",
+        "EMPIRE_PRIVNAME" => "playempire",
+        "EMPIRE_PRIVLOG" => "deity@mail.playempire.org",
+        "EMPIRE_BACKUP_KEEP" => "288"
+      })
+    end
+
+    it "derives continents and islands from num_countries" do
+      options = GameOptions.new(name: "alpha", num_countries: 6)
+      env = options.container_env
+
+      expect(env["EMPIRE_CONTINENTS"]).to eq("6")
+      expect(env["EMPIRE_ISLANDS"]).to eq("12")
+    end
+
+    it "renders blitz as 1 when blitz is true" do
+      options = GameOptions.new(name: "alpha", blitz: true)
+
+      expect(options.container_env["EMPIRE_BLITZ"]).to eq("1")
+    end
+  end
+
+  describe "#econfig_content" do
+    it "substitutes the options into the econfig template" do
+      options = GameOptions.new(name: "alpha")
+      content = options.econfig_content
+
+      expect(content).to include('privname "playempire"')
+      expect(content).to include('privlog  "deity@mail.playempire.org"')
+      expect(content).to include("WORLD_X 64")
+      expect(content).to include("WORLD_Y 32")
+      expect(content).to include("etu_per_update 60")
+      expect(content).to include("BLITZ 0")
+    end
+
+    it "substitutes blitz as 1 for a blitz game" do
+      options = GameOptions.new(name: "alpha", blitz: true)
+
+      expect(options.econfig_content).to include("BLITZ 1")
+    end
+
+    it "does not contain raw ERB tags" do
+      options = GameOptions.new(name: "alpha")
+
+      expect(options.econfig_content).not_to include("<%=")
+      expect(options.econfig_content).not_to include("ENV.fetch")
+    end
+
+    it "reflects custom world dimensions" do
+      options = GameOptions.new(name: "alpha", world_x: 128, world_y: 64)
+
+      content = options.econfig_content
+      expect(content).to include("WORLD_X 128")
+      expect(content).to include("WORLD_Y 64")
+    end
+  end
+
+  describe "#game_attributes" do
+    it "returns attributes for Game.create!" do
+      options = GameOptions.new(name: "alpha")
+      attrs = options.game_attributes
+
+      expect(attrs).to include(
+        name: "alpha",
+        world_x: 64,
+        world_y: 32,
+        etu_per_update: 60,
+        max_btus: 640,
+        blitz: false,
+        status: "pending",
+        ending_rule: "admin_declared"
+      )
+    end
+
+    it "omits starts_at and ends_at when not set" do
+      options = GameOptions.new(name: "alpha")
+
+      expect(options.game_attributes).not_to have_key(:starts_at)
+      expect(options.game_attributes).not_to have_key(:ends_at)
+    end
+
+    it "includes starts_at when set" do
+      time = 1.hour.from_now
+      options = GameOptions.new(name: "alpha", starts_at: time)
+
+      expect(options.game_attributes[:starts_at]).to eq(time)
+    end
+
+    it "includes ends_at when set" do
+      time = 1.week.from_now
+      options = GameOptions.new(name: "alpha", ends_at: time)
+
+      expect(options.game_attributes[:ends_at]).to eq(time)
+    end
+
+    it "defaults ending_rule to scheduled when ends_at is set" do
+      options = GameOptions.new(name: "alpha", ends_at: 1.week.from_now)
+
+      expect(options.game_attributes[:ending_rule]).to eq("scheduled")
+    end
+  end
+
+  describe "agreement between renderings" do
+    it "game_attributes and econfig_content agree on world_x" do
+      options = GameOptions.new(name: "alpha", world_x: 100)
+
+      expect(options.game_attributes[:world_x].to_s)
+        .to eq(options.container_env["EMPIRE_WORLD_X"])
+      expect(options.econfig_content)
+        .to include("WORLD_X #{options.game_attributes[:world_x]}")
+    end
+
+    it "game_attributes and econfig_content agree on world_y" do
+      options = GameOptions.new(name: "alpha", world_y: 48)
+
+      expect(options.game_attributes[:world_y].to_s)
+        .to eq(options.container_env["EMPIRE_WORLD_Y"])
+      expect(options.econfig_content)
+        .to include("WORLD_Y #{options.game_attributes[:world_y]}")
+    end
+
+    it "game_attributes and econfig_content agree on etu_per_update" do
+      options = GameOptions.new(name: "alpha", etu_per_update: 120)
+
+      expect(options.game_attributes[:etu_per_update].to_s)
+        .to eq(options.container_env["EMPIRE_ETU_PER_UPDATE"])
+      expect(options.econfig_content)
+        .to include("etu_per_update #{options.game_attributes[:etu_per_update]}")
+    end
+
+    it "game_attributes and econfig_content agree on blitz" do
+      options = GameOptions.new(name: "alpha", blitz: true)
+
+      blitz_value = options.game_attributes[:blitz] ? "1" : "0"
+      expect(blitz_value).to eq(options.container_env["EMPIRE_BLITZ"])
+      expect(options.econfig_content).to include("BLITZ #{blitz_value}")
+    end
+  end
+end

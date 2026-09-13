@@ -47,4 +47,21 @@ RSpec.describe Empire::Xdump::Decoder do
     expect(mountain[:flags]).to eq([ "deity" ])
     expect(plains[:mnem]).to eq("~")
   end
+
+  it "strips the passwd field from decoded nat records" do
+    dump = Empire::Xdump::Parser.parse(fixture("nat.txt"))
+
+    records = decoder.decode("nat", dump)
+
+    expect(records.size).to eq(3)
+    records.each do |record|
+      expect(record).not_to have_key(:passwd)
+    end
+
+    # Other deity-only fields are still present — only passwd is dropped.
+    freedonia = records.find { |r| r[:cname] == "Freedonia" }
+    expect(freedonia[:btu]).to eq(600)
+    expect(freedonia[:money]).to eq(10000)
+    expect(freedonia[:tech]).to eq(10.5)
+  end
 end

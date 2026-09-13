@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_24_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_12_190100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -132,14 +132,38 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_24_060000) do
     t.index ["feature_key", "key", "value"], name: "index_flipper_gates_on_feature_key_and_key_and_value", unique: true
   end
 
+  create_table "game_reservations", force: :cascade do |t|
+    t.datetime "cancelled_at"
+    t.string "country_name", limit: 19, null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.datetime "reminded_at"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["cancelled_at"], name: "index_game_reservations_on_cancelled_at"
+    t.index ["game_id", "user_id"], name: "index_game_reservations_active_unique", unique: true, where: "(cancelled_at IS NULL)"
+    t.index ["game_id"], name: "index_game_reservations_on_game_id"
+    t.index ["user_id"], name: "index_game_reservations_on_user_id"
+  end
+
   create_table "games", force: :cascade do |t|
     t.boolean "blitz", default: false, null: false
+    t.string "container_name"
     t.datetime "created_at", null: false
     t.text "deity_password"
+    t.string "empire_host"
+    t.integer "empire_port"
+    t.string "ending_reason"
+    t.string "ending_rule"
+    t.datetime "ends_at"
     t.integer "etu_per_update", default: 60, null: false
+    t.datetime "finished_at"
     t.integer "max_btus", default: 640, null: false
     t.string "name", null: false
+    t.integer "reminder_offset_minutes", default: 1440, null: false
     t.datetime "set_up_at"
+    t.jsonb "standings"
+    t.datetime "starts_at"
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.integer "world_x", default: 64, null: false
@@ -338,6 +362,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_24_060000) do
   end
 
   create_table "users", force: :cascade do |t|
+    t.boolean "admin", default: false, null: false
     t.datetime "created_at", null: false
     t.bigint "email_address_id", null: false
     t.datetime "last_login_at"
@@ -351,6 +376,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_24_060000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "countries", "games"
   add_foreign_key "countries", "users"
+  add_foreign_key "game_reservations", "games"
+  add_foreign_key "game_reservations", "users"
   add_foreign_key "password_resets", "users"
   add_foreign_key "scrollbacks", "countries"
   add_foreign_key "sessions", "users"

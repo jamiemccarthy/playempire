@@ -57,4 +57,103 @@ RSpec.describe Game, type: :model do
       expect(game.country_for(FactoryBot.create(:user))).to be_nil
     end
   end
+
+  describe "connection details" do
+    around do |example|
+      original_host = ENV["EMPIRE_SERVER_HOST"]
+      original_port = ENV["EMPIRE_SERVER_PORT"]
+      example.run
+    ensure
+      ENV["EMPIRE_SERVER_HOST"] = original_host
+      ENV["EMPIRE_SERVER_PORT"] = original_port
+    end
+
+    it "reports the host and port stored on the game" do
+      game = FactoryBot.build(:game, empire_host: "playempire-empire-beta", empire_port: 6666)
+
+      expect(game.empire_host_or_env).to eq("playempire-empire-beta")
+      expect(game.empire_port_or_env).to eq(6666)
+    end
+
+    it "falls back to the gateway env vars when the columns are nil" do
+      ENV["EMPIRE_SERVER_HOST"] = "playempire-empire-alpha"
+      ENV["EMPIRE_SERVER_PORT"] = "6665"
+
+      game = FactoryBot.build(:game)
+
+      expect(game.empire_host_or_env).to eq("playempire-empire-alpha")
+      expect(game.empire_port_or_env).to eq(6665)
+    end
+
+    it "defaults to localhost and 6665 when neither the column nor the env is set" do
+      ENV["EMPIRE_SERVER_HOST"] = nil
+      ENV["EMPIRE_SERVER_PORT"] = nil
+
+      game = FactoryBot.build(:game)
+
+      expect(game.empire_host_or_env).to eq("127.0.0.1")
+      expect(game.empire_port_or_env).to eq(6665)
+    end
+
+    it "refuses a port outside the valid range" do
+      expect(FactoryBot.build(:game, empire_port: 0)).not_to be_valid
+      expect(FactoryBot.build(:game, empire_port: 99999)).not_to be_valid
+      expect(FactoryBot.build(:game, empire_port: nil)).to be_valid
+    end
+  end
+
+  describe "ending rules" do
+    it "accepts a valid ending rule" do
+      expect(FactoryBot.build(:game, ending_rule: "scheduled")).to be_valid
+      expect(FactoryBot.build(:game, ending_rule: "last_standing")).to be_valid
+      expect(FactoryBot.build(:game, ending_rule: "admin_declared")).to be_valid
+    end
+
+    it "refuses an invalid ending rule" do
+      expect(FactoryBot.build(:game, ending_rule: "coin_flip")).not_to be_valid
+    end
+
+    it "allows no ending rule" do
+      expect(FactoryBot.build(:game, ending_rule: nil)).to be_valid
+    end
+  end
+
+  describe "#finished?" do
+    it "is true when the status is finished" do
+      expect(FactoryBot.build(:game, status: "finished")).to be_finished
+    end
+
+    it "is false when the status is running" do
+      expect(FactoryBot.build(:game, status: "running")).not_to be_finished
+    end
+  end
+
+  describe "#finish!" do
+    it "sets the status, finished_at, reason, and standings" do
+      game = FactoryBot.create(:game, status: "running")
+      standings = [ { number: 1, name: "Freedonia", status: "active" } ]
+
+      game.finish!(reason: "Test ending", standings: standings)
+
+      expect(game.reload).to be_finished
+      expect(game.finished_at).to be_present
+      expect(game.ending_reason).to eq("Test ending")
+      expect(game.standings).to eq([ { "number" => 1, "name" => "Freedonia", "status" => "active" } ])
+    end
+
+    it "refuses to finish a game that is already finished" do
+      game = FactoryBot.create(:game, status: "finished", finished_at: Time.current)
+
+      expect { game.finish!(reason: "again") }.to raise_error(ArgumentError)
+    end
+
+    it "works without standings" do
+      game = FactoryBot.create(:game, status: "running")
+
+      game.finish!(reason: "No standings needed")
+
+      expect(game.reload).to be_finished
+      expect(game.standings).to be_nil
+    end
+  end
 end

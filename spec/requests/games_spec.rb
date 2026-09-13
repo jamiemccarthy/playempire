@@ -65,5 +65,63 @@ RSpec.describe "Games", type: :request do
 
       expect(response.body).to include("Sign out")
     end
+
+    it "shows finished games with their ending reason" do
+      finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
+                                           finished_at: Time.current,
+                                           ending_reason: "Scheduled end",
+                                           standings: [ { "number" => 1, "name" => "Freedonia" } ])
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("Finished")
+      expect(response.body).to include("finished-game")
+      expect(response.body).to include("Scheduled end")
+      expect(response.body).to include("Freedonia")
+    end
+
+    it "shows a pending game with a reserve form" do
+      pending = FactoryBot.create(:game, name: "pending-game", status: "pending",
+                                          set_up_at: Time.current,
+                                          starts_at: 2.days.from_now)
+      FactoryBot.create(:country, game: pending, user: nil, number: 1, name: "Country1")
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("Starting soon")
+      expect(response.body).to include("pending-game")
+      expect(response.body).to include("Reserve")
+    end
+
+    it "shows the player's existing reservation with a cancel button" do
+      pending = FactoryBot.create(:game, name: "pending-game", status: "pending",
+                                          set_up_at: Time.current,
+                                          starts_at: 2.days.from_now)
+      country = FactoryBot.create(:country, game: pending, user: nil, number: 1, name: "Country1")
+      FactoryBot.create(:game_reservation, game: pending, user: user, country_name: "Freedonia")
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("Freedonia")
+      expect(response.body).to include("Cancel reservation")
+      expect(response.body).not_to include("Reserve")
+    end
+
+    it "shows Full for a pending game with no seats left" do
+      pending = FactoryBot.create(:game, name: "pending-game", status: "pending",
+                                          set_up_at: Time.current,
+                                          starts_at: 2.days.from_now)
+      FactoryBot.create(:country, game: pending, user: nil, number: 1, name: "Country1")
+      FactoryBot.create(:game_reservation, game: pending, user: FactoryBot.create(:user), country_name: "Freedonia")
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("Full")
+      expect(response.body).not_to include("Reserve")
+    end
   end
 end
