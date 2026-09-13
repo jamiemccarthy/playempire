@@ -148,9 +148,13 @@ class ContainerManager
   end
 
   # List archive files in a game's /backup volume by exec-ing into the
-  # running container. Returns an array of {name:, size:} hashes sorted
-  # newest-first, or an empty array if the container is not running or
-  # has no archives.
+  # running container. Returns an array of {name:, timestamp:} hashes
+  # sorted newest-first, or an empty array if the container is not running
+  # or has no archives.
+  #
+  # Dev only: the production socket proxy (Phase S4) blocks EXEC, so this
+  # returns [] in production. A production approach to archive monitoring
+  # is separate (Phase AA5).
   def list_archives(container_name:)
     output, status = run_docker(
       "exec", container_name,

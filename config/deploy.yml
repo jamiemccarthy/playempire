@@ -116,7 +116,34 @@ env:
 # Adding a second game means copying this block, changing the name, the
 # volumes and the numbers -- and, until the gateway learns to keep more than
 # one server, a second gateway role to go with it.
+#
+# The Docker socket proxy is the security boundary between the Rails process
+# and the host's Docker daemon. The raw socket is root on the host, so it is
+# never mounted into the web container. Instead the proxy allows only the
+# endpoint groups ContainerManager uses (CONTAINERS for lifecycle, INFO for
+# the available? check) and denies everything else, including EXEC, which
+# would let a compromised process run arbitrary commands inside any container
+# -- including reading the nation table's clear-text passwords.
+#
+#   kamal accessory boot docker-socket-proxy   # first time
+#   kamal accessory reboot docker-socket-proxy # after changing env
+#   kamal accessory logs docker-socket-proxy -f
 accessories:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    host: 192.0.2.1
+    options:
+      network-alias: docker-socket-proxy
+    env:
+      clear:
+        # Allow what ContainerManager uses. Everything else defaults to 0
+        # (denied). EXEC is deliberately off: docker exec lets a process
+        # run anything inside any container, which is too much power for
+        # the web role.
+        CONTAINERS: "1"
+        INFO: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
   empire-alpha:
     # Pinned to a commit, not to `4.4.1`, which moves whenever the container
     # build changes. A running game should never be surprised by a new image.
