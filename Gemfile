@@ -121,6 +121,9 @@ group :development do
 
   # Checks that DB constraints and model validations agree [https://github.com/djezzzl/database_consistency]
   gem "database_consistency", require: false
+
+  gem "ruby-lsp", require: false
+  gem "ruby-lsp-rails", require: false
 end
 
 group :test do
