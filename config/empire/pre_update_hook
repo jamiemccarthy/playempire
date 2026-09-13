@@ -31,7 +31,8 @@ keep=${EMPIRE_BACKUP_KEEP:-288}
 {
     mkdir -p "$backup"
     tar czf "$backup/$stamp.tar.gz" .
-} || logger -t empire-backup "backup failed for $stamp"
+} && echo "empire-backup ok $stamp" \
+  || echo "empire-backup failed $stamp" >&2
 
 # Newest first, so everything past the cut is the oldest. Without this,
 # ten-minute backups fill the disk on their own schedule.

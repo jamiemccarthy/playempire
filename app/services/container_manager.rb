@@ -134,9 +134,13 @@ class ContainerManager
     JSON.parse(output).first
   end
 
-  # Return the container's log output (stdout + stderr combined).
-  def logs(container_name:)
-    output, _status = run_docker("logs", container_name)
+  # Return the container's log output (stdout + stderr combined). Pass
+  # `since:` to limit to recent output (e.g. "20m" for the last 20 minutes).
+  def logs(container_name:, since: nil)
+    args = [ "logs" ]
+    args += [ "--since", since ] if since
+    args << container_name
+    output, _status = run_docker(*args)
     output
   rescue Error
     ""
@@ -166,6 +170,39 @@ class ContainerManager
     []
   end
 
+  # Create a snapshot of a game's data volume by running a one-shot
+  # container that tars the data directory to the backup volume with a
+  # `snapshot-` prefix. Separate from the per-update archives the
+  # pre_update_hook writes, and kept longer (7 daily snapshots).
+  #
+  # Uses CONTAINERS operations only (create, start, wait, rm), so it
+  # works through the socket proxy. The command is hardcoded, not taken
+  # from the caller.
+  def snapshot(container_name:, keep: 7)
+    stamp = Time.now.utc.strftime("%Y%m%dT%H%M%SZ")
+    snap_name = "#{container_name}-snap-#{stamp}"
+
+    args = %W[
+      create
+      --name #{snap_name}
+      --label empire.snapshot=#{stamp}
+      -v #{container_name}-data:/data:ro
+      -v #{container_name}-backup:/backup
+      #{@image}
+      sh -c #{tar_command(stamp, keep)}
+    ]
+
+    output, status = run_docker(*args)
+    return false unless status.success?
+
+    container_id = output.strip
+    run_docker("start", "--attach", container_id)
+    run_docker("rm", container_id)
+    true
+  rescue Error
+    false
+  end
+
   private
 
   def default_image
@@ -191,5 +228,13 @@ class ContainerManager
     return nil unless match
 
     Time.parse(match[1])
+  end
+
+  # The command the one-shot snapshot container runs: tar the data
+  # directory to a snapshot- prefixed archive, then prune old snapshots.
+  def tar_command(stamp, keep)
+    "tar czf /backup/snapshot-#{stamp}.tar.gz -C /data . " \
+      "&& ls -t /backup/snapshot-*.tar.gz 2>/dev/null " \
+      "| tail -n +#{keep + 1} | xargs -r rm -f"
   end
 end
