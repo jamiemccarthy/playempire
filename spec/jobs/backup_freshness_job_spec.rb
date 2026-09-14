@@ -1,0 +1,104 @@
+require "rails_helper"
+
+RSpec.describe BackupFreshnessJob, type: :job do
+  let(:manager) { instance_double(ContainerManager) }
+
+  before do
+    allow(ContainerManager).to receive(:new).and_return(manager)
+    allow(manager).to receive(:available?).and_return(true)
+  end
+
+  def make_game(name:, container_name:, next_update_at:)
+    FactoryBot.create(:game,
+      name: name,
+      status: "running",
+      container_name: container_name,
+      set_up_at: Time.current,
+      next_update_at: next_update_at,
+      empire_host: "host",
+      empire_port: 6665
+    )
+  end
+
+  it "does nothing when Docker is unavailable" do
+    allow(manager).to receive(:available?).and_return(false)
+    expect(manager).not_to receive(:logs)
+
+    described_class.perform_now
+  end
+
+  it "skips games without a container_name" do
+    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil)
+    expect(manager).not_to receive(:logs)
+
+    described_class.perform_now
+  end
+
+  it "does not alert when backup ok messages are present" do
+    due = 10.minutes.ago
+    game = make_game(name: "alpha", container_name: "playempire-game-1",
+                     next_update_at: due)
+    since = (due - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")
+    allow(manager).to receive(:logs)
+      .with(container_name: "playempire-game-1", since: since)
+      .and_return("empire-backup ok 20260913T142300Z\n")
+
+    expect(Rails.logger).not_to receive(:warn)
+    described_class.perform_now
+  end
+
+  it "alerts when a backup failure appears in the logs" do
+    due = 10.minutes.ago
+    game = make_game(name: "beta", container_name: "playempire-game-2",
+                     next_update_at: due)
+    since = (due - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")
+    allow(manager).to receive(:logs)
+      .with(container_name: "playempire-game-2", since: since)
+      .and_return("empire-backup failed 20260913T142000Z\n")
+
+    expect(Rails.logger).to receive(:warn).with(/backup failure/)
+    described_class.perform_now
+  end
+
+  it "alerts when no backup messages appear after a due update" do
+    due = 10.minutes.ago
+    game = make_game(name: "gamma", container_name: "playempire-game-3",
+                     next_update_at: due)
+    since = (due - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")
+    allow(manager).to receive(:logs)
+      .with(container_name: "playempire-game-3", since: since)
+      .and_return("some unrelated log output\n")
+
+    expect(Rails.logger).to receive(:warn).with(/no backup message since update due/)
+    described_class.perform_now
+  end
+
+  it "does not alert when the update is not due yet" do
+    make_game(name: "delta", container_name: "playempire-game-4",
+              next_update_at: 30.minutes.from_now)
+
+    expect(manager).not_to receive(:logs)
+    described_class.perform_now
+  end
+
+  it "does not alert within the grace period after the update is due" do
+    make_game(name: "epsilon", container_name: "playempire-game-5",
+              next_update_at: 3.minutes.ago)
+
+    expect(manager).not_to receive(:logs)
+    described_class.perform_now
+  end
+
+  it "works for a long-term game with a daily update interval" do
+    due = 2.hours.ago
+    game = make_game(name: "zeta", container_name: "playempire-game-6",
+                     next_update_at: due)
+    since = (due - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")
+    allow(manager).to receive(:logs)
+      .with(container_name: "playempire-game-6", since: since)
+      .and_return("empire-backup ok 20260913T040000Z\n")
+
+    expect(Rails.logger).not_to receive(:warn)
+    described_class.perform_now
+  end
+end

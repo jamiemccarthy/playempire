@@ -19,3 +19,9 @@ production:
   refresh_game_status:
     class: GameStatusRefreshJob
     schedule: every minute
+  check_backup_freshness:
+    class: BackupFreshnessJob
+    schedule: every 10 minutes
+  upload_backups:
+    class: BackupUploadJob
+    schedule: every 10 minutes

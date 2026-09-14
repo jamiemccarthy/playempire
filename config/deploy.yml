@@ -141,11 +141,13 @@ accessories:
     env:
       clear:
         # Allow what ContainerManager uses. Everything else defaults to 0
-        # (denied). EXEC is deliberately off: docker exec lets a process
-        # run anything inside any container, which is too much power for
-        # the web role.
+        # (denied). POST enables non-GET methods (create, start, stop, rm);
+        # without it the proxy is read-only. EXEC is deliberately off: docker
+        # exec lets a process run anything inside any container, which is too
+        # much power for the web role.
         CONTAINERS: "1"
         INFO: "1"
+        POST: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
   empire-alpha:
@@ -178,8 +180,9 @@ accessories:
         EMPIRE_UPDATE_MINUTES: "10"
         EMPIRE_PRIVNAME: "playempire"
         EMPIRE_PRIVLOG: "deity@mail.playempire.org"
-        # How many archives config/empire/pre_update_hook keeps. 288 is two
-        # days at one update every ten minutes.
+        # How many archives config/empire/pre_update_hook keeps. A blitz
+        # (10-min updates) holds ~2 days; a long-term game (daily updates)
+        # holds ~288 days.
         EMPIRE_BACKUP_KEEP: "288"
     files:
       - config/empire/econfig.erb:/usr/local/etc/empire/econfig:ro
