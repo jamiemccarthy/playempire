@@ -1,0 +1,15 @@
+<h2>Turn <%= @turn %> — <%= @game.name %></h2>
+
+<% if @state.nil? %>
+  <p>No snapshot exists at or before turn <%= @turn %>.</p>
+<% else %>
+  <% @state.each do |table, records| %>
+    <h3><%= table %> (<%= records.size %> records)</h3>
+    <details>
+      <summary>Show data</summary>
+      <pre><%= JSON.pretty_generate(records) %></pre>
+    </details>
+  <% end %>
+<% end %>
+
+<p><%= link_to "Back to snapshots", game_snapshots_path(@game) %></p>

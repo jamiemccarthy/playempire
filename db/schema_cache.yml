@@ -2221,6 +2221,70 @@ columns:
     collation:
     comment:
   - *17
+  world_snapshots:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: captured_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: data
+    cast_type: *29
+    sql_type_metadata: *30
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *20
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function: nextval('world_snapshots_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: kind
+    cast_type: *15
+    sql_type_metadata: *16
+    'null': false
+    default: 0
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: turn
+    cast_type: *15
+    sql_type_metadata: *16
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *17
 primary_keys:
   active_storage_attachments: id
   active_storage_blobs: id
@@ -2253,6 +2317,7 @@ primary_keys:
   solid_queue_scheduled_executions: id
   solid_queue_semaphores: id
   users: id
+  world_snapshots: id
 data_sources:
   active_storage_attachments: true
   active_storage_blobs: true
@@ -2285,6 +2350,7 @@ data_sources:
   solid_queue_scheduled_executions: true
   solid_queue_semaphores: true
   users: true
+  world_snapshots: true
 indexes:
   active_storage_attachments:
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
@@ -3353,4 +3419,56 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20260912230000
+  world_snapshots:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: world_snapshots
+    name: index_world_snapshots_on_game_id
+    unique: false
+    columns:
+    - game_id
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: world_snapshots
+    name: index_world_snapshots_on_game_id_and_kind_and_turn
+    unique: false
+    columns:
+    - game_id
+    - kind
+    - turn
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: world_snapshots
+    name: index_world_snapshots_on_game_id_and_turn
+    unique: true
+    columns:
+    - game_id
+    - turn
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
+version: 20260914120000

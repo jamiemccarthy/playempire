@@ -17,6 +17,7 @@ module Empire
     MAP      = %r{\A/games/([^/]+)/sessions/([^/]+)/map\z}
     NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
     NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
+    WORLD    = %r{\A/games/([^/]+)/sessions/([^/]+)/world\z}
     CAPITALS = %r{\A/games/([^/]+)/capitals\z}
 
     JSON_HEADERS = { "content-type" => "application/json" }.freeze
@@ -75,6 +76,8 @@ module Empire
         nation(match[2])
       elsif method == "GET" && (match = NATIONS.match(path))
         nations(match[2])
+      elsif method == "GET" && (match = WORLD.match(path))
+        world(match[2])
       elsif method == "GET" && (match = CAPITALS.match(path))
         capitals(match[1])
       elsif method == "DELETE" && (match = SESSION.match(path))
@@ -151,6 +154,29 @@ module Empire
       records = Xdump.decode(decoder, session, "nat")
 
       json(200, nations: records)
+    end
+
+    # All world tables from a deity session, for snapshot capture. Decodes each
+    # of the world-state tables (sect, nat, ship, plane, land, nuke) with the
+    # shared xdump decoder, which strips the passwd field from nat records
+    # before they leave the gateway. Returns 403 if the session is not a deity
+    # session.
+    WORLD_TABLES = %w[sect nat ship plane land nuke].freeze
+
+    def world(id)
+      entry = @registry.find(id)
+      return json(403, error: "world requires a deity session") unless entry.deity?
+
+      session = entry.session
+      catalog = Xdump::Catalog.new { |command| Xdump.raw_text(session.run(command)) }
+      decoder = Xdump::Decoder.new(catalog)
+
+      tables = {}
+      WORLD_TABLES.each do |table|
+        tables[table] = Xdump.decode(decoder, session, table)
+      end
+
+      json(200, tables: tables)
     end
 
     def capitals(game)

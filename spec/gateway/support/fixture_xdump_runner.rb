@@ -29,7 +29,15 @@ class FixtureXdumpRunner
     "xdump meta sector-navigation" => "meta_sector_navigation.txt",
     "xdump sector-navigation *" => "sector_navigation.txt",
     "xdump meta packing" => "meta_packing.txt",
-    "xdump packing *" => "packing.txt"
+    "xdump packing *" => "packing.txt",
+    "xdump meta ship" => "meta_ship.txt",
+    "xdump ship *" => "ship.txt",
+    "xdump meta plane" => "meta_plane.txt",
+    "xdump plane *" => "plane.txt",
+    "xdump meta land" => "meta_land.txt",
+    "xdump land *" => "land.txt",
+    "xdump meta nuke" => "meta_nuke.txt",
+    "xdump nuke *" => "nuke.txt"
   }.freeze
 
   def call(command)

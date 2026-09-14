@@ -1,0 +1,24 @@
+<h2>Snapshots — <%= @game.name %></h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Turn</th>
+      <th>Captured</th>
+      <th>Kind</th>
+      <th>Size</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @snapshots.each do |snapshot| %>
+      <tr>
+        <td><%= link_to snapshot.turn, game_snapshot_path(@game, snapshot.turn) %></td>
+        <td><%= snapshot.captured_at.strftime("%Y-%m-%d %H:%M UTC") %></td>
+        <td><%= snapshot.kind %></td>
+        <td><%= number_to_human_size(snapshot.data.bytesize) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<p><%= link_to "Back to game", game_path(@game) %></p>

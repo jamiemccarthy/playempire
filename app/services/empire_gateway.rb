@@ -48,6 +48,12 @@ class EmpireGateway
   # seconds. READ_TIMEOUT alone is too tight for that to fit.
   VIEW_READ_TIMEOUT = 25
 
+  # A world snapshot runs xdump for six tables plus catalog bootstrapping —
+  # roughly sixteen sequential commands on the deity session. With contention
+  # from the status refresher (which shares the same deity session), each
+  # command may wait its turn, so the whole capture can take 20-30 seconds.
+  SNAPSHOT_READ_TIMEOUT = 60
+
   class << self
     def open_session(game:, country:, password:, deity: false)
       body = post("/games/#{escape(game)}/sessions",
@@ -98,6 +104,15 @@ class EmpireGateway
     # passwd field stripped. Returns {"nations" => [{:cnum, :stat, ...}, ...]}.
     def nations(game:, session_id:)
       get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nations", read_timeout: VIEW_READ_TIMEOUT)
+    end
+
+    # All world tables (sect, nat, ship, plane, land, nuke) from a deity
+    # session, decoded by the gateway with the passwd field stripped from nat
+    # records. Returns {"tables" => {"sect" => [...], "nat" => [...], ...}}.
+    # Used by the snapshot capture job after each update.
+    def capture_world(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/world", read_timeout: SNAPSHOT_READ_TIMEOUT)
+        .fetch("tables")
     end
 
     def close_session(game:, session_id:)

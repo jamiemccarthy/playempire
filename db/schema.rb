@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_14_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -377,6 +377,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.index ["email_address_id"], name: "index_users_on_email_address_id", unique: true
   end
 
+  create_table "world_snapshots", force: :cascade do |t|
+    t.datetime "captured_at", null: false
+    t.datetime "created_at", null: false
+    t.binary "data", null: false
+    t.bigint "game_id", null: false
+    t.integer "kind", default: 0, null: false
+    t.integer "turn", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "kind", "turn"], name: "index_world_snapshots_on_game_id_and_kind_and_turn"
+    t.index ["game_id", "turn"], name: "index_world_snapshots_on_game_id_and_turn", unique: true
+    t.index ["game_id"], name: "index_world_snapshots_on_game_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "countries", "games"
@@ -393,4 +406,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "users", "email_addresses"
+  add_foreign_key "world_snapshots", "games"
 end

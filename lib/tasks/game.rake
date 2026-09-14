@@ -180,6 +180,51 @@ namespace :game do
     end
   end
 
+  desc "Report world snapshot sizes and growth (GAME_ID=1 or GAME_NAME=alpha)"
+  task snapshots: :environment do
+    game = find_game
+    snapshots = WorldSnapshot.where(game: game).order(:turn)
+
+    if snapshots.empty?
+      puts "No snapshots for game #{game.name}."
+      return
+    end
+
+    fulls = snapshots.select(&:full?)
+    deltas = snapshots.select(&:delta?)
+
+    total_bytes = snapshots.sum { |s| s.data.bytesize }
+    full_bytes = fulls.sum { |s| s.data.bytesize }
+    delta_bytes = deltas.sum { |s| s.data.bytesize }
+
+    puts "Game: #{game.name} (#{game.world_x}x#{game.world_y}, #{game.blitz? ? 'blitz' : 'long-term'})"
+    puts "Snapshots: #{snapshots.count} (#{fulls.count} full, #{deltas.count} delta)"
+    puts "Turns: #{snapshots.first.turn}–#{snapshots.last.turn}"
+    puts
+    puts "Total stored: #{number_to_human_size(total_bytes)}"
+    puts "  Full snapshots: #{number_to_human_size(full_bytes)} (avg #{number_to_human_size(fulls.any? ? full_bytes / fulls.count : 0)} each)"
+    puts "  Delta snapshots: #{number_to_human_size(delta_bytes)} (avg #{number_to_human_size(deltas.any? ? delta_bytes / deltas.count : 0)} each)"
+    puts
+    puts "Per-snapshot detail:"
+    printf "%-6s %-6s %-10s %s\n", "Turn", "Kind", "Size", "Captured"
+    puts "-" * 50
+    snapshots.each do |s|
+      printf "%-6d %-6s %-10s %s\n",
+             s.turn, s.kind, number_to_human_size(s.data.bytesize),
+             s.captured_at.strftime("%Y-%m-%d %H:%M")
+    end
+
+    # Reconstruct the latest turn and report its uncompressed size, to show
+    # what a full in-memory state costs.
+    latest = snapshots.last
+    state = WorldSnapshot.reconstruct(game: game, turn: latest.turn)
+    if state
+      json_size = JSON.generate(state).bytesize
+      puts
+      puts "Reconstructed state at turn #{latest.turn}: #{number_to_human_size(json_size)} uncompressed JSON"
+    end
+  end
+
   def find_game
     if ENV["GAME_ID"]
       Game.find(ENV["GAME_ID"])

@@ -25,3 +25,6 @@ production:
   upload_backups:
     class: BackupUploadJob
     schedule: every 10 minutes
+  capture_world_snapshots:
+    class: WorldSnapshotCaptureJob
+    schedule: every minute
