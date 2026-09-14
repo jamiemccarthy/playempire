@@ -59,5 +59,10 @@ backup.
   Neon's point-in-time recovery. This is separate from the Empire
   game data archives.
 - R2 (Active Storage) is durable storage on Cloudflare's side.
-- The game data archives on `/backup` are the only copy of the Empire
-  world state. If the VM's disk fails, they are lost with it.
+- The game data archives are uploaded to R2 by `BackupUploadJob`,
+  which runs every 10 minutes and uploads each game's newest archive
+  if it is not already in R2. Uploads therefore happen once per
+  update — every 10 minutes for a blitz, daily or every few days for
+  a long-term game. Stored under `backups/<container_name>/`, pruned
+  to the same 288-object count as the local copies. R2 provides
+  off-VM durability; the local `/backup` volume is the immediate copy.

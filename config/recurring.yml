@@ -22,3 +22,6 @@ production:
   check_backup_freshness:
     class: BackupFreshnessJob
     schedule: every 10 minutes
+  upload_backups:
+    class: BackupUploadJob
+    schedule: every 10 minutes

@@ -1,5 +1,6 @@
 require "open3"
 require "json"
+require "securerandom"
 
 # Talks to Docker to manage Empire game containers.
 #
@@ -90,7 +91,7 @@ class ContainerManager
 
   def start(container_id:)
     output, status = run_docker("start", container_id)
-    raise Error, "Docker refused to start #{container_id}: #{output}" unless status.success?
+    raise Error, "Docker refused to start #{container_id}: #{truncate(output)}" unless status.success?
   end
 
   def stop(container_id:)
@@ -102,7 +103,7 @@ class ContainerManager
   def destroy(container_id:)
     output, status = run_docker("rm", "-f", "-v", container_id)
     raise NotFound, "Container #{container_id} not found" if output.include?("No such container")
-    raise Error, "Docker refused to destroy #{container_id}: #{output}" unless status.success?
+    raise Error, "Docker refused to destroy #{container_id}: #{truncate(output)}" unless status.success?
   end
 
   # List all containers labeled with empire.game_id. Returns an array of
@@ -147,13 +148,13 @@ class ContainerManager
   end
 
   # List archive files in a game's /backup volume by exec-ing into the
-  # running container. Returns an array of {name:, timestamp:} hashes
-  # sorted newest-first, or an empty array if the container is not running
-  # or has no archives.
+  # running container. Returns an array of {name:, timestamp:, game_id:}
+  # hashes sorted newest-first, or an empty array if the container is not
+  # running or has no archives.
   #
   # Dev only: the production socket proxy (Phase S4) blocks EXEC, so this
-  # returns [] in production. A production approach to archive monitoring
-  # is separate (Phase AA5).
+  # returns [] in production. `read_newest_archive` is the alternative
+  # that works through the proxy.
   def list_archives(container_name:)
     output, status = run_docker(
       "exec", container_name,
@@ -161,13 +162,57 @@ class ContainerManager
     )
     return [] unless status.success?
 
+    gid = parse_game_id(container_name)
     files = output.lines.map(&:chomp).reject(&:empty?)
     files.map do |path|
       name = File.basename(path)
-      { name: name, timestamp: parse_archive_timestamp(name) }
+      { name: name, timestamp: parse_archive_timestamp(name), game_id: gid }
     end
   rescue Error
     []
+  end
+
+  # Read the newest archive from a game's backup volume. Returns a hash
+  # with :name and :data (the file contents as a String), or nil if there
+  # are no archives.
+  #
+  # Uses a one-shot container (create, start --attach, rm) instead of
+  # `docker exec`, because the socket proxy denies EXEC in production.
+  # The one-shot container mounts the backup volume read-only and runs a
+  # script that finds the newest archive, prints its filename on the
+  # first line, then writes the file contents to stdout.
+  def read_newest_archive(container_name:)
+    temp_name = "#{container_name}-read-#{Process.pid}-#{SecureRandom.hex(4)}"
+    script = "f=$(ls -t /backup/*.tar.gz 2>/dev/null | head -1)" \
+             " && [ -n \"$f\" ]" \
+             " && basename \"$f\"" \
+             " && cat \"$f\""
+
+    output, status = run_docker(
+      "create", "--name", temp_name,
+      "-v", "#{container_name}-backup:/backup:ro",
+      @image,
+      "sh", "-c", script
+    )
+    return nil unless status.success?
+
+    container_id = output.strip
+    begin
+      captured, _ = run_docker("start", "--attach", container_id)
+      return nil if captured.empty?
+
+      # The first line of stdout is the archive's filename (e.g.
+      # 20260913T142300Z.tar.gz); the rest is the file contents.
+      archive_name = captured.lines.first.chomp
+      data = captured.bytes[(captured.lines.first.bytesize)..-1]&.pack("C*")
+      return nil if archive_name.empty? || data.nil? || data.empty?
+
+      { name: archive_name, data: data }
+    ensure
+      run_docker("rm", container_id)
+    end
+  rescue Error
+    nil
   end
 
   private
@@ -195,5 +240,18 @@ class ContainerManager
     return nil unless match
 
     Time.parse(match[1])
+  end
+
+  # Container names follow the pattern playempire-game-<id>. Returns the
+  # numeric id, or nil if the name doesn't match.
+  def parse_game_id(container_name)
+    match = container_name.to_s.match(/\A#{NAME_PREFIX}-(\d+)\z/)
+    match ? match[1].to_i : nil
+  end
+
+  # Cap error messages at 1 KB so a huge Docker response doesn't blow
+  # up the log line.
+  def truncate(text)
+    text.to_s[0, 1024]
   end
 end

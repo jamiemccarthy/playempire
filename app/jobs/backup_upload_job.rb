@@ -1,0 +1,20 @@
+# Uploads each running game's newest backup archive to R2, so archives
+# survive a VM disk failure. Scheduled every 10 minutes — the pre_update_hook
+# writes archives before every update, and this job copies the newest one
+# to R2 if it has not been copied yet.
+#
+# Works through the socket proxy: reads archives via a one-shot container
+# (CONTAINERS only, no EXEC), uploads via the aws-sdk-s3 gem to the same
+# R2 bucket Active Storage uses, under a "backups/" prefix.
+class BackupUploadJob < ApplicationJob
+  queue_as :default
+
+  def perform
+    manager = ContainerManager.new
+    return unless manager.available?
+
+    Game.where(status: "running").where.not(container_name: nil).find_each do |game|
+      R2BackupUploader.new(game, manager: manager).call
+    end
+  end
+end
