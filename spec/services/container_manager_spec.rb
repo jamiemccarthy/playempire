@@ -127,40 +127,6 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
-  describe "#snapshot" do
-    it "creates, starts, and removes a one-shot container" do
-      expect(Open3).to receive(:capture2e)
-        .with("docker", "create", "--name", "empire-beta-snap-20260913T040000Z",
-              "--label", "empire.snapshot=20260913T040000Z",
-              "-v", "empire-beta-data:/data:ro",
-              "-v", "empire-beta-backup:/backup",
-              "empserver:test",
-              "sh", "-c", /tar czf.*snapshot-20260913T040000Z/)
-        .and_return([ "  abc\n", double(success?: true) ])
-      expect(Open3).to receive(:capture2e)
-        .with("docker", "start", "--attach", "abc")
-        .and_return([ "", double(success?: true) ])
-      expect(Open3).to receive(:capture2e)
-        .with("docker", "rm", "abc")
-        .and_return([ "", double(success?: true) ])
-
-      # Stub Time so the stamp is deterministic
-      travel_to = Time.parse("2026-09-13 04:00:00 UTC")
-      allow(Time).to receive(:now).and_return(travel_to)
-
-      expect(manager.snapshot(container_name: "empire-beta")).to be true
-    end
-
-    it "returns false when container creation fails" do
-      expect(Open3).to receive(:capture2e)
-        .and_return([ "Error\n", double(success?: false) ])
-
-      allow(Time).to receive(:now).and_return(Time.parse("2026-09-13 04:00:00 UTC"))
-
-      expect(manager.snapshot(container_name: "empire-beta")).to be false
-    end
-  end
-
   describe "container naming" do
     it "uses the game id" do
       expect(ContainerManager.container_name(42)).to eq("playempire-game-42")

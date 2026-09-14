@@ -24,17 +24,12 @@ few MB per archive.
 | What | How many | How long | Where |
 |---|---|---|---|
 | pre_update_hook archives | 288 (EMPIRE_BACKUP_KEEP) | blitz: ~2 days; long-term: ~288 days | `/backup` volume (on-VM) |
-| VolumeSnapshotJob snapshots | 7 | 7 days regardless of game type | `/backup` volume (on-VM) |
 
 Empire has two game types: a blitz updates every 10 minutes and lasts
 about 24 hours; a long-term game updates daily or every few days and
 lasts 2-6 months. The `EMPIRE_BACKUP_KEEP` count of 288 is therefore
 ~2 days for a blitz but ~288 days for a daily-update game. The hook
 prunes to this count on every run (`ls -t | tail -n +289 | xargs rm`).
-
-The daily `VolumeSnapshotJob` keeps 7 snapshots regardless of game
-type, giving a week of coarser-retention copies beyond what the hook
-provides.
 
 ## VM disk
 
