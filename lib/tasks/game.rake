@@ -8,7 +8,7 @@ namespace :game do
     games = Game.order(:id).to_a
     if games.empty?
       puts "No games in the database."
-      return
+      next
     end
 
     printf "%-4s %-12s %-10s %-18s %-12s %s\n",
@@ -125,7 +125,7 @@ namespace :game do
     games = Game.order(:id).to_a
     if games.empty?
       puts "No games in the database."
-      return
+      next
     end
 
     printf "%-4s %-12s %-10s %-20s %-10s %s\n",
@@ -180,6 +180,53 @@ namespace :game do
     end
   end
 
+  desc "Report command journal sizes and growth (GAME_ID=1 or GAME_NAME=alpha)"
+  task journal: :environment do
+    game = find_game
+    commands = Command.where(game: game).order(:issued_at)
+
+    if commands.empty?
+      puts "No commands recorded for game #{game.name}."
+      next
+    end
+
+    output_bytes = commands.sum { |c| c.output.bytesize }
+    command_bytes = commands.sum { |c| c.command.bytesize }
+    total_bytes = output_bytes + command_bytes
+    uncompressed = commands.sum { |c| c.parsed_output.to_json.bytesize }
+    turns = commands.where.not(turn: nil).pluck(:turn)
+
+    puts "Game: #{game.name}"
+    puts "Commands: #{commands.count} (#{commands.intercepted.count} intercepted)"
+    puts "Countries: #{commands.distinct.count(:country_id)}"
+    puts "Turns: #{turns.minmax.join('–')}" unless turns.empty?
+    puts
+    puts "Total stored: #{ActiveSupport::NumberHelper.number_to_human_size(total_bytes)}"
+    puts "  output (gzipped): #{ActiveSupport::NumberHelper.number_to_human_size(output_bytes)} (avg #{ActiveSupport::NumberHelper.number_to_human_size(output_bytes / commands.count)} each)"
+    puts "  command text: #{ActiveSupport::NumberHelper.number_to_human_size(command_bytes)}"
+    puts "  output uncompressed: #{ActiveSupport::NumberHelper.number_to_human_size(uncompressed)} (#{(uncompressed.to_f / [ output_bytes, 1 ].max).round(1)}x compression)"
+
+    puts
+    puts "Per-turn volume:"
+    printf "%-6s %-9s %s\n", "Turn", "Commands", "Stored"
+    puts "-" * 40
+    Command.where(game: game).group(:turn).count.sort.each do |turn, count|
+      bytes = Command.where(game: game, turn: turn).sum { |c| c.output.bytesize }
+      printf "%-6s %-9d %s\n", turn || "nil", count, ActiveSupport::NumberHelper.number_to_human_size(bytes)
+    end
+
+    puts
+    puts "Largest 10 outputs (what dominates the journal):"
+    Command.where(game: game)
+      .order(Arel.sql("LENGTH(output) DESC"))
+      .limit(10)
+      .each do |c|
+      printf "  %5d  %-12s  turn %-5s  %-10s  %s\n",
+             c.sequence, c.country&.name || "?", c.turn || "-",
+             ActiveSupport::NumberHelper.number_to_human_size(c.output.bytesize), c.command.to_s[0, 40]
+    end
+  end
+
   desc "Report world snapshot sizes and growth (GAME_ID=1 or GAME_NAME=alpha)"
   task snapshots: :environment do
     game = find_game
@@ -187,7 +234,7 @@ namespace :game do
 
     if snapshots.empty?
       puts "No snapshots for game #{game.name}."
-      return
+      next
     end
 
     fulls = snapshots.select(&:full?)
@@ -201,16 +248,16 @@ namespace :game do
     puts "Snapshots: #{snapshots.count} (#{fulls.count} full, #{deltas.count} delta)"
     puts "Turns: #{snapshots.first.turn}–#{snapshots.last.turn}"
     puts
-    puts "Total stored: #{number_to_human_size(total_bytes)}"
-    puts "  Full snapshots: #{number_to_human_size(full_bytes)} (avg #{number_to_human_size(fulls.any? ? full_bytes / fulls.count : 0)} each)"
-    puts "  Delta snapshots: #{number_to_human_size(delta_bytes)} (avg #{number_to_human_size(deltas.any? ? delta_bytes / deltas.count : 0)} each)"
+    puts "Total stored: #{ActiveSupport::NumberHelper.number_to_human_size(total_bytes)}"
+    puts "  Full snapshots: #{ActiveSupport::NumberHelper.number_to_human_size(full_bytes)} (avg #{ActiveSupport::NumberHelper.number_to_human_size(fulls.any? ? full_bytes / fulls.count : 0)} each)"
+    puts "  Delta snapshots: #{ActiveSupport::NumberHelper.number_to_human_size(delta_bytes)} (avg #{ActiveSupport::NumberHelper.number_to_human_size(deltas.any? ? delta_bytes / deltas.count : 0)} each)"
     puts
     puts "Per-snapshot detail:"
     printf "%-6s %-6s %-10s %s\n", "Turn", "Kind", "Size", "Captured"
     puts "-" * 50
     snapshots.each do |s|
       printf "%-6d %-6s %-10s %s\n",
-             s.turn, s.kind, number_to_human_size(s.data.bytesize),
+             s.turn, s.kind, ActiveSupport::NumberHelper.number_to_human_size(s.data.bytesize),
              s.captured_at.strftime("%Y-%m-%d %H:%M")
     end
 
@@ -221,7 +268,7 @@ namespace :game do
     if state
       json_size = JSON.generate(state).bytesize
       puts
-      puts "Reconstructed state at turn #{latest.turn}: #{number_to_human_size(json_size)} uncompressed JSON"
+      puts "Reconstructed state at turn #{latest.turn}: #{ActiveSupport::NumberHelper.number_to_human_size(json_size)} uncompressed JSON"
     end
   end
 

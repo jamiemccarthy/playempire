@@ -3,30 +3,23 @@
 # doing. After the game is finished (Phase Z), snapshots are public so anyone
 # can scrub through the game's history.
 #
-# Non-admins get 404, not 403, matching the anti-enumeration principle used
-# throughout the auth system: a signed-in non-admin cannot tell the snapshots
-# route exists for a running game.
+# The access rule is the shared GameHistoryAccess concern, the same one the
+# command-journal timeline (Phase AC) will use.
 class SnapshotsController < ApplicationController
+  include GameHistoryAccess
+
   allow_unauthenticated_access
 
   def index
     @game = Game.find_by!(name: params[:game_name])
-    require_access!
+    require_history_access!
     @snapshots = WorldSnapshot.where(game: @game).order(:turn)
   end
 
   def show
     @game = Game.find_by!(name: params[:game_name])
-    require_access!
+    require_history_access!
     @turn = params[:turn].to_i
     @state = WorldSnapshot.reconstruct(game: @game, turn: @turn)
-  end
-
-  private
-
-  def require_access!
-    return if @game.finished? || current_user&.admin?
-
-    raise ActionController::RoutingError, "Not Found"
   end
 end
