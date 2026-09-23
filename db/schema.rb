@@ -404,7 +404,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_204054) do
     t.datetime "updated_at", null: false
     t.index ["game_id", "kind", "turn"], name: "index_world_snapshots_on_game_id_and_kind_and_turn"
     t.index ["game_id", "turn"], name: "index_world_snapshots_on_game_id_and_turn", unique: true
-    t.index ["game_id"], name: "index_world_snapshots_on_game_id"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

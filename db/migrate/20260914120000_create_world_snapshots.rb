@@ -1,7 +1,7 @@
 class CreateWorldSnapshots < ActiveRecord::Migration[8.1]
   def change
     create_table :world_snapshots do |t|
-      t.references :game, null: false, foreign_key: true
+      t.references :game, null: false, foreign_key: true, index: false
       t.integer :turn, null: false
       t.datetime :captured_at, null: false
       t.integer :kind, null: false, default: 0
