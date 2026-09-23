@@ -12,8 +12,10 @@ module Empire
       @client = client
     end
 
-    def batch(lines:, prompt:)
-      post(kind: "batch", lines: lines, prompt: prompt)
+    def batch(lines:, prompt:, journal: nil)
+      payload = { kind: "batch", lines: lines, prompt: prompt }
+      payload[:journal] = journal if journal
+      post(payload)
     end
 
     def flash(text:)

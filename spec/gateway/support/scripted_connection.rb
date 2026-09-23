@@ -55,7 +55,9 @@ class RecordingHandler < Empire::Session::Handler
     @mutex = Mutex.new
   end
 
-  def batch(lines:, prompt:) = record(@batches, { lines: lines, prompt: prompt })
+  # Keeps the journal record only when a batch carries one, so the equality a
+  # test asserts on `{lines:, prompt:}` stays exact for the journal-less batches.
+  def batch(lines:, prompt:, journal: nil) = record(@batches, { lines: lines, prompt: prompt }, journal)
   def flash(text:) = record(@flashes, text)
   def inform(text:) = record(@informs, text)
   def closed(text:) = record(@closures, text)
@@ -63,7 +65,8 @@ class RecordingHandler < Empire::Session::Handler
 
   private
 
-  def record(collection, value)
+  def record(collection, value, journal = nil)
+    value = value.merge(journal: journal) if journal
     @mutex.synchronize { collection << value }
   end
 end

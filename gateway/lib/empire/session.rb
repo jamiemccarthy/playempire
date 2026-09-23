@@ -32,7 +32,13 @@ module Empire
     class Handler
       # One command's worth of output, delivered when the server next prompts.
       # `prompt` is {type: :command, minutes:, btus:} or {type: :argument, text:}.
-      def batch(lines:, prompt:); end
+      #
+      # `journal`, when present, is the record of the command that produced this
+      # batch: {sequence:, command:, issued_at: , intercepted: true?}. It rides
+      # the terminal command-prompt batch only, so a handler can report it as a
+      # command-by-command history. Nil for every argument-prompt (partial)
+      # batch and for process-internal commands.
+      def batch(lines:, prompt:, journal: nil); end
 
       # An asynchronous message: a telegram, an attack, an announcement.
       def flash(text:); end
@@ -105,6 +111,14 @@ module Empire
       @batch = []
       @discard_reason = nil
       @waiting = nil
+
+      # The pending journal record for the command in flight (set when the line
+      # is written, settled against its output batch at the command prompt), and
+      # the running sequence number for this session's commands. The sequence is
+      # in-memory, so it starts at 0 again if the gateway restarts; the Rails
+      # side treats (game, country, sequence) as monotonic, not gapless.
+      @pending_journal = nil
+      @journal_seq = 0
     end
 
     def awaiting = @mutex.synchronize { @awaiting }
@@ -280,18 +294,18 @@ module Empire
       raise RefusedInput, "not in the playing phase" unless @phase == :playing
 
       wait_for_prompt(wait_timeout)
-      write_ready_line(line, silent: silent)
+      write_ready_line(line, silent: silent, journal: true)
     end
 
     # Must be called with @mutex held, immediately after #wait_for_prompt
     # confirmed the server is ready — with the mutex held continuously
     # across both, nothing else can have changed @awaiting in between.
-    def write_ready_line(line, silent: false)
+    def write_ready_line(line, silent: false, journal: false)
       if @awaiting == :command
         raise RefusedInput, "redirection is not available in this client" if line.match?(REDIRECTION)
 
         interception = interception_for(line)
-        return answer_locally(interception, line) if interception
+        return answer_locally(interception, line, journal: journal) if interception
 
         @trace&.sent(line)
         # A silenced command's batch is dropped for the same reason a
@@ -302,6 +316,20 @@ module Empire
         # to outlive the answer -- `edit c <n> r` with no value asks for one
         # and then prints it back.
         @discard_reason = silent ? :requested : silence_for(line)&.reason
+
+        # Record this command for the journal. Only the live player path sets
+        # `journal`; process-internal `run` reads never do. A silent command and
+        # a password-bearing edit are already excluded here (`@discard_reason`
+        # is non-nil), which is the same test the session uses to decide nobody
+        # may see the output. The line is redacted before it is retained, and an
+        # answer typed at an argument prompt never reaches this branch at all.
+        if journal && @discard_reason.nil?
+          @pending_journal = {
+            sequence: (@journal_seq += 1),
+            command: Interceptions.redact(line),
+            issued_at: Time.now.utc
+          }
+        end
       else
         # An answer to a question the running command asked, and a password
         # can be the answer. Where it sits in the line is the command's
@@ -432,15 +460,29 @@ module Empire
 
     # Answer without touching the server, which means no prompt comes back and
     # the session stays exactly where it was: still at a command prompt.
-    def answer_locally(interception, line)
+    #
+    # Interceptions are never forwarded, so they never settle through
+    # #deliver_batch. A player's intercepted command is still a command they
+    # ran, so when this is the live player path (`journal: true`) it is
+    # journaled here instead, keeping each country's sequence contiguous with
+    # its forwarded commands.
+    def answer_locally(interception, line, journal: false)
       lines = interception.respond.call(line).map do |text|
         { kind: :data, runs: Protocol.decode_text(text) }
       end
       batch = { lines: lines, prompt: command_prompt, discarded: nil }
+      if journal
+        batch[:journal] = {
+          sequence: (@journal_seq += 1),
+          command: Interceptions.redact(line),
+          issued_at: Time.now.utc,
+          intercepted: true
+        }
+      end
       if @waiting
         @waiting.push(batch)
       else
-        @handler.batch(lines: lines, prompt: command_prompt)
+        @handler.batch(lines: lines, prompt: command_prompt, journal: batch[:journal])
       end
       nil
     end
@@ -453,10 +495,17 @@ module Empire
 
       # An argument prompt means the command is still running and is asking a
       # question, so its output so far still has to reach whoever is waiting.
-      # Only a command prompt ends the batch and clears the reason.
+      # Only a command prompt ends the batch and clears the reason, and it is
+      # the one moment the pending journal for the command in flight settles:
+      # @pending_journal is non-nil only for a journal-worthy command the live
+      # player path sent, so this pairs that command with the output this batch
+      # holds.
       discarded = @discard_reason
+      journal = nil
       if prompt_description[:type] == :command
         @discard_reason = nil
+        journal = @pending_journal
+        @pending_journal = nil
       else
         discarded = nil
       end
@@ -466,7 +515,7 @@ module Empire
 
       return @waiting.push(batch) if @waiting
 
-      @handler.batch(lines: lines, prompt: prompt_description) unless discarded
+      @handler.batch(lines: lines, prompt: prompt_description, journal: journal) unless discarded
     end
 
     # Every line this session sends, other than a batch file's contents and

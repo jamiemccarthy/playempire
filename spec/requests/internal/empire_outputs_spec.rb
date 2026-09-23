@@ -177,4 +177,70 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(record.reload.broke_sanctuary_at).to be_present
     end
   end
+
+  describe "the command journal" do
+    before { with_secret(secret) }
+
+    let!(:game) { FactoryBot.create(:game, name: "alpha", turn: 4) }
+    let!(:country_row) { FactoryBot.create(:country, game: game, name: country) }
+
+    def post_with(payload)
+      post path, params: { output: payload }, as: :json, headers: headers
+    end
+
+    it "persists a command journal record from a batch that carries one, and still broadcasts" do
+      with_journal = batch.deep_dup
+      with_journal[:output][:journal] = {
+        sequence: 7, command: "census", issued_at: "2026-09-23T12:00:00Z"
+      }
+
+      post_with(with_journal[:output])
+
+      expect(response).to have_http_status(:no_content)
+      record = Command.find_by(game: game, country: country_row, sequence: 7)
+      expect(record).to be_present
+      expect(record.command).to eq("census")
+      expect(record.turn).to eq(4)
+      expect(record.command?).to be(true)
+      # The output still reached the transcript.
+      expect(transcript_html).to be_present
+    end
+
+    it "persists an intercepted command as kind intercepted" do
+      with_journal = batch.deep_dup
+      with_journal[:output][:journal] = {
+        sequence: 3, command: "country", issued_at: "2026-09-23T12:00:00Z", intercepted: true
+      }
+
+      post_with(with_journal[:output])
+
+      expect(Command.find_by(game: game, country: country_row, sequence: 3).intercepted?).to be(true)
+    end
+
+    it "creates no row when a batch carries no journal" do
+      post_with(batch[:output])
+
+      expect(response).to have_http_status(:no_content)
+      expect(Command.where(game: game, country: country_row).count).to eq(0)
+    end
+
+    it "leaves an existing row alone for a repeated sequence (at-most-once)" do
+      payload = batch.deep_dup[:output].merge(
+        journal: { sequence: 1, command: "move 5 5", issued_at: "2026-09-23T12:00:00Z" }
+      )
+      post_with(payload)
+      post_with(payload)
+
+      expect(Command.where(game: game, country: country_row, sequence: 1).count).to eq(1)
+      expect(response).to have_http_status(:no_content)
+    end
+
+    it "ignores a journal on a non-batch kind, so an async message records nothing" do
+      inform = { kind: "inform", text: "A telegram is waiting." }
+      post_with(inform)
+
+      expect(response).to have_http_status(:no_content)
+      expect(Command.where(game: game, country: country_row).count).to eq(0)
+    end
+  end
 end

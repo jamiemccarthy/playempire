@@ -14,6 +14,7 @@ class Country < ApplicationRecord
   # capital fairland placed — and waits for someone to claim it.
   belongs_to :user, optional: true
   has_one :scrollback, dependent: :destroy
+  has_many :commands, dependent: :destroy
 
   validates :number, presence: true,
                      inclusion: { in: NUMBERS },

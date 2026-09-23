@@ -1,0 +1,73 @@
+require "rails_helper"
+
+RSpec.describe CommandJournal, type: :service do
+  let(:game) { FactoryBot.create(:game, name: "alpha", turn: 5) }
+  let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia") }
+  let(:issued_at) { Time.utc(2026, 9, 23, 12, 0, 0) }
+  let(:output) { [ { kind: "data", runs: [ { text: "ok", highlight: false } ] } ] }
+
+  it "persists a command stamped with the game's current turn" do
+    record = described_class.record(
+      game: game.name, country: country.name, sequence: 1,
+      issued_at: issued_at, command: "move 5 5", output: output
+    )
+
+    expect(record).to be_persisted
+    expect(record.game).to eq(game)
+    expect(record.country).to eq(country)
+    expect(record.turn).to eq(5)
+    expect(record.issued_at).to eq(issued_at)
+    expect(record.command?).to be(true)
+    expect(record.parsed_output).to eq(JSON.parse(JSON.generate(output)))
+  end
+
+  it "marks a command the gateway intercepted rather than forwarded" do
+    record = described_class.record(
+      game: game, country: country, sequence: 1,
+      issued_at: issued_at, command: "country", output: [],
+      intercepted: true
+    )
+
+    expect(record.intercepted?).to be(true)
+  end
+
+  it "is a no-op returning the existing row for a duplicate (game, country, sequence)" do
+    described_class.record(
+      game: game, country: country, sequence: 1,
+      issued_at: issued_at, command: "move 5 5", output: output
+    )
+
+    again = described_class.record(
+      game: game, country: country, sequence: 1,
+      issued_at: issued_at, command: "move 5 5", output: output
+    )
+
+    expect(Command.where(game: game, country: country, sequence: 1).count).to eq(1)
+    expect(again).to eq(Command.find_by(game: game, country: country, sequence: 1))
+  end
+
+  it "returns nil when the game is unknown" do
+    record = described_class.record(
+      game: "nope", country: "Freedonia", sequence: 1,
+      issued_at: issued_at, command: "move", output: output
+    )
+
+    expect(record).to be_nil
+  end
+
+  it "returns nil when the country is unknown in that game" do
+    record = described_class.record(
+      game: game, country: "Nobody", sequence: 1,
+      issued_at: issued_at, command: "move", output: output
+    )
+
+    expect(record).to be_nil
+  end
+
+  it "returns nil without a sequence or a command" do
+    expect(described_class.record(game: game, country: country, sequence: nil,
+                                  issued_at: issued_at, command: "move", output: output)).to be_nil
+    expect(described_class.record(game: game, country: country, sequence: 1,
+                                  issued_at: issued_at, command: "", output: output)).to be_nil
+  end
+end

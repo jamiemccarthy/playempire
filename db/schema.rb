@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_23_204054) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -84,6 +84,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_14_120000) do
     t.index ["user_id"], name: "index_ahoy_visits_on_user_id"
     t.index ["visit_token"], name: "index_ahoy_visits_on_visit_token", unique: true
     t.index ["visitor_token", "started_at"], name: "index_ahoy_visits_on_visitor_token_and_started_at"
+  end
+
+  create_table "commands", force: :cascade do |t|
+    t.text "command", null: false
+    t.bigint "country_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.datetime "issued_at", null: false
+    t.integer "kind", default: 0, null: false
+    t.binary "output", null: false
+    t.integer "sequence", null: false
+    t.integer "turn"
+    t.datetime "updated_at", null: false
+    t.index ["country_id"], name: "index_commands_on_country_id"
+    t.index ["game_id", "country_id", "issued_at"], name: "index_commands_on_game_id_and_country_id_and_issued_at"
+    t.index ["game_id", "country_id", "sequence"], name: "index_commands_on_game_id_and_country_id_and_sequence", unique: true
+    t.index ["game_id", "turn"], name: "index_commands_on_game_id_and_turn"
   end
 
   create_table "countries", force: :cascade do |t|
@@ -392,6 +409,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_14_120000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "commands", "countries"
+  add_foreign_key "commands", "games"
   add_foreign_key "countries", "games"
   add_foreign_key "countries", "users"
   add_foreign_key "game_reservations", "games"
