@@ -9,12 +9,15 @@
 # lands in that country's Scrollback so it survives a later reload.
 #
 # The sender is skipped, so the author of an announce does not get told "a new
-# announcement" by their own broadcast.
+# announcement" by their own broadcast. A recipient who has muted notifications
+# is skipped too — their message still lands in the inbox, it just does not
+# interrupt an open play page (AD5).
 class MessageBroadcast
   def self.deliver(message)
     message.deliveries.includes(:recipient).each do |delivery|
       recipient = delivery.recipient
       next if recipient == message.sender
+      next if recipient.user&.mute_notifications?
 
       notify(recipient, message)
     end

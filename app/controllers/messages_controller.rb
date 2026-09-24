@@ -39,6 +39,13 @@ class MessagesController < ApplicationController
     redirect_to game_messages_path(@game), status: :see_other
   end
 
+  # Muting is about the player, not the game: it silences a message's live
+  # arrival on every open play page while the message still lands in the inbox.
+  def toggle_mute
+    current_user.update!(mute_notifications: !current_user.mute_notifications)
+    redirect_to game_messages_path(@game)
+  end
+
   private
 
   # A telegram names its recipients, announced and allied messages do not.

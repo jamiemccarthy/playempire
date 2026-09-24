@@ -111,4 +111,42 @@ RSpec.describe "Messages", type: :request do
       expect(second.deliveries.first.reload.read_at).to be_present
     end
   end
+
+  describe "muting notifications" do
+    it "toggles whether a live arrival is pushed at all" do
+      sign_in
+
+      expect { post game_message_mute_path(game) }.to change { user.reload.mute_notifications }
+        .from(false).to(true)
+    end
+  end
+
+  describe "blocking a sender" do
+    it "blocks and unblocks a sender from one of their messages" do
+      sender = FactoryBot.create(:country, game: game, number: 3, name: "Erewhon")
+      message = MessageDealer.deliver(game: game, sender: sender, kind: :direct, body: "yo", to: [ country ])
+
+      sign_in
+      post game_message_block_path(game, message)
+
+      expect(Block.between?(user, sender.user)).to be(true)
+
+      post game_message_unblock_path(game, message)
+
+      expect(Block.between?(user, sender.user)).to be(false)
+    end
+
+    it "does not deliver a message to a country that has blocked the sender" do
+      third = FactoryBot.create(:country, game: game, number: 3, name: "Erewhon")
+      Block.place(third.user, user)
+      sign_in
+
+      post game_messages_path(game), params: {
+        message: { kind: "direct", body: "psst", recipient_names: "Erewhon, Sylvania" }
+      }
+
+      message = Message.last
+      expect(message.deliveries.map(&:recipient)).to contain_exactly(other)
+    end
+  end
 end

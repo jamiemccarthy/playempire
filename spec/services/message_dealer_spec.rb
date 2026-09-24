@@ -49,6 +49,34 @@ RSpec.describe MessageDealer, type: :service do
     end
   end
 
+  describe "blocking" do
+    it "drops a country whose player has blocked the sender, keeping the rest" do
+      Block.place(ally.user, sender.user)
+
+      message = MessageDealer.deliver(game:, sender:, kind: :direct, body: "psst",
+                                      to: [ ally, neutral ])
+
+      expect(message.deliveries.map(&:recipient)).to contain_exactly(neutral)
+    end
+
+    it "drops a country the sender has blocked, equally mutual" do
+      Block.place(sender.user, ally.user)
+
+      message = MessageDealer.deliver(game:, sender:, kind: :direct, body: "psst",
+                                      to: [ ally, neutral ])
+
+      expect(message.deliveries.map(&:recipient)).to contain_exactly(neutral)
+    end
+
+    it "sends nothing at all when every recipient is blocked" do
+      Block.place(ally.user, sender.user)
+      Block.place(neutral.user, sender.user)
+
+      expect(MessageDealer.deliver(game:, sender:, kind: :direct, body: "psst",
+                                   to: [ ally, neutral ])).to be_nil
+    end
+  end
+
   describe "the message it makes" do
     it "records the sender, kind and body, and every delivery starts unread" do
       message = MessageDealer.deliver(game:, sender:, kind: :direct, body: "psst", to: [ ally ])

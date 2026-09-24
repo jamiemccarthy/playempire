@@ -11,6 +11,10 @@
       <p>
         <span class="pe-label">Messages</span>
         <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
+        <%# Muting silences a message's live arrival, not its delivery (AD5). %>
+        <%= button_to(current_user.mute_notifications ? "Unmute notifications" : "Mute notifications",
+                      game_message_mute_path(@game), method: :post,
+                      class: "pe-btn pe-btn-quiet") %>
       </p>
     </header>
 
@@ -47,11 +51,25 @@
       <div id="messages-inbox">
         <% if @messages.any? %>
           <% @messages.each do |delivery| %>
+            <% sender_user = delivery.message.sender&.user %>
             <article class="pe-messages__item <%= delivery.unread? ? "pe-messages__item--unread" : "" %>">
               <header class="pe-messages__item-head">
                 <span class="pe-label">
                   <%= delivery.unread? ? "Unread" : "Read" %> · <%= delivery.message.kind %>
                 </span>
+                <%# Blocking is a two-person thing: offered for other players'
+                    messages only, and toggling it explains itself (AD5). %>
+                <% if sender_user.present? && sender_user != current_user %>
+                  <% if current_user.blocked_with?(sender_user) %>
+                    <%= button_to "Unblock #{sender_user.email_address}",
+                                  game_message_unblock_path(@game, delivery.message), method: :post,
+                                  class: "pe-btn pe-btn-quiet" %>
+                  <% else %>
+                    <%= button_to "Block #{sender_user.email_address}",
+                                  game_message_block_path(@game, delivery.message), method: :post,
+                                  class: "pe-btn pe-btn-quiet" %>
+                  <% end %>
+                <% end %>
                 <span class="pe-text-secondary">
                   <%= delivery.created_at.strftime("%Y-%m-%d %H:%M") %>
                 </span>

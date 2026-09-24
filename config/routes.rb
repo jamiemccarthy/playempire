@@ -55,9 +55,14 @@ Rails.application.routes.draw do
     post "play/input", to: "plays#create", as: :play_input
 
     # Messages between countries, stored and moderated in Rails (AD4).
-    get  "messages",          to: "messages#index",    as: :messages
+    get  "messages",          to: "messages#index",      as: :messages
     post "messages",          to: "messages#create"
-    post "messages/read",     to: "messages#mark_read", as: :messages_mark_read
+    post "messages/read",     to: "messages#mark_read",  as: :messages_mark_read
+    post "messages/mute",     to: "messages#toggle_mute", as: :message_mute
+
+    # Blocking a sender (AD5). One pair of users, permanent across games.
+    post "messages/:id/block",   to: "blocks#create",  as: :message_block
+    post "messages/:id/unblock", to: "blocks#destroy", as: :message_unblock
 
     # Reserving a seat in a game that has not started yet.
     resource :reservation, only: %i[create destroy], as: :game_reservation

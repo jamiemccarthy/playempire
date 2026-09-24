@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_23_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_24_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -84,6 +84,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_220000) do
     t.index ["user_id"], name: "index_ahoy_visits_on_user_id"
     t.index ["visit_token"], name: "index_ahoy_visits_on_visit_token", unique: true
     t.index ["visitor_token", "started_at"], name: "index_ahoy_visits_on_visitor_token_and_started_at"
+  end
+
+  create_table "blocks", force: :cascade do |t|
+    t.bigint "blocked_id", null: false
+    t.bigint "blocker_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_blocks_on_blocked_id"
+    t.index ["blocker_id", "blocked_id"], name: "index_blocks_on_blocker_id_and_blocked_id", unique: true
   end
 
   create_table "commands", force: :cascade do |t|
@@ -411,6 +420,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_220000) do
     t.bigint "email_address_id", null: false
     t.datetime "last_login_at"
     t.datetime "last_password_reset_sent_at"
+    t.boolean "mute_notifications", default: false, null: false
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address_id"], name: "index_users_on_email_address_id", unique: true
@@ -430,6 +440,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_220000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "blocks", "users", column: "blocked_id"
+  add_foreign_key "blocks", "users", column: "blocker_id"
   add_foreign_key "commands", "countries"
   add_foreign_key "commands", "games"
   add_foreign_key "countries", "games"

@@ -73,4 +73,52 @@ RSpec.describe "Messages arrive live", type: :system do
       expect(page).to have_css(".pe-transcript__line--inform", text: "New announcement from Freedonia")
     end
   end
+
+  it "stops a blocked sender's later messages from arriving at all" do
+    # The recipient's play page is open first, so the first message arrives
+    # live and the blocked second has a contrast.
+    Capybara.using_session(:recipient) do
+      sign_in_as(recipient_user)
+      visit game_play_path(game)
+      wait_for_subscription
+    end
+
+    Capybara.using_session(:sender) do
+      sign_in_as(sender_user)
+      visit game_messages_path(game)
+      within(".pe-messages__compose") do
+        robust_fill_in "Country names, comma-separated", with: "Sylvania"
+        robust_fill_in "Body", with: "first home"
+        js_click_button "Send"
+      end
+    end
+
+    Capybara.using_session(:recipient) do
+      expect(page).to have_css(".pe-transcript__line--inform", text: "New message from Freedonia")
+    end
+
+    # The recipient blocks the sender from the messages page.
+    Capybara.using_session(:recipient) do
+      visit game_messages_path(game)
+      js_click_button("Block #{sender_user.email_address}")
+      expect(page).to have_button("Unblock #{sender_user.email_address}")
+    end
+
+    # The sender tries again; nothing lands this time.
+    Capybara.using_session(:sender) do
+      visit game_messages_path(game)
+      within(".pe-messages__compose") do
+        robust_fill_in "Country names, comma-separated", with: "Sylvania"
+        robust_fill_in "Body", with: "second wave"
+        js_click_button "Send"
+      end
+    end
+
+    # The recipient's inbox holds only the first message.
+    Capybara.using_session(:recipient) do
+      visit game_messages_path(game)
+      expect(page).to have_text("first home")
+      expect(page).to have_no_text("second wave")
+    end
+  end
 end

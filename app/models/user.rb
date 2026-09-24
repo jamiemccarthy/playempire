@@ -11,6 +11,8 @@ class User < ApplicationRecord
   has_many :countries, dependent: :nullify
   has_many :games, through: :countries
   has_many :game_reservations, dependent: :destroy
+  has_many :initiated_blocks, class_name: "Block", foreign_key: :blocker_id, dependent: :destroy
+  has_many :received_blocks, class_name: "Block", foreign_key: :blocked_id, dependent: :destroy
 
   # NOT `email_address` — an association of that name would shadow the delegated
   # getter/setter below and silently win. See app/lib/email_identity.rb.
@@ -31,4 +33,7 @@ class User < ApplicationRecord
     value = value.to_s.strip.downcase
     self.email_address_record = value.present? ? EmailAddress.for(value) : nil
   end
+
+  # Whether a block stands between me and another player, in either direction.
+  def blocked_with?(other) = Block.between?(self, other)
 end

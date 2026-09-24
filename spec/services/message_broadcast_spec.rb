@@ -52,5 +52,18 @@ RSpec.describe MessageBroadcast, type: :service do
 
       described_class.deliver(recorded)
     end
+
+    it "stays quiet toward a recipient who has muted notifications, but still delivers" do
+      ally = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
+      ally.user.update!(mute_notifications: true)
+      recorded = message(:direct, [ ally ])
+
+      expect(EmpireOutputBroadcast).not_to receive(:deliver)
+      expect(Turbo::StreamsChannel).not_to receive(:broadcast_replace_to)
+
+      described_class.deliver(recorded)
+
+      expect(ally.received_deliveries).to include(recorded.deliveries.first)
+    end
   end
 end

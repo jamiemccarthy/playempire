@@ -33,7 +33,7 @@ class MessageDealer
   end
 
   def deliver
-    recipients = audience
+    recipients = reject_blocked(audience)
     return nil if recipients.empty?
 
     ActiveRecord::Base.transaction do
@@ -44,6 +44,17 @@ class MessageDealer
   end
 
   private
+
+  # A block is mutual, so one in either direction keeps the pair's mail apart:
+  # among the countries a message was addressed to, drop any whose player has
+  # blocked the sender or been blocked by them. The sender is not told, which
+  # is the point — the message simply goes to whoever is left.
+  def reject_blocked(countries)
+    sender_user = @sender.user
+    return countries if sender_user.nil?
+
+    countries.reject { |country| country.user && sender_user.blocked_with?(country.user) }
+  end
 
   def audience
     case @kind.to_sym
