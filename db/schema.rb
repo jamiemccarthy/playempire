@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_24_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_24_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -240,6 +240,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_100000) do
     t.index ["user_id"], name: "index_password_resets_on_user_id"
   end
 
+  create_table "reports", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.bigint "message_id"
+    t.bigint "reporter_id", null: false
+    t.string "sender_name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id"], name: "index_reports_on_game_id"
+    t.index ["message_id"], name: "index_reports_on_message_id"
+    t.index ["reporter_id"], name: "index_reports_on_reporter_id"
+  end
+
   create_table "scrollbacks", force: :cascade do |t|
     t.binary "archive"
     t.bigint "country_id", null: false
@@ -247,6 +260,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_100000) do
     t.text "recent", default: "", null: false
     t.datetime "updated_at", null: false
     t.index ["country_id"], name: "index_scrollbacks_on_country_id", unique: true
+  end
+
+  create_table "serious_matches", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.bigint "message_id", null: false
+    t.datetime "updated_at", null: false
+    t.string "word", null: false
+    t.index ["game_id", "created_at"], name: "index_serious_matches_on_game_id_and_created_at"
+    t.index ["message_id"], name: "index_serious_matches_on_message_id"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -420,10 +443,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_100000) do
     t.bigint "email_address_id", null: false
     t.datetime "last_login_at"
     t.datetime "last_password_reset_sent_at"
+    t.boolean "mask_language", default: true, null: false
     t.boolean "mute_notifications", default: false, null: false
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address_id"], name: "index_users_on_email_address_id", unique: true
+  end
+
+  create_table "words", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "kind", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.string "word", null: false
+    t.index ["kind", "word"], name: "index_words_on_kind_and_word", unique: true
   end
 
   create_table "world_snapshots", force: :cascade do |t|
@@ -453,7 +485,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_100000) do
   add_foreign_key "messages", "countries", column: "sender_id"
   add_foreign_key "messages", "games"
   add_foreign_key "password_resets", "users"
+  add_foreign_key "reports", "games"
+  add_foreign_key "reports", "messages", on_delete: :nullify
+  add_foreign_key "reports", "users", column: "reporter_id"
   add_foreign_key "scrollbacks", "countries"
+  add_foreign_key "serious_matches", "games"
+  add_foreign_key "serious_matches", "messages"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

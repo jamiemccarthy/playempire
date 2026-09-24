@@ -11,8 +11,25 @@ class Message < ApplicationRecord
   belongs_to :game
   belongs_to :sender, class_name: "Country"
   has_many :deliveries, class_name: "MessageDelivery", dependent: :destroy
+  has_many :serious_matches, dependent: :destroy
+  # Reports outlive their message: the report snapshots the text at report
+  # time, so deleting the message nulls the reference rather than the report.
+  has_many :reports, dependent: :nullify
 
   enum :kind, { direct: 0, announce: 1, wall: 2 }
 
   validates :body, presence: true
+
+  # A word from the non-switchable serious list makes the message visible to
+  # moderation (AD7). The message itself is kept whole; only its rendering is
+  # masked. Recorded in the same transaction so the flag cannot be lost.
+  after_create :record_serious_matches
+
+  private
+
+  def record_serious_matches
+    Masking.serious_matches(body).uniq.each do |word|
+      serious_matches.create!(game: game, word: word)
+    end
+  end
 end

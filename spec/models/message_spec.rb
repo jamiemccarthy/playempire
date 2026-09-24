@@ -32,4 +32,26 @@ RSpec.describe Message, type: :model do
   it "requires a body" do
     expect(Message.new(game: game, sender: sender, kind: :direct, body: "")).not_to be_valid
   end
+
+  describe "serious-list hits" do
+    before { Word.create!(kind: :serious, word: "bastard") }
+
+    it "records a serious word for moderation when a message stores one" do
+      message = Message.create!(game: game, sender: sender, kind: :direct, body: "you BASTARD")
+
+      expect(message.serious_matches.map(&:word)).to eq([ "bastard" ])
+    end
+
+    it "records the match in the same game" do
+      message = Message.create!(game: game, sender: sender, kind: :direct, body: "yes bastard")
+
+      expect(message.serious_matches.first.game).to eq(game)
+    end
+
+    it "records nothing for a replaceable-only message" do
+      message = Message.create!(game: game, sender: sender, kind: :direct, body: "oh damn")
+
+      expect(message.serious_matches).to be_empty
+    end
+  end
 end

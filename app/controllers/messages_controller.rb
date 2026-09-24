@@ -46,6 +46,13 @@ class MessagesController < ApplicationController
     redirect_to game_messages_path(@game)
   end
 
+  # The reader's personal word-list switch (AD7): whether the replaceable list
+  # masks what their own inbox renders. The serious list masks regardless.
+  def toggle_mask
+    current_user.update!(mask_language: !current_user.mask_language)
+    redirect_to game_messages_path(@game)
+  end
+
   private
 
   # A telegram names its recipients, announced and allied messages do not.

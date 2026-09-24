@@ -11,9 +11,13 @@
       <p>
         <span class="pe-label">Messages</span>
         <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
-        <%# Muting silences a message's live arrival, not its delivery (AD5). %>
+        <%# Both preferences are about this reader. Muting silences a message's
+            live arrival (AD5); the mask is the replaceable word list (AD7). %>
         <%= button_to(current_user.mute_notifications ? "Unmute notifications" : "Mute notifications",
                       game_message_mute_path(@game), method: :post,
+                      class: "pe-btn pe-btn-quiet") %>
+        <%= button_to(current_user.mask_language ? "Mask words on" : "Mask words off",
+                      game_message_mask_path(@game), method: :post,
                       class: "pe-btn pe-btn-quiet") %>
       </p>
     </header>
@@ -70,6 +74,10 @@
                                   class: "pe-btn pe-btn-quiet" %>
                   <% end %>
                 <% end %>
+                <%# A report snapshots the message as it is now, so flagging it
+                    outlives any later edit (AD6). %>
+                <%= button_to "Report", game_message_report_path(@game, delivery.message),
+                              method: :post, class: "pe-btn pe-btn-quiet" %>
                 <span class="pe-text-secondary">
                   <%= delivery.created_at.strftime("%Y-%m-%d %H:%M") %>
                 </span>
@@ -77,7 +85,7 @@
               <p class="pe-messages__from">
                 From <%= delivery.message.sender&.name %>
               </p>
-              <p class="pe-messages__body"><%= delivery.message.body %></p>
+              <p class="pe-messages__body"><%= Masking.mask(delivery.message.body, mask_words: current_user.mask_language?) %></p>
             </article>
           <% end %>
         <% else %>

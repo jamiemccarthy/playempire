@@ -149,4 +149,44 @@ RSpec.describe "Messages", type: :request do
       expect(message.deliveries.map(&:recipient)).to contain_exactly(other)
     end
   end
+
+  describe "the reader's word-list mask" do
+    it "toggles the replaceable list on and off" do
+      sign_in
+
+      expect { post game_message_mask_path(game) }
+        .to change { user.reload.mask_language }.from(true).to(false)
+    end
+
+    it "masks a replaceable word in the inbox when the switch is on and shows it raw when off" do
+      Word.create!(kind: :replaceable, word: "damn")
+      sender = FactoryBot.create(:country, game: game, number: 3, name: "Erewhon")
+      MessageDealer.deliver(game: game, sender: sender, kind: :direct, body: "oh damn", to: [ country ])
+      sign_in
+
+      get game_messages_path(game)
+      expect(response.body).to include("oh XXXX")
+      expect(response.body).not_to include("oh damn")
+
+      user.update!(mask_language: false)
+      get game_messages_path(game)
+      expect(response.body).to include("oh damn")
+    end
+  end
+
+  describe "reporting a message" do
+    it "captures a report of that message for the game" do
+      sender = FactoryBot.create(:country, game: game, number: 3, name: "Erewhon")
+      message = MessageDealer.deliver(game: game, sender: sender, kind: :direct, body: "offensive", to: [ country ])
+
+      sign_in
+      expect { post game_message_report_path(game, message) }.to change(Report, :count).by(1)
+
+      report = Report.last
+      expect(report.game).to eq(game)
+      expect(report.message).to eq(message)
+      expect(report.reporter).to eq(user)
+      expect(report.body).to eq("offensive")
+    end
+  end
 end
