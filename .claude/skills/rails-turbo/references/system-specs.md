@@ -424,6 +424,50 @@ The Rails `test` ActionCable adapter (set in `config/cable.yml` for the `test` e
 
 Practical consequence: when a save triggers a `broadcast_remove_to` + `broadcast_prepend_to` to move a row across DOM sections, the system spec can verify (a) the modal closes, (b) the database persists the change, and (c) `have_broadcasted_to` saw the broadcast — but it cannot verify (d) the user-visible row movement. That last gap can only be tested manually in a real browser.
 
+The one way a system spec *can* observe a broadcast's DOM mutation is a two-browser spec, where a second session is actually subscribed to the channel — see the next subsection.
+
+### Verifying a broadcast's DOM mutation lands: two-browser specs
+
+The gap above — `have_broadcasted_to` proves a broadcast was *sent*, not that an open page's DOM changed — is closed by a **two-browser spec**: hold one browser on the page that should receive the broadcast, make the change from a second Capybara session, and assert the first page mutates on its own, having never reloaded. `spec/system/messages_spec.rb` is the working example (a telegram sent from a second browser lands in the recipient's open play page's transcript and unread count).
+
+Why it works:
+
+- `spec/support/action_cable.rb` swaps the Action Cable adapter to `async` for `type: :system` specs. The Capybara server runs in this process, so `async` actually pushes the broadcast over the real WebSocket to the subscribed headless Chrome — unlike the `test` buffer that backs `have_broadcasted_to`. This is what lets a system spec observe the mutation.
+- `Capybara.using_session(:name) { ... }` opens an independent Selenium session with its own cookie jar, so two different players can be signed in concurrently against the same test server.
+
+The shape:
+
+```ruby
+Capybara.using_session(:recipient) do
+  sign_in_as(recipient_user)
+  visit game_play_path(game)
+  wait_for_subscription            # never send before the browser is subscribed
+  expect(page).to have_css("#messages-unread-count", text: "0")
+end
+
+Capybara.using_session(:sender) do
+  sign_in_as(sender_user)          # own cookie jar, a different signed-in user
+  visit game_messages_path(game)
+  within(".pe-messages__compose") do
+    robust_fill_in "Body", with: "fall back"
+    js_click_button "Send"
+  end
+end
+
+Capybara.using_session(:recipient) do
+  expect(page).to have_css("#messages-unread-count", text: "1")
+end
+```
+
+Rules and gotchas:
+
+- **Subscribe before broadcasting.** The `wait_for_subscription` pattern (from `play_spec.rb`) waits for `turbo-cable-stream-source[connected]` on the receiving page before the sender acts; a broadcast that lands before the subscription is live is simply dropped. Open the recipient session first, wait, then send.
+- **Don't share the sign-in.** Each `using_session` carries its own cookies; call `sign_in_as` per session with that session's user.
+- **A session keeps its page.** Returning to `:recipient` resumes that browser's page untouched — which is exactly how you assert "no refresh happened."
+- **Assert on the DOM, not `have_broadcasted_to`, for the arrival.** The whole point is the page changed by itself; if the DOM doesn't move, the broadcast effectively did not arrive.
+- **The author is often excluded from their own broadcast.** A service like `MessageBroadcast` skips the sender, so only a *different* user's page reflects the message — pick the recipient accordingly or the assert fails because nothing was sent.
+- **Two-browser specs are the slow end.** Each scenario spins up additional Chrome contexts. Reserve them for the genuinely real-time behaviors — a message or a flash arriving live — and use the request + service specs for everything else.
+
 ## Test configuration
 
 ### Use transactional fixtures, not DatabaseCleaner
