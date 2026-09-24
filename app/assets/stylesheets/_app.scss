@@ -1059,6 +1059,84 @@ textarea {
   }
 }
 
+// ── The messages page ─────────────────────────────────────────────────────
+//
+// The composer (which kind, who for a telegram, the body) and the inbox of
+// received messages with their read state. Same raised-card treatment as the
+// nation stats: a chart-white panel on the sea, an unread message marked
+// with the magenta chart line that signals caution elsewhere.
+
+.pe-messages {
+  margin-bottom: var(--pe-space-10);
+}
+
+.pe-messages__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pe-space-3);
+  margin: var(--pe-space-6) 0 var(--pe-space-3);
+}
+
+.pe-messages__compose {
+  display: grid;
+  gap: var(--pe-space-3);
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-4);
+
+  // The recipient field belongs to a telegram only. It sits inline after the
+  // kind selector so the eye reads "to a country, named here" as one phrase.
+  .pe-messages__to {
+    display: grid;
+    grid-template-columns: max-content auto minmax(0, 1fr);
+    gap: var(--pe-space-3);
+    align-items: center;
+  }
+
+  .pe-messages__body-row {
+    display: grid;
+    gap: var(--pe-space-2);
+
+    textarea { resize: vertical; }
+  }
+}
+
+.pe-messages__item {
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  background-color: var(--pe-surface-raised);
+  padding: var(--pe-space-3) var(--pe-space-4);
+  margin-bottom: var(--pe-space-3);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+
+  // An unread message is the one live thing waiting here, so it is the one
+  // thing accented.
+  &.pe-messages__item--unread {
+    border-left: calc(var(--pe-line-width) * 3) solid var(--pe-line-accent);
+  }
+}
+
+.pe-messages__item-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pe-space-3);
+  align-items: baseline;
+}
+
+.pe-messages__from {
+  margin: var(--pe-space-2) 0 0;
+  color: var(--pe-text-secondary);
+  font-size: var(--pe-text-xs);
+}
+
+.pe-messages__body {
+  margin: var(--pe-space-2) 0 0;
+  white-space: pre-wrap;
+}
+
 // ── The nation status page ────────────────────────────────────────────────
 //
 // A summary card (`xdump country *`) plus one roster table per unit kind.

@@ -32,6 +32,19 @@
 
     <section>
       <h4 class="pe-shell__pane-title">
+        Messages
+        <%= link_to "Open", game_messages_path(@game), class: "pe-link-nav" %>
+      </h4>
+      <div class="pe-shell__pane-body">
+        <p>
+          <%= render "messages/unread_count", count: @unread_messages %>
+          <span class="pe-text-secondary">unread</span>
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <h4 class="pe-shell__pane-title">
         Nation
         <%= link_to "Open", game_nation_path(@game), class: "pe-link-nav" %>
       </h4>

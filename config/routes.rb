@@ -54,6 +54,11 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
 
+    # Messages between countries, stored and moderated in Rails (AD4).
+    get  "messages",          to: "messages#index",    as: :messages
+    post "messages",          to: "messages#create"
+    post "messages/read",     to: "messages#mark_read", as: :messages_mark_read
+
     # Reserving a seat in a game that has not started yet.
     resource :reservation, only: %i[create destroy], as: :game_reservation
 

@@ -29,6 +29,7 @@ class PlaysController < ApplicationController
       game: @game.name, country: @country.gateway_name
     )
     @scrollback_text = @country.scrollback&.full_text
+    @unread_messages = @country.received_deliveries.unread.count
   end
 
   def create
