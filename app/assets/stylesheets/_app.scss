@@ -1001,6 +1001,64 @@ textarea {
 .pe-map__swatch.pe-map__cell--sighted { background: var(--pe-text-primary); }
 .pe-map__swatch.pe-map__cell--remembered { background: var(--pe-text-secondary); }
 
+// ── The replay timeline ─────────────────────────────────────────────────────
+//
+// The scrub bar sits above a world-ownership chart (reuses .pe-map) and the
+// list of commands that ran during the selected turn. Layout only: the tokens
+// and the .pe-map cells do the visual work, and the map's own visual language
+// remains the documented open item rather than being settled here.
+
+.pe-timeline {
+  display: grid;
+  gap: var(--pe-space-4);
+  align-items: start;
+}
+
+.pe-timeline__scrub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pe-space-4);
+}
+
+.pe-timeline__caption {
+  margin: 0;
+
+  .pe-text-secondary {
+    margin-left: var(--pe-space-3);
+  }
+}
+
+.pe-timeline__nav {
+  display: flex;
+  gap: var(--pe-space-4);
+}
+
+.pe-timeline__commands-heading {
+  margin: var(--pe-space-4) 0 0;
+}
+
+.pe-timeline__commands {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--pe-space-2);
+
+  > li {
+    display: grid;
+    grid-template-columns: max-content 1fr max-content;
+    gap: var(--pe-space-3);
+    align-items: baseline;
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+  }
+
+  time {
+    color: var(--pe-text-secondary);
+  }
+}
+
 // ── The nation status page ────────────────────────────────────────────────
 //
 // A summary card (`xdump country *`) plus one roster table per unit kind.

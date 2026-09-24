@@ -43,6 +43,31 @@ class WorldReader
     }
   end
 
+  # The world state at one captured turn and the commands that ran during it.
+  # `turn` names a snapshot's turn; the state is that snapshot reconstructed,
+  # and the commands are those stamped with that turn at ingest. Returns nil
+  # when the game has no snapshot for that turn.
+  #
+  # Result shape matches .state_at: { turn:, captured_at:, state:, commands: }.
+  def self.at_turn(game:, turn:)
+    snapshot = WorldSnapshot.find_by(game: game, turn: turn)
+    return nil if snapshot.nil?
+
+    state = WorldSnapshot.reconstruct(game: game, turn: turn)
+    return nil if state.nil?
+
+    commands = Command.where(game: game, turn: turn)
+                      .includes(:country)
+                      .order(:issued_at, :sequence)
+
+    {
+      turn: turn,
+      captured_at: snapshot.captured_at,
+      state: state,
+      commands: commands.map { |command| command_view(command) }
+    }
+  end
+
   def self.command_view(command)
     {
       sequence: command.sequence,

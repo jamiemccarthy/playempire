@@ -1,0 +1,83 @@
+<% content_for :title, "#{@game.name} replay — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <header class="pe-play__header">
+      <h1><%= @game.name %></h1>
+      <p>
+        <span class="pe-label">Replay</span>
+        <%= link_to "Back to game", game_path(@game), class: "pe-link-nav" %>
+      </p>
+    </header>
+
+    <% if @no_history %>
+      <p>No history recorded for this game yet.</p>
+    <% else %>
+      <%= turbo_frame_tag "timeline-map" do %>
+        <div class="pe-timeline" data-controller="timeline">
+          <%= form_with url: game_timeline_path(@game), method: :get,
+                        data: { turbo_frame: "timeline-map" } do |form| %>
+            <div class="pe-timeline__scrub">
+              <%= form.range_field :turn,
+                    min: @snapshots.first.turn, max: @snapshots.last.turn, value: @turn,
+                    data: { action: "change->timeline#scrub" } %>
+              <p class="pe-timeline__caption">
+                Turn <strong><%= @turn %></strong> of <%= @snapshots.last.turn %>
+                <span class="pe-text-secondary">captured <%= @chapter[:captured_at].strftime("%Y-%m-%d %H:%M UTC") %></span>
+              </p>
+              <button type="submit" hidden>Go to turn</button>
+            </div>
+          <% end %>
+
+          <p class="pe-timeline__nav">
+            <% if @turn > @snapshots.first.turn %>
+              <%= link_to "earlier", game_timeline_path(@game, turn: @turn - 1),
+                          data: { turbo_frame: "timeline-map" }, class: "pe-link-nav" %>
+            <% end %>
+            <% if @turn < @snapshots.last.turn %>
+              <%= link_to "later", game_timeline_path(@game, turn: @turn + 1),
+                          data: { turbo_frame: "timeline-map" }, class: "pe-link-nav" %>
+            <% end %>
+          </p>
+
+          <% owners = timeline_owner_names(@chapter[:state]) %>
+          <% xs, ys, grid = timeline_grid(@chapter[:state]["sect"]) %>
+          <div class="pe-map__scroll" data-controller="map">
+            <table class="pe-map">
+              <tbody>
+                <% grid.each_with_index do |row, i| %>
+                  <tr>
+                    <% row.each_with_index do |sect, j| %>
+                      <td class="pe-map__cell <%= timeline_cell_class(sect) %>"
+                          data-x="<%= xs[j] %>" data-y="<%= ys[i] %>"
+                          data-tooltip="<%= timeline_cell_tooltip(sect, xs[j], ys[i], owners) %>"><%= sect && sect["owner"].to_i > 0 ? "•" : "" %></td>
+                    <% end %>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+
+          <% if @chapter[:commands].any? %>
+            <h2 class="pe-timeline__commands-heading">Commands this turn</h2>
+            <ol class="pe-timeline__commands">
+              <% @chapter[:commands].each do |c| %>
+                <li>
+                  <span class="pe-label"><%= c[:country] %></span>
+                  <code><%= c[:command] %></code>
+                  <time datetime="<%= c[:issued_at].iso8601 %>"><%= c[:issued_at].strftime("%H:%M:%S") %></time>
+                </li>
+              <% end %>
+            </ol>
+          <% else %>
+            <p class="pe-text-secondary">Nothing was commanded this turn.</p>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </main>
+</div>

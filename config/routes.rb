@@ -64,6 +64,8 @@ Rails.application.routes.draw do
 
     get  "snapshots",     to: "snapshots#index", as: :snapshots
     get  "snapshots/:turn", to: "snapshots#show", as: :snapshot
+
+    get  "timeline", to: "timelines#show", as: :timeline
   end
 
   # The gateway process posts each session's output here, and asks for per-game

@@ -1,0 +1,108 @@
+require "rails_helper"
+
+RSpec.describe "Timelines", type: :request do
+  let(:running_game) { FactoryBot.create(:game, status: "running") }
+  let(:admin) { FactoryBot.create(:user, :admin) }
+  let(:player) { FactoryBot.create(:user) }
+
+  def sign_in_as(user)
+    post session_path, params: { email_address: user.email_address, password: "password123" }
+  end
+
+  # A finished game with two snapshots and one command on each turn.
+  def finished_game_with_history
+    game = FactoryBot.create(:game, status: "finished", finished_at: Time.current, name: "alpha")
+    country = FactoryBot.create(:country, game: game, name: "Freedonia")
+    snapshot = WorldSnapshot.capture!(
+      game: game, turn: 1,
+      tables: { "sect" => [ { "xloc" => 0, "yloc" => 0, "owner" => 1 } ],
+                "nat" => [ { "cnum" => 1, "cname" => "Freedonia" } ],
+                "ship" => [], "plane" => [], "land" => [], "nuke" => [] }
+    )
+    snapshot.update_column(:captured_at, Time.utc(2026, 9, 23, 10, 0, 0))
+    WorldSnapshot.capture!(
+      game: game, turn: 2,
+      tables: { "sect" => [ { "xloc" => 0, "yloc" => 0, "owner" => 2 } ],
+                "nat" => [ { "cnum" => 2, "cname" => "Sylvania" } ],
+                "ship" => [], "plane" => [], "land" => [], "nuke" => [] }
+    )
+
+    Command.create!(game: game, country: country, sequence: 1,
+                    issued_at: Time.utc(2026, 9, 23, 10, 5, 0), turn: 1, command: "census",
+                    output: Command.gzip(JSON.generate([ { kind: "data", runs: [ { text: "ok", highlight: false } ] } ])))
+    Command.create!(game: game, country: country, sequence: 2,
+                    issued_at: Time.utc(2026, 9, 23, 10, 6, 0), turn: 2, command: "move 5 5",
+                    output: Command.gzip(JSON.generate([ { kind: "data", runs: [ { text: "ok", highlight: false } ] } ])))
+    game
+  end
+
+  before { Flipper.enable(:f202608_launched) }
+
+  describe "visibility" do
+    it "returns 404 for a non-admin when the game is running" do
+      sign_in_as(player)
+      get game_timeline_path(running_game)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns 200 for an admin when the game is running" do
+      sign_in_as(admin)
+      get game_timeline_path(running_game)
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "returns 404 for an unauthenticated visitor when the game is running" do
+      get game_timeline_path(running_game)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns 200 for anyone when the game is finished" do
+      game = finished_game_with_history
+
+      get game_timeline_path(game)
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "the replay page" do
+    it "defaults to the latest turn" do
+      game = finished_game_with_history
+
+      get game_timeline_path(game)
+      page = Capybara.string(response.body)
+
+      expect(page).to have_content("Turn 2 of 2")
+    end
+
+    it "renders the map and the commands for the selected turn" do
+      game = finished_game_with_history
+
+      get game_timeline_path(game, turn: 1)
+      page = Capybara.string(response.body)
+
+      expect(page).to have_content("Turn 1 of 2")
+      expect(page).to have_content("census")
+      expect(page).not_to have_content("move 5 5")
+    end
+
+    it "clamps an out-of-range turn to the latest" do
+      game = finished_game_with_history
+
+      get game_timeline_path(game, turn: 99)
+
+      expect(Capybara.string(response.body)).to have_content("Turn 2 of 2")
+    end
+
+    it "says so when the game has no history" do
+      game = FactoryBot.create(:game, status: "finished", finished_at: Time.current)
+
+      get game_timeline_path(game)
+
+      expect(response.body).to include("No history recorded for this game yet.")
+    end
+  end
+end
