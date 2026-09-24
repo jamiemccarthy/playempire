@@ -35,6 +35,17 @@ class PlaysController < ApplicationController
   def create
     return head :no_content if command_line.empty?
 
+    # A ship name is stored in Empire and shown to every player, so a `name`
+    # that would store a masked word is refused here rather than forwarded —
+    # there is no render step to mask it on afterwards (AD9).
+    if (refusal = NameModeration.refusal(command_line))
+      EmpireOutputBroadcast.deliver(
+        game: @game.name, country: @country.gateway_name,
+        payload: { kind: "refused", text: refusal }
+      )
+      return head :no_content
+    end
+
     # Empire never sends a command back, so the transcript would show answers
     # with no questions. Echo it before sending, so the player sees it land
     # even if the command takes a moment.

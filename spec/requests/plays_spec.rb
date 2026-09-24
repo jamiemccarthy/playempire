@@ -164,6 +164,28 @@ RSpec.describe "Plays", type: :request do
       expect(response).to have_http_status(:no_content)
     end
 
+    # A ship name is stored in Empire and shown to everyone, so a `name` that
+    # would store a masked word is refused before it is forwarded (AD9).
+    it "refuses a name command that would store a masked word, without forwarding it" do
+      Word.create!(kind: :replaceable, word: "damn")
+      expect(EmpireGateway).not_to receive(:send_line)
+
+      expect { post game_play_input_path(game), params: { command: { line: "name 12 damn" } } }
+        .to have_broadcasted_to(stream)
+
+      expect(response).to have_http_status(:no_content)
+      expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("not allowed")
+    end
+
+    it "forwards a clean name command" do
+      expect(EmpireGateway).to receive(:send_line)
+        .with(game: "alpha", session_id: "sess-1", line: "name 12 Victory")
+
+      post game_play_input_path(game), params: { command: { line: "name 12 Victory" } }
+
+      expect(response).to have_http_status(:no_content)
+    end
+
     it "shows the player why a line was refused, in the transcript" do
       allow(EmpireGateway).to receive(:send_line)
         .and_raise(EmpireGateway::Refused, "redirection is not available in this client")
