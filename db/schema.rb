@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_23_204054) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_23_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -196,6 +196,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_204054) do
 
   add_check_constraint "games", "empire_port > 0 AND empire_port < 65536", name: "games_empire_port_range", validate: false
   add_check_constraint "games", "reminder_offset_minutes >= 0", name: "games_reminder_offset_minutes_non_negative", validate: false
+
+  create_table "message_deliveries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "message_id", null: false
+    t.datetime "read_at"
+    t.bigint "recipient_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id", "recipient_id"], name: "index_message_deliveries_on_message_id_and_recipient_id", unique: true
+    t.index ["recipient_id", "created_at"], name: "index_message_deliveries_on_recipient_id_and_created_at"
+    t.index ["recipient_id", "read_at"], name: "index_message_deliveries_on_recipient_id_and_read_at"
+  end
+
+  create_table "messages", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.integer "kind", default: 0, null: false
+    t.bigint "sender_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id"], name: "index_messages_on_game_id"
+    t.index ["sender_id"], name: "index_messages_on_sender_id"
+  end
 
   create_table "password_resets", force: :cascade do |t|
     t.datetime "consumed_at"
@@ -414,6 +436,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_204054) do
   add_foreign_key "countries", "users"
   add_foreign_key "game_reservations", "games"
   add_foreign_key "game_reservations", "users"
+  add_foreign_key "message_deliveries", "countries", column: "recipient_id"
+  add_foreign_key "message_deliveries", "messages"
+  add_foreign_key "messages", "countries", column: "sender_id"
+  add_foreign_key "messages", "games"
   add_foreign_key "password_resets", "users"
   add_foreign_key "scrollbacks", "countries"
   add_foreign_key "sessions", "users"

@@ -21,6 +21,7 @@ class Game < ApplicationRecord
   has_many :users, through: :countries
   has_many :game_reservations, dependent: :destroy
   has_many :commands, dependent: :destroy
+  has_many :messages, dependent: :destroy
 
   # The name reaches the gateway as a URL path segment and identifies an Empire
   # container, so keep it to something that needs no escaping anywhere.

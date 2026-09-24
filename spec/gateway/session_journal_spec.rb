@@ -115,23 +115,25 @@ RSpec.describe "command journal recording" do
     end
 
     it "does not journal the answer to a running command's question" do
-      # `read` asks "Which? " (an argument prompt), the player answers with a
-      # telegram number, and the command settles when the body and prompt land.
+      # `designate` asks a question (an argument prompt), the player answers
+      # with the unit, and the command settles when the unit and prompt land.
+      # (`read` would be the obvious example but it is intercepted now, and an
+      # intercepted command answers itself without ever asking.)
       session, = at_prompt(replies: {
-        "read" => [ "4 Which? " ],
-        "3" => [ "1 the secret message", "6 0 640" ]
+        "designate" => [ "4 Which? " ],
+        "5" => [ "1 the secret message", "6 0 640" ]
       })
 
-      session.send_line("read")
+      session.send_line("designate")
       session.poll # the argument prompt -> awaiting :argument
-      session.send_line("3") # the answer, typed at an argument prompt
+      session.send_line("5") # the answer, typed at an argument prompt
       session.poll while session.awaiting != :command
 
       journals = handler.batches.filter_map { |b| b[:journal] }
 
       # Only the parent command is journaled, once, with the answer folded into
       # its output — the answer line itself is not a command of its own.
-      expect(journals.map { |c| c[:command] }).to eq([ "read" ])
+      expect(journals.map { |c| c[:command] }).to eq([ "designate" ])
       expect(journals.first[:sequence]).to eq(1)
     end
   end

@@ -106,6 +106,16 @@ class EmpireGateway
       get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nations", read_timeout: VIEW_READ_TIMEOUT)
     end
 
+    # Diplomatic relations from a deity session, decoded by the gateway and
+    # read live each call so a `declare` change reaches the next allies
+    # broadcast immediately. Returns {"relations" =>
+    # [{:uid, :timestamp, :relations => ["allied", ...]}, ...]}. Used by
+    # RelationsRead to resolve who an allies message reaches.
+    def relations(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/relations", read_timeout: VIEW_READ_TIMEOUT)
+        .fetch("relations")
+    end
+
     # All world tables (sect, nat, ship, plane, land, nuke) from a deity
     # session, decoded by the gateway with the passwd field stripped from nat
     # records. Returns {"tables" => {"sect" => [...], "nat" => [...], ...}}.

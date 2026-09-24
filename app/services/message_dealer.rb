@@ -1,0 +1,62 @@
+# Sends a message to the countries it is addressed to, capturing the recipient
+# list at send time.
+#
+# The three kinds differ only in how the audience is chosen — direct is handed
+# its countries, announce is every country in the game, wall is the sender's
+# allies as Empire currently believes them (see RelationsRead; the read is
+# injected so specs do not need a live Empire). Whatever the audience, one
+# Message and one MessageDelivery per recipient are created together, so a
+# message "reaches exactly the countries it should" and that set is frozen the
+# moment it is sent.
+#
+# Returns the Message, or nil when there is nobody to send to. The Empire read
+# for an allies broadcast failing (gateway down) yields no recipients, so a wall
+# collapses to nothing rather than going home correct — the sender is not told
+# it reached allies it did not actually have.
+class MessageDealer
+  # Reads the sender's allies live from Empire at send time.
+  EMPIRE_ALLIES = lambda { |game, sender|
+    RelationsRead.allies(game: game, sender: sender)
+  }.freeze
+
+  def self.deliver(game:, sender:, kind:, body:, to: nil, allies: EMPIRE_ALLIES)
+    new(game:, sender:, kind:, body:, to:, allies:).deliver
+  end
+
+  def initialize(game:, sender:, kind:, body:, to:, allies:)
+    @game = game
+    @sender = sender
+    @kind = kind
+    @body = body
+    @to = to
+    @allies = allies
+  end
+
+  def deliver
+    recipients = audience
+    return nil if recipients.empty?
+
+    ActiveRecord::Base.transaction do
+      message = Message.create!(game: @game, sender: @sender, kind: @kind, body: @body)
+      recipients.each { |country| message.deliveries.create!(recipient: country) }
+      message
+    end
+  end
+
+  private
+
+  def audience
+    case @kind.to_sym
+    when :direct
+      raise ArgumentError, "direct message needs to: recipients" if @to.to_a.empty?
+
+      @to
+    when :announce
+      @game.countries.to_a
+    when :wall
+      Array(@allies.call(@game, @sender))
+    else
+      raise ArgumentError, "unknown message kind #{@kind.inspect}"
+    end
+  end
+end

@@ -17,6 +17,7 @@ module Empire
     MAP      = %r{\A/games/([^/]+)/sessions/([^/]+)/map\z}
     NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
     NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
+    RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/relations\z}
     WORLD    = %r{\A/games/([^/]+)/sessions/([^/]+)/world\z}
     CAPITALS = %r{\A/games/([^/]+)/capitals\z}
 
@@ -76,6 +77,8 @@ module Empire
         nation(match[2])
       elsif method == "GET" && (match = NATIONS.match(path))
         nations(match[2])
+      elsif method == "GET" && (match = RELATIONS.match(path))
+        relations(match[2])
       elsif method == "GET" && (match = WORLD.match(path))
         world(match[2])
       elsif method == "GET" && (match = CAPITALS.match(path))
@@ -154,6 +157,17 @@ module Empire
       records = Xdump.decode(decoder, session, "nat")
 
       json(200, nations: records)
+    end
+
+    # All diplomatic relations from a deity session, decoded with the shared
+    # xdump decoder. Relations are read live each call so a `declare` change
+    # reaches the next allies-broadcast immediately (AD3). Returns 403 if the
+    # session is not a deity session.
+    def relations(id)
+      entry = @registry.find(id)
+      return json(403, error: "relations requires a deity session") unless entry.deity?
+
+      json(200, relations: Empire::RelationsView.fetch(entry.session))
     end
 
     # All world tables from a deity session, for snapshot capture. Decodes each

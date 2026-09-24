@@ -15,6 +15,8 @@ class Country < ApplicationRecord
   belongs_to :user, optional: true
   has_one :scrollback, dependent: :destroy
   has_many :commands, dependent: :destroy
+  has_many :sent_messages, class_name: "Message", foreign_key: :sender_id, dependent: :destroy
+  has_many :received_deliveries, class_name: "MessageDelivery", foreign_key: :recipient_id, dependent: :destroy
 
   validates :number, presence: true,
                      inclusion: { in: NUMBERS },
