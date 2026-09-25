@@ -13,13 +13,24 @@ RSpec.describe "Admin moderation queue", type: :request do
   def open_report
     sender = FactoryBot.create(:country, game: game)
     message = Message.create!(game: game, sender: sender, kind: :direct, body: "offensive text")
-    Report.capture(message: message, reporter: reporter)
+    Report.capture(recordable: message, reporter: reporter)
   end
 
   def open_serious_match
     Word.create!(kind: :serious, word: "bastard")
     sender = FactoryBot.create(:country, game: game)
     Message.create!(game: game, sender: sender, kind: :direct, body: "a bastard you say").serious_matches.first
+  end
+
+  def open_forum_serious_match
+    Word.create!(kind: :serious, word: "bastard")
+    author = FactoryBot.create(:user)
+    category = ForumCategory.create!(name: "AARs")
+    ForumPost.create!(
+      thread: ForumThread.create!(category: category, author: author, title: "Season one"),
+      author: author,
+      body: "that bastard won"
+    ).serious_matches.first
   end
 
   describe "GET the queue" do
@@ -32,6 +43,16 @@ RSpec.describe "Admin moderation queue", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("offensive text", "bastard", "Open")
+    end
+
+    it "lists a serious word hit from a forum post alongside the in-game ones" do
+      open_forum_serious_match
+      sign_in_as(admin)
+
+      get admin_moderation_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("bastard", "that bastard won", "Forum post")
     end
 
     it "returns 404 for a signed-in non-admin" do

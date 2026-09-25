@@ -7,7 +7,7 @@ module Admin
   class ModerationController < BaseController
     def index
       @reports = Report.includes(:game).order(created_at: :desc).limit(200)
-      @serious_matches = SeriousMatch.includes(:game, :message).order(created_at: :desc).limit(200)
+      @serious_matches = SeriousMatch.includes(:game, :recordable).order(created_at: :desc).limit(200)
     end
 
     # Mark one item resolved. `kind` says whether the id belongs to a report or

@@ -32,6 +32,16 @@ Rails.application.routes.draw do
     get :sent, on: :collection
   end
 
+  # The message board (AE1). Reading is open to anyone; posting needs a
+  # session. Categories -> threads -> posts, Markdown bodies.
+  namespace :forum do
+    resources :categories, only: [ :index, :show ] do
+      resources :threads, only: [ :new, :create, :show ] do
+        resources :posts, only: [ :create ]
+      end
+    end
+  end
+
   # Friendly 429
   get "rate_limited", to: "errors#rate_limited", as: :rate_limited
 

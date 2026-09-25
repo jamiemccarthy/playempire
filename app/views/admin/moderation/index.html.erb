@@ -54,12 +54,13 @@
             </header>
             <p class="pe-moderation__meta">
               matched “<strong><%= match.word %></strong>”
-              from <%= match.message&.sender&.name %>
+              from <strong><%= match.recordable&.moderation_author_name %></strong>
+              <% if match.recordable %>(<%= match.recordable.class.name.underscore.humanize %>)<% end %>
               · <%= match.created_at.strftime("%Y-%m-%d %H:%M") %>
               <% if match.resolved_at %><span class="pe-text-secondary">· resolved <%= match.resolved_at.strftime("%Y-%m-%d %H:%M") %></span><% end %>
             </p>
-            <% if match.message %>
-              <p class="pe-moderation__body"><%= match.message.body %></p>
+            <% if match.recordable %>
+              <p class="pe-moderation__body"><%= match.recordable.body %></p>
             <% end %>
           </article>
         <% end %>

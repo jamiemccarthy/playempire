@@ -1,0 +1,30 @@
+module Forum
+  # A post is one answer in a thread. Posting needs a signed-in player; the
+  # body runs through the same word lists and reporting as an in-game message
+  # (AE2).
+  class PostsController < ApplicationController
+    before_action :set_category
+    before_action :set_thread
+
+    def create
+      body = params.expect(forum_post: [ :body ])[:body].to_s.strip
+      @post = @thread.posts.new(body: body, author: current_user)
+
+      if @post.save
+        redirect_to forum_category_thread_path(@category, @thread)
+      else
+        redirect_to forum_category_thread_path(@category, @thread), alert: "Say something."
+      end
+    end
+
+    private
+
+    def set_category
+      @category = ForumCategory.find(params[:category_id])
+    end
+
+    def set_thread
+      @thread = @category.threads.find(params[:thread_id])
+    end
+  end
+end

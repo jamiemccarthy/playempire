@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_24_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -158,6 +158,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
     t.index ["feature_key", "key", "value"], name: "index_flipper_gates_on_feature_key_and_key_and_value", unique: true
   end
 
+  create_table "forum_categories", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_forum_categories_on_name", unique: true
+  end
+
+  create_table "forum_posts", force: :cascade do |t|
+    t.bigint "author_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "thread_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_forum_posts_on_author_id"
+    t.index ["thread_id"], name: "index_forum_posts_on_thread_id"
+  end
+
+  create_table "forum_threads", force: :cascade do |t|
+    t.bigint "author_id", null: false
+    t.bigint "category_id", null: false
+    t.datetime "created_at", null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_forum_threads_on_author_id"
+    t.index ["category_id"], name: "index_forum_threads_on_category_id"
+  end
+
   create_table "game_reservations", force: :cascade do |t|
     t.datetime "cancelled_at"
     t.string "country_name", limit: 19, null: false
@@ -243,14 +270,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
   create_table "reports", force: :cascade do |t|
     t.text "body", null: false
     t.datetime "created_at", null: false
-    t.bigint "game_id", null: false
-    t.bigint "message_id"
+    t.bigint "game_id"
+    t.bigint "reportable_id"
+    t.string "reportable_type"
     t.bigint "reporter_id", null: false
     t.datetime "resolved_at"
     t.string "sender_name", null: false
     t.datetime "updated_at", null: false
     t.index ["game_id"], name: "index_reports_on_game_id"
-    t.index ["message_id"], name: "index_reports_on_message_id"
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
     t.index ["reporter_id"], name: "index_reports_on_reporter_id"
   end
 
@@ -265,13 +293,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
 
   create_table "serious_matches", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.bigint "game_id", null: false
-    t.bigint "message_id", null: false
+    t.bigint "game_id"
+    t.bigint "recordable_id", null: false
+    t.string "recordable_type", null: false
     t.datetime "resolved_at"
     t.datetime "updated_at", null: false
     t.string "word", null: false
     t.index ["game_id", "created_at"], name: "index_serious_matches_on_game_id_and_created_at"
-    t.index ["message_id"], name: "index_serious_matches_on_message_id"
+    t.index ["recordable_type", "recordable_id"], name: "index_serious_matches_on_recordable"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -480,6 +509,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
   add_foreign_key "commands", "games"
   add_foreign_key "countries", "games"
   add_foreign_key "countries", "users"
+  add_foreign_key "forum_posts", "forum_threads", column: "thread_id"
+  add_foreign_key "forum_posts", "users", column: "author_id"
+  add_foreign_key "forum_threads", "forum_categories", column: "category_id"
+  add_foreign_key "forum_threads", "users", column: "author_id"
   add_foreign_key "game_reservations", "games"
   add_foreign_key "game_reservations", "users"
   add_foreign_key "message_deliveries", "countries", column: "recipient_id"
@@ -488,11 +521,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
   add_foreign_key "messages", "games"
   add_foreign_key "password_resets", "users"
   add_foreign_key "reports", "games"
-  add_foreign_key "reports", "messages", on_delete: :nullify
   add_foreign_key "reports", "users", column: "reporter_id"
   add_foreign_key "scrollbacks", "countries"
   add_foreign_key "serious_matches", "games"
-  add_foreign_key "serious_matches", "messages"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

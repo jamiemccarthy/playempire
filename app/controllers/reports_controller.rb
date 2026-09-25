@@ -7,7 +7,7 @@ class ReportsController < ApplicationController
 
   def create
     message = @game.messages.find_by(id: params[:id])
-    Report.capture(message: message, reporter: current_user) if message
+    Report.capture(recordable: message, reporter: current_user) if message
     redirect_to game_messages_path(@game)
   end
 

@@ -184,7 +184,7 @@ RSpec.describe "Messages", type: :request do
 
       report = Report.last
       expect(report.game).to eq(game)
-      expect(report.message).to eq(message)
+      expect(report.reportable).to eq(message)
       expect(report.reporter).to eq(user)
       expect(report.body).to eq("offensive")
     end

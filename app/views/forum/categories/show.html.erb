@@ -1,0 +1,33 @@
+<% content_for :title, "#{@category.name} — Forum — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <p><%= link_to "Forum", forum_categories_path, class: "pe-link-nav" %></p>
+    <h1><%= @category.name %></h1>
+    <% if authenticated? %>
+      <p><%= link_to "New thread", new_forum_category_thread_path(@category), class: "pe-btn pe-btn-primary" %></p>
+    <% else %>
+      <p class="pe-text-secondary"><%= link_to "Sign in", new_session_path, class: "pe-link-nav" %> to start a thread.</p>
+    <% end %>
+
+    <h2 class="pe-messages__heading">Threads</h2>
+    <ul class="pe-games">
+      <% @threads.each do |thread| %>
+        <li class="pe-games__game">
+          <h3 class="pe-games__name">
+            <%= link_to thread.title, forum_category_thread_path(@category, thread), class: "pe-link-nav" %>
+          </h3>
+          <p class="pe-games__detail">
+            <%= thread.author&.email_address %> · <%= thread.posts.size %> posts
+          </p>
+        </li>
+      <% end %>
+    </ul>
+
+    <% if @threads.empty? %>
+      <p class="pe-text-secondary">No threads in this category yet.</p>
+    <% end %>
+  </main>
+</div>
