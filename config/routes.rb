@@ -108,6 +108,8 @@ Rails.application.routes.draw do
   # Admin — requires a signed-in admin. Non-admins get 404.
   namespace :admin do
     root "dashboard#index", as: :root
+    get "moderation", to: "moderation#index", as: :moderation
+    post "moderation/resolve", to: "moderation#resolve", as: :moderation_resolve
     resources :games, only: %i[index new create show destroy] do
       member do
         post :start

@@ -14,6 +14,11 @@ class Report < ApplicationRecord
 
   validates :body, :sender_name, presence: true
 
+  # An item the admin has not worked through yet (AD10).
+  scope :unresolved, -> { where(resolved_at: nil) }
+
+  def resolved? = resolved_at.present?
+
   # Copy what there is to know about the message at report time.
   def self.capture(message:, reporter:)
     create!(

@@ -1137,6 +1137,44 @@ textarea {
   white-space: pre-wrap;
 }
 
+// ── The moderation queue ──────────────────────────────────────────────────
+//
+// The admin's list of reports and serious-word hits to work through. Same
+// raised cards as the messages inbox; a resolved item is demoted to the
+// quietest text colour so the open ones read as the real queue.
+
+.pe-moderation__item {
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  background-color: var(--pe-surface-raised);
+  padding: var(--pe-space-3) var(--pe-space-4);
+  margin-bottom: var(--pe-space-3);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+
+  &.pe-moderation__item--resolved {
+    color: var(--pe-text-secondary);
+  }
+}
+
+.pe-moderation__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--pe-space-3);
+}
+
+.pe-moderation__meta {
+  margin: var(--pe-space-2) 0 0;
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+}
+
+.pe-moderation__body {
+  margin: var(--pe-space-2) 0 0;
+  white-space: pre-wrap;
+}
+
 // ── The nation status page ────────────────────────────────────────────────
 //
 // A summary card (`xdump country *`) plus one roster table per unit kind.

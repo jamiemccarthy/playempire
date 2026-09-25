@@ -7,4 +7,9 @@ class SeriousMatch < ApplicationRecord
   belongs_to :message
 
   validates :word, presence: true
+
+  # An item the admin has not worked through yet (AD10).
+  scope :unresolved, -> { where(resolved_at: nil) }
+
+  def resolved? = resolved_at.present?
 end

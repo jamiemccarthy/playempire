@@ -1,0 +1,71 @@
+<% content_for :title, "Moderation — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Moderation</h1>
+    <p><%= link_to "Admin", admin_root_path, class: "pe-link-nav" %></p>
+
+    <section>
+      <h2 class="pe-games__section">Reports</h2>
+      <% if @reports.any? %>
+        <% @reports.each do |report| %>
+          <article class="pe-moderation__item <%= "pe-moderation__item--resolved" if report.resolved? %>">
+            <header class="pe-moderation__head">
+              <span class="pe-label">
+                <%= report.resolved? ? "Resolved" : "Open" %>
+                · <%= report.game&.name %>
+                · reported by <%= report.reporter&.email_address %>
+              </span>
+              <% unless report.resolved? %>
+                <%= button_to "Mark resolved",
+                              admin_moderation_resolve_path(kind: "report", id: report.id),
+                              method: :post, class: "pe-btn pe-btn-quiet" %>
+              <% end %>
+            </header>
+            <p class="pe-moderation__meta">
+              from <strong><%= report.sender_name %></strong> · <%= report.created_at.strftime("%Y-%m-%d %H:%M") %>
+              <% if report.resolved_at %><span class="pe-text-secondary">· resolved <%= report.resolved_at.strftime("%Y-%m-%d %H:%M") %></span><% end %>
+            </p>
+            <p class="pe-moderation__body"><%= report.body %></p>
+          </article>
+        <% end %>
+      <% else %>
+        <p class="pe-text-secondary">No reports to show.</p>
+      <% end %>
+    </section>
+
+    <section>
+      <h2 class="pe-games__section">Serious word hits</h2>
+      <% if @serious_matches.any? %>
+        <% @serious_matches.each do |match| %>
+          <article class="pe-moderation__item <%= "pe-moderation__item--resolved" if match.resolved? %>">
+            <header class="pe-moderation__head">
+              <span class="pe-label">
+                <%= match.resolved? ? "Resolved" : "Open" %>
+                · <%= match.game&.name %>
+              </span>
+              <% unless match.resolved? %>
+                <%= button_to "Mark resolved",
+                              admin_moderation_resolve_path(kind: "serious_match", id: match.id),
+                              method: :post, class: "pe-btn pe-btn-quiet" %>
+              <% end %>
+            </header>
+            <p class="pe-moderation__meta">
+              matched “<strong><%= match.word %></strong>”
+              from <%= match.message&.sender&.name %>
+              · <%= match.created_at.strftime("%Y-%m-%d %H:%M") %>
+              <% if match.resolved_at %><span class="pe-text-secondary">· resolved <%= match.resolved_at.strftime("%Y-%m-%d %H:%M") %></span><% end %>
+            </p>
+            <% if match.message %>
+              <p class="pe-moderation__body"><%= match.message.body %></p>
+            <% end %>
+          </article>
+        <% end %>
+      <% else %>
+        <p class="pe-text-secondary">No serious word hits to show.</p>
+      <% end %>
+    </section>
+  </main>
+</div>

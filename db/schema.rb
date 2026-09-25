@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_24_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_24_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -246,6 +246,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_130000) do
     t.bigint "game_id", null: false
     t.bigint "message_id"
     t.bigint "reporter_id", null: false
+    t.datetime "resolved_at"
     t.string "sender_name", null: false
     t.datetime "updated_at", null: false
     t.index ["game_id"], name: "index_reports_on_game_id"
@@ -266,6 +267,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_130000) do
     t.datetime "created_at", null: false
     t.bigint "game_id", null: false
     t.bigint "message_id", null: false
+    t.datetime "resolved_at"
     t.datetime "updated_at", null: false
     t.string "word", null: false
     t.index ["game_id", "created_at"], name: "index_serious_matches_on_game_id_and_created_at"

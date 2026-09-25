@@ -7,6 +7,7 @@
     <h1>Admin</h1>
 
     <p><%= link_to "Games", admin_games_path, class: "pe-link-nav" %></p>
+    <p><%= link_to "Moderation", admin_moderation_path, class: "pe-link-nav" %></p>
 
     <% if @running_games.any? %>
       <h2 class="pe-games__section">Running games</h2>
