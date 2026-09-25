@@ -15,7 +15,7 @@ module GameHistoryAccess
   # viewer is allowed, and raises 404 (acting as though the route does not
   # exist) otherwise.
   def require_history_access!
-    return if @game.finished? || current_user&.admin?
+    return if @game.history_visible_to?(current_user)
 
     raise ActionController::RoutingError, "Not Found"
   end

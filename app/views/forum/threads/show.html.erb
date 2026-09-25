@@ -16,7 +16,7 @@
           <span class="pe-label"><%= post.author&.email_address %></span>
           <span class="pe-text-secondary"><%= post.created_at.strftime("%Y-%m-%d %H:%M") %></span>
         </header>
-        <div class="pe-messages__body"><%= forum_markdown(Masking.mask(post.body, mask_words: @mask_words)) %></div>
+        <div class="pe-messages__body"><%= forum_markdown(post.body, mask_words: @mask_words) %></div>
       </article>
     <% end %>
     <% if @posts.empty? %>

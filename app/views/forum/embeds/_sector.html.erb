@@ -1,0 +1,26 @@
+<%# A window of the world map at a turn (AE4 sector). Reuses the timeline's
+   ownership-chart cells: a sector someone owns is a dot elsewhere blank. %>
+<figure class="pe-embed">
+  <div class="pe-map__scroll">
+    <table class="pe-map" aria-label="<%= "#{payload[:game].name}, turn #{payload[:turn]}, around (#{payload[:centre][0]},#{payload[:centre][1]})" %>">
+      <tbody>
+        <% payload[:grid].each do |row| %>
+          <tr>
+            <% row.each do |x, y, sect| %>
+              <td class="pe-map__cell <%= timeline_cell_class(sect) %>"
+                  data-x="<%= x %>" data-y="<%= y %>"
+                  title="<%= timeline_cell_tooltip(sect, x, y, payload[:owners]) %>">
+                <%= sect && sect["owner"].to_i > 0 ? "•" : "" %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <figcaption class="pe-embed__caption">
+    <span class="pe-label"><%= payload[:game].name %></span> ·
+    turn <%= payload[:turn] %> ·
+    <%= link_to "around (#{payload[:centre][0]}, #{payload[:centre][1]})", game_timeline_path(payload[:game], turn: payload[:turn]), class: "pe-link-nav" %>
+  </figcaption>
+</figure>

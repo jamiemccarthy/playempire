@@ -1059,6 +1059,63 @@ textarea {
   }
 }
 
+// ── Game-reference embeds in forum posts ───────────────────────────────────
+//
+// A figure dropped into a post body when a player references a finished game
+// (AE3/AE4). Reuses the timeline's .pe-map ownership cells for a sector
+// window; the unit record and the command-and-output embeds are small tables
+// on raised panels, ledger rather than chart.
+
+.pe-embed {
+  margin: var(--pe-space-3) 0;
+  padding: var(--pe-space-2) var(--pe-space-3);
+  background-color: var(--pe-surface-raised);
+  border-radius: var(--pe-radius-sm);
+
+  .pe-map,
+  .pe-embed__record {
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+  }
+
+  .pe-embed__record {
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: var(--pe-space-1) var(--pe-space-3) var(--pe-space-1) 0;
+      text-align: left;
+    }
+
+    th {
+      color: var(--pe-text-secondary);
+      font-weight: normal;
+    }
+  }
+
+  .pe-embed__command {
+    margin: var(--pe-space-2) 0 var(--pe-space-1);
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+    color: var(--pe-text-accent);
+  }
+
+  .pe-embed__output {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-xs);
+    color: var(--pe-text-secondary);
+  }
+}
+
+.pe-embed__caption {
+  margin-top: var(--pe-space-2);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+}
+
 // ── The messages page ─────────────────────────────────────────────────────
 //
 // The composer (which kind, who for a telegram, the body) and the inbox of

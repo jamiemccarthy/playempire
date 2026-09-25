@@ -1,0 +1,27 @@
+<%# One unit's record at a turn (AE4 unit). Cells are data values from the
+   snapshot record — never the poster's own text — so this is safe to render
+   post-sanitizer. %>
+<figure class="pe-embed">
+  <table class="pe-embed__record" aria-label="<%= "#{payload[:unit_type]} #{payload[:record]["uid"]} at turn #{payload[:turn]}" %>">
+    <caption class="pe-embed__caption">
+      <span class="pe-label"><%= payload[:game].name %></span> ·
+      <%= payload[:unit_type] %> <%= payload[:record]["uid"] %> ·
+      turn <%= payload[:turn] %>
+    </caption>
+    <tbody>
+      <% record = payload[:record] %>
+      <% owner = payload[:owners][record["owner"].to_i] %>
+      <% rows = {
+        "owner" => owner || "unclaimed",
+        "xloc"  => record["xloc"],
+        "yloc"  => record["yloc"]
+      } %>
+      <% rows.each do |label, value| %>
+        <tr>
+          <th scope="row"><%= label %></th>
+          <td><%= value %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</figure>

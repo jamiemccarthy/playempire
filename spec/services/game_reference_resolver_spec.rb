@@ -1,0 +1,143 @@
+require "rails_helper"
+
+# Resolving a game-reference tag into the data an embed renders (AE3/AE4):
+# snapshot/journal data with no live game, gated by the same visibility rule as
+# snapshots and the timeline (finished games public, running games admin-only).
+RSpec.describe GameReferenceResolver, type: :service do
+  # The finished game embeds come from: resolvable to everyone.
+  let(:game) { FactoryBot.create(:game, name: "alpha", status: "finished", finished_at: Time.current) }
+  # The running game embeds must hide from players.
+  let(:running) { FactoryBot.create(:game, name: "live", status: "running") }
+  let(:admin) { FactoryBot.create(:user, :admin) }
+  let(:player) { FactoryBot.create(:user) }
+
+  def sect(x, y, owner: 0)
+    { "xloc" => x, "yloc" => y, "owner" => owner, "effic" => 100 }
+  end
+
+  def nat_record(cnum, cname)
+    { "cnum" => cnum, "cname" => cname }
+  end
+
+  def capture_sect(grid, target_game: game, turn: 1)
+    WorldSnapshot.capture!(
+      game: target_game, turn: turn,
+      tables: { "sect" => grid, "nat" => [ nat_record(1, "Freedonia"), nat_record(2, "Sylvania") ],
+                "ship" => [], "plane" => [], "land" => [], "nuke" => [] }
+    )
+  end
+
+  def ref(tag, game_name: "alpha")
+    GameReference.extract("[[game:#{game_name}|#{tag}]]").first
+  end
+
+  describe "visibility (AE6, shared with GameHistoryAccess)" do
+    it "keeps a running game's reference as text for a player in it" do
+      capture_sect([ sect(0, 0) ], target_game: running)
+      r = ref("sector:0,0", game_name: "live")
+      expect(described_class.resolve(r, viewer: player)).to be_nil
+    end
+
+    it "resolves a finished game for a non-admin" do
+      capture_sect([ sect(0, 0) ])
+      expect(described_class.resolve(ref("sector:0,0"), viewer: player)).to be_present
+    end
+
+    it "resolves a running game for an admin" do
+      capture_sect([ sect(0, 0) ], target_game: running)
+      r = ref("sector:0,0", game_name: "live")
+      expect(described_class.resolve(r, viewer: admin)).to be_present
+    end
+  end
+
+  describe "sector window" do
+    it "returns the centre, owner map and a bounded grid around the sector" do
+      capture_sect([
+        sect(1, 1, owner: 1),
+        sect(10, 1, owner: 2),
+        sect(1, 2, owner: 2)
+      ])
+      payload = described_class.resolve(ref("sector:1,1"), viewer: nil)
+
+      expect(payload[:kind]).to eq(:sector)
+      expect(payload[:centre]).to eq([ 1, 1 ])
+      expect(payload[:turn]).to eq(1)
+      expect(payload[:owners][1]).to eq("Freedonia")
+      expect(payload[:owners][2]).to eq("Sylvania")
+      # A 7×7 window around (1,1): captures (1..4) plus the far-away sector is
+      # outside the radius, and absent cells are nil.
+      cell_at = ->(x, y) { payload[:grid].flatten(1).find { |c| c[0] == x && c[1] == y } }
+      expect(cell_at.(1, 1).last["owner"]).to eq(1)
+      expect(cell_at.(10, 1)).to be_nil
+    end
+
+    it "resolves to the last captured turn when none is given" do
+      capture_sect([ sect(0, 0, owner: 1) ], turn: 1)
+      capture_sect([ sect(0, 0, owner: 2) ], turn: 2)
+      payload = described_class.resolve(ref("sector:0,0"), viewer: nil)
+
+      expect(payload[:turn]).to eq(2)
+    end
+
+    it "returns nil when the centre is off the captured world" do
+      capture_sect([ sect(5, 5) ])
+      expect(described_class.resolve(ref("sector:50,50"), viewer: nil)).to be_nil
+    end
+
+    it "returns nil when there is no snapshot for the game" do
+      expect(described_class.resolve(ref("sector:1,1"), viewer: nil)).to be_nil
+    end
+  end
+
+  describe "unit" do
+    it "returns the unit's record and its owner's name at the turn" do
+      WorldSnapshot.capture!(
+        game: game, turn: 1,
+        tables: { "sect" => [], "nat" => [ nat_record(1, "Freedonia") ],
+                  "ship" => [ { "uid" => 12, "owner" => 1, "xloc" => 3, "yloc" => 4 } ],
+                  "plane" => [], "land" => [], "nuke" => [] }
+      )
+      payload = described_class.resolve(ref("unit:ship:12"), viewer: nil)
+
+      expect(payload[:kind]).to eq(:unit)
+      expect(payload[:unit_type]).to eq("ship")
+      expect(payload[:record]["uid"]).to eq(12)
+      expect(payload[:owners][1]).to eq("Freedonia")
+    end
+
+    it "returns nil when the uid is not in the table" do
+      capture_sect([ sect(0, 0) ])
+      expect(described_class.resolve(ref("unit:ship:99"), viewer: nil)).to be_nil
+    end
+  end
+
+  describe "command" do
+    let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia") }
+
+    it "returns the journaled command for a country and sequence" do
+      Command.create!(
+        game: game, country: country, sequence: 3, issued_at: Time.current, turn: 2,
+        command: "probe 2,2",
+        output: Command.gzip(JSON.generate([ [ { "text" => "probe 2,2" } ] ]))
+      )
+      payload = described_class.resolve(ref("command:Freedonia:3"), viewer: nil)
+
+      expect(payload[:kind]).to eq(:command)
+      expect(payload[:command].command).to eq("probe 2,2")
+      expect(payload[:command].country).to eq(country)
+    end
+
+    it "returns nil when the country has no command at that sequence" do
+      Command.create!(
+        game: game, country: country, sequence: 3, issued_at: Time.current, turn: 2,
+        command: "probe 2,2",
+        output: Command.gzip(JSON.generate([]))
+      )
+      expect(described_class.resolve(ref("command:Freedonia:4"), viewer: nil)).to be_nil
+    end
+
+    it "returns nil when the country is not in the game" do
+      expect(described_class.resolve(ref("command:Nobody:1"), viewer: nil)).to be_nil
+    end
+  end
+end

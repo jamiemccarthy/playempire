@@ -122,4 +122,81 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to_not include("fall back to the capital")
     end
   end
+
+  describe "game-reference embeds (AE3/AE4)" do
+    let(:finished_game) do
+      FactoryBot.create(:game, name: "epic", status: "finished", finished_at: Time.current)
+    end
+    let(:player) { FactoryBot.create(:user) }
+
+    before do
+      # A single-turn finished world: one owned sector at (2,2) and a second
+      # country, so the embed's ownership chart and owner-name map both render.
+      WorldSnapshot.capture!(
+        game: finished_game, turn: 5,
+        tables: {
+          "sect"  => [ { "xloc" => 2, "yloc" => 2, "owner" => 1, "effic" => 100 } ],
+          "nat"   => [ { "cnum" => 1, "cname" => "Freedonia" } ],
+          "ship"  => [],
+          "plane" => [],
+          "land"  => [],
+          "nuke"  => []
+        }
+      )
+    end
+
+    it "renders a sector-window embed for a finished game, signed out" do
+      post_body = "the pivot was [[game:epic|sector:2,2@5]]"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("turn 5", "around (2, 2)")
+      # The ownership-coloured cell for the owned sector.
+      expect(response.body).to include("pe-map__cell--own")
+    end
+
+    it "leaves a reference to an unknown game as literal text, not an error" do
+      post_body = "see [[game:nope|sector:1,1]]"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("[[game:nope|sector:1,1]]")
+      expect(response.body).to_not include("pe-embed", "around")
+    end
+
+    it "keeps a running game's embed hidden from a signed-in player" do
+      running = FactoryBot.create(:game, name: "live", status: "running")
+      WorldSnapshot.capture!(
+        game: running, turn: 1,
+        tables: { "sect" => [ { "xloc" => 0, "yloc" => 0, "owner" => 1 } ],
+                  "nat" => [], "ship" => [], "plane" => [], "land" => [], "nuke" => [] }
+      )
+      FactoryBot.create(:forum_post, thread: thread, author: author,
+                                       body: "[[game:live|sector:0,0]]")
+      sign_in_as(player)
+
+      get forum_category_thread_path(category, thread)
+
+      # The reference stays textual; no embed leaks a running game.
+      expect(response.body).to include("[[game:live|sector:0,0]]")
+      expect(response.body).to_not include("pe-embed")
+    end
+
+    it "masks a replaceable word in the prose around an embed" do
+      Word.create!(kind: :replaceable, word: "damn")
+      post_body = "really [[game:epic|sector:2,2@5]] damn now"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      sign_in_as(author)
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("really")
+      expect(response.body).to include("XXXX now")
+      # The game name and coordinates survive masking because the embed was
+      # extracted before the word list ran.
+      expect(response.body).to include("turn 5")
+    end
+  end
 end
