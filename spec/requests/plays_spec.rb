@@ -244,6 +244,19 @@ RSpec.describe "Plays", type: :request do
       expect(EmpireGateway).to have_received(:send_line).exactly(20).times
     end
 
+    # `declare` costs 2 BTUs, too weak a brake on someone rapidly flipping
+    # relations to flood another country with declaration notices, so it is
+    # held to the same conversational rate as the other diplomacy (AD8).
+    it "holds declare to the diplomacy rate" do
+      20.times { send_command("declare war Sylvania") }
+      expect(EmpireGateway).to have_received(:send_line).exactly(20).times
+
+      send_command("declare war Sylvania")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(20).times
+      expect(last_broadcast).to include("too often")
+    end
+
     it "keeps each limited command in its own allowance" do
       3.times { send_command("announce") }
 

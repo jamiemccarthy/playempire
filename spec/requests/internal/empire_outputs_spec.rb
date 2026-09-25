@@ -243,4 +243,48 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(Command.where(game: game, country: country_row).count).to eq(0)
     end
   end
+
+  describe "muting notifications" do
+    before { with_secret(secret) }
+
+    let!(:game) { FactoryBot.create(:game, name: "alpha") }
+
+    def post_inform
+      post path,
+           params: { output: { kind: "inform", text: "Country Sylvania has changed their relations with you." } },
+           as: :json, headers: headers
+    end
+
+    # A declaration of war reaches the target as the server's async "telegram
+    # arrived" inform. A player who muted notifications (AD5) is not poked by
+    # it — the relation still changes in Empire, the page just stays quiet
+    # (AD8).
+    it "does not poke a player who has muted notifications" do
+      muted = FactoryBot.create(:user, mute_notifications: true)
+      FactoryBot.create(:country, game: game, name: country, user: muted)
+
+      expect { post_inform }.to_not have_broadcasted_to(stream)
+      expect(response).to have_http_status(:no_content)
+      expect(Scrollback.count).to eq(0)
+    end
+
+    it "still pokes a player who has not muted notifications" do
+      FactoryBot.create(:country, game: game, name: country)
+
+      expect { post_inform }.to have_broadcasted_to(stream).once
+      expect(Scrollback.count).to eq(1)
+    end
+
+    # The mute is scoped to the inform poke. Flash stays as sudden as it is,
+    # and the transcript and prompt for actual commands are untouched.
+    it "leaves kinds other than inform alone for a muted player" do
+      muted = FactoryBot.create(:user, mute_notifications: true)
+      FactoryBot.create(:country, game: game, name: country, user: muted)
+
+      expect { post path,
+                params: { output: { kind: "flash", text: "urgent" } },
+                as: :json, headers: headers }
+        .to have_broadcasted_to(stream).once
+    end
+  end
 end

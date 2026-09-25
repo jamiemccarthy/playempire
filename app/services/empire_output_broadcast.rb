@@ -29,6 +29,14 @@ class EmpireOutputBroadcast
     kind = payload[:kind].to_s
     return false unless KINDS.include?(kind)
 
+    # An inform is the async "you have new mail" poke the server raises when a
+    # telegram lands — a declaration of war included. A player who muted
+    # notifications (AD5) gets the substance but not the poke, so neither the
+    # open page nor the scrollback is touched. App-message informs are already
+    # withheld upstream in MessageBroadcast, so this is the gateway's own
+    # C_INFORM notice.
+    return true if kind == "inform" && muted_recipient?(game: game, country: country)
+
     ScrollbackCapture.append(game: game, country: country, payload: payload)
     SanctuaryBreakCapture.observe(game: game, country: country, payload: payload)
 
@@ -58,4 +66,11 @@ class EmpireOutputBroadcast
     )
   end
   private_class_method :broadcast_prompt
+
+  # Whether the country's player has muted notifications. Resolved only for the
+  # rare async kinds that need it, never per command output.
+  def self.muted_recipient?(game:, country:)
+    Country.joins(:game).find_by(games: { name: game }, name: country)&.user&.mute_notifications?
+  end
+  private_class_method :muted_recipient?
 end
