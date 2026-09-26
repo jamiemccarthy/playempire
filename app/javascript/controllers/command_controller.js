@@ -13,7 +13,11 @@ export default class extends Controller {
     // Whether the server is waiting on an answer at the moment the page
     // renders. After that the prompt element is the source of truth, but the
     // panes connect before it does, so the first answer has to come from here.
-    asking: { type: Boolean, default: false }
+    asking: { type: Boolean, default: false },
+    // The command names this player can see, embedded at render. Tab completes
+    // against the same vocabulary the help pane uses, not the bare 183-name
+    // table — deity and testing commands never leak to a player's autocomplete.
+    commands: { type: Array, default: [] }
   }
 
   // Runs once, before Stimulus fires connected callbacks for targets already
@@ -99,6 +103,34 @@ export default class extends Controller {
   // without needing its own action on the input.
   inputChanged() {
     this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: this.inputTarget.value }, bubbles: true }))
+  }
+
+  // A Tab in the command field completes the first word the way Empire's comtch
+  // resolves a prefix: when what's typed is a unique prefix of one visible
+  // command and not already the whole name, fill in the rest. A Tab never
+  // leaves the field — nothing typed, an ambiguous prefix, or an already-exact
+  // word just does nothing. Only the command word (the first token) is
+  // completed; the arguments after a space are Empire's to prompt for.
+  autocomplete(event) {
+    const value = this.inputTarget.value
+    // Once a space is present, the first token is done and later tokens are
+    // arguments, not commands.
+    if (value.includes(" ") || value.trim() === "") {
+      event.preventDefault()
+      return
+    }
+
+    const prefix = value.trim().toLowerCase()
+    const matches = this.commandsValue.filter((name) => name.startsWith(prefix))
+
+    // No match, ambiguous, or already the full name: nothing to fill in.
+    if (matches.length !== 1 || matches[0].toLowerCase() === prefix) {
+      event.preventDefault()
+      return
+    }
+
+    event.preventDefault()
+    this.inputTarget.value = matches[0]
   }
 
   scrollToLatest() {

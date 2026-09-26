@@ -203,4 +203,48 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_css(".pe-cmdhelp__message", text: /No manual page/)
     end
   end
+
+  describe "command autocomplete (AJ4)" do
+    # A country that broke sanctuary is an active player, so the full NORM set
+    # is visible and "move" is a candidate. The base country in this file is a
+    # fresh sanctuary country, whose smaller vocabulary would leave "move" out.
+    let!(:country) do
+      FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                   broke_sanctuary_at: Time.current)
+    end
+
+    def tab_in_command_field
+      page.execute_script(
+        "document.getElementById('command_line').dispatchEvent(" \
+        "new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))"
+      )
+    end
+
+    it "completes a unique command prefix on Tab" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      robust_fill_in "Send", with: "mov"
+      tab_in_command_field
+
+      expect(page).to have_field("command_line", with: "move")
+    end
+
+    it "leaves an ambiguous prefix alone" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      robust_fill_in "Send", with: "a"
+      tab_in_command_field
+
+      expect(page).to have_field("command_line", with: "a")
+    end
+
+    it "leaves an already-complete command alone and does not touch arguments" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      robust_fill_in "Send", with: "move c"
+      tab_in_command_field
+
+      expect(page).to have_field("command_line", with: "move c")
+    end
+  end
 end

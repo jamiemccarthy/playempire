@@ -192,4 +192,32 @@ RSpec.describe EmpireCommands::PrefixResolver do
       end
     end
   end
+
+  describe ".visible_commands" do
+    let(:god_only_command) do
+      EmpireCommands::CommandTable::ALL.find { |c| c.permit_bits == [ :GOD ] }
+    end
+
+    it "lists move for an active player but not a sanctuary one" do
+      active = described_class.visible_commands(deity: false, sanctuary: false, active: true)
+      expect(active.map(&:name)).to include("move")
+
+      sanctuary = described_class.visible_commands(deity: false, sanctuary: true, active: false)
+      expect(sanctuary.map(&:name)).not_to include("move")
+    end
+
+    it "excludes deity commands for a player and shows them to a deity" do
+      player = described_class.visible_commands(deity: false, active: true)
+      expect(player.map(&:name)).not_to include(god_only_command.name)
+
+      deity = described_class.visible_commands(deity: true)
+      expect(deity.map(&:name)).to include(god_only_command.name)
+    end
+
+    it "is the same list resolve() matches against" do
+      visible = described_class.visible_commands(deity: false, sanctuary: false, active: true)
+      resolved = described_class.resolve("mov", deity: false, sanctuary: false, active: true)
+      expect(visible.map(&:name)).to include(resolved.name)
+    end
+  end
 end
