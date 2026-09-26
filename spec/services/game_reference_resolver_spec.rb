@@ -140,4 +140,39 @@ RSpec.describe GameReferenceResolver, type: :service do
       expect(described_class.resolve(ref("command:Nobody:1"), viewer: nil)).to be_nil
     end
   end
+
+  describe "slice" do
+    it "finds or creates the cached Slice and enqueues its render job" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+
+      queued_before = ActiveJob::Base.queue_adapter.enqueued_jobs.count
+      payload = described_class.resolve(ref("slice:1,1@1..2"), viewer: nil)
+      enqueued = ActiveJob::Base.queue_adapter.enqueued_jobs.drop(queued_before)
+
+      expect(Slice.count).to eq(1)
+      expect(enqueued.map { |job| job[:job] }).to include(SliceRenderJob)
+      expect(payload[:kind]).to eq(:slice)
+      expect(payload[:slice].turn_from).to eq(1)
+      expect(payload[:slice].turn_to).to eq(2)
+    end
+
+    it "does not enqueue again once the file is attached" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+      slice = Slice.create!(game: game, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 2)
+      slice.file.attach(io: StringIO.new("fake"), filename: "slice.gif", content_type: "image/gif")
+
+      queued_before = ActiveJob::Base.queue_adapter.enqueued_jobs.count
+      described_class.resolve(ref("slice:1,1@1..2"), viewer: nil)
+      expect(ActiveJob::Base.queue_adapter.enqueued_jobs.drop(queued_before)).to be_empty
+    end
+
+    it "returns nil for a slice with no turn range end (nothing to animate)" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+      expect(described_class.resolve(ref("slice:1,1@5"), viewer: nil)).to be_nil
+    end
+
+    it "returns nil when the first turn has no snapshot" do
+      expect(described_class.resolve(ref("slice:1,1@1..2"), viewer: nil)).to be_nil
+    end
+  end
 end

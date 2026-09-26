@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_24_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_25_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -326,6 +326,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_180000) do
     t.index ["token_digest"], name: "index_signup_sessions_on_token_digest", unique: true
   end
 
+  create_table "slices", force: :cascade do |t|
+    t.integer "centre_x", null: false
+    t.integer "centre_y", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.integer "turn_from", null: false
+    t.integer "turn_to", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "centre_x", "centre_y", "turn_from", "turn_to"], name: "idx_on_game_id_centre_x_centre_y_turn_from_turn_to_3fdabe4dc9", unique: true
+  end
+
   create_table "solid_cable_messages", force: :cascade do |t|
     t.binary "channel", null: false
     t.bigint "channel_hash", null: false
@@ -525,6 +536,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_24_180000) do
   add_foreign_key "scrollbacks", "countries"
   add_foreign_key "serious_matches", "games"
   add_foreign_key "sessions", "users"
+  add_foreign_key "slices", "games"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

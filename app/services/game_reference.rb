@@ -3,12 +3,14 @@
 # A reference is a single inline token a poster writes that the renderer
 # resolves to an embed of a piece of a finished game. The grammar:
 #
-#   [[game:NAME|KIND[:TARGET][@TURN]]]
+#   [[game:NAME|KIND[:TARGET][@TURN][..@TURN_END]]]
 #
 # KIND is one of:
 #   sector:X,Y         a window of the world map centred on sector (X,Y)
 #   unit:TYPE:UID      one unit (TYPE in ship/plane/land/nuke) by its uid
 #   command:NAT:SEQ    one command by country name and its per-country sequence
+#   slice:X,Y          a window of the map animated over a turn range,
+#                      written as @FROM..TO (both required for a slice)
 #
 # TURN is optional and defaults, when resolving, to the game's last captured
 # turn. A reference that cannot be resolved — unknown game, no snapshot, a
@@ -16,13 +18,14 @@
 # token as literal text, never an error.
 module GameReference
   Ref = Struct.new(
-    :raw, :kind, :game_name, :x, :y, :unit_type, :uid, :country_name, :sequence, :turn,
+    :raw, :kind, :game_name, :x, :y, :unit_type, :uid, :country_name, :sequence,
+    :turn, :turn_to,
     keyword_init: true
   )
 
   TOKEN = %r{\[\[game:(?<game>[A-Za-z0-9_-]+)\|
-              (?<kind>sector|unit|command)(?::(?<arg>[^\[\]@]*?))?
-              (?:@(?<turn>\d+))?\]\]}x
+              (?<kind>sector|unit|command|slice)(?::(?<arg>[^\[\]@]*?))?
+              (?:@(?<turn>\d+)(?:\.\.(?<turn_to>\d+))?)?\]\]}x
 
   # All references in `text`, in order of appearance. A token that is not a
   # well-formed reference is simply not returned; the caller leaves it as text.
@@ -35,11 +38,12 @@ module GameReference
   def self.build(match)
     arg = match[:arg].to_s
     attrs = {
-      raw: match[0].dup, kind: match[:kind], game_name: match[:game], turn: match[:turn]&.to_i
+      raw: match[0].dup, kind: match[:kind], game_name: match[:game],
+      turn: match[:turn]&.to_i, turn_to: match[:turn_to]&.to_i
     }
 
     case match[:kind]
-    when "sector"
+    when "sector", "slice"
       x, y = arg.split(",").map(&:to_i)
       attrs.merge!(x: x, y: y)
     when "unit"

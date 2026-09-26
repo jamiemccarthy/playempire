@@ -47,6 +47,10 @@ module ForumHelper
     )
 
     embeds.each { |placeholder, embed_html| html = html.gsub(placeholder, embed_html) }
-    html
+    # `gsub` on a SafeBuffer returns a plain String, so the assembled result
+    # loses its safe flag and `<%= %>` would re-escape every embed. The pieces
+    # are all safe — the markdown went through `sanitize`, and each embed is an
+    # already-escaped partial — so marking the assembly safe is correct.
+    html.html_safe
   end
 end

@@ -90,6 +90,10 @@ Rails.application.routes.draw do
     get  "snapshots/:turn", to: "snapshots#show", as: :snapshot
 
     get  "timeline", to: "timelines#show", as: :timeline
+
+    # A cached animated slice, served as an image (AE5); gated by the shared
+    # history-visibility rule.
+    get  "slices/:id", to: "slices#show", as: :slice
   end
 
   # The gateway process posts each session's output here, and asks for per-game

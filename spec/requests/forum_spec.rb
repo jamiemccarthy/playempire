@@ -198,5 +198,27 @@ RSpec.describe "Forum", type: :request do
       # extracted before the word list ran.
       expect(response.body).to include("turn 5")
     end
+
+    it "renders a slice embed as an <img> to the gated endpoint once the GIF is cached" do
+      slice = Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
+      slice.file.attach(io: StringIO.new("gif-bytes"), filename: "slice.gif", content_type: "image/gif")
+      post_body = "watch [[game:epic|slice:2,2@5..5]]"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("/games/epic/slices/#{slice.id}")
+      expect(response.body).to include('class="pe-embed__slice"')
+    end
+
+    it "shows a preparing line for a slice whose GIF is not rendered yet" do
+      Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
+      post_body = "watch [[game:epic|slice:2,2@5..5]]"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("Preparing animated slice")
+    end
   end
 end

@@ -39,6 +39,25 @@ RSpec.describe GameReference, type: :service do
     expect(ref.turn).to be_nil
   end
 
+  it "parses a slice reference with a turn range" do
+    ref = described_class.extract("[[game:alpha|slice:2,2@5..20]]").first
+
+    expect(ref.kind).to eq("slice")
+    expect(ref.x).to eq(2)
+    expect(ref.y).to eq(2)
+    expect(ref.turn).to eq(5)
+    expect(ref.turn_to).to eq(20)
+  end
+
+  it "leaves a slice without a full turn range as an invalid reference" do
+    ref = described_class.extract("[[game:alpha|slice:2,2@5]]").first
+
+    # A single turn, no range end: recognised as a slice but turn_to is nil.
+    expect(ref.kind).to eq("slice")
+    expect(ref.turn).to eq(5)
+    expect(ref.turn_to).to be_nil
+  end
+
   it "finds every reference in a post, in order" do
     refs = described_class.extract(
       "one [[game:a|sector:1,1]] two [[game:b|unit:ship:9@2]] three"

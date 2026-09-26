@@ -1100,6 +1100,13 @@ textarea {
     color: var(--pe-text-accent);
   }
 
+  .pe-embed__slice {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--pe-radius-sm);
+  }
+
   .pe-embed__output {
     margin: 0;
     white-space: pre-wrap;
