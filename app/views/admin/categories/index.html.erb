@@ -1,0 +1,37 @@
+<% content_for :title, "Admin — Forum categories — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Forum categories</h1>
+
+    <%= link_to "New category", new_admin_category_path, class: "pe-btn pe-btn-secondary" %>
+
+    <% if @categories.any? %>
+      <table class="pe-admin-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Threads</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @categories.each do |category| %>
+            <tr>
+              <td><%= category.name %></td>
+              <td><%= category.threads.count %></td>
+              <td>
+                <%= button_to "Remove", admin_category_path(category), method: :delete,
+                      class: "pe-btn pe-btn-danger" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p>No categories yet. The forum is empty until you add one.</p>
+    <% end %>
+  </main>
+</div>

@@ -133,6 +133,7 @@ Rails.application.routes.draw do
         patch :schedule, to: "games#update_schedule"
       end
     end
+    resources :categories, only: %i[index new create destroy]
 
     mount MissionControl::Jobs::Engine, at: "/jobs"
   end
