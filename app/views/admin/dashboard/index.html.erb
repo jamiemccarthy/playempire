@@ -6,8 +6,25 @@
   <main>
     <h1>Admin</h1>
 
-    <p><%= link_to "Games", admin_games_path, class: "pe-link-nav" %></p>
-    <p><%= link_to "Moderation", admin_moderation_path, class: "pe-link-nav" %></p>
+    <p><%= link_to "Moderation (#{@pending_moderation})", admin_moderation_path, class: "pe-link-nav" %></p>
+    <p><%= link_to "Forum categories", admin_categories_path, class: "pe-link-nav" %></p>
+
+    <h2 class="pe-games__section">Forum categories</h2>
+    <ul class="pe-games">
+      <% @categories.each do |category| %>
+        <li class="pe-games__game">
+          <div>
+            <h3 class="pe-games__name"><%= link_to category.name, forum_category_path(category) %></h3>
+            <p class="pe-games__detail"><%= pluralize(category.threads.count, "thread") %></p>
+          </div>
+        </li>
+      <% end %>
+      <% if @categories.empty? %>
+        <li class="pe-games__game"><p class="pe-games__detail">No categories yet.</p></li>
+      <% end %>
+    </ul>
+
+    <p><%= link_to "All games", admin_games_path, class: "pe-link-nav" %></p>
 
     <% if @running_games.any? %>
       <h2 class="pe-games__section">Running games</h2>
@@ -15,7 +32,7 @@
         <% @running_games.each do |game| %>
           <li class="pe-games__game">
             <div>
-              <h3 class="pe-games__name"><%= game.name %></h3>
+              <h3 class="pe-games__name"><%= link_to game.name, admin_game_path(game) %></h3>
               <p class="pe-games__detail"><%= game.countries.count %> countries · <%= game.status %></p>
             </div>
           </li>
@@ -29,7 +46,7 @@
         <% @pending_games.each do |game| %>
           <li class="pe-games__game">
             <div>
-              <h3 class="pe-games__name"><%= game.name %></h3>
+              <h3 class="pe-games__name"><%= link_to game.name, admin_game_path(game) %></h3>
               <p class="pe-games__detail"><%= game.status %></p>
             </div>
           </li>
@@ -43,7 +60,7 @@
         <% @finished_games.each do |game| %>
           <li class="pe-games__game">
             <div>
-              <h3 class="pe-games__name"><%= game.name %></h3>
+              <h3 class="pe-games__name"><%= link_to game.name, admin_game_path(game) %></h3>
               <p class="pe-games__detail">Finished <%= time_ago_in_words(game.finished_at) %> ago</p>
             </div>
           </li>

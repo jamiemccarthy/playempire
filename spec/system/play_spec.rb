@@ -29,6 +29,34 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_content("Freedonia")
   end
 
+  it "moves focus to the command line with Tab when nothing is selected (AJ3)" do
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_field("command_line")
+    page.execute_script("document.activeElement.blur()")
+    expect(page.evaluate_script("document.activeElement === document.body")).to be(true)
+
+    page.execute_script(
+      "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))"
+    )
+
+    expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
+  end
+
+  it "moves focus to the command line with a slash, without typing it (AJ3)" do
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_field("command_line")
+    page.execute_script("document.activeElement.blur()")
+
+    page.execute_script(
+      "document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))"
+    )
+
+    expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
+    expect(page).to have_field("command_line", with: "")
+  end
+
   it "sends a command, echoes it into the transcript, and clears the field" do
     sign_in_as(user)
     visit game_play_path(game)

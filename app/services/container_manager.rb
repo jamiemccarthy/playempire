@@ -107,24 +107,39 @@ class ContainerManager
   end
 
   # List all containers labeled with empire.game_id. Returns an array of
-  # hashes with :id, :labels, and :status.
+  # hashes with :id, :name, :labels, and :status. (A container in an old
+  # deployment predating the label has an empty :labels hash, so match by
+  # :name rather than the label when a specific container is wanted.)
   def list
     output, status = run_docker(
       "ps", "-a",
       "--filter", "label=#{GAME_LABEL}",
-      "--format", "{{.ID}}\t{{.Label}}\t{{.Status}}"
+      "--format", "{{.ID}}\t{{.Names}}\t{{.Label \"empire.game_id\"}}\t{{.Status}}"
     )
     return [] unless status.success?
 
     output.lines.map do |line|
-      id, labels_raw, status_raw = line.chomp.split("\t", 3)
-      labels = labels_raw.to_s.split(",").to_h { |pair| pair.split("=", 2) }
+      id, names, game_id, status_raw = line.chomp.split("\t", 4)
+      labels = {}
+      labels[GAME_LABEL] = game_id unless game_id.to_s.empty?
       {
         id: id,
+        name: names.to_s.sub(%r{\A/}, ""),
         labels: labels,
         status: parse_status(status_raw)
       }
     end
+  end
+
+  # The Docker status ("running", "exited", ...) of one named container,
+  # or nil when no such container exists. A name is the stable handle a Game
+  # row stores (playempire-game-<id>); unlike a label it never depends on
+  # how or when the container was created.
+  def status_for(container_name)
+    output, status = run_docker("inspect", "--format", "{{.State.Status}}", container_name)
+    return nil unless status.success?
+
+    output.strip
   end
 
   # Inspect a single container, returning its full info.

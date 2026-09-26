@@ -13,6 +13,19 @@
       <dt>Status</dt>
       <dd><%= @game.status %></dd>
 
+      <dt>Created</dt>
+      <dd><%= human_timestamp(@game.created_at) %></dd>
+
+      <% if @game.running? || @game.finished? %>
+        <dt>Started running</dt>
+        <dd><%= human_timestamp(@game.started_running_at) %></dd>
+      <% end %>
+
+      <% if @game.last_command_at %>
+        <dt>Last human command</dt>
+        <dd><%= human_timestamp(@game.last_command_at) %></dd>
+      <% end %>
+
       <dt>Set up</dt>
       <dd><%= @game.set_up? ? "yes" : "no" %></dd>
 

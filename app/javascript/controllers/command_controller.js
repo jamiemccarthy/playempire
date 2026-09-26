@@ -33,11 +33,26 @@ export default class extends Controller {
     })
     this.observer.observe(this.transcriptTarget, { childList: true })
     this.scrollToLatest()
+    this.shortcutToFocus = this.shortcutToFocus.bind(this)
+    document.addEventListener("keydown", this.shortcutToFocus)
   }
 
   disconnect() {
     this.observer?.disconnect()
     if (this.pendingPaneReload) clearTimeout(this.pendingPaneReload)
+    document.removeEventListener("keydown", this.shortcutToFocus)
+  }
+
+  // When nothing on the page is focused (the cursor is on <body>), Tab and "/"
+  // move it to the command line. The listener is on document rather than the
+  // shell element, because that state lives on <body>, which is outside the
+  // shell. Once any control holds focus, both keys keep their ordinary meaning
+  // — Tab steps through focusable elements and "/" types into the field.
+  shortcutToFocus(event) {
+    if (document.activeElement !== document.body) return
+    if (event.key !== "Tab" && event.key !== "/") return
+    event.preventDefault()
+    this.inputTarget.focus()
   }
 
   // Frames carry their URL in data-pane-url rather than src, so Turbo doesn't

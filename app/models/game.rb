@@ -55,6 +55,23 @@ class Game < ApplicationRecord
 
   def reservation_for(user) = game_reservations.active.find_by(user: user)
 
+  # The moment the game began running. A game set up with a starts_at in the
+  # future waits as pending and starts at starts_at (GameStartJob); one that
+  # starts immediately goes running at set-up. Nil before the world is built.
+  def started_running_at
+    return nil unless set_up_at
+    return set_up_at unless starts_at
+
+    starts_at > set_up_at ? starts_at : set_up_at
+  end
+
+  # The time of the most recent command a player ran, read from the command
+  # journal. Nil until someone has typed, because the journal skips silent
+  # keepalives and password edits.
+  def last_command_at
+    commands.maximum(:issued_at)
+  end
+
   # The maximum number of players. For a set-up game this is the number of
   # countries fairland placed; for a game still being set up it is zero.
   def seat_cap = countries.count
