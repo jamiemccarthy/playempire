@@ -36,3 +36,7 @@ Brakeman auto-loads `config/brakeman.ignore` from the default path — re-run `b
 ## `rake rspec:claude` can't bisect
 
 `--bisect` doesn't work through the rake task. The task holds a flock lock for the duration of its rspec run (see `spec_helper.rb`); bisect's child processes each try to acquire the same lock and abort. For bisecting, run `bundle exec rspec --seed XXXXX --bisect` directly.
+
+## A failing system spec and the screenshot
+
+A failed system spec's log ends with `[Screenshot Image]: /tmp/capybara/.../failure.png`. Do not Read that PNG to diagnose **unless** you are sure you, the AI reading this, are a model that can process images. If you are an Anthropic model such as Sonnet or Opus, you may read the image. But many non-Anthropic models cannot see it, and a Read on an image can poison the session so nothing further is accepted. In that case, diagnose from the log text and the page's rendered HTML instead: dump `page.html`, or grep the DOM for the selector the assertion was looking for.
