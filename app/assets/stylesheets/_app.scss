@@ -710,6 +710,22 @@ textarea {
   margin-top: var(--pe-space-2);
 }
 
+// A question a running command asked, with the player's answer after it on
+// the same line, as a terminal shows it. While unanswered, the line carries a
+// "waiting" note in the pending-status colour.
+.pe-transcript__line--question {
+  color: var(--pe-text-primary);
+}
+
+.pe-transcript__answer {
+  color: var(--pe-text-secondary);
+}
+
+.pe-transcript__waiting {
+  color: var(--pe-status-warning);
+  font-style: italic;
+}
+
 // Messages nobody asked for: a telegram arriving, a country declaring war.
 .pe-transcript__line--flash,
 .pe-transcript__line--inform {

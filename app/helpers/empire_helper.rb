@@ -17,6 +17,10 @@ module EmpireHelper
       safe_join(Array(payload[:lines]).map { |line| empire_transcript_line(line[:runs]) })
     when "echo"
       empire_message("> #{payload[:text]}", "echo")
+    when "answer"
+      tag.div(class: "pe-transcript__line pe-transcript__line--question") do
+        safe_join([ "#{payload[:question].to_s.rstrip} ", tag.span(payload[:text].to_s, class: "pe-transcript__answer") ])
+      end
     else
       empire_message(payload[:text].presence || payload[:detail], payload[:kind])
     end

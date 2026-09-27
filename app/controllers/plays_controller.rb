@@ -53,12 +53,17 @@ class PlaysController < ApplicationController
 
     # Empire never sends a command back, so the transcript would show answers
     # with no questions. Echo it before sending, so the player sees it land
-    # even if the command takes a moment. An empty answer is echoed with a
-    # note, since a bare "> " reads as nothing having been sent.
-    EmpireOutputBroadcast.echo(
-      game: @game.name, country: @country.gateway_name,
-      line: command_line.presence || "(empty answer)"
-    )
+    # even if the command takes a moment. An answer to a question goes on the
+    # question's own line, as a terminal shows it; an empty answer gets a
+    # note, since a bare line reads as nothing having been sent.
+    shown = command_line.presence || "(empty answer)"
+    if @session.awaiting_argument? && @session.question.present?
+      EmpireOutputBroadcast.answer(
+        game: @game.name, country: @country.gateway_name, question: @session.question, line: shown
+      )
+    else
+      EmpireOutputBroadcast.echo(game: @game.name, country: @country.gateway_name, line: shown)
+    end
     EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line)
 
     head :no_content

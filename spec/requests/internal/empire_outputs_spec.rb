@@ -19,8 +19,10 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   end
 
   # Action Cable records each message as it would go over the wire, which is
-  # JSON-encoded. A batch produces two: the lines appended to the transcript,
-  # and the prompt element replaced with what the server is now waiting for.
+  # JSON-encoded. A batch produces three: any open question removed, the lines
+  # appended to the transcript, and the prompt element replaced with what the
+  # server is now waiting for (plus a fourth, the new open question, when that
+  # is a question).
   def sent_html = broadcasts(stream).map { |message| ActiveSupport::JSON.decode(message) }
 
   def transcript_html = sent_html.find { |html| html.include?(%(target="empire-transcript")) }
@@ -84,11 +86,11 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   describe "broadcasting" do
     before { with_secret(secret) }
 
-    # Two, not one: the lines go onto the transcript and the prompt element is
-    # replaced with what the server is now waiting for.
-    it "sends a batch to that country's stream as two actions" do
+    # Three: any open question is cleared, the lines go onto the transcript,
+    # and the prompt element is replaced with what the server is now waiting for.
+    it "sends a batch to that country's stream as three actions" do
       expect { post path, params: batch, as: :json, headers: headers }
-        .to have_broadcasted_to(stream).twice
+        .to have_broadcasted_to(stream).exactly(3).times
     end
 
     it "renders each line into the transcript" do
@@ -111,6 +113,20 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       post path, params: question, as: :json, headers: headers
 
       expect(prompt_html).to include("Move in progress")
+    end
+
+    it "ends the transcript with the open question while it waits for an answer" do
+      question = { output: { kind: "batch", lines: [],
+                             prompt: { type: "argument", text: "<127.0: c 0,0> ", command: "move" } } }
+      post path, params: question, as: :json, headers: headers
+
+      expect(sent_html.last).to include('id="empire-open-question"', "&lt;127.0: c 0,0&gt;", "waiting for your answer")
+    end
+
+    it "clears any open question when the command prompt comes back" do
+      post path, params: batch, as: :json, headers: headers
+
+      expect(sent_html.first).to include('action="remove"', 'target="empire-open-question"')
     end
 
     it "sends no prompt when there is none, so a telegram does not clear it" do

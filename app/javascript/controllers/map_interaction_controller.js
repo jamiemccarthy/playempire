@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { DIRECTIONS, walkRoute, parseCoordinates } from "empire_directions"
+import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock } from "empire_directions"
 
 // Wires the map and the command line together. Three behaviours:
 //
@@ -29,6 +29,9 @@ export default class extends Controller {
     this.svgOverlay = null
     this.currentArgType = null
     this.lastHelpText = ""
+    // The full name of the command being typed, from the help endpoint. The
+    // route check applies different rules per command.
+    this.routeCommand = null
 
     this.onInput = this.onInput.bind(this)
     this.onAsking = this.onAsking.bind(this)
@@ -84,6 +87,7 @@ export default class extends Controller {
 
     if (!text || !text.trim()) {
       this.currentArgType = null
+      this.announceRoute(text, null)
       return
     }
 
@@ -99,7 +103,17 @@ export default class extends Controller {
 
     // Draw a route if direction letters are present after the last
     // coordinate (or from the origin if the command provides one).
-    this.drawRouteIfPresent(text, coords, follow)
+    const block = this.drawRouteIfPresent(text, coords, follow)
+    this.announceRoute(text, block)
+  }
+
+  // Tells the command help pane whether the typed route has a step the server
+  // would refuse, so it can mark the route argument the way it marks any
+  // other bad argument. Sent for every change, so a fixed route clears it.
+  announceRoute(text, block) {
+    document.dispatchEvent(new CustomEvent("map:route", {
+      detail: { text, problem: block ? block.reason : null }
+    }))
   }
 
   // ── Coordinate highlighting ───────────────────────────────────────────
@@ -140,14 +154,26 @@ export default class extends Controller {
 
     const routePart = text.slice(routeStart)
     const routeLetters = routePart.match(/[yugjbnh]+/i)
-    if (!routeLetters || routeLetters[0].length === 0) return
-    if (!origin) return
+    if (!routeLetters || routeLetters[0].length === 0) return null
+    if (!origin) return null
 
     const points = walkRoute(origin.x, origin.y, routeLetters[0])
-    if (points.length < 2) return
+    if (points.length < 2) return null
 
-    this.drawPath(points)
+    const block = routeBlock(points, this.routeCommand, (x, y) => this.sectorAt(x, y))
+    this.drawPath(points, block)
     if (follow) this.keepInView(points)
+    return block
+  }
+
+  // What the route check needs to know about a sector, read off the map cell:
+  // its terrain letter and whether the player owns it. Null for a sector the
+  // map has no cell for, or shows nothing in.
+  sectorAt(x, y) {
+    const cell = this.cellAt(x, y)
+    const terrain = cell?.textContent.trim()
+    if (!terrain) return null
+    return { terrain, owned: cell.classList.contains("pe-map__cell--own") }
   }
 
   // Scrolls the map pane just far enough to keep the route's far end at
@@ -179,7 +205,7 @@ export default class extends Controller {
     return 0
   }
 
-  drawPath(points) {
+  drawPath(points, block = null) {
     const table = this.element.querySelector("table.pe-map")
     if (!table) return
 
@@ -206,42 +232,73 @@ export default class extends Controller {
     svg.style.height = `${tableRect.height}px`
     svg.style.pointerEvents = "none"
 
-    const cellPoints = points.map(p => this.cellCenter(p.x, p.y)).filter(Boolean)
-    if (cellPoints.length < 2) return
+    // Centres of the route's cells, up to the first the map has no cell for:
+    // past that point there is nothing to draw the route over.
+    const centers = []
+    for (const p of points) {
+      const center = this.cellCenter(p.x, p.y)
+      if (!center) break
+      centers.push({ x: center.x - tableRect.left, y: center.y - tableRect.top })
+    }
+    if (centers.length < 2) return
 
-    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
-    const pts = cellPoints.map(p => `${p.x - tableRect.left},${p.y - tableRect.top}`).join(" ")
-    polyline.setAttribute("points", pts)
-    polyline.setAttribute("stroke", "var(--pe-text-accent)")
-    polyline.setAttribute("stroke-width", "2")
-    polyline.setAttribute("stroke-linecap", "round")
-    polyline.setAttribute("stroke-linejoin", "round")
-    polyline.setAttribute("opacity", "0.7")
-    svg.appendChild(polyline)
+    // A blocked route is drawn in two parts: the steps the server would take
+    // in the accent colour, and from the refused step on, dashed in the danger
+    // colour, with a cross on the refused sector. Dashes and the cross carry
+    // the meaning for anyone who cannot tell the two colours apart.
+    const blockedAt = block && block.index < centers.length ? block.index : null
+    const allowed = blockedAt === null ? centers : centers.slice(0, blockedAt)
+    if (allowed.length >= 2) svg.appendChild(this.routeLine(allowed, "var(--pe-text-accent)", "pe-map__route"))
+    if (blockedAt !== null) {
+      svg.appendChild(this.routeLine(centers.slice(blockedAt - 1), "var(--pe-status-danger)", "pe-map__route--blocked", "4 3"))
+      svg.appendChild(this.cross(centers[blockedAt]))
+    }
 
     // Arrowhead at the last point.
-    const last = cellPoints[cellPoints.length - 1]
-    const prev = cellPoints[cellPoints.length - 2]
-    if (last && prev) {
-      const dx = last.x - prev.x
-      const dy = last.y - prev.y
-      const angle = Math.atan2(dy, dx)
-      const size = 6
-      const a1 = angle - Math.PI / 6
-      const a2 = angle + Math.PI / 6
-      const lx = last.x - tableRect.left
-      const ly = last.y - tableRect.top
-      const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
-      arrow.setAttribute("points",
-        `${lx},${ly} ${lx - size * Math.cos(a1)},${ly - size * Math.sin(a1)} ${lx - size * Math.cos(a2)},${ly - size * Math.sin(a2)}`)
-      arrow.setAttribute("fill", "var(--pe-text-accent)")
-      arrow.setAttribute("opacity", "0.7")
-      svg.appendChild(arrow)
-    }
+    const last = centers[centers.length - 1]
+    const prev = centers[centers.length - 2]
+    const dx = last.x - prev.x
+    const dy = last.y - prev.y
+    const angle = Math.atan2(dy, dx)
+    const size = 6
+    const a1 = angle - Math.PI / 6
+    const a2 = angle + Math.PI / 6
+    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
+    arrow.setAttribute("points",
+      `${last.x},${last.y} ${last.x - size * Math.cos(a1)},${last.y - size * Math.sin(a1)} ${last.x - size * Math.cos(a2)},${last.y - size * Math.sin(a2)}`)
+    arrow.setAttribute("fill", blockedAt === null ? "var(--pe-text-accent)" : "var(--pe-status-danger)")
+    arrow.setAttribute("opacity", "0.7")
+    svg.appendChild(arrow)
 
     this.element.style.position = "relative"
     this.element.appendChild(svg)
     this.svgOverlay = svg
+  }
+
+  routeLine(centers, stroke, className, dashes = null) {
+    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
+    polyline.classList.add(className)
+    polyline.setAttribute("points", centers.map(p => `${p.x},${p.y}`).join(" "))
+    polyline.setAttribute("stroke", stroke)
+    polyline.setAttribute("stroke-width", "2")
+    polyline.setAttribute("stroke-linecap", "round")
+    polyline.setAttribute("stroke-linejoin", "round")
+    polyline.setAttribute("opacity", "0.7")
+    if (dashes) polyline.setAttribute("stroke-dasharray", dashes)
+    return polyline
+  }
+
+  cross(center) {
+    const size = 5
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    path.classList.add("pe-map__route-refused")
+    path.setAttribute("d",
+      `M${center.x - size},${center.y - size} L${center.x + size},${center.y + size} ` +
+      `M${center.x - size},${center.y + size} L${center.x + size},${center.y - size}`)
+    path.setAttribute("stroke", "var(--pe-status-danger)")
+    path.setAttribute("stroke-width", "2")
+    path.setAttribute("stroke-linecap", "round")
+    return path
   }
 
   cellAt(x, y) {
@@ -323,6 +380,7 @@ export default class extends Controller {
       const response = await fetch(url, { headers: { "Accept": "application/json" } })
       const data = await response.json()
 
+      this.noteCommand(data && !data.error && !data.info ? data.command : null)
       if (!data || data.error || data.info) {
         this.currentArgType = null
         return
@@ -335,6 +393,14 @@ export default class extends Controller {
     } catch {
       this.currentArgType = null
     }
+  }
+
+  // The route is drawn before the help endpoint says which command is being
+  // typed, so when that answer changes the command, redraw with its rules.
+  noteCommand(command) {
+    if (command === this.routeCommand) return
+    this.routeCommand = command || null
+    if (this.lastText) this.update(this.lastText)
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────

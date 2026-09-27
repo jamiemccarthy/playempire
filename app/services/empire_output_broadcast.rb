@@ -5,13 +5,18 @@
 # actions and nothing more — no parsing, no interpretation of what the command
 # did.
 class EmpireOutputBroadcast
-  # Everything the gateway sends, plus "echo" — the player's own command line,
-  # which Empire never sends back, so the transcript would otherwise show
-  # answers with no questions.
-  KINDS = %w[batch flash inform exit refused echo].freeze
+  # Everything the gateway sends, plus the player's own input, which Empire
+  # never sends back: "echo" for a command line, "answer" for the answer to a
+  # question a running command asked (with that question, so the transcript
+  # can show the two on one line, as a terminal would).
+  KINDS = %w[batch flash inform exit refused echo answer].freeze
 
   TRANSCRIPT = "empire-transcript".freeze
   PROMPT = "empire-prompt".freeze
+  # The last line of the transcript while a question is waiting: the question,
+  # marked as open. Broadcast only, never saved to the scrollback — the saved
+  # form is the "answer" line that replaces it.
+  OPEN_QUESTION = "empire-open-question".freeze
 
   # Where the play page listens, and what turbo-rails broadcasts on.
   #
@@ -23,6 +28,10 @@ class EmpireOutputBroadcast
 
   def self.echo(game:, country:, line:)
     deliver(game: game, country: country, payload: { kind: "echo", text: line })
+  end
+
+  def self.answer(game:, country:, question:, line:)
+    deliver(game: game, country: country, payload: { kind: "answer", question: question, text: line })
   end
 
   def self.deliver(game:, country:, payload:)
@@ -42,6 +51,10 @@ class EmpireOutputBroadcast
 
     stream = stream_name(game: game, country: country)
 
+    # An answer closes the open question; so does any new prompt, including
+    # the command prompt that ends a command nobody answered.
+    Turbo::StreamsChannel.broadcast_remove_to(stream, target: OPEN_QUESTION) if closes_question?(payload)
+
     Turbo::StreamsChannel.broadcast_append_to(
       stream,
       target: TRANSCRIPT,
@@ -53,9 +66,27 @@ class EmpireOutputBroadcast
     # whether the server wants a command or the answer to a question, and how
     # many BTUs are left to spend.
     broadcast_prompt(stream, game, payload[:prompt]) if payload[:prompt].present?
+    broadcast_open_question(stream, payload[:prompt]) if payload.dig(:prompt, :type).to_s == "argument"
 
     true
   end
+
+  def self.closes_question?(payload)
+    payload[:kind].to_s == "answer" || payload[:prompt].present?
+  end
+  private_class_method :closes_question?
+
+  def self.broadcast_open_question(stream, prompt)
+    return if prompt[:text].blank?
+
+    Turbo::StreamsChannel.broadcast_append_to(
+      stream,
+      target: TRANSCRIPT,
+      partial: "empire/outputs/open_question",
+      locals: { question: prompt[:text] }
+    )
+  end
+  private_class_method :broadcast_open_question
 
   def self.broadcast_prompt(stream, game_name, prompt)
     Turbo::StreamsChannel.broadcast_replace_to(

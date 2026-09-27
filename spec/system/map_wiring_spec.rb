@@ -218,6 +218,50 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
+  describe "checking a typed route against the map (5a, 5b)" do
+    before do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 1, "y" => -1, "char" => "-", "tier" => "owned", "sect" => nil },
+        { "x" => 1, "y" => 1, "char" => "-", "tier" => "sighted", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => ".", "tier" => "sighted", "sect" => nil }
+      ])
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+    end
+
+    it "marks a move into a sector the player does not own, on the map and in the help pane" do
+      type_command("move c 0,0 10 n")
+
+      expect(page).to have_css("svg.pe-map__path .pe-map__route--blocked", visible: :all)
+      expect(page).to have_css("svg.pe-map__path .pe-map__route-refused", visible: :all)
+      expect(page).to have_css(".pe-cmdhelp__arg--invalid", text: /PATH/)
+      expect(page).to have_css(".pe-cmdhelp__problem",
+                               text: "1,1 isn't yours, and move only enters your own sectors (explore claims new ones)")
+    end
+
+    it "lets explore into unowned land, but not across sea" do
+      type_command("explore c 0,0 10 n")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "explore")
+      expect(page).to have_css("svg.pe-map__path .pe-map__route", visible: :all)
+      expect(page).to have_no_css(".pe-map__route--blocked", visible: :all)
+      expect(page).to have_no_css(".pe-cmdhelp__arg--invalid")
+
+      type_command("explore c 0,0 10 j")
+      expect(page).to have_css(".pe-cmdhelp__problem", text: "2,0 is sea, which nothing can move into")
+    end
+
+    it "clears the warning when the route is fixed" do
+      type_command("move c 0,0 10 n")
+      expect(page).to have_css(".pe-cmdhelp__arg--invalid")
+
+      type_command("move c 0,0 10 u")
+      expect(page).to have_css(".pe-cmdhelp__arg--current", text: /PATH/)
+      expect(page).to have_no_css(".pe-cmdhelp__arg--invalid")
+      expect(page).to have_no_css(".pe-map__route--blocked", visible: :all)
+    end
+  end
+
   describe "click-to-fill (Y4/Y5)" do
     it "inserts a coordinate into the command input when the current argument is a sector" do
       stub_map([
@@ -236,6 +280,17 @@ RSpec.describe "Map and command line wiring", type: :system do
 
       # Wait for the help fetch to settle.
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+
+      # The click is decided by the map controller's own lookup of the current
+      # argument, a separate request from the help pane's, so wait for that one.
+      map_arg_type = <<~JS
+        window.Stimulus.getControllerForElementAndIdentifier(
+          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
+        ).currentArgType
+      JS
+      Timeout.timeout(Capybara.default_max_wait_time) do
+        sleep 0.05 until page.evaluate_script(map_arg_type) == "SECT"
+      end
 
       # Click a map cell.
       page.find("td[data-x='2'][data-y='0']").click

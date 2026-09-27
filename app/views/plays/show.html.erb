@@ -110,7 +110,9 @@
         rather than assertive because a telegram arriving should not interrupt
         someone mid-sentence. %>
     <div id="empire-transcript" class="pe-transcript" role="log" aria-live="polite"
-         data-command-target="transcript"><%= empire_scrollback(@scrollback_text) %></div>
+         data-command-target="transcript"><%= empire_scrollback(@scrollback_text) %><%
+         if @session.awaiting_argument? && @session.question.present? %><%=
+           render "empire/outputs/open_question", question: @session.question %><% end %></div>
   </main>
 
   <footer class="pe-shell__footer">

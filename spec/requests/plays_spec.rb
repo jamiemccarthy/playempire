@@ -80,6 +80,7 @@ RSpec.describe "Plays", type: :request do
 
         expect(response.body).to include("Move in progress")
         expect(response.body).to include("&lt;127.0: c 0,0&gt;")
+        expect(response.body).to include('id="empire-open-question"')
         expect(response.body).to include("the path so far ends at 0,0 (capital)")
         expect(response.body).to include('value="Answer"')
       end
@@ -188,6 +189,23 @@ RSpec.describe "Plays", type: :request do
           .to have_broadcasted_to(stream)
 
         expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("&gt; (empty answer)")
+      end
+
+      context "and the gateway reports the question" do
+        let(:session) do
+          { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument",
+            "question" => "<127.0: c 0,0> ", "command" => "move" }
+        end
+
+        it "puts the answer on the question's line in place of the open question" do
+          allow(EmpireGateway).to receive(:send_line)
+
+          post game_play_input_path(game), params: { command: { line: "h" } }
+
+          sent = broadcasts(stream).map { |message| ActiveSupport::JSON.decode(message) }
+          expect(sent.first).to include('action="remove"', 'target="empire-open-question"')
+          expect(sent.last).to include("&lt;127.0: c 0,0&gt; <span class=\"pe-transcript__answer\">h</span>")
+        end
       end
     end
 

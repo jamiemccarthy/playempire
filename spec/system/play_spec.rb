@@ -146,6 +146,24 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_button("Send")
     end
 
+    it "ends the transcript with the open question, then shows the answer on its line" do
+      allow(EmpireGateway).to receive(:open_session)
+        .and_return({ "id" => "sess-1", "phase" => "playing", "awaiting" => "argument",
+                      "question" => "<127.0: c 0,0> ", "command" => "move" })
+      sign_in_as(user)
+      visit game_play_path(game)
+      wait_for_subscription
+
+      # Rebuilt on page load from what the gateway kept.
+      expect(page).to have_css("#empire-open-question", text: "<127.0: c 0,0> waiting for your answer")
+
+      fill_in "command_line", with: "h"
+      click_button "Answer"
+
+      expect(page).to have_css(".pe-transcript__line--question", text: "<127.0: c 0,0> h")
+      expect(page).to have_no_css("#empire-open-question")
+    end
+
     it "sends an empty answer only once the question has been on screen a moment" do
       allow(EmpireGateway).to receive(:open_session)
         .and_return({ "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" })

@@ -58,3 +58,40 @@ export function parseCoordinates(text) {
   }
   return coords
 }
+
+// Sectors a commodity route can never enter: their movement cost in
+// src/lib/global/sect.config (mob0) is -1, which move_ground reads as
+// prohibited terrain. Mountains are passable, just expensive.
+const IMPASSABLE = { ".": "sea", "s": "a sanctuary", "\\": "wasteland" }
+
+// The commands whose routes move_ground (src/lib/subs/move.c) walks, and so
+// the only ones checked here. navigate, march and the plane commands follow
+// other rules.
+const COMMODITY_ROUTE_COMMANDS = ["move", "test", "explore"]
+
+// The first step of a route the server would refuse, as { index, reason },
+// or null if every step is allowed or the map cannot tell. `points` is
+// walkRoute's output; `command` is the full command name; `sectorAt(x, y)`
+// returns { terrain, owned } for a sector the map shows, or null.
+//
+// move and test enter only sectors the player owns. explore may also pass
+// through unowned sectors (the server refuses one that another country has
+// people in, which the map does not show), so only terrain is checked there.
+// A sector the map does not show ends the check: the server decides.
+export function routeBlock(points, command, sectorAt) {
+  if (!COMMODITY_ROUTE_COMMANDS.includes(command)) return null
+
+  for (let i = 1; i < points.length; i++) {
+    const { x, y } = points[i]
+    const sector = sectorAt(x, y)
+    if (!sector) return null
+
+    const where = `${x},${y}`
+    const terrain = IMPASSABLE[sector.terrain]
+    if (terrain) return { index: i, reason: `${where} is ${terrain}, which nothing can move into` }
+    if (!sector.owned && command !== "explore") {
+      return { index: i, reason: `${where} isn't yours, and ${command} only enters your own sectors (explore claims new ones)` }
+    }
+  }
+  return null
+}

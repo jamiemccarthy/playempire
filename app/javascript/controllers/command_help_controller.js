@@ -34,14 +34,25 @@ export default class extends Controller {
     this.onInput = (event) => {
       this.onInputChanged(event.detail.text)
     }
+    // The map checks the typed route against the sectors it shows (see
+    // map_interaction_controller.js). Its verdict arrives on its own schedule,
+    // before or after this pane's fetch, so it is kept and applied whenever
+    // the two are about the same text.
+    this.routeProblem = null
+    this.onRoute = (event) => {
+      this.routeProblem = event.detail
+      if (this.lastData && this.lastText === event.detail.text) this.render(this.lastData)
+    }
     document.addEventListener("command:asking", this.onAsking)
     document.addEventListener("command:input", this.onInput)
+    document.addEventListener("map:route", this.onRoute)
   }
 
   disconnect() {
     this.clearTimer()
     document.removeEventListener("command:asking", this.onAsking)
     document.removeEventListener("command:input", this.onInput)
+    document.removeEventListener("map:route", this.onRoute)
   }
 
   // Called when the command input changes, via the command_controller's
@@ -67,6 +78,8 @@ export default class extends Controller {
         headers: { "Accept": "application/json" }
       })
       const data = await response.json()
+      this.lastData = data
+      this.lastText = text
       this.render(data)
     } catch (e) {
       // Network errors are not worth showing — the pane just stays empty.
@@ -92,7 +105,7 @@ export default class extends Controller {
 
     // An invalid argument shows why in place of its description; the
     // arguments after it are blocked until it is fixed.
-    const args = (data.arguments || []).map((arg) => {
+    const args = this.withRouteProblem(data.arguments || []).map((arg) => {
       let cls = "pe-cmdhelp__arg"
       if (arg.current) cls += " pe-cmdhelp__arg--current"
       if (arg.invalid) cls += " pe-cmdhelp__arg--invalid"
@@ -118,6 +131,27 @@ export default class extends Controller {
       </div>
       ${args ? `<ul class="pe-cmdhelp__args">${args}</ul>` : ""}
     `
+  }
+
+  // The endpoint checks each word's form; only the map knows whether a route
+  // crosses sectors the server would refuse. When the map found a problem with
+  // this same text and nothing earlier is already invalid, the route argument
+  // takes the map's reason and the arguments after it are blocked.
+  withRouteProblem(args) {
+    const problem = this.routeProblem
+    if (!problem?.problem || problem.text !== this.lastText) return args
+    if (args.some((arg) => arg.invalid)) return args
+
+    const index = args.findIndex((arg) => arg.name === "PATH" || (arg.alternatives || []).includes("PATH"))
+    if (index < 0) return args
+
+    return args.map((arg, i) => ({
+      ...arg,
+      current: false,
+      invalid: i === index,
+      problem: i === index ? problem.problem : arg.problem,
+      blocked: i > index
+    }))
   }
 
   renderManual(data) {
@@ -172,6 +206,7 @@ export default class extends Controller {
   }
 
   clear() {
+    this.lastData = null
     if (this.hasOutputTarget) {
       this.outputTarget.innerHTML = ""
     }
