@@ -47,7 +47,7 @@ module Internal
         output: [
           :kind, :text, :reason, :detail, :session_id,
           { journal: [ :sequence, :command, :issued_at, :intercepted ],
-            prompt: [ :type, :text, :minutes, :btus ],
+            prompt: [ :type, :text, :command, :minutes, :btus ],
             lines: [ [ :kind, { runs: [ [ :text, :highlight ] ] } ] ] }
         ]
       )

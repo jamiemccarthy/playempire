@@ -1,5 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
+// How long a question has to have been on screen before an empty line
+// answers it. Empire reads an empty answer as no, stop, or skip, and a player
+// who double-taps Enter on a command that asks a question should not answer
+// it before they have seen it.
+const EMPTY_ANSWER_DELAY_MS = 800
+
 // The command input, and the transcript it feeds.
 //
 // Output never comes back in the response to a submission — it arrives over
@@ -7,7 +13,7 @@ import { Controller } from "@hotwired/stimulus"
 // arrive that nobody asked for. So this clears the field on submit and lets the
 // broadcast fill the transcript whenever it gets there.
 export default class extends Controller {
-  static targets = ["input", "transcript", "prompt", "pane"]
+  static targets = ["input", "transcript", "prompt", "pane", "form", "sendLabel", "sendButton"]
   static values = {
     paneReloadInterval: { type: Number, default: 6000 },
     // Whether the server is waiting on an answer at the moment the page
@@ -82,11 +88,34 @@ export default class extends Controller {
     // Tell the help pane to switch off while the server is mid-question.
     this.element.dispatchEvent(new CustomEvent("command:asking", { detail: { asking: this.asking }, bubbles: true }))
 
+    this.askedAt = this.asking ? Date.now() : null
+    this.showAsking(element)
+  }
+
+  // The Send area's two states: a new command, or an answer to the question
+  // the running command asked. The placeholder carries the short hint for
+  // what to type when there is one, else Empire's own question.
+  showAsking(prompt) {
+    if (this.hasFormTarget) this.formTarget.classList.toggle("pe-command--asking", this.asking)
+    const word = this.asking ? "Answer" : "Send"
+    if (this.hasSendLabelTarget) this.sendLabelTarget.textContent = word
+    if (this.hasSendButtonTarget) this.sendButtonTarget.value = word
     if (!this.hasInputTarget) return
 
     this.inputTarget.placeholder = this.asking
-      ? (element.dataset.promptText || "Answer").trim()
+      ? (prompt.dataset.promptHint || prompt.dataset.promptText || "Answer").trim()
       : "Command"
+  }
+
+  // An empty line is only worth sending as an answer: at a command prompt
+  // Empire ignores it. As an answer it is sent only once the question has had
+  // time to be read (see EMPTY_ANSWER_DELAY_MS). The server checks again that
+  // Empire is really waiting for an answer before passing it on.
+  submitting(event) {
+    if (this.inputTarget.value.trim() !== "") return
+    if (this.asking && this.askedAt && Date.now() - this.askedAt >= EMPTY_ANSWER_DELAY_MS) return
+
+    event.preventDefault()
   }
 
   sent(event) {

@@ -1,14 +1,41 @@
 <%# Replaced by a Turbo Stream every time the server prompts. The data
-    attributes are what the command input reads to know what is being asked. %>
-<div id="empire-prompt" class="pe-prompt"
+    attributes are what the command input reads to know what is being asked.
+
+    While a command is waiting for an answer, this says so plainly, shows the
+    question in Empire's own words, and gives its meaning when
+    EmpireCommands::PromptTranslator has a rule for it. %>
+<% asking = prompt[:type].to_s == "argument" %>
+<% translation = asking ? EmpireCommands::PromptTranslator.translate(prompt[:text], command: prompt[:command]) : nil %>
+<div id="empire-prompt" class="pe-prompt<%= " pe-prompt--asking" if asking %>"
      data-command-target="prompt"
      data-prompt-type="<%= prompt[:type] %>"
-     data-prompt-text="<%= prompt[:text] %>">
-  <% if prompt[:type].to_s == "argument" %>
-    <span class="pe-label">Answering</span>
-    <span class="pe-prompt__question"><%= prompt[:text] %></span>
+     data-prompt-text="<%= prompt[:text] %>"
+     data-prompt-hint="<%= translation&.hint %>">
+  <% if asking %>
+    <p class="pe-prompt__status">
+      <span class="pe-prompt__badge"><%= empire_running_command_title(prompt[:command]) %></span>
+      <span>Empire is waiting for your answer, and takes no new command until it has one.</span>
+    </p>
+    <dl class="pe-prompt__detail">
+      <div class="pe-prompt__row">
+        <dt class="pe-label">Empire asks</dt>
+        <dd><code class="pe-prompt__question"><%= prompt[:text].to_s.strip.presence || "(the question was asked before this page loaded)" %></code></dd>
+      </div>
+      <div class="pe-prompt__row">
+        <dt class="pe-label">Meaning</dt>
+        <dd>
+          <% if translation %>
+            <%= translation.meaning %>
+            <span class="pe-prompt__hint">Type <%= translation.hint %>.</span>
+          <% else %>
+            No plain-English version of this question yet.
+            <span class="pe-prompt__hint">An empty answer usually means no, or stop.</span>
+          <% end %>
+        </dd>
+      </div>
+    </dl>
   <% else %>
-    <span class="pe-label">Command</span>
+    <span class="pe-label">Ready for a new command</span>
     <% if game&.btus_matter? && prompt[:btus].present? %>
       <span class="pe-readout pe-prompt__btus"><%= prompt[:btus] %> BTU</span>
     <% end %>

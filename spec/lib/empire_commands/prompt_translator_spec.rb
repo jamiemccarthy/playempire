@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe EmpireCommands::PromptTranslator do
+  def meaning(question, command: nil)
+    described_class.translate(question, command: command)&.meaning
+  end
+
+  describe "the path prompt of move, test and explore" do
+    it "says where the path so far ends and how much mobility is left" do
+      translation = described_class.translate("<127.0: c 0,0> ", command: "move")
+
+      expect(translation.meaning)
+        .to eq("Moving: the path so far ends at 0,0 (capital), with 127.0 mobility left. Nothing moves until you finish.")
+      expect(translation.hint).to include("h to finish here")
+    end
+
+    it "names the command from an abbreviation" do
+      expect(meaning("<40.5: - 1,1> ", command: "expl")).to start_with("Exploring: the path so far ends at 1,1 (wilderness)")
+      expect(meaning("<40.5: - 1,1> ", command: "test")).to start_with("Testing a move:")
+    end
+
+    it "falls back to plain moving when the command is unknown" do
+      expect(meaning("<40.5: - 1,1> ")).to start_with("Moving:")
+    end
+  end
+
+  it "says which kind of unit a navigate or march prompt is moving" do
+    expect(meaning("<40.0:20.0: 3,1> ", command: "nav"))
+      .to eq("Your ships are at 3,1, with between 20.0 and 40.0 mobility left.")
+    expect(meaning("<30.0:30.0: 3,1> ", command: "march"))
+      .to eq("Your land units are at 3,1, with 30.0 mobility left.")
+  end
+
+  it "translates the questions move asks when its arguments are left off" do
+    expect(meaning("move what? ")).to eq("Which commodity?")
+    expect(meaning("from sector : ")).to eq("Which sector should they leave from?")
+    expect(meaning("Number of civilians to move? (max 990) ")).to eq("How many civilians? This sector has 990.")
+  end
+
+  it "translates the sector and unit selection prompts many commands share" do
+    expect(meaning("(sects)? ")).to eq("Which sectors?")
+    expect(meaning("land unit(s)? ")).to eq("Which land units?")
+  end
+
+  it "translates designate, threshold and distribute" do
+    expect(meaning("1,1 0% wilderness  desig? ")).to eq("What should 1,1 (0% wilderness) become?")
+    expect(meaning("0,0 capital  old threshold 50 new? "))
+      .to eq("How much should 0,0 (capital) keep before distributing the rest? It is 50 now.")
+    expect(meaning("Distribution sector? ")).to start_with("Which sector should these sectors distribute through")
+  end
+
+  it "translates build" do
+    expect(meaning("Build (ship, nuke, bridge, plane, land unit, tower)? ")).to eq("What kind of thing to build?")
+    expect(meaning("Ship type? ")).to eq("Which type of ship?")
+    expect(meaning("Are you sure that you want to build 25 of them? ")).to eq("Really build 25 of them?")
+  end
+
+  it "translates load" do
+    expect(meaning("What commodity (or 'plane' or 'land')? ", command: "unl"))
+      .to eq("What to unload: a commodity, planes, or land units?")
+    expect(meaning("Ship(s): ")).to eq("Which ships?")
+    expect(meaning("Number of food to load onto cs cargo ship (#3) at 2,0? "))
+      .to eq("How many food to load onto cs cargo ship (#3) at 2,0?")
+  end
+
+  it "translates the questions attack asks" do
+    expect(meaning("Sector :  ")).to eq("Which sector to attack?")
+    expect(meaning("Use plane support? ")).to eq("Should your planes support this attack?")
+    expect(meaning("Number of mil from capital at 0,0 (max 45) : "))
+      .to eq("How many military from capital at 0,0 join the attack?")
+    expect(meaning("How many mil to move in from 0,0 (40 max)? "))
+      .to eq("The sector is yours. How many military from 0,0 should move in?")
+  end
+
+  it "warns before a move would abandon a sector" do
+    expect(meaning("Do you really want to abandon 2,0 [yn]? "))
+      .to eq("This would leave 2,0 empty, and you would lose it. Go ahead?")
+  end
+
+  it "returns nil for a question it has no rule for" do
+    expect(described_class.translate("Country #: ")).to be_nil
+  end
+end

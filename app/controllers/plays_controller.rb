@@ -33,7 +33,12 @@ class PlaysController < ApplicationController
   end
 
   def create
-    return head :no_content if command_line.empty?
+    # An empty line means something only as an answer — Empire reads it as no,
+    # stop, or skip — so it goes through only while Empire is waiting for one.
+    # At a command prompt it would do nothing. The page holds an empty answer
+    # back until the question has been on screen a moment; this is the check
+    # against what the gateway says right now.
+    return head :no_content if command_line.empty? && !@session.awaiting_argument?
 
     # A ship name is stored in Empire and shown to every player, so a `name`
     # that would store a masked word is refused here rather than forwarded —
@@ -48,9 +53,11 @@ class PlaysController < ApplicationController
 
     # Empire never sends a command back, so the transcript would show answers
     # with no questions. Echo it before sending, so the player sees it land
-    # even if the command takes a moment.
+    # even if the command takes a moment. An empty answer is echoed with a
+    # note, since a bare "> " reads as nothing having been sent.
     EmpireOutputBroadcast.echo(
-      game: @game.name, country: @country.gateway_name, line: command_line
+      game: @game.name, country: @country.gateway_name,
+      line: command_line.presence || "(empty answer)"
     )
     EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line)
 

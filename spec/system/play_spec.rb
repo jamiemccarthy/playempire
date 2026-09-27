@@ -107,6 +107,72 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_field("command_line", placeholder: "Country #:")
   end
 
+  describe "while a command waits for an answer" do
+    def ask(text, command: "move")
+      EmpireOutputBroadcast.deliver(
+        game: "alpha", country: "Freedonia",
+        payload: { kind: "batch", lines: [], prompt: { type: "argument", text: text, command: command } }
+      )
+    end
+
+    def ready
+      EmpireOutputBroadcast.deliver(
+        game: "alpha", country: "Freedonia",
+        payload: { kind: "batch", lines: [], prompt: { type: "command", minutes: 0, btus: 640 } }
+      )
+    end
+
+    it "says which command is waiting, shows Empire's question and its meaning, and switches Send to Answer" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      wait_for_subscription
+      expect(page).to have_css("#empire-prompt", text: /ready for a new command/i)
+
+      ask("<127.0: c 0,0> ")
+
+      within("#empire-prompt") do
+        expect(page).to have_css(".pe-prompt__badge", text: /move in progress/i)
+        expect(page).to have_css(".pe-prompt__question", text: "<127.0: c 0,0>")
+        expect(page).to have_content("the path so far ends at 0,0 (capital), with 127.0 mobility left")
+      end
+      expect(page).to have_css("form.pe-command--asking")
+      expect(page).to have_button("Answer")
+      expect(page).to have_field("command_line", placeholder: /or h to finish here/)
+
+      ready
+
+      expect(page).to have_css("#empire-prompt", text: /ready for a new command/i)
+      expect(page).to have_no_css("form.pe-command--asking")
+      expect(page).to have_button("Send")
+    end
+
+    it "sends an empty answer only once the question has been on screen a moment" do
+      allow(EmpireGateway).to receive(:open_session)
+        .and_return({ "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" })
+      sign_in_as(user)
+      visit game_play_path(game)
+      wait_for_subscription
+
+      # Pressing Enter the instant the question lands is taken as a double-tap
+      # from the command that asked it, and is not sent.
+      page.execute_script(<<~JS)
+        document.addEventListener("turbo:before-stream-render", () => {
+          setTimeout(() => document.querySelector("form.pe-command").requestSubmit(), 0)
+        }, { once: true })
+      JS
+      ask("<127.0: c 0,0> ")
+      expect(page).to have_button("Answer")
+      sleep 0.3
+      expect(EmpireGateway).not_to have_received(:send_line)
+
+      sleep 0.8
+      find_field("command_line").send_keys(:enter)
+
+      expect(page).to have_css(".pe-transcript__line--echo", text: "> (empty answer)")
+      expect(EmpireGateway).to have_received(:send_line).with(game: "alpha", session_id: "sess-1", line: "")
+    end
+  end
+
   # With BLITZ on, a country that cannot afford a command has its BTUs refilled
   # rather than the command refused, so the figure is a limit nobody reaches.
   it "leaves the BTU figure off a blitz, where it would mean nothing" do

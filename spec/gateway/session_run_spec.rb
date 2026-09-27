@@ -45,7 +45,7 @@ RSpec.describe Empire::Session, "#run" do
 
     batch = session.run("add 1 Freedonia secret p")
 
-    expect(batch[:prompt]).to eq({ type: :argument, text: "Are you sure? " })
+    expect(batch[:prompt]).to eq({ type: :argument, text: "Are you sure? ", command: "add" })
   ensure
     stop(session, reader)
   end

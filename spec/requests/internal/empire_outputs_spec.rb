@@ -105,6 +105,14 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(prompt_html).to include(%(data-prompt-type="command"))
     end
 
+    it "names the command that asked a question, from the gateway's prompt" do
+      question = { output: { kind: "batch", lines: [],
+                             prompt: { type: "argument", text: "<127.0: c 0,0> ", command: "move" } } }
+      post path, params: question, as: :json, headers: headers
+
+      expect(prompt_html).to include("Move in progress")
+    end
+
     it "sends no prompt when there is none, so a telegram does not clear it" do
       post path, params: { output: { kind: "flash", text: "war declared" } },
                  as: :json, headers: headers

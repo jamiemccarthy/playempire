@@ -70,6 +70,19 @@ RSpec.describe "Plays", type: :request do
         expect(response.body).to include('data-command-asking-value="true"')
         expect(response.body).to include('data-prompt-type="argument"')
       end
+
+      it "shows the open question and the command that asked it, from the gateway" do
+        allow(EmpireGateway).to receive(:open_session)
+          .and_return(session.merge("question" => "<127.0: c 0,0> ", "command" => "mov"))
+        sign_in
+
+        get game_play_path(game)
+
+        expect(response.body).to include("Move in progress")
+        expect(response.body).to include("&lt;127.0: c 0,0&gt;")
+        expect(response.body).to include("the path so far ends at 0,0 (capital)")
+        expect(response.body).to include('value="Answer"')
+      end
     end
 
     it "tells the panes to fetch when the server is at a command prompt" do
@@ -156,12 +169,26 @@ RSpec.describe "Plays", type: :request do
       expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("census")
     end
 
-    it "ignores an empty line rather than sending one" do
+    it "ignores an empty line at a command prompt, where Empire would do nothing with it" do
       expect(EmpireGateway).not_to receive(:send_line)
 
       post game_play_input_path(game), params: { command: { line: "   " } }
 
       expect(response).to have_http_status(:no_content)
+    end
+
+    context "when Empire is waiting for an answer" do
+      let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" } }
+
+      it "sends an empty line as the answer, and notes it in the transcript" do
+        expect(EmpireGateway).to receive(:send_line)
+          .with(game: "alpha", session_id: "sess-1", line: "")
+
+        expect { post game_play_input_path(game), params: { command: { line: "" } } }
+          .to have_broadcasted_to(stream)
+
+        expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("&gt; (empty answer)")
+      end
     end
 
     # A ship name is stored in Empire and shown to everyone, so a `name` that

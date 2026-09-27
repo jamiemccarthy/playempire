@@ -214,6 +214,10 @@ module Empire
         deity: entry.deity?,
         phase: entry.session.phase,
         awaiting: entry.session.awaiting,
+        # Set only at an argument prompt, so a page reloaded mid-question can
+        # show the question again and say which command asked it.
+        question: entry.session.question,
+        command: entry.session.running_command,
         opened_at: entry.opened_at.utc.iso8601
       }
     end

@@ -114,14 +114,20 @@
   </main>
 
   <footer class="pe-shell__footer">
-    <%# Only the type survives a reload — the question's own text lives in the
-        broadcast that delivered it, and the transcript above still shows it. %>
+    <%# The gateway keeps the open question and the command that asked it, so
+        a reload mid-question shows the same thing the broadcast did. %>
     <%= render "empire/outputs/prompt", game: @game,
-               prompt: { type: @session.awaiting_argument? ? "argument" : "command" } %>
+               prompt: { type: @session.awaiting_argument? ? "argument" : "command",
+                         text: @session.question, command: @session.running_command } %>
 
-    <%= form_with url: game_play_input_path(@game), scope: :command, class: "pe-command",
-                  data: { action: "turbo:submit-end->command#sent" } do |form| %>
-      <label class="pe-label" for="command_line">Send</label>
+    <%# pe-command--asking and the Answer wording are set here for the first
+        render, then kept in step by command_controller as prompts arrive. %>
+    <% asking = @session.awaiting_argument? %>
+    <%= form_with url: game_play_input_path(@game), scope: :command,
+                  class: ["pe-command", ("pe-command--asking" if asking)],
+                  data: { command_target: "form",
+                          action: "submit->command#submitting turbo:submit-end->command#sent" } do |form| %>
+      <label class="pe-label" for="command_line" data-command-target="sendLabel"><%= asking ? "Answer" : "Send" %></label>
       <%= form.text_field :line,
             id: "command_line",
             class: "pe-command__input",
@@ -132,7 +138,8 @@
             autofocus: true,
             data: { command_target: "input",
                     action: "input->command#inputChanged keydown.tab->command#autocomplete" } %>
-      <%= form.submit "Send", class: "pe-btn pe-btn-primary" %>
+      <%= form.submit asking ? "Answer" : "Send", class: "pe-btn pe-btn-primary",
+                      data: { command_target: "sendButton" } %>
     <% end %>
   </footer>
 </div>

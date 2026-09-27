@@ -108,6 +108,12 @@ module Empire
       @phase = :connecting
       @awaiting = nil
       @prompt = nil
+      # What the page needs to say what is going on at an argument prompt: the
+      # first word of the command line that is running (only the first word,
+      # since the rest of a line can carry a password), and the question it
+      # asked last. Both are cleared at the next command prompt.
+      @running_command = nil
+      @question = nil
       @batch = []
       @discard_reason = nil
       @waiting = nil
@@ -123,6 +129,8 @@ module Empire
 
     def awaiting = @mutex.synchronize { @awaiting }
     def prompt = @mutex.synchronize { @prompt }
+    def running_command = @mutex.synchronize { @running_command }
+    def question = @mutex.synchronize { @question }
 
     # True when the server is at a command prompt with nothing in flight, which
     # is the only moment a keepalive may be sent.
@@ -307,6 +315,8 @@ module Empire
         interception = interception_for(line)
         return answer_locally(interception, line, journal: journal) if interception
 
+        @running_command = line.split(" ").first&.downcase
+
         @trace&.sent(line)
         # A silenced command's batch is dropped for the same reason a
         # keepalive's is: nobody may see it. The difference is only in why.
@@ -417,10 +427,13 @@ module Empire
       when :prompt
         @prompt = Protocol.parse_prompt(line.text)
         @awaiting = :command
+        @running_command = nil
+        @question = nil
         deliver_batch(command_prompt)
       when :flush
         @awaiting = :argument
-        deliver_batch({ type: :argument, text: Protocol.plain_text(line.text) })
+        @question = Protocol.plain_text(line.text)
+        deliver_batch({ type: :argument, text: @question, command: @running_command })
       when :flash
         @handler.flash(text: Protocol.plain_text(line.text))
       when :inform

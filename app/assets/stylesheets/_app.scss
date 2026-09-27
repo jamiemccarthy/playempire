@@ -742,6 +742,56 @@ textarea {
   color: var(--pe-text-primary);
 }
 
+// Empire is waiting on the player to answer a question mid-command. Amber is
+// the pending-status colour, kept apart from the accent, which means "you can
+// act on this". The badge and the words beside it say the same thing, so the
+// colour is never the only cue.
+.pe-prompt--asking {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--pe-space-2);
+  padding: var(--pe-space-3);
+  border: var(--pe-line-width) solid var(--pe-status-warning);
+  border-radius: var(--pe-radius-sm);
+}
+
+.pe-prompt__status {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-3);
+  flex-wrap: wrap;
+  margin: 0;
+  max-width: none; // a one-line status, not body copy
+}
+
+.pe-prompt__badge {
+  color: var(--pe-status-warning);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pe-prompt__detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--pe-space-3);
+  row-gap: var(--pe-space-1);
+  margin: 0;
+}
+
+// Each row is a wrapper for its term and definition; `display: contents`
+// lets both sit in the parent grid's two columns.
+.pe-prompt__row { display: contents; }
+
+.pe-prompt__detail dd {
+  margin: 0;
+  color: var(--pe-text-primary);
+}
+
+.pe-prompt__hint {
+  color: var(--pe-text-secondary);
+}
+
 .pe-command {
   display: flex;
   align-items: center;
@@ -762,6 +812,17 @@ textarea {
   &:focus { border-color: var(--pe-line-accent); }
 
   &::placeholder { color: var(--pe-text-secondary); }
+}
+
+// Answering a question rather than sending a command: the field, its label,
+// and the button wording all change together (see command_controller.js).
+.pe-command--asking {
+  .pe-label { color: var(--pe-status-warning); }
+
+  .pe-command__input,
+  .pe-command__input:focus {
+    border-color: var(--pe-status-warning);
+  }
 }
 
 // ── The masthead and the pages that carry it ──────────────────────────────

@@ -31,6 +31,17 @@ module EmpireHelper
     safe_join(text.each_line.map { |line| tag.div(line.chomp, class: "pe-transcript__line") })
   end
 
+  # The heading shown while Empire waits for an answer: "Move in progress".
+  # `word` is the command as the player typed it, perhaps abbreviated, so it
+  # is resolved the way Empire resolves it; without one (a gateway that has
+  # not reported it) the heading is generic.
+  def empire_running_command_title(word)
+    name = word.presence && (EmpireCommands::PrefixResolver.resolve(word.downcase)&.name || word.downcase)
+    name ? "#{name.capitalize} in progress" : "Command in progress"
+  rescue EmpireCommands::PrefixResolver::AmbiguousError
+    "#{word.downcase.capitalize} in progress"
+  end
+
   private
 
   def empire_transcript_line(runs)
