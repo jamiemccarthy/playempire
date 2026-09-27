@@ -37,6 +37,16 @@ RSpec.describe "Games", type: :request do
       expect(response.body).not_to include(game_claim_path(game))
     end
 
+    it "shows a Map shortcut for a running game the player is in" do
+      FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                  capital_x: 32, capital_y: 12)
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("href=\"#{game_map_path(game)}\"")
+    end
+
     it "offers neither when the game is full" do
       FactoryBot.create(:country, game: game, user: FactoryBot.create(:user), number: 1)
       sign_in
@@ -98,6 +108,16 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("finished-game")
       expect(response.body).to include("Scheduled end")
       expect(response.body).to include("Freedonia")
+    end
+
+    it "shows a Timeline shortcut for a finished game" do
+      finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
+                                          finished_at: Time.current)
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("href=\"#{game_timeline_path(finished)}\"")
     end
 
     it "shows a pending game with a reserve form" do

@@ -846,6 +846,10 @@ textarea {
 
 .pe-games__action {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--pe-space-2);
 }
 
 // ── The game show page ────────────────────────────────────────────────────
