@@ -156,9 +156,15 @@ export default class extends Controller {
     svg.classList.add("pe-map__path")
     svg.setAttribute("fill", "none")
 
+    // The overlay is positioned inside this.element, which is the map's
+    // scroll container, so it scrolls with the map and its offsets are in
+    // the container's content coordinates: the on-screen gap to the table
+    // plus however far the container is scrolled. Points inside the overlay
+    // are relative to the table, whose top-left corner the overlay sits on.
     const tableRect = table.getBoundingClientRect()
-    const offsetX = tableRect.left - this.element.getBoundingClientRect().left
-    const offsetY = tableRect.top - this.element.getBoundingClientRect().top
+    const hostRect = this.element.getBoundingClientRect()
+    const offsetX = tableRect.left - hostRect.left - this.element.clientLeft + this.element.scrollLeft
+    const offsetY = tableRect.top - hostRect.top - this.element.clientTop + this.element.scrollTop
 
     svg.style.position = "absolute"
     svg.style.left = `${offsetX}px`
@@ -171,7 +177,7 @@ export default class extends Controller {
     if (cellPoints.length < 2) return
 
     const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
-    const pts = cellPoints.map(p => `${p.x - tableRect.left + offsetX},${p.y - tableRect.top + offsetY}`).join(" ")
+    const pts = cellPoints.map(p => `${p.x - tableRect.left},${p.y - tableRect.top}`).join(" ")
     polyline.setAttribute("points", pts)
     polyline.setAttribute("stroke", "var(--pe-text-accent)")
     polyline.setAttribute("stroke-width", "2")
@@ -190,8 +196,8 @@ export default class extends Controller {
       const size = 6
       const a1 = angle - Math.PI / 6
       const a2 = angle + Math.PI / 6
-      const lx = last.x - tableRect.left + offsetX
-      const ly = last.y - tableRect.top + offsetY
+      const lx = last.x - tableRect.left
+      const ly = last.y - tableRect.top
       const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
       arrow.setAttribute("points",
         `${lx},${ly} ${lx - size * Math.cos(a1)},${ly - size * Math.sin(a1)} ${lx - size * Math.cos(a2)},${ly - size * Math.sin(a2)}`)

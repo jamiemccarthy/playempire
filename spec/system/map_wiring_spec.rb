@@ -100,6 +100,56 @@ RSpec.describe "Map and command line wiring", type: :system do
       type_command("")
       expect(page).to have_no_css("svg.pe-map__path")
     end
+
+    # How far, in pixels, the route's first point sits from the centre of the
+    # origin cell, as [dx, dy] in viewport coordinates.
+    def route_start_offset(x, y)
+      page.evaluate_script(<<~JS)
+        (() => {
+          const svg = document.querySelector("svg.pe-map__path")
+          const start = svg.querySelector("polyline").points[0]
+          const s = svg.getBoundingClientRect()
+          const c = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]').getBoundingClientRect()
+          return [s.left + start.x - (c.left + c.width / 2), s.top + start.y - (c.top + c.height / 2)]
+        })()
+      JS
+    end
+
+    def scroll_map_to(position)
+      page.execute_script(<<~JS)
+        const body = document.querySelector(".pe-shell__map-body")
+        body.scrollTop = #{position == :bottom ? "body.scrollHeight" : 0}
+      JS
+    end
+
+    it "starts the route on the origin cell wherever the map pane is scrolled" do
+      # Tall enough that the map pane scrolls. Hex rows: x + y is always even.
+      cells = (-30..30).flat_map do |y|
+        (-20..20).select { |x| (x + y).even? }.map do |x|
+          { "x" => x, "y" => y, "char" => ".", "tier" => "sighted", "sect" => nil }
+        end
+      end
+      stub_map(cells)
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+      expect(page.evaluate_script(
+        "(b => b.scrollHeight > b.clientHeight)(document.querySelector('.pe-shell__map-body'))"
+      )).to be(true)
+
+      # Drawn while scrolled down, then scrolled back: the overlay has to stay
+      # on the cell in both, not just where it was drawn.
+      scroll_map_to(:bottom)
+      type_command("move c 0,0 10 u")
+      expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+      route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
+
+      scroll_map_to(:top)
+      route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
+
+      type_command("move c 0,0 10 uu")
+      route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
+    end
   end
 
   describe "click-to-fill (Y4/Y5)" do
