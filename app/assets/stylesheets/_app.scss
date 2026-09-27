@@ -1505,12 +1505,49 @@ textarea {
     color: var(--pe-text-base);
   }
 
+  // Every row carries a transparent border so the invalid row's box and the
+  // blocked rows' hatching do not shift the list when they appear.
+  padding: 0 var(--pe-space-1);
+  border: var(--pe-line-width) solid transparent;
+  border-radius: var(--pe-radius-sm);
+
   &--current {
     code {
       color: var(--pe-text-accent);
       font-weight: 600;
     }
   }
+
+  // The typed word that cannot fill this argument. The box is the signal at a
+  // glance; the problem text beside it says what was expected, so the colour
+  // is never the only cue.
+  &--invalid {
+    border-color: var(--pe-status-danger);
+
+    code {
+      color: var(--pe-status-danger);
+      font-weight: 600;
+    }
+  }
+
+  // Arguments after an invalid one: hatched and dimmed, because nothing typed
+  // there counts until the invalid word is fixed.
+  &--blocked {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--pe-line-hairline) 0 1px,
+      transparent 1px 6px
+    );
+
+    code,
+    .pe-cmdhelp__desc {
+      color: var(--pe-text-disabled);
+    }
+  }
+}
+
+.pe-cmdhelp__problem {
+  color: var(--pe-status-danger);
 }
 
 .pe-cmdhelp__opt,

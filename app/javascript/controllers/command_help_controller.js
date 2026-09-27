@@ -90,11 +90,18 @@ export default class extends Controller {
       return
     }
 
+    // An invalid argument shows why in place of its description; the
+    // arguments after it are blocked until it is fixed.
     const args = (data.arguments || []).map((arg) => {
-      const cls = arg.current ? "pe-cmdhelp__arg pe-cmdhelp__arg--current" : "pe-cmdhelp__arg"
+      let cls = "pe-cmdhelp__arg"
+      if (arg.current) cls += " pe-cmdhelp__arg--current"
+      if (arg.invalid) cls += " pe-cmdhelp__arg--invalid"
+      if (arg.blocked) cls += " pe-cmdhelp__arg--blocked"
       const opt = arg.optional ? " <span class=\"pe-cmdhelp__opt\">optional</span>" : ""
       const rep = arg.repeatable ? " <span class=\"pe-cmdhelp__rep\">repeatable</span>" : ""
-      const desc = arg.description ? ` <span class="pe-cmdhelp__desc">${this.escape(arg.description)}</span>` : ""
+      const desc = arg.invalid && arg.problem
+        ? ` <span class="pe-cmdhelp__problem">${this.escape(arg.problem)}</span>`
+        : arg.description ? ` <span class="pe-cmdhelp__desc">${this.escape(arg.description)}</span>` : ""
       const name = arg.type === "choice" && arg.alternatives
         ? arg.alternatives.join(" | ")
         : arg.name

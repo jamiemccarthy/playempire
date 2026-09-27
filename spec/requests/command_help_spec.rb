@@ -22,8 +22,8 @@ RSpec.describe "CommandHelp", type: :request do
       expect(body["arguments"].first["name"]).to eq("COMM")
     end
 
-    it "marks the next argument as current based on what is typed" do
-      get "/games/alpha/command_help", params: { input: "move c 2,2 18" }
+    it "marks the next argument as current once the last word is finished" do
+      get "/games/alpha/command_help", params: { input: "move c 2,2 18 " }
 
       body = JSON.parse(response.body)
       # Four args: COMM, SECT, NUM, PATH|DESTINATION
@@ -31,6 +31,51 @@ RSpec.describe "CommandHelp", type: :request do
       current = body["arguments"].find { |a| a["current"] }
       # PATH|DESTINATION is a choice; the parser names it after the first alternative
       expect(current["alternatives"]).to include("PATH", "DESTINATION")
+    end
+
+    it "keeps the argument being typed current until a space follows it" do
+      get "/games/alpha/command_help", params: { input: "move c 1" }
+
+      body = JSON.parse(response.body)
+      expect(body["arguments"].find { |a| a["current"] }["name"]).to eq("SECT")
+      expect(body["arguments"].none? { |a| a["invalid"] }).to be(true)
+    end
+
+    describe "checking typed words against their arguments" do
+      def arguments_for(input)
+        get "/games/alpha/command_help", params: { input: input }
+        JSON.parse(response.body)["arguments"].index_by { |a| a["name"] }
+      end
+
+      it "marks a number typed where the sector goes as invalid and blocks the rest" do
+        args = arguments_for("move c 10 ")
+
+        expect(args["SECT"]["invalid"]).to be(true)
+        expect(args["SECT"]["problem"]).to eq('"10" is not a sector, like 0,0')
+        expect(args["NUM"]["blocked"]).to be(true)
+        expect(args["PATH"]["blocked"]).to be(true)
+        expect(args["COMM"]["invalid"] || args["COMM"]["blocked"]).to be(false)
+        expect(args.values.none? { |a| a["current"] }).to be(true)
+      end
+
+      it "flags the first bad word when the sector and number are swapped" do
+        args = arguments_for("move c 10 0,0 nnh")
+
+        expect(args["SECT"]["invalid"]).to be(true)
+        expect(args["NUM"]["invalid"]).to be(false)
+        expect(args["NUM"]["blocked"]).to be(true)
+      end
+
+      it "flags a finished word that cannot be a sector at all" do
+        expect(arguments_for("move c 1,0 ")["SECT"]["invalid"]).to be(true)
+      end
+
+      it "leaves a correctly ordered command unflagged" do
+        args = arguments_for("move c 0,0 10 u")
+
+        expect(args.values.none? { |a| a["invalid"] || a["blocked"] }).to be(true)
+        expect(args["PATH"]["current"]).to be(true)
+      end
     end
 
     it "returns the manual page link when one exists" do

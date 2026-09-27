@@ -151,6 +151,23 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_css(".pe-cmdhelp__args")
     end
 
+    it "boxes an argument typed in the wrong form and hatches the ones after it" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      type_command("move c 10 ")
+
+      expect(page).to have_css(".pe-cmdhelp__arg--invalid", text: "SECT")
+      expect(page).to have_css(".pe-cmdhelp__problem", text: '"10" is not a sector, like 0,0')
+      expect(page).to have_css(".pe-cmdhelp__arg--blocked", count: 2)
+      expect(page).to have_no_css(".pe-cmdhelp__arg--current")
+
+      type_command("move c 0,0 ")
+      expect(page).to have_css(".pe-cmdhelp__arg--current", text: "NUM")
+      expect(page).to have_no_css(".pe-cmdhelp__arg--invalid")
+      expect(page).to have_no_css(".pe-cmdhelp__arg--blocked")
+    end
+
     it "clears when the field is emptied" do
       sign_in_as(user)
       visit game_play_path(game)

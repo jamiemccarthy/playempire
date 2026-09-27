@@ -247,9 +247,11 @@ export default class extends Controller {
     const coords = parseCoordinates(text)
 
     if (coords.length === 0) {
-      // No coordinate typed yet: append after the last space.
-      const trimmed = text.replace(/\s+$/, "")
-      input.value = trimmed + (trimmed.endsWith(" ") || trimmed === "" ? "" : " ") + coord + " "
+      // No coordinate typed yet. A word with no space after it is the sector
+      // being typed (the help endpoint made it current), so the click
+      // replaces it; otherwise the coordinate goes after the last space.
+      const base = /\s$/.test(text) || text === "" ? text : text.replace(/\S+$/, "")
+      input.value = base + coord + " "
     } else {
       // Replace the last coordinate (the one the cursor is likely on).
       const last = coords[coords.length - 1]

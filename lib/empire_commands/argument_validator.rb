@@ -1,0 +1,96 @@
+# frozen_string_literal: true
+
+module EmpireCommands
+  # Checks one typed word against the argument it fills, by the rules the
+  # Empire server itself applies to that kind of argument. A plain Ruby class
+  # with no Rails dependency.
+  #
+  # Only argument names with one fixed meaning across the command table are
+  # checked; anything else comes back :unchecked rather than guessed at. A
+  # word the player is still typing (no space after it yet) is checked only
+  # for whether it could still become valid, so "1" on its way to "1,1" is
+  # not flagged.
+  #
+  # Returns [status, problem]: status is :ok, :bad, or :unchecked, and
+  # problem is a short phrase saying what was expected, set only when :bad.
+  class ArgumentValidator
+    # The first letter of each item in empserver's item table
+    # (src/lib/global/item.config). `item_by_name` matches on the first
+    # character alone and is case-sensitive, so "civ" and "c" are both
+    # civilians and "C" is nothing.
+    ITEM_LETTERS = "cmsgpidbfolhur"
+
+    # sarg_xy: two integers joined by a comma, negatives allowed.
+    SECTOR = /\A(-?\d+),(-?\d+)\z/
+    SECTOR_SO_FAR = /\A-?\d*(,-?\d*)?\z/
+
+    # onearg reads with atoi and sell's price with atof, so digits with an
+    # optional decimal part. A negative amount fails in move and friends.
+    NUMBER = /\A\d+(\.\d+)?\z/
+    NUMBER_SO_FAR = /\A\d*(\.\d*)?\z/
+
+    # Direction letters and the path commands' own letters (v, m, and so on)
+    # vary by command, so a path is checked only for being letters.
+    PATH = /\A[a-z]+\z/i
+
+    # What each checked kind of argument expects, as the pane words it.
+    EXPECTED = {
+      sector: "a sector, like 0,0",
+      number: "a number",
+      commodity: "a commodity letter, like c or m",
+      path: "direction letters, like yujn"
+    }.freeze
+
+    KINDS = {
+      "SECT" => :sector,
+      "SECTOR" => :sector,
+      "DESTINATION" => :sector,
+      "NUM" => :number,
+      "NUMBER" => :number,
+      "COMM" => :commodity,
+      "COM" => :commodity,
+      "PATH" => :path
+    }.freeze
+
+    class << self
+      # arg is one argument hash from FormParser; word is what the player
+      # typed in its position; complete is false while it is still being typed.
+      def check(arg, word, complete:)
+        names = arg[:type] == :choice ? arg[:alternatives] : [ arg[:name] ]
+        kinds = names.map { |name| KINDS[base_name(name)] }
+        return [ :unchecked, nil ] if kinds.any?(&:nil?)
+
+        return [ :ok, nil ] if kinds.any? { |kind| fits?(kind, word, complete:) }
+
+        [ :bad, kinds.uniq.map { |kind| EXPECTED[kind] }.join(" or ") ]
+      end
+
+      private
+
+      # "ap-SECT" is a SECT with a role; "name?" is a yes/no flag.
+      def base_name(name)
+        name.to_s.sub(/\A.*-/, "").delete_suffix("?")
+      end
+
+      def fits?(kind, word, complete:)
+        case kind
+        when :sector
+          complete ? sector?(word) : word.match?(SECTOR_SO_FAR)
+        when :number
+          word.match?(complete ? NUMBER : NUMBER_SO_FAR)
+        when :commodity
+          !word.empty? && ITEM_LETTERS.include?(word[0])
+        when :path
+          word.match?(PATH)
+        end
+      end
+
+      # sarg_xy also rejects a pair whose x and y differ in parity: on
+      # Empire's hex grid those sectors do not exist.
+      def sector?(word)
+        match = word.match(SECTOR)
+        match && (match[1].to_i + match[2].to_i).even?
+      end
+    end
+  end
+end

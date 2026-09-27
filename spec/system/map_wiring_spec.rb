@@ -164,8 +164,9 @@ RSpec.describe "Map and command line wiring", type: :system do
       expect(page).to have_css("td[data-x='0'][data-y='0']")
 
       # Type a command so the help endpoint resolves to "move" and the
-      # current argument is <SECT> (the second argument).
-      type_command("move c")
+      # current argument is <SECT> (the second argument). The trailing space
+      # finishes the commodity word; without it, COMM would still be current.
+      type_command("move c ")
 
       # Wait for the help fetch to settle.
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
