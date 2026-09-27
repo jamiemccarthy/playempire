@@ -6,6 +6,10 @@
 
   <nav class="pe-masthead__nav" aria-label="Main">
     <%= link_to "Games", games_path, class: "pe-link-nav" %>
+    <%= link_to "Forum", forum_categories_path, class: "pe-link-nav" %>
+    <% if current_user&.admin? %>
+      <%= link_to "Admin", admin_root_path, class: "pe-link-nav" %>
+    <% end %>
     <%= button_to "Sign out", session_path, method: :delete, class: "pe-btn pe-btn-quiet" %>
   </nav>
 </header>

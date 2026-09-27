@@ -66,6 +66,25 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("Sign out")
     end
 
+    it "shows the primary nav: Games and Forum" do
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include(forum_categories_path)
+      expect(response.body).to include(games_path)
+      expect(response.body).not_to include(admin_root_path)
+    end
+
+    it "adds Admin to the primary nav for an admin" do
+      admin = FactoryBot.create(:user, admin: true)
+      post session_path, params: { email_address: admin.email_address, password: "password123" }
+
+      get games_path
+
+      expect(response.body).to include(admin_root_path)
+    end
+
     it "shows finished games with their ending reason" do
       finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
                                            finished_at: Time.current,
