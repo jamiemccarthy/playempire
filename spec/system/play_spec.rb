@@ -250,36 +250,48 @@ RSpec.describe "Playing a game", type: :system do
 
   describe "pane modals (AJ5)" do
     it "opens Messages as a full-content modal and closes it" do
-      pending "the play page's map/pane regions do not render in this environment; needs the dev Empire/gateway or a map stub"
       sylvania = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
       MessageDealer.deliver(game: game, sender: sylvania, kind: :direct,
                             body: "fall back to the capital", to: [ country ])
       sign_in_as(user)
       visit game_play_path(game)
 
-      within(page.find("h4", text: "Messages").ancestor("section")) do
+      # Pane titles are uppercased by CSS, and Selenium reports the rendered text.
+      within(page.find("h4", text: /messages/i).ancestor("section")) do
         js_click_button "Open"
       end
 
       # The dialog shows the full messages page (its compose form and inbox),
       # fetched into the modal's frame — not a summary.
-      expect(page).to have_css("dialog[open] .pe-messages__compose")
+      expect(page).to have_css("dialog:modal .pe-messages__compose")
       expect(page).to have_content("fall back to the capital")
 
       js_click_button "Close"
-      expect(page).to have_no_css("dialog[open]")
+      expect(page).to have_no_css("dialog:modal")
+      expect(page).to have_no_css(".pe-messages__compose")
     end
 
-    it "opens the Nation pane in a modal" do
-      pending "the play page's map/pane regions do not render in this environment; needs the dev Empire/gateway or a map stub"
+    it "shows the Nation pane inline and opens the full record in a modal" do
+      allow(EmpireGateway).to receive(:nation)
+        .and_return({ "country" => {}, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })
       sign_in_as(user)
       visit game_play_path(game)
 
-      within(page.find("h4", text: "Nation").ancestor("section")) do
+      # Inline in the sidebar, before anything is clicked: the stats show and
+      # the unit rosters are cropped out.
+      expect(page).to have_css("#nation-pane .pe-nation__stat", text: /money/i)
+      expect(page).to have_no_css("#nation-pane .pe-nation__roster")
+
+      within(page.find("h4", text: /nation/i).ancestor("section")) do
         js_click_button "Open"
       end
 
-      expect(page).to have_css("dialog[open]")
+      # The modal is the same frame, shown whole — rosters included.
+      expect(page).to have_css("dialog:modal .pe-nation__roster", text: /ships/i)
+
+      page.send_keys(:escape)
+      expect(page).to have_no_css("dialog:modal")
+      expect(page).to have_css("#nation-pane .pe-nation__stat", text: /money/i)
     end
   end
 end

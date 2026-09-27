@@ -53,18 +53,21 @@
       </dialog>
     </section>
 
-    <section data-controller="modal" data-modal-url-value="<%= game_nation_path(@game) %>">
+    <section data-controller="modal" data-modal-url-value="<%= game_nation_path(@game) %>"
+             data-modal-inline-value="true">
       <h4 class="pe-shell__pane-title">
         Nation
         <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
       </h4>
       <div class="pe-shell__pane-body">
-        <dialog class="pe-modal" data-modal-target="dialog" aria-label="Nation record" data-action="click->modal#clickout">
+        <dialog open class="pe-modal" data-modal-target="dialog" aria-label="Nation record"
+                data-action="click->modal#clickout close->modal#closed">
           <div class="pe-modal__scroll">
             <%# No src here — the gateway allows only one command in flight per
                 session, so this and the map pane load in sequence, driven by
                 command_controller.js, rather than both fetching at once on page
-                load. The dialog just shows the loaded pane. %>
+                load. The dialog renders open inline as the sidebar pane, and
+                Open turns it into a modal — see modal_controller.js. %>
             <%= turbo_frame_tag "nation-pane", data: { command_target: "pane",
                     pane_url: game_nation_path(@game), modal_target: "frame" } do %>
               <p class="pe-shell__pane-loading">Loading…</p>
@@ -79,7 +82,8 @@
   </aside>
 
   <main class="pe-shell__main">
-    <section class="pe-shell__map" data-controller="modal" data-modal-url-value="<%= game_map_path(@game) %>">
+    <section class="pe-shell__map" data-controller="modal" data-modal-url-value="<%= game_map_path(@game) %>"
+             data-modal-inline-value="true">
       <h4 class="pe-shell__pane-title">
         Map
         <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
@@ -87,7 +91,8 @@
       <div class="pe-shell__map-body"
            data-controller="map-interaction"
            data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>">
-        <dialog class="pe-modal" data-modal-target="dialog" aria-label="World map" data-action="click->modal#clickout">
+        <dialog open class="pe-modal" data-modal-target="dialog" aria-label="World map"
+                data-action="click->modal#clickout close->modal#closed">
           <div class="pe-modal__scroll">
             <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
                     pane_url: game_map_path(@game), modal_target: "frame" } do %>

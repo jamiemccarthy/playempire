@@ -531,31 +531,35 @@ textarea {
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 
-  // The unit rosters are the standalone page's primary content, not a
-  // glance — they're what pushes this pane past a sidebar-sized crop, so the
-  // sidebar shows the stat summary only and leaves rosters to `Open`.
-  .pe-nation__roster { display: none; }
+  // The same element becomes the full `Open` modal, so the crop below
+  // applies only while the dialog sits inline in the sidebar.
+  .pe-modal:not(:modal) {
+    // The unit rosters are the standalone page's primary content, not a
+    // glance — they're what pushes this pane past a sidebar-sized crop, so the
+    // sidebar shows the stat summary only and leaves rosters to `Open`.
+    .pe-nation__roster { display: none; }
 
-  // Flat label/value rows rather than the full page's bordered, padded
-  // cards — those read as oversized at sidebar width and are what forced
-  // this pane to scroll internally.
-  .pe-nation__stats { grid-template-columns: 1fr; gap: var(--pe-space-1); margin: 0; }
-  .pe-nation__stat {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--pe-space-2);
-    padding: 0;
-    border: none;
-    background: none;
-    border-radius: 0;
+    // Flat label/value rows rather than the full page's bordered, padded
+    // cards — those read as oversized at sidebar width and are what forced
+    // this pane to scroll internally.
+    .pe-nation__stats { grid-template-columns: 1fr; gap: var(--pe-space-1); margin: 0; }
+    .pe-nation__stat {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--pe-space-2);
+      padding: 0;
+      border: none;
+      background: none;
+      border-radius: 0;
 
-    dt { white-space: nowrap; }
-    dd {
-      margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      dt { white-space: nowrap; }
+      dd {
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     }
   }
 
@@ -1676,14 +1680,19 @@ textarea {
 }
 
 // ── Modal info panes (AJ5) ────────────────────────────────────────────────
-// A native <dialog> dropped over the play page. The [open] guard matters: an
+// A native <dialog> dropped over the play page. The :modal guard matters: an
 // unguarded display value would beat the browser's implicit display:none and
 // render the closed dialog in the document flow. On a chart, depth is
 // luminance, so the backdrop is the near-black page pigment at reduced
 // opacity rather than a shadow.
+//
+// The Nation and Map dialogs are also the sidebar and map panes: open but
+// non-modal, in the page flow. That state strips the browser's dialog box
+// (absolute position, border, padding, canvas background) so the pane reads
+// as part of the page, and hides the Close button.
 
 .pe-modal {
-  &[open] {
+  &:modal {
     display: block;
     width: min(720px, 92vw);
     max-height: 86vh;
@@ -1700,7 +1709,22 @@ textarea {
     }
   }
 
-  &__scroll {
+  &[open]:not(:modal) {
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+
+    .pe-modal__actions { display: none; }
+  }
+
+  &:modal &__scroll {
     overflow-y: auto;
     max-height: 70vh;
     min-height: 0;
