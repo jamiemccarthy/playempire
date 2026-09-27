@@ -1670,3 +1670,41 @@ textarea {
     min-width: 12ch;
   }
 }
+
+// ── Modal info panes (AJ5) ────────────────────────────────────────────────
+// A native <dialog> dropped over the play page. The [open] guard matters: an
+// unguarded display value would beat the browser's implicit display:none and
+// render the closed dialog in the document flow. On a chart, depth is
+// luminance, so the backdrop is the near-black page pigment at reduced
+// opacity rather than a shadow.
+
+.pe-modal {
+  &[open] {
+    display: block;
+    width: min(720px, 92vw);
+    max-height: 86vh;
+    padding: var(--pe-space-4);
+    border: var(--pe-line-width) solid var(--pe-line-hairline);
+    border-radius: var(--pe-radius-sm);
+    background: var(--pe-surface-overlay);
+    color: var(--pe-text-primary);
+    color-scheme: dark;
+
+    &::backdrop {
+      background: var(--pe-palette-deep);
+      opacity: 0.7;
+    }
+  }
+
+  &__scroll {
+    overflow-y: auto;
+    max-height: 70vh;
+    min-height: 0;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--pe-space-3);
+  }
+}

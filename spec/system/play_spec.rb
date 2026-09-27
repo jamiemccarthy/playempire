@@ -247,4 +247,37 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_field("command_line", with: "move c")
     end
   end
+
+  describe "pane modals (AJ5)" do
+    it "opens Messages as a full-content modal and closes it" do
+      sylvania = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
+      MessageDealer.deliver(game: game, sender: sylvania, kind: :direct,
+                            body: "fall back to the capital", to: [ country ])
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      within(page.find("h4", text: "Messages").ancestor("section")) do
+        js_click_button "Open"
+      end
+
+      # The dialog shows the full messages page (its compose form and inbox),
+      # fetched into the modal's frame — not a summary.
+      expect(page).to have_css("dialog[open] .pe-messages__compose")
+      expect(page).to have_content("fall back to the capital")
+
+      js_click_button "Close"
+      expect(page).to have_no_css("dialog[open]")
+    end
+
+    it "opens the Nation pane in a modal" do
+      sign_in_as(user)
+      visit game_play_path(game)
+
+      within(page.find("h4", text: "Nation").ancestor("section")) do
+        js_click_button "Open"
+      end
+
+      expect(page).to have_css("dialog[open]")
+    end
+  end
 end

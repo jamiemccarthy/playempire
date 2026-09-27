@@ -31,10 +31,10 @@
       <div class="pe-cmdhelp" data-command-help-target="output"></div>
     </section>
 
-    <section>
+    <section data-controller="modal" data-modal-url-value="<%= game_messages_path(@game) %>">
       <h4 class="pe-shell__pane-title">
         Messages
-        <%= link_to "Open", game_messages_path(@game), class: "pe-link-nav" %>
+        <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
       </h4>
       <div class="pe-shell__pane-body">
         <p>
@@ -42,37 +42,62 @@
           <span class="pe-text-secondary">unread</span>
         </p>
       </div>
+
+      <dialog class="pe-modal" data-modal-target="dialog" aria-label="Message log" data-action="click->modal#clickout">
+        <div class="pe-modal__scroll">
+          <turbo-frame id="messages-modal" data-modal-target="frame"></turbo-frame>
+        </div>
+        <form method="dialog" class="pe-modal__actions">
+          <button class="pe-btn pe-btn-quiet">Close</button>
+        </form>
+      </dialog>
     </section>
 
-    <section>
+    <section data-controller="modal" data-modal-url-value="<%= game_nation_path(@game) %>">
       <h4 class="pe-shell__pane-title">
         Nation
-        <%= link_to "Open", game_nation_path(@game), class: "pe-link-nav" %>
+        <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
       </h4>
       <div class="pe-shell__pane-body">
-        <%# No src here — the gateway allows only one command in flight per
-            session, so this and the map pane load in sequence, driven by
-            command_controller.js, rather than both fetching at once on page
-            load. %>
-        <%= turbo_frame_tag "nation-pane", data: { command_target: "pane", pane_url: game_nation_path(@game) } do %>
-          <p class="pe-shell__pane-loading">Loading…</p>
-        <% end %>
+        <dialog class="pe-modal" data-modal-target="dialog" aria-label="Nation record" data-action="click->modal#clickout">
+          <div class="pe-modal__scroll">
+            <%# No src here — the gateway allows only one command in flight per
+                session, so this and the map pane load in sequence, driven by
+                command_controller.js, rather than both fetching at once on page
+                load. The dialog just shows the loaded pane. %>
+            <%= turbo_frame_tag "nation-pane", data: { command_target: "pane",
+                    pane_url: game_nation_path(@game), modal_target: "frame" } do %>
+              <p class="pe-shell__pane-loading">Loading…</p>
+            <% end %>
+          </div>
+          <form method="dialog" class="pe-modal__actions">
+            <button class="pe-btn pe-btn-quiet">Close</button>
+          </form>
+        </dialog>
       </div>
     </section>
   </aside>
 
   <main class="pe-shell__main">
-    <section class="pe-shell__map">
+    <section class="pe-shell__map" data-controller="modal" data-modal-url-value="<%= game_map_path(@game) %>">
       <h4 class="pe-shell__pane-title">
         Map
-        <%= link_to "Open", game_map_path(@game), class: "pe-link-nav" %>
+        <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
       </h4>
       <div class="pe-shell__map-body"
            data-controller="map-interaction"
            data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>">
-        <%= turbo_frame_tag "map-pane", data: { command_target: "pane", pane_url: game_map_path(@game) } do %>
-          <p class="pe-shell__pane-loading">Loading…</p>
-        <% end %>
+        <dialog class="pe-modal" data-modal-target="dialog" aria-label="World map" data-action="click->modal#clickout">
+          <div class="pe-modal__scroll">
+            <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
+                    pane_url: game_map_path(@game), modal_target: "frame" } do %>
+              <p class="pe-shell__pane-loading">Loading…</p>
+            <% end %>
+          </div>
+          <form method="dialog" class="pe-modal__actions">
+            <button class="pe-btn pe-btn-quiet">Close</button>
+          </form>
+        </dialog>
       </div>
     </section>
 
