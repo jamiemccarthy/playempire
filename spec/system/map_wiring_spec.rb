@@ -150,6 +150,72 @@ RSpec.describe "Map and command line wiring", type: :system do
       type_command("move c 0,0 10 uu")
       route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
     end
+
+    describe "keeping the route's end in sight" do
+      before do
+        cells = (-30..30).flat_map do |y|
+          (-20..20).select { |x| (x + y).even? }.map do |x|
+            { "x" => x, "y" => y, "char" => ".", "tier" => "sighted", "sect" => nil }
+          end
+        end
+        stub_map(cells)
+      end
+
+      # Scrolls the pane so the cell's bottom edge sits on the pane's bottom edge.
+      def put_at_bottom_of_pane(x, y)
+        page.execute_script(<<~JS)
+          const body = document.querySelector(".pe-shell__map-body")
+          const cell = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]')
+          body.scrollTop += cell.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom
+        JS
+      end
+
+      # How far the cell's bottom sits above the pane's visible bottom edge,
+      # in multiples of the cell's height.
+      def rows_above_pane_bottom(x, y)
+        page.evaluate_script(<<~JS)
+          (() => {
+            const body = document.querySelector(".pe-shell__map-body")
+            const cell = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]').getBoundingClientRect()
+            const visibleBottom = body.getBoundingClientRect().top + body.clientTop + body.clientHeight
+            return (visibleBottom - cell.bottom) / cell.height
+          })()
+        JS
+      end
+
+      def map_scroll_top
+        page.evaluate_script("document.querySelector('.pe-shell__map-body').scrollTop")
+      end
+
+      it "scrolls the pane as a typed route heads past its bottom edge" do
+        sign_in_and_visit
+        expect(page).to have_css("td[data-x='0'][data-y='0']")
+        put_at_bottom_of_pane(0, 0)
+
+        # n is down and to the right: six steps end at 6,6.
+        type_command("move c 0,0 10 nnnnnn")
+        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+
+        expect(rows_above_pane_bottom(6, 6)).to be_within(0.1).of(2)
+      end
+
+      it "does not scroll when the map refreshes under a route already drawn" do
+        sign_in_and_visit
+        expect(page).to have_css("td[data-x='0'][data-y='0']")
+        type_command("move c 0,0 10 nn")
+        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+
+        # The player scrolls away from the route to look at something else.
+        put_at_bottom_of_pane(0, -20)
+        scrolled_to = map_scroll_top
+
+        page.execute_script(
+          "document.getElementById('map-pane').dispatchEvent(new Event('turbo:frame-load'))"
+        )
+        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+        expect(map_scroll_top).to eq(scrolled_to)
+      end
+    end
   end
 
   describe "click-to-fill (Y4/Y5)" do

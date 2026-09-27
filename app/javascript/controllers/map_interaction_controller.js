@@ -66,7 +66,7 @@ export default class extends Controller {
     if (this.asking) return
 
     const text = event.detail.text
-    this.update(text)
+    this.update(text, { follow: true })
   }
 
   onFrameLoad() {
@@ -74,7 +74,10 @@ export default class extends Controller {
     if (this.lastText) this.update(this.lastText)
   }
 
-  update(text) {
+  // follow: scroll the pane to keep the route's end in sight. Only typing
+  // asks for it; a pane refresh redraws in place, so a player who has
+  // scrolled away to look at something is not pulled back every few seconds.
+  update(text, { follow = false } = {}) {
     this.lastText = text
     this.clearHighlight()
     this.removeSvg()
@@ -96,7 +99,7 @@ export default class extends Controller {
 
     // Draw a route if direction letters are present after the last
     // coordinate (or from the origin if the command provides one).
-    this.drawRouteIfPresent(text, coords)
+    this.drawRouteIfPresent(text, coords, follow)
   }
 
   // ── Coordinate highlighting ───────────────────────────────────────────
@@ -123,7 +126,7 @@ export default class extends Controller {
 
   // ── Route drawing ─────────────────────────────────────────────────────
 
-  drawRouteIfPresent(text, coords) {
+  drawRouteIfPresent(text, coords, follow) {
     // Find direction letters after the last coordinate, or after the
     // command name if no coordinate was typed yet.
     let origin = null
@@ -144,6 +147,36 @@ export default class extends Controller {
     if (points.length < 2) return
 
     this.drawPath(points)
+    if (follow) this.keepInView(points)
+  }
+
+  // Scrolls the map pane just far enough to keep the route's far end at
+  // least two map cells inside the pane's visible edges, so a route typed
+  // toward an edge stays in sight. The overlay sits in the pane's scrolled
+  // content, so it moves with the map.
+  keepInView(points) {
+    const cell = points.map(p => this.cellAt(p.x, p.y)).filter(Boolean).pop()
+    if (!cell) return
+
+    const host = this.element
+    const cellRect = cell.getBoundingClientRect()
+    const hostRect = host.getBoundingClientRect()
+    const top = cellRect.top - hostRect.top - host.clientTop
+    const left = cellRect.left - hostRect.left - host.clientLeft
+
+    const dy = this.distanceOutside(top, cellRect.height, host.clientHeight, cellRect.height * 2)
+    const dx = this.distanceOutside(left, cellRect.width, host.clientWidth, cellRect.width * 2)
+    if (dx || dy) host.scrollBy(dx, dy)
+  }
+
+  // How far a cell at `start` (of length `size`) sits past the band `margin`
+  // in from each end of a visible length `visible`: negative before the
+  // band, positive after it, 0 inside it.
+  distanceOutside(start, size, visible, margin) {
+    if (start < margin) return start - margin
+    const end = start + size
+    if (end > visible - margin) return end - (visible - margin)
+    return 0
   }
 
   drawPath(points) {
@@ -211,8 +244,12 @@ export default class extends Controller {
     this.svgOverlay = svg
   }
 
+  cellAt(x, y) {
+    return this.element.querySelector(`td[data-x="${x}"][data-y="${y}"]`)
+  }
+
   cellCenter(x, y) {
-    const cell = this.element.querySelector(`td[data-x="${x}"][data-y="${y}"]`)
+    const cell = this.cellAt(x, y)
     if (!cell) return null
     const rect = cell.getBoundingClientRect()
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
