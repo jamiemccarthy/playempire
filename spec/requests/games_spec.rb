@@ -216,9 +216,43 @@ RSpec.describe "Games", type: :request do
 
       get game_path(finished)
 
-      expect(response.body).to include("Final standings")
+      expect(response.body).to include("Standings")
       expect(response.body).to include("Freedonia")
       expect(response.body).to include("Ruritania")
+    end
+
+    it "lets a signed-out visitor read a finished game" do
+      finished = FactoryBot.create(:game, name: "old-game", status: "finished",
+                                           finished_at: Time.current)
+      get game_path(finished)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("old-game")
+    end
+
+    it "still redirects a signed-out visitor away from a running game" do
+      get game_path(game)
+
+      expect(response).to redirect_to(new_session_path)
+    end
+
+    it "ranks standings by sectors owned at the final snapshot" do
+      finished = FactoryBot.create(:game, name: "old-game", status: "finished",
+                                           finished_at: Time.current)
+      WorldSnapshot.capture!(game: finished, turn: 1, tables: {
+        "sect" => [ { "xloc" => 1, "yloc" => 1, "owner" => 1, "effic" => 100 },
+                    { "xloc" => 2, "yloc" => 1, "owner" => 1, "effic" => 100 },
+                    { "xloc" => 3, "yloc" => 1, "owner" => 2, "effic" => 100 } ],
+        "nat"  => [ { "cnum" => 1, "cname" => "Freedonia" },
+                    { "cnum" => 2, "cname" => "Ruritania" } ]
+      })
+      sign_in
+
+      get game_path(finished)
+
+      expect(response.body).to include("2 sectors")
+      expect(response.body).to include("1 sector")
+      expect(response.body.index("Freedonia")).to be < response.body.index("Ruritania")
     end
 
     it "shows reservation form for a pending game with seats available" do
