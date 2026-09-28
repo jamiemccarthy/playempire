@@ -1627,6 +1627,14 @@ textarea {
   color: var(--pe-status-danger);
 }
 
+// The map's estimate of a typed route's mobility cost, under the arguments.
+.pe-cmdhelp__mobility {
+  margin: var(--pe-space-1) 0 0;
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+  max-width: none;
+}
+
 .pe-cmdhelp__opt,
 .pe-cmdhelp__rep {
   font-size: var(--pe-text-xs);

@@ -123,6 +123,16 @@ are all `c_telegram`, distinguished by `player->argp[0]`.
 | Line IDs, login handshake, prompts, multi-line input, what the client must answer | `references/protocol.md` |
 | The nation record, names, passwords, mailboxes, what `xdump` and `dump` expose | `references/country-data.md` |
 
+**Questions asked partway through a command** (the gateway's argument
+prompts) are listed in `lib/empire_commands/prompt_catalog.yml`, one entry per
+prompt format, each with a sample of the exact server text. The play page
+explains each one through `EmpireCommands::PromptTranslator`, whose rules are
+grouped by the C file that asks. `bin/empire-prompts todo` lists questions with
+no rule; after a server upgrade, `bin/empire-prompts sync` re-reads the C
+(`PromptInventory`) and reports questions added or gone. Write a new rule from
+the code around the prompt, not from its wording: what an empty or negative
+answer does is often not what the words suggest.
+
 The gateway's own source is well commented and is the second-best reference
 after the C: `session.rb` for the state machine, `protocol.rb` for the wire
 format, `interceptions.rb` for what never reaches the server.

@@ -41,7 +41,30 @@ RSpec.describe EmpireCommands::PromptTranslator do
 
   it "translates the sector and unit selection prompts many commands share" do
     expect(meaning("(sects)? ")).to eq("Which sectors?")
-    expect(meaning("land unit(s)? ")).to eq("Which land units?")
+    # snxtitem's own prompt names the table as ef_nameof prints it.
+    expect(meaning("land(s)? ")).to eq("Which land units?")
+    expect(meaning("nat(s)? ")).to eq("Which countries?")
+  end
+
+  it "words a question several commands share by the command that asked" do
+    expect(meaning("Ship, land, or plane? ", command: "scu")).to start_with("What to scuttle")
+    expect(meaning("Ship, land, or plane? ", command: "upgr")).to start_with("What to upgrade")
+    expect(meaning("Amount: ", command: "work")).to start_with("How much mobility should each engineering unit")
+    expect(meaning("Amount: ", command: "fort")).to start_with("How much mobility should each land unit spend fortifying")
+  end
+
+  it "keeps names with spaces whole where the prompt runs several together" do
+    expect(meaning("2,0 light manufacturing iron ore threshold or direction or 'query'? "))
+      .to start_with("Delivery from 2,0 (light manufacturing iron ore):")
+  end
+
+  it "counts the steps of a plane's flight path" do
+    expect(meaning("<3: 2,0> ", command: "fly")).to eq("Flight path: 3 steps so far, ending over 2,0.")
+  end
+
+  it "names each land unit asked to join an attack" do
+    expect(meaning("attack with cav  cavalry #3 in 2,0 (~ 100%) [ynYNq?] "))
+      .to eq("Should cav  cavalry #3 (100% efficient, in no army) join the attack from 2,0?")
   end
 
   it "translates designate, threshold and distribute" do

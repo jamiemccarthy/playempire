@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { formatMobility } from "empire_mobility"
 
 // The command help pane: as the player types, fetches what the command
 // expects next and shows it — without sending anything to Empire.
@@ -130,7 +131,21 @@ export default class extends Controller {
         <code>${this.escape(data.command)}</code>${manual}
       </div>
       ${args ? `<ul class="pe-cmdhelp__args">${args}</ul>` : ""}
+      ${this.mobilityLine()}
     `
+  }
+
+  // The map's estimate of what the typed route costs (empire_mobility.js),
+  // when it has one for this same text.
+  mobilityLine() {
+    const mobility = this.routeProblem?.text === this.lastText ? this.routeProblem.mobility : null
+    if (!mobility) return ""
+
+    const used = `about ${formatMobility(mobility.cost)} of the ${mobility.available} mobility in ${mobility.from}`
+    const note = mobility.partial
+      ? " so far. The map can't price the rest of the route, so the total will be higher."
+      : ". Empire rounds the total up or down when it charges."
+    return `<p class="pe-cmdhelp__mobility">This route uses ${this.escape(used)}${this.escape(note)}</p>`
   }
 
   // The endpoint checks each word's form; only the map knows whether a route

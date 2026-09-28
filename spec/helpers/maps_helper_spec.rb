@@ -1,0 +1,19 @@
+require "rails_helper"
+
+RSpec.describe MapsHelper, type: :helper do
+  describe "#map_cell_sector_json" do
+    it "gives the mobility estimate an owned sector's efficiency, roads, mobility and stock by item letter" do
+      cell = { "tier" => "owned", "sect" => { "effic" => 100, "road" => 40, "mobil" => 127,
+                                              "civil" => 1000, "milit" => 5, "min" => 30 } }
+
+      expect(JSON.parse(helper.map_cell_sector_json(cell))).to eq(
+        "effic" => 100, "road" => 40, "mobil" => 127, "items" => { "c" => 1000, "m" => 5 }
+      )
+    end
+
+    it "is nil for a sector the player does not own" do
+      expect(helper.map_cell_sector_json({ "tier" => "sighted", "sect" => nil })).to be_nil
+      expect(helper.map_cell_sector_json(nil)).to be_nil
+    end
+  end
+end

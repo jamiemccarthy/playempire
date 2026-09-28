@@ -93,6 +93,14 @@ RSpec.describe "CommandHelp", type: :request do
       expect(comm["description"]).to be_present
     end
 
+    it "describes explore's first argument as the people who go" do
+      get "/games/alpha/command_help", params: { input: "explore" }
+
+      first = JSON.parse(response.body)["arguments"].first
+      expect(first["alternatives"]).to eq(%w[c m])
+      expect(first["description"]).to include("c civilians", "m military")
+    end
+
     it "returns empty JSON for empty input" do
       get "/games/alpha/command_help", params: { input: "" }
 

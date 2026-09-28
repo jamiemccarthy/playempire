@@ -39,6 +39,7 @@
                       data-x="<%= xs[j] %>"
                       data-y="<%= ys[i] %>"
                       data-tooltip="<%= map_cell_tooltip(cell, xs[j], ys[i]) %>"
+                      data-sector="<%= map_cell_sector_json(cell) %>"
                     ><%= cell&.dig("char") %></td>
                   <% end %>
                 </tr>
