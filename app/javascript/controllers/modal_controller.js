@@ -38,9 +38,6 @@ export default class extends Controller {
     event.preventDefault()
     this.history = []
     this.goingBack = false
-    // Asking the frame for the page it already shows fetches nothing, so
-    // leavingPage never sees it.
-    if (this.sameUrl(this.frameTarget.src, url)) this.history.push({ url: this.absolute(url), scroll: 0 })
     this.frameTarget.src = url
     this.updateBack()
     this.showModal()
