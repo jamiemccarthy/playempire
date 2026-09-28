@@ -277,11 +277,24 @@ RSpec.describe "Forum", type: :request do
         get forum_category_thread_path(category, thread)
 
         # With a string-form gsub, \0 in the command text would be replaced by the
-        # placeholder token itself, which would print "PEEMBEDTOKEN0X" inside the
+        # placeholder itself (which starts "PEEMBEDTOKEN"), printing it inside the
         # output. Ensure the actual code keeps \0 literal, and no internal token leaks.
         expect(response.body).to include("<code>probe \\0 2,2</code>")
         expect(response.body).to_not include("PEEMBEDTOKEN")
       end
+    end
+
+    # Embed HTML is swapped in after the sanitizer, wherever its placeholder
+    # appears in the rendered post. A poster who could write the placeholder
+    # themselves could put an embed anywhere, including inside a link's href.
+    it "leaves text shaped like an embed placeholder alone" do
+      post_body = "[[game:epic|sector:2,2@5]]\n\n[x](PEEMBEDTOKEN0X) and PEEMBEDTOKEN0X"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
+      expect(response.body).to include('<a href="PEEMBEDTOKEN0X">x</a> and PEEMBEDTOKEN0X')
     end
 
     # Deciding whether a reference sits inside code compares the reference's

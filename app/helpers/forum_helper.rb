@@ -21,6 +21,10 @@ module ForumHelper
     code_ranges = ForumHelper.markdown_code_ranges(source)
     embeds = {}
     swaps = []
+    # Random per render, so a poster cannot type a placeholder into their post
+    # and have an embed swapped in there. Letters and digits only, so Markdown,
+    # masking, and the sanitizer all pass it through as one plain word.
+    placeholder_key = SecureRandom.hex(8)
 
     # Every position is measured in `source`, which is never modified, so it
     # stays comparable with `code_ranges` however many references precede it.
@@ -36,7 +40,7 @@ module ForumHelper
       embed_html = game_reference_embed(ref)
       next if embed_html.nil?
 
-      placeholder = "PEEMBEDTOKEN#{i}X"
+      placeholder = "PEEMBEDTOKEN#{placeholder_key}X#{i}X"
       swaps << [ start, ref.raw.length, placeholder ]
       embeds[placeholder] = embed_html
     end
