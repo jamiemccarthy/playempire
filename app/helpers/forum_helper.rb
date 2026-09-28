@@ -11,9 +11,10 @@ module ForumHelper
 
   # CommonMark to safe HTML for a post. Forum content is public and can be read
   # signed out, so the chain is deliberately belt-and-braces: Commonmarker
-  # escapes raw HTML a poster writes (its safe mode), then the rendered HTML
-  # passes through Rails' sanitizer with a narrow allowlist. Never html_safe on
-  # the Markdown source.
+  # drops raw HTML a poster writes (its default safe mode; posts are Markdown
+  # only) and empties unsafe link URLs, then the rendered HTML passes through
+  # Rails' sanitizer with a narrow allowlist. Never html_safe on the Markdown
+  # source.
   #
   # Game-reference tags (AE3) are handled here rather than in the markdown
   # step: each resolvable reference is replaced by a unique placeholder before

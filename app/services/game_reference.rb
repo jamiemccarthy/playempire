@@ -3,14 +3,18 @@
 # A reference is a single inline token a poster writes that the renderer
 # resolves to an embed of a piece of a finished game. The grammar:
 #
-#   [[game:NAME|KIND[:TARGET][@TURN][..@TURN_END]]]
+#   [[game:NAME|KIND:TARGET[@TURN[..TURN_END]]]]
 #
-# KIND is one of:
+# KIND:TARGET is one of:
 #   sector:X,Y         a window of the world map centred on sector (X,Y)
 #   unit:TYPE:UID      one unit (TYPE in ship/plane/land/nuke) by its uid
 #   command:NAT:SEQ    one command by country name and its per-country sequence
 #   slice:X,Y          a window of the map animated over a turn range,
 #                      written as @FROM..TO (both required for a slice)
+#
+# Every number is digits only (X and Y may be negative), and NAT follows the
+# country-name rule. A tag that does not fit exactly is not a reference: it is
+# not returned, and the caller leaves it as the poster's literal text.
 #
 # TURN is optional and defaults, when resolving, to the game's last captured
 # turn. A reference that cannot be resolved — unknown game, no snapshot, a
@@ -23,8 +27,12 @@ module GameReference
     keyword_init: true
   )
 
+  # Each kind has its own TARGET pattern; `kind` and `arg` name whichever
+  # alternative matched.
   TOKEN = %r{\[\[game:(?<game>[A-Za-z0-9_-]+)\|
-              (?<kind>sector|unit|command|slice)(?::(?<arg>[^\[\]@]*?))?
+              (?:(?<kind>sector|slice):(?<arg>-?\d+,-?\d+)
+               | (?<kind>unit):(?<arg>(?:ship|plane|land|nuke):\d+)
+               | (?<kind>command):(?<arg>[A-Za-z0-9][A-Za-z0-9_-]*:\d+))
               (?:@(?<turn>\d+)(?:\.\.(?<turn_to>\d+))?)?\]\]}x
 
   # All references in `text`, in order of appearance. A token that is not a

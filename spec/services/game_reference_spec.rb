@@ -70,6 +70,33 @@ RSpec.describe GameReference, type: :service do
     expect(described_class.extract("just a normal sentence")).to be_empty
   end
 
+  it "parses negative sector coordinates" do
+    ref = described_class.extract("[[game:alpha|sector:-3,-12]]").first
+
+    expect(ref.x).to eq(-3)
+    expect(ref.y).to eq(-12)
+  end
+
+  # A tag that does not fit the grammar exactly is not a reference, so it stays
+  # as the literal text the poster typed.
+  [
+    "[[game:alpha|sector:2`,2@5]]",
+    "[[game:alpha|sector:2abc,2]]",
+    "[[game:alpha|sector:2]]",
+    "[[game:alpha|sector]]",
+    "[[game:alpha|slice:2,2@5..2x0]]",
+    "[[game:beta|unit:ship:1`2]]",
+    "[[game:beta|unit:nat:1]]",
+    "[[game:beta|unit:ship]]",
+    "[[game:beta|command:Freedonia:1`]]",
+    "[[game:beta|command:Free donia:1]]",
+    "[[game:beta|command:Freedonia]]"
+  ].each do |tag|
+    it "does not recognize the malformed tag #{tag}" do
+      expect(described_class.extract("see #{tag} here")).to be_empty
+    end
+  end
+
   it "returns one reference per distinct tag" do
     expect(described_class.extract("[[game:a|sector:1,1]] [[game:a|sector:1,1]]").size).to eq(2)
   end

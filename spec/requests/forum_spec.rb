@@ -441,5 +441,155 @@ RSpec.describe "Forum", type: :request do
 
       expect(response.body).to include("<code>census</code>")
     end
+
+    # References are swapped out before rendering, so a reference must never
+    # contain a backtick: removing one would re-pair the backticks after it, and
+    # a later reference could land inside a code span. A tag with a backtick in
+    # it is not a reference, so it stays as the poster's text and its backtick
+    # pairs up as ordinary Markdown.
+    it "never puts an embed inside rendered code when a tag contains a backtick" do
+      post_body = "[[game:epic|sector:2`,2@5]] y `z [[game:epic|sector:2,2@5]]`"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("[[game:epic|sector:2<code>,2@5]] y </code>")
+      code_elements = response.body.scan(%r{<code>.*?</code>}m)
+      expect(code_elements).to_not include(a_string_including("pe-embed"))
+    end
+  end
+
+  # Posts are Markdown. Raw HTML is never rendered: a block of it is dropped
+  # whole, a tag inside a paragraph is dropped while the words around it stay,
+  # and anything that is not a well-formed tag is shown as literal text.
+  describe "raw HTML in a post" do
+    # The rendered body of the post just made, the last one on the thread page.
+    def rendered_post(body)
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: body)
+      get forum_category_thread_path(category, thread)
+      response.body.scan(%r{<div class="pe-messages__body">(.*?)</div>}m).last.first
+    end
+
+    context "when a line starts an HTML block" do
+      it "drops the block and the words inside it" do
+        html = rendered_post("before\n\n<div>hidden words</div>\n\nafter")
+
+        expect(html).to include("<p>before</p>", "<p>after</p>")
+        expect(html).to_not include("hidden words", "<div")
+      end
+
+      it "drops a script block and its contents" do
+        html = rendered_post("<script>alert(1)</script>")
+
+        expect(html).to_not include("<script", "alert(1)")
+      end
+
+      it "drops an iframe" do
+        html = rendered_post('<iframe src="https://evil.example"></iframe>')
+
+        expect(html).to_not include("<iframe", "evil.example")
+      end
+
+      it "drops an svg with an onload handler" do
+        html = rendered_post("<svg onload=alert(1)>")
+
+        expect(html).to_not include("<svg", "onload")
+      end
+    end
+
+    context "when a tag sits inside a paragraph" do
+      it "drops the tags and keeps the words between them" do
+        expect(rendered_post("keep <b>this</b> text")).to include("<p>keep this text</p>")
+      end
+
+      it "drops script tags, leaving what was between them as plain text" do
+        html = rendered_post("hi <script>alert(1)</script> there")
+
+        expect(html).to include("<p>hi alert(1) there</p>")
+        expect(html).to_not include("<script")
+      end
+
+      it "drops an image with an event handler" do
+        html = rendered_post("look <img src=x onerror=alert(1)> here")
+
+        expect(html).to_not include("<img", "onerror")
+      end
+
+      it "drops a style attribute along with its tag" do
+        html = rendered_post('a <span style="position:fixed">cover</span> b')
+
+        expect(html).to include("<p>a cover b</p>")
+        expect(html).to_not include("style")
+      end
+    end
+
+    context "when the HTML is malformed" do
+      it "shows a tag with no closing bracket as literal text" do
+        html = rendered_post("text <b onmouseover=alert(1) more text")
+
+        expect(html).to include("&lt;b onmouseover=alert(1) more text")
+        expect(html).to_not include("<b")
+      end
+
+      it "drops a tag split across lines" do
+        html = rendered_post("a <img\nsrc=x\nonerror=alert(1)> b")
+
+        expect(html).to include("<p>a  b</p>")
+        expect(html).to_not include("onerror")
+      end
+
+      it "drops a tag whose attribute quotes do not match" do
+        html = rendered_post(%(<a href="x' onclick='alert(1)">hi</a>))
+
+        expect(html).to include("<p>hi</p>")
+        expect(html).to_not include("onclick")
+      end
+
+      it "shows a script tag nested inside a partial tag name as literal text" do
+        html = rendered_post("<scr<script>ipt>alert(1)</script>")
+
+        expect(html).to include("<p>&lt;script&gt;alert(1)</p>")
+        expect(html).to_not include("<script")
+      end
+
+      it "shows a tag name broken by an invisible character as literal text" do
+        html = rendered_post("<scr​ipt>alert(1)</script>")
+
+        expect(html).to include("&lt;scr​ipt&gt;")
+        expect(html).to_not include("<scr")
+      end
+
+      it "drops a comment wrapped around a tag" do
+        html = rendered_post("<!--><img src=x onerror=alert(1)>-->")
+
+        expect(html).to_not include("<img", "onerror")
+      end
+
+      it "shows entity-encoded tags as the literal text they spell" do
+        html = rendered_post("&lt;script&gt;alert(1)&lt;/script&gt;")
+
+        expect(html).to include("&lt;script&gt;alert(1)&lt;/script&gt;")
+        expect(html).to_not include("<script")
+      end
+    end
+
+    context "when markup appears somewhere Markdown allows it" do
+      it "shows HTML inside a code span as literal code" do
+        expect(rendered_post("`<b>bold</b>`")).to include("<code>&lt;b&gt;bold&lt;/b&gt;</code>")
+      end
+
+      it "empties the href of a Markdown link to a javascript: URL" do
+        html = rendered_post("[click](javascript:alert(1))")
+
+        expect(html).to include('<a href="">click</a>')
+        expect(html).to_not include('href="javascript')
+      end
+
+      it "empties the href of an angle-bracket autolink to a javascript: URL" do
+        html = rendered_post("<javascript:alert(1)>")
+
+        expect(html).to_not include('href="javascript')
+      end
+    end
   end
 end
