@@ -282,6 +282,37 @@ RSpec.describe "Forum", type: :request do
         expect(response.body).to include("<code>probe \\0 2,2</code>")
         expect(response.body).to_not include("PEEMBEDTOKEN")
       end
+
+      # A sector cell's tooltip names the owner, taken from the game server's
+      # own country table rather than the Country model, so no name rule
+      # applies to it. With a string-form gsub, the \` in the name would paste
+      # the post's text into the middle of the title attribute, and the quotes
+      # in that text would close the attribute and add an event handler. Smart
+      # punctuation curls quotes in ordinary text, so the post puts them in a
+      # code span, where they stay straight.
+      it "keeps a country name inside its attribute when the post's text has quotes" do
+        rogue_game = FactoryBot.create(:game, name: "rogue", status: "finished", finished_at: Time.current)
+        WorldSnapshot.capture!(
+          game: rogue_game, turn: 5,
+          tables: {
+            "sect"  => [ { "xloc" => 2, "yloc" => 2, "owner" => 1, "effic" => 100 } ],
+            "nat"   => [ { "cnum" => 1, "cname" => "Evil\\`" } ],
+            "ship"  => [],
+            "plane" => [],
+            "land"  => [],
+            "nuke"  => []
+          }
+        )
+        post_body = %(`x" onmouseover="alert(1) y`\n\n[[game:rogue|sector:2,2@5]])
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        page = Nokogiri::HTML5::Document.parse(response.body)
+        cell = page.at_css('.pe-embed td[data-x="2"][data-y="2"]')
+        expect(cell["title"]).to eq("(2, 2)\nowned by Evil\\`\neffic 100%")
+        expect(page.css(".pe-embed [onmouseover]")).to be_empty
+      end
     end
 
     # Embed HTML is swapped in after the sanitizer, wherever its placeholder
@@ -335,7 +366,7 @@ RSpec.describe "Forum", type: :request do
     # Each case below is one where CommonMark's answer to "is this code?" is
     # easy to get wrong without a full Markdown parser. The expected result is
     # what Commonmarker actually renders.
-    context "when a reference is near Markdown that only looks like code, or doesn't" do
+    context "when deciding whether a reference is inside Markdown code" do
       it "keeps a reference inside a fenced block within a blockquote as literal text" do
         post_body = "> ```\n> [[game:epic|sector:2,2@5]]\n> ```"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
