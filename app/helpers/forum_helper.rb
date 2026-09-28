@@ -16,14 +16,17 @@ module ForumHelper
   # poster's text, so inserting it post-sanitizer cannot carry markup through.
   # References that cannot be resolved stay as literal text, not an error.
   def forum_markdown(text, mask_words: true)
-    refs = GameReference.extract(text)
-    code_ranges = ForumHelper.markdown_code_ranges(text)
+    source = text.to_s
+    refs = GameReference.extract(source)
+    code_ranges = ForumHelper.markdown_code_ranges(source)
     embeds = {}
+    swaps = []
 
-    working = text.to_s.dup
+    # Every position is measured in `source`, which is never modified, so it
+    # stays comparable with `code_ranges` however many references precede it.
     cursor = 0
     refs.each_with_index do |ref, i|
-      start = working.index(ref.raw, cursor)
+      start = source.index(ref.raw, cursor)
       cursor = start + ref.raw.length
 
       # A reference inside a code span, fenced block, or indented code block is
@@ -34,9 +37,14 @@ module ForumHelper
       next if embed_html.nil?
 
       placeholder = "PEEMBEDTOKEN#{i}X"
-      working[start, ref.raw.length] = placeholder
+      swaps << [ start, ref.raw.length, placeholder ]
       embeds[placeholder] = embed_html
     end
+
+    # Swapping from the last reference back to the first leaves the positions
+    # of the earlier ones unchanged.
+    working = source.dup
+    swaps.reverse_each { |start, length, placeholder| working[start, length] = placeholder }
 
     if mask_words
       working = Masking.mask(working, mask_words: mask_words)
