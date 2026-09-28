@@ -166,6 +166,28 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to_not include("pe-embed", "around")
     end
 
+    it "keeps a reference inside a code span as literal text, not an embed" do
+      post_body = "write it like `[[game:epic|sector:2,2@5]]` to embed"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      # The backticked tag is the poster showing the syntax, not asking for an
+      # embed, so it renders as a code span and no figure appears.
+      expect(response.body).to include("[[game:epic|sector:2,2@5]]")
+      expect(response.body).to_not include("pe-embed")
+    end
+
+    it "keeps a reference inside a fenced code block as literal text" do
+      post_body = "```\n[[game:epic|sector:2,2@5]]\n```"
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("[[game:epic|sector:2,2@5]]")
+      expect(response.body).to_not include("pe-embed")
+    end
+
     it "keeps a running game's embed hidden from a signed-in player" do
       running = FactoryBot.create(:game, name: "live", status: "running")
       WorldSnapshot.capture!(
@@ -219,6 +241,161 @@ RSpec.describe "Forum", type: :request do
       get forum_category_thread_path(category, thread)
 
       expect(response.body).to include("Preparing animated slice")
+    end
+
+    context "when embedded game data contains a backslash sequence" do
+      it "renders a backslash sequence in a journaled command exactly as typed" do
+        country = FactoryBot.create(:country, game: finished_game, name: "Freedonia")
+        Command.create!(
+          game: finished_game, country: country, sequence: 1, issued_at: Time.current, turn: 5,
+          command: "probe \\` 2,2",
+          output: Command.gzip(JSON.generate([]))
+        )
+        post_body = "PROSE-MARKER then [[game:epic|command:Freedonia:1]]"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        # The command is a player-typed value. A backslash followed by a backtick
+        # must stay literal inside the embed's <code>. With a string-form gsub it
+        # would read as a backreference that pastes everything before the placeholder
+        # — the post's own prose — into the middle of the command block.
+        expect(response.body).to include("<code>probe \\` 2,2</code>")
+        expect(response.body).to_not include("<code>probe <p>PROSE-MARKER")
+      end
+
+      it "does not leak the embed placeholder token via a backslash-zero in a command" do
+        country = FactoryBot.create(:country, game: finished_game, name: "Freedonia")
+        Command.create!(
+          game: finished_game, country: country, sequence: 1, issued_at: Time.current, turn: 5,
+          command: "probe \\0 2,2",
+          output: Command.gzip(JSON.generate([]))
+        )
+        FactoryBot.create(:forum_post, thread: thread, author: author,
+                                       body: "[[game:epic|command:Freedonia:1]]")
+
+        get forum_category_thread_path(category, thread)
+
+        # With a string-form gsub, \0 in the command text would be replaced by the
+        # placeholder token itself, which would print "PEEMBEDTOKEN0X" inside the
+        # output. Ensure the actual code keeps \0 literal, and no internal token leaks.
+        expect(response.body).to include("<code>probe \\0 2,2</code>")
+        expect(response.body).to_not include("PEEMBEDTOKEN")
+      end
+    end
+
+    # Deciding whether a reference sits inside code compares the reference's
+    # position with the positions of the code in the post. Characters outside
+    # ASCII take more than one byte, so if one side counts bytes and the other
+    # counts characters, the two drift apart by the extra bytes before the
+    # reference. Each post puts a reference inside a code span, where it must stay
+    # literal, then a second reference right after, which must become an embed.
+    context "when the post has multibyte characters before a reference" do
+      it "places code and embeds correctly after accented words" do
+        # Five accented letters, two bytes each: enough extra bytes to shift a
+        # position past the end of the short code span.
+        post_body = "Émile et Zoë ont pillé `Montréal à midi [[game:epic|sector:2,2@5]]` " \
+                    "[[game:epic|sector:2,2@5]]"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include("<code>Montréal à midi [[game:epic|sector:2,2@5]]</code>")
+        expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
+      end
+
+      it "places code and embeds correctly after emoji" do
+        # Each family emoji is 5 characters but 18 bytes. Three of them put 39
+        # extra bytes before the code span, more than the span's own length, so
+        # mixing bytes and characters moves the reference out of the span in
+        # either direction.
+        post_body = "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧 `[[game:epic|sector:2,2@5]]` [[game:epic|sector:2,2@5]]"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include("<code>[[game:epic|sector:2,2@5]]</code>")
+        expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
+      end
+    end
+
+    # Each case below is one where CommonMark's answer to "is this code?" is
+    # easy to get wrong without a full Markdown parser. The expected result is
+    # what Commonmarker actually renders.
+    context "when a reference is near Markdown that only looks like code, or doesn't" do
+      it "keeps a reference inside a fenced block within a blockquote as literal text" do
+        pending("markdown_code_ranges only recognizes a fence at the start of a line, not after '> '")
+        post_body = "> ```\n> [[game:epic|sector:2,2@5]]\n> ```"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include("[[game:epic|sector:2,2@5]]")
+        expect(response.body).to_not include("pe-embed")
+      end
+
+      it "keeps a reference inside a code span that wraps onto a second line as literal text" do
+        pending("markdown_code_ranges looks for a code span's closing backticks on the same line only")
+        post_body = "span ``a\nb [[game:epic|sector:2,2@5]]`` end"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include("<code>a b [[game:epic|sector:2,2@5]]</code>")
+        expect(response.body).to_not include("pe-embed")
+      end
+
+      it "embeds a reference that follows a backslash-escaped backtick" do
+        pending("markdown_code_ranges treats an escaped backtick as the start of a code span")
+        # \` is a literal backtick, so only `real` is code.
+        post_body = "\\`not code [[game:epic|sector:2,2@5]] `real`"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include('<figure class="pe-embed"')
+      end
+
+      it "embeds a reference between backtick runs of different lengths" do
+        pending("markdown_code_ranges pairs a run of three backticks with a later run of two")
+        # A code span closes only on a run of exactly as many backticks as opened
+        # it, so ``` ... `` is not code at all.
+        post_body = "see ```x [[game:epic|sector:2,2@5]] `` done"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include('<figure class="pe-embed"')
+      end
+
+      it "embeds a reference in a list item's second paragraph, indented four spaces" do
+        pending("markdown_code_ranges counts any four-space indent as code, ignoring the list item's own indent")
+        # The item's content starts two columns in, so four spaces is a
+        # continuation paragraph inside the item, not an indented code block.
+        post_body = "- item\n\n    [[game:epic|sector:2,2@5]]"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include('<figure class="pe-embed"')
+      end
+    end
+
+    # With smart punctuation on, Commonmarker renders -- as an en dash. A country
+    # name may contain "--", so the reference has to be found in the raw post
+    # text, before rendering changes it.
+    it "embeds a command whose country name contains a double hyphen" do
+      country = FactoryBot.create(:country, game: finished_game, name: "Ur--Kish")
+      Command.create!(
+        game: finished_game, country: country, sequence: 1, issued_at: Time.current, turn: 5,
+        command: "census", output: Command.gzip(JSON.generate([]))
+      )
+      FactoryBot.create(:forum_post, thread: thread, author: author,
+                                     body: "[[game:epic|command:Ur--Kish:1]]")
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("<code>census</code>")
     end
   end
 end
