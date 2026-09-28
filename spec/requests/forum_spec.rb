@@ -337,7 +337,6 @@ RSpec.describe "Forum", type: :request do
     # what Commonmarker actually renders.
     context "when a reference is near Markdown that only looks like code, or doesn't" do
       it "keeps a reference inside a fenced block within a blockquote as literal text" do
-        pending("markdown_code_ranges only recognizes a fence at the start of a line, not after '> '")
         post_body = "> ```\n> [[game:epic|sector:2,2@5]]\n> ```"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
@@ -348,7 +347,6 @@ RSpec.describe "Forum", type: :request do
       end
 
       it "keeps a reference inside a code span that wraps onto a second line as literal text" do
-        pending("markdown_code_ranges looks for a code span's closing backticks on the same line only")
         post_body = "span ``a\nb [[game:epic|sector:2,2@5]]`` end"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
@@ -359,7 +357,6 @@ RSpec.describe "Forum", type: :request do
       end
 
       it "embeds a reference that follows a backslash-escaped backtick" do
-        pending("markdown_code_ranges treats an escaped backtick as the start of a code span")
         # \` is a literal backtick, so only `real` is code.
         post_body = "\\`not code [[game:epic|sector:2,2@5]] `real`"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
@@ -370,7 +367,6 @@ RSpec.describe "Forum", type: :request do
       end
 
       it "embeds a reference between backtick runs of different lengths" do
-        pending("markdown_code_ranges pairs a run of three backticks with a later run of two")
         # A code span closes only on a run of exactly as many backticks as opened
         # it, so ``` ... `` is not code at all.
         post_body = "see ```x [[game:epic|sector:2,2@5]] `` done"
@@ -382,7 +378,6 @@ RSpec.describe "Forum", type: :request do
       end
 
       it "embeds a reference in a list item's second paragraph, indented four spaces" do
-        pending("markdown_code_ranges counts any four-space indent as code, ignoring the list item's own indent")
         # The item's content starts two columns in, so four spaces is a
         # continuation paragraph inside the item, not an indented code block.
         post_body = "- item\n\n    [[game:epic|sector:2,2@5]]"

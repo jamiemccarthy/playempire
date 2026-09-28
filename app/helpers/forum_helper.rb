@@ -2,6 +2,13 @@
 module ForumHelper
   include ForumEmbedsHelper
 
+  # How a post's Markdown is parsed and rendered. `markdown_code_ranges` parses
+  # with these same options, so it agrees with the renderer about what is code.
+  MARKDOWN_OPTIONS = {
+    parse: { smart: true },
+    extension: { autolink: true, strikethrough: true }
+  }.freeze
+
   # CommonMark to safe HTML for a post. Forum content is public and can be read
   # signed out, so the chain is deliberately belt-and-braces: Commonmarker
   # escapes raw HTML a poster writes (its safe mode), then the rendered HTML
@@ -26,12 +33,13 @@ module ForumHelper
     # masking, and the sanitizer all pass it through as one plain word.
     placeholder_key = SecureRandom.hex(8)
 
-    # Every position is measured in `source`, which is never modified, so it
-    # stays comparable with `code_ranges` however many references precede it.
+    # Every position is a byte offset into `source`, which is never modified,
+    # so it stays comparable with the byte offsets in `code_ranges` however
+    # many references precede it.
     cursor = 0
     refs.each_with_index do |ref, i|
-      start = source.index(ref.raw, cursor)
-      cursor = start + ref.raw.length
+      start = source.byteindex(ref.raw, cursor)
+      cursor = start + ref.raw.bytesize
 
       # A reference inside a code span, fenced block, or indented code block is
       # the poster showing the literal tag, so it stays as text, not an embed.
@@ -41,26 +49,20 @@ module ForumHelper
       next if embed_html.nil?
 
       placeholder = "PEEMBEDTOKEN#{placeholder_key}X#{i}X"
-      swaps << [ start, ref.raw.length, placeholder ]
+      swaps << [ start, ref.raw.bytesize, placeholder ]
       embeds[placeholder] = embed_html
     end
 
     # Swapping from the last reference back to the first leaves the positions
     # of the earlier ones unchanged.
     working = source.dup
-    swaps.reverse_each { |start, length, placeholder| working[start, length] = placeholder }
+    swaps.reverse_each { |start, length, placeholder| working.bytesplice(start, length, placeholder) }
 
     if mask_words
       working = Masking.mask(working, mask_words: mask_words)
     end
 
-    html = Commonmarker.to_html(
-      working,
-      options: {
-        parse: { smart: true },
-        extension: { autolink: true, strikethrough: true }
-      }
-    )
+    html = Commonmarker.to_html(working, options: MARKDOWN_OPTIONS)
     html = sanitize(
       html,
       tags: %w[p br strong em del a ul ol li code pre blockquote h1 h2 h3 hr],
@@ -79,83 +81,36 @@ module ForumHelper
     html.html_safe
   end
 
-  # Index ranges of `text` that CommonMark renders as code — fenced code
-  # blocks, indented code blocks, and inline code spans. `forum_markdown` uses
-  # these to decide which game-reference tags are the poster's literal text
-  # rather than a request for an embed. The ranges are only ever used to
-  # *skip* an embed, so erring on the side of calling more text "code" is safe.
+  # Byte ranges of `text` that CommonMark renders as code: code blocks (fenced
+  # or indented, at any depth inside quotes and lists) and inline code spans.
+  # `forum_markdown` uses these to decide which game-reference tags are the
+  # poster's literal text rather than a request for an embed.
+  #
+  # Commonmarker reports where each node sits in the source as a line and a
+  # byte column, both counted from 1, inclusive at both ends. A code block
+  # always fills whole lines apart from any `>` or list markers before it, so
+  # its range runs from the start of its first line to the end of its last.
   def self.markdown_code_ranges(text)
+    source = text.to_s
+
+    # Byte offset where each line starts. CommonMark ends a line at \r\n, \r,
+    # or \n, so split the same way to keep line numbers in step with it.
+    line_starts = [ 0 ]
+    source.scan(/[^\r\n]*(?:\r\n|\r|\n)/) { line_starts << line_starts.last + Regexp.last_match(0).bytesize }
+    line_start = ->(line) { line_starts[line - 1] || source.bytesize }
+
     ranges = []
-    lines = text.to_s.lines
-    line_starts = []
-    pos = 0
-    lines.each do |line|
-      line_starts << pos
-      pos += line.length
-    end
-    total = pos
-
-    # Fenced code blocks: a ``` or ~~~ opening fence through its matching
-    # closing fence (a run of at least as many of the same character).
-    i = 0
-    while i < lines.length
-      if (m = lines[i].match(/\A {0,3}(`{3,}|~{3,})/))
-        char = m[1][0]
-        min = m[1].length
-        close = nil
-        j = i + 1
-        while j < lines.length
-          if lines[j].match?(/\A {0,3}#{char}{#{min},}[ \t]*\r?\n?\z/)
-            close = j
-            break
-          end
-          j += 1
-        end
-        content_start = line_starts[i] + lines[i].length
-        content_end = close ? line_starts[close] : total
-        ranges << (content_start...content_end)
-        i = close ? close + 1 : lines.length
-      else
-        i += 1
+    Commonmarker.parse(source, options: MARKDOWN_OPTIONS).walk do |node|
+      pos = node.source_position
+      case node.type
+      when :code
+        first = line_start.(pos[:start_line]) + pos[:start_column] - 1
+        last = line_start.(pos[:end_line]) + pos[:end_column] - 1
+        ranges << (first..last)
+      when :code_block
+        ranges << (line_start.(pos[:start_line])...line_start.(pos[:end_line] + 1))
       end
     end
-
-    # Indented code blocks: a line starting with four or more spaces or a tab,
-    # continuing through following lines that are blank or equally indented.
-    i = 0
-    while i < lines.length
-      if code_line?(lines[i])
-        j = i
-        while j < lines.length - 1
-          nxt = lines[j + 1]
-          break unless code_line?(nxt) || blank_line?(nxt)
-          break if blank_line?(nxt) && (j + 2 >= lines.length || !code_line?(lines[j + 2]))
-          j += 1
-        end
-        ranges << (line_starts[i]...(line_starts[j] + lines[j].length))
-        i = j + 1
-      else
-        i += 1
-      end
-    end
-
-    # Inline code spans: a run of backticks opened and closed by the same count.
-    scan = 0
-    while (m = text.to_s.match(/(`+)(.*?)\1/, scan))
-      ranges << (m.begin(0)...m.end(0))
-      scan = m.end(0)
-    end
-
     ranges
   end
-
-  def self.code_line?(line)
-    line.match?(/\A(?: {4,}|\t)/) && line !~ /\A[ \t]*\r?\n?\z/
-  end
-  private_class_method :code_line?
-
-  def self.blank_line?(line)
-    line.match?(/\A[ \t]*\r?\n?\z/)
-  end
-  private_class_method :blank_line?
 end
