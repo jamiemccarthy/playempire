@@ -10,6 +10,9 @@ class Slice < ApplicationRecord
   belongs_to :game
   has_one_attached :file
 
+  validates :centre_x, :centre_y, :turn_from, :turn_to, presence: true
+  validates :centre_x, uniqueness: { scope: %i[game_id centre_y turn_from turn_to] }
+
   # Find the cached slice for a window/turn range, or create the empty record
   # the render job fills in. The unique index makes a concurrent create a
   # no-op rather than a second row.
