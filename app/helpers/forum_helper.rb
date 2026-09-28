@@ -55,9 +55,10 @@ module ForumHelper
       attributes: %w[href title]
     )
 
-    # The gsub block form is necessary to prevent a security issue:
-    # some user-submitted backslashed strings could be interpreted
-    # as instructions, such as \0 or \'.
+    # Keep the block form: gsub inserts the block's value exactly as it is. A
+    # string replacement would read \0, \& and \` in the embed — which carries
+    # player-typed game data — as references to the match, pasting in the
+    # placeholder or the post text before it.
     embeds.each { |placeholder, embed_html| html = html.gsub(placeholder) { embed_html } }
     # `gsub` on a SafeBuffer returns a plain String, so the assembled result
     # loses its safe flag and `<%= %>` would re-escape every embed. The pieces
