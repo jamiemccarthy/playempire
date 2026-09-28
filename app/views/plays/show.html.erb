@@ -23,12 +23,32 @@
       </p>
     </div>
 
+    <%# Manual links in the pane (command-help:manual) open the manual modal at
+        that page; Open starts it at the index. %>
     <section class="pe-shell__cmdhelp"
-             data-controller="command-help"
+             data-controller="command-help modal"
              data-command-help-url-value="<%= game_command_help_path(@game) %>"
-             data-command-help-asking-value="<%= @session.awaiting_argument? %>">
-      <h4 class="pe-shell__pane-title">Command help</h4>
+             data-command-help-asking-value="<%= @session.awaiting_argument? %>"
+             data-action="command-help:manual->modal#openAt">
+      <h4 class="pe-shell__pane-title">
+        Command help
+        <button type="button" data-action="modal#openAt" data-modal-url-param="<%= manual_path %>"
+                class="pe-btn pe-btn-quiet">Open</button>
+      </h4>
       <div class="pe-cmdhelp" data-command-help-target="output"></div>
+
+      <dialog class="pe-modal" data-modal-target="dialog" aria-label="Empire manual"
+              data-action="click->modal#clickout turbo:before-fetch-request->modal#leavingPage turbo:before-frame-render->modal#pageRendering">
+        <div class="pe-modal__scroll">
+          <turbo-frame id="manual-modal" data-modal-target="frame"></turbo-frame>
+        </div>
+        <form method="dialog" class="pe-modal__actions">
+          <%# type="button": inside a dialog form, a plain button would close it. %>
+          <button type="button" class="pe-btn pe-btn-quiet pe-modal__back" data-modal-target="back"
+                  data-action="modal#back" hidden>Back</button>
+          <button class="pe-btn pe-btn-quiet">Close</button>
+        </form>
+      </dialog>
     </section>
 
     <section data-controller="modal" data-modal-url-value="<%= game_messages_path(@game) %>">

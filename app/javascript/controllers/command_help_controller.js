@@ -44,6 +44,16 @@ export default class extends Controller {
       this.routeProblem = event.detail
       if (this.lastData && this.lastText === event.detail.text) this.render(this.lastData)
     }
+    // A manual link in the pane opens the manual modal at that page instead
+    // of leaving the play page (plays/show.html.erb wires command-help:manual
+    // to the modal). A modified click still opens a new tab as usual.
+    this.onManualClick = (event) => {
+      const link = event.target.closest("a[href^='/manual']")
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      this.dispatch("manual", { detail: { url: link.getAttribute("href") } })
+    }
+    if (this.hasOutputTarget) this.outputTarget.addEventListener("click", this.onManualClick)
     document.addEventListener("command:asking", this.onAsking)
     document.addEventListener("command:input", this.onInput)
     document.addEventListener("map:route", this.onRoute)
@@ -51,6 +61,7 @@ export default class extends Controller {
 
   disconnect() {
     this.clearTimer()
+    if (this.hasOutputTarget) this.outputTarget.removeEventListener("click", this.onManualClick)
     document.removeEventListener("command:asking", this.onAsking)
     document.removeEventListener("command:input", this.onInput)
     document.removeEventListener("map:route", this.onRoute)

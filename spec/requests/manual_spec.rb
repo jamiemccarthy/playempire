@@ -84,6 +84,31 @@ RSpec.describe "Manual", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    # Empire's see-also lines name both pages and subjects; a subject has no
+    # page file of its own, so the controller builds it.
+    it "resolves every see-also link to a page or a subject" do
+      targets = manual_page_names.flat_map { |name| Array(manual_page_meta(name)&.dig("see_also")) }.uniq
+
+      broken = targets.reject do |topic|
+        get manual_page_path(topic.downcase)
+        response.ok?
+      end
+      expect(broken).to be_empty
+    end
+
+    it "renders a subject page listing the pages that name the subject" do
+      get manual_page_path("transportation")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("<h1>Transportation</h1>", %(href="/manual/move"))
+      expect(response.body).not_to include(%(href="/manual/attack"))
+    end
+
+    it "lists the subjects on the index" do
+      get manual_path
+      expect(response.body).to include(%(href="/manual/landunits"))
+    end
+
     it "renders an obsolete page (not excluded from show)" do
       obsolete_names = manual_page_names.select { |n| manual_page_level(n) == "Obsolete" }
       skip "no obsolete pages in generated output" if obsolete_names.empty?
@@ -106,13 +131,17 @@ RSpec.describe "Manual", type: :request do
   end
 
   def manual_page_level(name)
+    manual_page_meta(name)&.dig("level")
+  end
+
+  def manual_page_meta(name)
     path = manual_pages_dir.join("#{name}.html.erb")
     return nil unless path.exist?
 
     content = path.read
     return nil unless content =~ /\A---\n(.*?)\n---\n/m
 
-    YAML.safe_load($1)&.dig("level")
+    YAML.safe_load($1)
   end
 
   # If the generated pages don't exist (e.g. CI without the empserver source),

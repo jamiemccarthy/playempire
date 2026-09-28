@@ -394,5 +394,86 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_no_css("dialog:modal")
       expect(page).to have_css("#nation-pane .pe-nation__stat", text: /money/i)
     end
+
+    describe "the manual, from Command help" do
+      def type_command(text)
+        page.execute_script(
+          "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
+          "new CustomEvent('command:input', { detail: { text: #{text.to_json} }, bubbles: true }))"
+        )
+      end
+
+      it "opens the whole manual and browses it without leaving the play page" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          js_click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+
+        within("dialog:modal") { js_click_link "move", exact: true }
+        expect(page).to have_css("dialog:modal h1", text: "MOVE")
+
+        # A see-also link to a subject, which Empire's build generates rather
+        # than ships as a page.
+        within("dialog:modal") { js_click_link "Transportation" }
+        expect(page).to have_css("dialog:modal h1", text: "Transportation")
+        expect(page).to have_current_path(game_play_path(game))
+
+        js_click_button "Close"
+        expect(page).to have_no_css("dialog:modal")
+      end
+
+      def manual_scroll_top
+        page.evaluate_script("document.querySelector('dialog:modal .pe-modal__scroll').scrollTop")
+      end
+
+      it "goes back through the pages read since it was opened, to where each was left" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          js_click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+        expect(page).to have_no_button("Back")
+
+        page.execute_script("document.querySelector('dialog:modal .pe-modal__scroll').scrollTop = 400")
+        within("dialog:modal") { js_click_link "move", exact: true }
+        expect(page).to have_css("dialog:modal h1", text: "MOVE")
+        expect(manual_scroll_top).to eq(0)
+        within("dialog:modal") { js_click_link "Transportation" }
+        expect(page).to have_css("dialog:modal h1", text: "Transportation")
+
+        js_click_button "Back"
+        expect(page).to have_css("dialog:modal h1", text: "MOVE")
+        js_click_button "Back"
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+        expect(manual_scroll_top).to be_within(5).of(400)
+        expect(page).to have_no_button("Back")
+
+        # Reopening starts a fresh history.
+        within("dialog:modal") { js_click_link "move", exact: true }
+        expect(page).to have_button("Back")
+        js_click_button "Close"
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          js_click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+        expect(page).to have_no_button("Back")
+      end
+
+      it "opens at the page 'help move' shows" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        type_command("help move")
+        within(".pe-cmdhelp__manual-page") { js_click_link "open" }
+
+        expect(page).to have_css("dialog:modal h1", text: "MOVE")
+        expect(page).to have_current_path(game_play_path(game))
+      end
+    end
   end
 end

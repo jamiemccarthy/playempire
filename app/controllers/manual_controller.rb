@@ -5,7 +5,18 @@ class ManualController < ApplicationController
   OVERLAY_DIR = Rails.root.join("app/views/manual/overlays")
   CLASSES = %w[Command Concept Introduction Server].freeze
 
+  # Empire's subject pages: an index of every page whose see-also line names
+  # the subject. Empire's build generates them (info/mksubj.pl, with this list
+  # from info/subjects.mk), so they have no .t source for manual:generate to
+  # convert; they are built here from the generated pages' see_also lists.
+  SUBJECTS = %w[
+    Combat Commerce Commodities Communication Deity Detection Diplomacy
+    Distribution Introduction LandUnits Loans Maps Nations Nukes Occupation
+    Planes Playing Populace Producing Sectors Server Ships Transportation Updates
+  ].freeze
+
   def index
+    @subjects = SUBJECTS
     @pages = load_all_pages
     @pages = @pages.reject { |p| p["level"] == "Obsolete" }
     @pages = filter_pages(@pages) if params[:q].present?
@@ -17,7 +28,7 @@ class ManualController < ApplicationController
     raise ActionController::RoutingError, "Not Found" if name.empty?
 
     path = PAGE_DIR.join("#{name}.html.erb")
-    raise ActionController::RoutingError, "Not Found" unless path.exist?
+    return show_subject(name) unless path.exist?
 
     content = path.read
     unless content =~ /\A---\n(.*?)\n---\n(.*)\z/m
@@ -34,6 +45,15 @@ class ManualController < ApplicationController
   end
 
   private
+
+  def show_subject(name)
+    @subject = SUBJECTS.find { |subject| subject.downcase == name }
+    raise ActionController::RoutingError, "Not Found" unless @subject
+
+    pages = load_all_pages.select { |page| Array(page["see_also"]).include?(@subject) }
+    @pages_by_class = pages.reject { |page| page["level"] == "Obsolete" }.group_by { |page| page["klass"] }
+    render :subject
+  end
 
   def load_all_pages
     files = Dir.glob(PAGE_DIR.join("*.html.erb")).sort

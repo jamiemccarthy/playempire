@@ -1,16 +1,13 @@
 <div class="pe-chart-ground" aria-hidden="true"></div>
 
 <main class="pe-page pe-manual">
-  <header class="pe-masthead">
-    <%= link_to "Playempire", root_path, class: "pe-masthead__wordmark" %>
-    <nav class="pe-masthead__nav" aria-label="Main">
-      <%= link_to "Manual", manual_path, class: "pe-link-nav" %>
-    </nav>
-  </header>
+  <%= render "manual/masthead" %>
 
+  <%= turbo_frame_tag "manual-modal", target: "_top" do %>
   <article class="pe-manual__page">
     <p class="pe-label">
       <%= @page["klass"] %><% if @page["level"] %> &middot; <%= @page["level"] %><% end %>
+      &middot; <%= link_to "All pages", manual_path, class: "pe-link-nav" %>
     </p>
 
     <h1><%= @page["title"] || @page["name"] %></h1>
@@ -45,4 +42,5 @@
       </section>
     <% end %>
   </article>
+  <% end %>
 </main>

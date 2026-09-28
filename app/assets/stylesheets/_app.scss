@@ -1447,6 +1447,16 @@ textarea {
   white-space: nowrap;
 }
 
+// Subject links on the index: a compact wrapping row, like see-also.
+.pe-manual__subjects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pe-space-2) var(--pe-space-4);
+}
+
 .pe-manual__empty {
   color: var(--pe-text-secondary);
 }
@@ -1856,5 +1866,15 @@ textarea {
     display: flex;
     justify-content: flex-end;
     margin-top: var(--pe-space-3);
+  }
+
+  // Back sits at the far left, away from Close. .pe-btn's display would
+  // otherwise override the hidden attribute.
+  &__back {
+    margin-right: auto;
+
+    &[hidden] {
+      display: none;
+    }
   }
 }
