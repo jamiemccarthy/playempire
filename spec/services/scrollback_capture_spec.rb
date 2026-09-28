@@ -26,6 +26,13 @@ RSpec.describe ScrollbackCapture do
       expect(recent_for(country)).to eq("> census\n")
     end
 
+    it "records an answer on its question's line, as a terminal shows it" do
+      ScrollbackCapture.append(game: "alpha", country: "Freedonia",
+                                payload: { kind: "answer", question: "<127.0: c 0,0> ", text: "h" })
+
+      expect(recent_for(country)).to eq("<127.0: c 0,0> h\n")
+    end
+
     it "records a message's text" do
       ScrollbackCapture.append(game: "alpha", country: "Freedonia",
                                 payload: { kind: "flash", text: "war declared" })

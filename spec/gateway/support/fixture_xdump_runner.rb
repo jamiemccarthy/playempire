@@ -23,13 +23,25 @@ class FixtureXdumpRunner
     "xdump nation-status *" => "nation_status.txt",
     "xdump meta country" => "meta_country.txt",
     "xdump country *" => "country.txt",
+    "xdump meta relat" => "meta_relat.txt",
+    "xdump relat *" => "relat.txt",
+    "xdump meta nation-relationships" => "meta_nation_relationships.txt",
+    "xdump nation-relationships *" => "nation_relationships.txt",
     "xdump meta plague-stages" => "meta_plague_stages.txt",
     "xdump plague-stages *" => "plague_stages.txt",
     "xdump meta product" => "meta_product.txt",
     "xdump meta sector-navigation" => "meta_sector_navigation.txt",
     "xdump sector-navigation *" => "sector_navigation.txt",
     "xdump meta packing" => "meta_packing.txt",
-    "xdump packing *" => "packing.txt"
+    "xdump packing *" => "packing.txt",
+    "xdump meta ship" => "meta_ship.txt",
+    "xdump ship *" => "ship.txt",
+    "xdump meta plane" => "meta_plane.txt",
+    "xdump plane *" => "plane.txt",
+    "xdump meta land" => "meta_land.txt",
+    "xdump land *" => "land.txt",
+    "xdump meta nuke" => "meta_nuke.txt",
+    "xdump nuke *" => "nuke.txt"
   }.freeze
 
   def call(command)

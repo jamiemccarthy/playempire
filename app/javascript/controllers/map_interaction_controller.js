@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
-import { DIRECTIONS, walkRoute, parseCoordinates } from "empire_directions"
+import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock } from "empire_directions"
+import { routeMobility } from "empire_mobility"
 
 // Wires the map and the command line together. Three behaviours:
 //
@@ -29,6 +30,9 @@ export default class extends Controller {
     this.svgOverlay = null
     this.currentArgType = null
     this.lastHelpText = ""
+    // The full name of the command being typed, from the help endpoint. The
+    // route check applies different rules per command.
+    this.routeCommand = null
 
     this.onInput = this.onInput.bind(this)
     this.onAsking = this.onAsking.bind(this)
@@ -66,7 +70,7 @@ export default class extends Controller {
     if (this.asking) return
 
     const text = event.detail.text
-    this.update(text)
+    this.update(text, { follow: true })
   }
 
   onFrameLoad() {
@@ -74,13 +78,17 @@ export default class extends Controller {
     if (this.lastText) this.update(this.lastText)
   }
 
-  update(text) {
+  // follow: scroll the pane to keep the route's end in sight. Only typing
+  // asks for it; a pane refresh redraws in place, so a player who has
+  // scrolled away to look at something is not pulled back every few seconds.
+  update(text, { follow = false } = {}) {
     this.lastText = text
     this.clearHighlight()
     this.removeSvg()
 
     if (!text || !text.trim()) {
       this.currentArgType = null
+      this.announceRoute(text, null)
       return
     }
 
@@ -96,7 +104,28 @@ export default class extends Controller {
 
     // Draw a route if direction letters are present after the last
     // coordinate (or from the origin if the command provides one).
-    this.drawRouteIfPresent(text, coords)
+    const route = this.drawRouteIfPresent(text, coords, follow)
+    this.announceRoute(text, route)
+  }
+
+  // Tells the command help pane whether the typed route has a step the server
+  // would refuse, so it can mark the route argument the way it marks any
+  // other bad argument, and what the route will cost in mobility. Sent for
+  // every change, so a fixed route clears it.
+  announceRoute(text, route) {
+    const block = route?.block
+    const mobility = route?.mobility
+    document.dispatchEvent(new CustomEvent("map:route", {
+      detail: {
+        text,
+        problem: block ? block.reason : null,
+        // A route with a refused step costs nothing, since it won't be taken
+        // as typed.
+        mobility: mobility && !block
+          ? { cost: mobility.cost, available: mobility.mobility, from: mobility.from, partial: mobility.partial }
+          : null
+      }
+    }))
   }
 
   // ── Coordinate highlighting ───────────────────────────────────────────
@@ -123,7 +152,7 @@ export default class extends Controller {
 
   // ── Route drawing ─────────────────────────────────────────────────────
 
-  drawRouteIfPresent(text, coords) {
+  drawRouteIfPresent(text, coords, follow) {
     // Find direction letters after the last coordinate, or after the
     // command name if no coordinate was typed yet.
     let origin = null
@@ -137,16 +166,88 @@ export default class extends Controller {
 
     const routePart = text.slice(routeStart)
     const routeLetters = routePart.match(/[yugjbnh]+/i)
-    if (!routeLetters || routeLetters[0].length === 0) return
-    if (!origin) return
+    if (!routeLetters || routeLetters[0].length === 0) return null
+    if (!origin) return null
 
     const points = walkRoute(origin.x, origin.y, routeLetters[0])
-    if (points.length < 2) return
+    if (points.length < 2) return null
 
-    this.drawPath(points)
+    const sectorAt = (x, y) => this.sectorAt(x, y)
+    let block = routeBlock(points, this.routeCommand, sectorAt)
+    const mobility = this.routeMobility(text, origin, points, block, sectorAt)
+    if (mobility?.block) block = mobility.block
+    this.drawPath(points, block)
+    if (follow) this.keepInView(points)
+    return { block, mobility }
   }
 
-  drawPath(points) {
+  // The mobility estimate for a commodity route typed in full on the command
+  // line (`move ITEM SECT NUM PATH`; test and explore take the same order),
+  // with the route starting at the typed sector. Null for anything else.
+  routeMobility(text, origin, points, block, sectorAt) {
+    if (!["move", "test", "explore"].includes(this.routeCommand)) return null
+
+    const words = text.trim().split(/\s+/)
+    const start = words[2]?.match(/^(-?\d+),(-?\d+)$/)
+    if (!start || Number(start[1]) !== origin.x || Number(start[2]) !== origin.y) return null
+    // Empire reads the item by its first letter and the amount with atoi.
+    const amount = parseInt(words[3], 10)
+    if (!words[1] || Number.isNaN(amount)) return null
+
+    return routeMobility({
+      points, command: this.routeCommand, item: words[1][0], amount,
+      stopAt: block ? block.index : null, sectorAt
+    })
+  }
+
+  // What the route check needs to know about a sector, read off the map cell:
+  // its terrain letter, whether the player owns it, and for an owned sector
+  // the figures the mobility estimate uses (maps_helper.rb,
+  // map_cell_sector_json). Null for a sector the map has no cell for, or
+  // shows nothing in.
+  sectorAt(x, y) {
+    const cell = this.cellAt(x, y)
+    const terrain = cell?.textContent.trim()
+    if (!terrain) return null
+    let sector = null
+    try {
+      sector = cell.dataset.sector ? JSON.parse(cell.dataset.sector) : null
+    } catch {
+      sector = null
+    }
+    return { terrain, owned: cell.classList.contains("pe-map__cell--own"), sector }
+  }
+
+  // Scrolls the map pane just far enough to keep the route's far end at
+  // least two map cells inside the pane's visible edges, so a route typed
+  // toward an edge stays in sight. The overlay sits in the pane's scrolled
+  // content, so it moves with the map.
+  keepInView(points) {
+    const cell = points.map(p => this.cellAt(p.x, p.y)).filter(Boolean).pop()
+    if (!cell) return
+
+    const host = this.element
+    const cellRect = cell.getBoundingClientRect()
+    const hostRect = host.getBoundingClientRect()
+    const top = cellRect.top - hostRect.top - host.clientTop
+    const left = cellRect.left - hostRect.left - host.clientLeft
+
+    const dy = this.distanceOutside(top, cellRect.height, host.clientHeight, cellRect.height * 2)
+    const dx = this.distanceOutside(left, cellRect.width, host.clientWidth, cellRect.width * 2)
+    if (dx || dy) host.scrollBy(dx, dy)
+  }
+
+  // How far a cell at `start` (of length `size`) sits past the band `margin`
+  // in from each end of a visible length `visible`: negative before the
+  // band, positive after it, 0 inside it.
+  distanceOutside(start, size, visible, margin) {
+    if (start < margin) return start - margin
+    const end = start + size
+    if (end > visible - margin) return end - (visible - margin)
+    return 0
+  }
+
+  drawPath(points, block = null) {
     const table = this.element.querySelector("table.pe-map")
     if (!table) return
 
@@ -156,9 +257,15 @@ export default class extends Controller {
     svg.classList.add("pe-map__path")
     svg.setAttribute("fill", "none")
 
+    // The overlay is positioned inside this.element, which is the map's
+    // scroll container, so it scrolls with the map and its offsets are in
+    // the container's content coordinates: the on-screen gap to the table
+    // plus however far the container is scrolled. Points inside the overlay
+    // are relative to the table, whose top-left corner the overlay sits on.
     const tableRect = table.getBoundingClientRect()
-    const offsetX = tableRect.left - this.element.getBoundingClientRect().left
-    const offsetY = tableRect.top - this.element.getBoundingClientRect().top
+    const hostRect = this.element.getBoundingClientRect()
+    const offsetX = tableRect.left - hostRect.left - this.element.clientLeft + this.element.scrollLeft
+    const offsetY = tableRect.top - hostRect.top - this.element.clientTop + this.element.scrollTop
 
     svg.style.position = "absolute"
     svg.style.left = `${offsetX}px`
@@ -167,46 +274,81 @@ export default class extends Controller {
     svg.style.height = `${tableRect.height}px`
     svg.style.pointerEvents = "none"
 
-    const cellPoints = points.map(p => this.cellCenter(p.x, p.y)).filter(Boolean)
-    if (cellPoints.length < 2) return
+    // Centres of the route's cells, up to the first the map has no cell for:
+    // past that point there is nothing to draw the route over.
+    const centers = []
+    for (const p of points) {
+      const center = this.cellCenter(p.x, p.y)
+      if (!center) break
+      centers.push({ x: center.x - tableRect.left, y: center.y - tableRect.top })
+    }
+    if (centers.length < 2) return
 
-    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
-    const pts = cellPoints.map(p => `${p.x - tableRect.left + offsetX},${p.y - tableRect.top + offsetY}`).join(" ")
-    polyline.setAttribute("points", pts)
-    polyline.setAttribute("stroke", "var(--pe-text-accent)")
-    polyline.setAttribute("stroke-width", "2")
-    polyline.setAttribute("stroke-linecap", "round")
-    polyline.setAttribute("stroke-linejoin", "round")
-    polyline.setAttribute("opacity", "0.7")
-    svg.appendChild(polyline)
+    // A blocked route is drawn in two parts: the steps the server would take
+    // in the accent colour, and from the refused step on, dashed in the danger
+    // colour, with a cross on the refused sector. Dashes and the cross carry
+    // the meaning for anyone who cannot tell the two colours apart.
+    const blockedAt = block && block.index < centers.length ? block.index : null
+    const allowed = blockedAt === null ? centers : centers.slice(0, blockedAt)
+    if (allowed.length >= 2) svg.appendChild(this.routeLine(allowed, "var(--pe-text-accent)", "pe-map__route"))
+    if (blockedAt !== null) {
+      svg.appendChild(this.routeLine(centers.slice(blockedAt - 1), "var(--pe-status-danger)", "pe-map__route--blocked", "4 3"))
+      svg.appendChild(this.cross(centers[blockedAt]))
+    }
 
     // Arrowhead at the last point.
-    const last = cellPoints[cellPoints.length - 1]
-    const prev = cellPoints[cellPoints.length - 2]
-    if (last && prev) {
-      const dx = last.x - prev.x
-      const dy = last.y - prev.y
-      const angle = Math.atan2(dy, dx)
-      const size = 6
-      const a1 = angle - Math.PI / 6
-      const a2 = angle + Math.PI / 6
-      const lx = last.x - tableRect.left + offsetX
-      const ly = last.y - tableRect.top + offsetY
-      const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
-      arrow.setAttribute("points",
-        `${lx},${ly} ${lx - size * Math.cos(a1)},${ly - size * Math.sin(a1)} ${lx - size * Math.cos(a2)},${ly - size * Math.sin(a2)}`)
-      arrow.setAttribute("fill", "var(--pe-text-accent)")
-      arrow.setAttribute("opacity", "0.7")
-      svg.appendChild(arrow)
-    }
+    const last = centers[centers.length - 1]
+    const prev = centers[centers.length - 2]
+    const dx = last.x - prev.x
+    const dy = last.y - prev.y
+    const angle = Math.atan2(dy, dx)
+    const size = 6
+    const a1 = angle - Math.PI / 6
+    const a2 = angle + Math.PI / 6
+    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
+    arrow.setAttribute("points",
+      `${last.x},${last.y} ${last.x - size * Math.cos(a1)},${last.y - size * Math.sin(a1)} ${last.x - size * Math.cos(a2)},${last.y - size * Math.sin(a2)}`)
+    arrow.setAttribute("fill", blockedAt === null ? "var(--pe-text-accent)" : "var(--pe-status-danger)")
+    arrow.setAttribute("opacity", "0.7")
+    svg.appendChild(arrow)
 
     this.element.style.position = "relative"
     this.element.appendChild(svg)
     this.svgOverlay = svg
   }
 
+  routeLine(centers, stroke, className, dashes = null) {
+    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
+    polyline.classList.add(className)
+    polyline.setAttribute("points", centers.map(p => `${p.x},${p.y}`).join(" "))
+    polyline.setAttribute("stroke", stroke)
+    polyline.setAttribute("stroke-width", "2")
+    polyline.setAttribute("stroke-linecap", "round")
+    polyline.setAttribute("stroke-linejoin", "round")
+    polyline.setAttribute("opacity", "0.7")
+    if (dashes) polyline.setAttribute("stroke-dasharray", dashes)
+    return polyline
+  }
+
+  cross(center) {
+    const size = 5
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    path.classList.add("pe-map__route-refused")
+    path.setAttribute("d",
+      `M${center.x - size},${center.y - size} L${center.x + size},${center.y + size} ` +
+      `M${center.x - size},${center.y + size} L${center.x + size},${center.y - size}`)
+    path.setAttribute("stroke", "var(--pe-status-danger)")
+    path.setAttribute("stroke-width", "2")
+    path.setAttribute("stroke-linecap", "round")
+    return path
+  }
+
+  cellAt(x, y) {
+    return this.element.querySelector(`td[data-x="${x}"][data-y="${y}"]`)
+  }
+
   cellCenter(x, y) {
-    const cell = this.element.querySelector(`td[data-x="${x}"][data-y="${y}"]`)
+    const cell = this.cellAt(x, y)
     if (!cell) return null
     const rect = cell.getBoundingClientRect()
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
@@ -241,9 +383,11 @@ export default class extends Controller {
     const coords = parseCoordinates(text)
 
     if (coords.length === 0) {
-      // No coordinate typed yet: append after the last space.
-      const trimmed = text.replace(/\s+$/, "")
-      input.value = trimmed + (trimmed.endsWith(" ") || trimmed === "" ? "" : " ") + coord + " "
+      // No coordinate typed yet. A word with no space after it is the sector
+      // being typed (the help endpoint made it current), so the click
+      // replaces it; otherwise the coordinate goes after the last space.
+      const base = /\s$/.test(text) || text === "" ? text : text.replace(/\S+$/, "")
+      input.value = base + coord + " "
     } else {
       // Replace the last coordinate (the one the cursor is likely on).
       const last = coords[coords.length - 1]
@@ -278,6 +422,7 @@ export default class extends Controller {
       const response = await fetch(url, { headers: { "Accept": "application/json" } })
       const data = await response.json()
 
+      this.noteCommand(data && !data.error && !data.info ? data.command : null)
       if (!data || data.error || data.info) {
         this.currentArgType = null
         return
@@ -290,6 +435,14 @@ export default class extends Controller {
     } catch {
       this.currentArgType = null
     }
+  }
+
+  // The route is drawn before the help endpoint says which command is being
+  // typed, so when that answer changes the command, redraw with its rules.
+  noteCommand(command) {
+    if (command === this.routeCommand) return
+    this.routeCommand = command || null
+    if (this.lastText) this.update(this.lastText)
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────

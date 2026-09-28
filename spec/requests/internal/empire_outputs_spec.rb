@@ -19,8 +19,10 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   end
 
   # Action Cable records each message as it would go over the wire, which is
-  # JSON-encoded. A batch produces two: the lines appended to the transcript,
-  # and the prompt element replaced with what the server is now waiting for.
+  # JSON-encoded. A batch produces three: any open question removed, the lines
+  # appended to the transcript, and the prompt element replaced with what the
+  # server is now waiting for (plus a fourth, the new open question, when that
+  # is a question).
   def sent_html = broadcasts(stream).map { |message| ActiveSupport::JSON.decode(message) }
 
   def transcript_html = sent_html.find { |html| html.include?(%(target="empire-transcript")) }
@@ -84,11 +86,11 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   describe "broadcasting" do
     before { with_secret(secret) }
 
-    # Two, not one: the lines go onto the transcript and the prompt element is
-    # replaced with what the server is now waiting for.
-    it "sends a batch to that country's stream as two actions" do
+    # Three: any open question is cleared, the lines go onto the transcript,
+    # and the prompt element is replaced with what the server is now waiting for.
+    it "sends a batch to that country's stream as three actions" do
       expect { post path, params: batch, as: :json, headers: headers }
-        .to have_broadcasted_to(stream).twice
+        .to have_broadcasted_to(stream).exactly(3).times
     end
 
     it "renders each line into the transcript" do
@@ -103,6 +105,28 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       post path, params: batch, as: :json, headers: headers
 
       expect(prompt_html).to include(%(data-prompt-type="command"))
+    end
+
+    it "names the command that asked a question, from the gateway's prompt" do
+      question = { output: { kind: "batch", lines: [],
+                             prompt: { type: "argument", text: "<127.0: c 0,0> ", command: "move" } } }
+      post path, params: question, as: :json, headers: headers
+
+      expect(prompt_html).to include("Move in progress")
+    end
+
+    it "ends the transcript with the open question while it waits for an answer" do
+      question = { output: { kind: "batch", lines: [],
+                             prompt: { type: "argument", text: "<127.0: c 0,0> ", command: "move" } } }
+      post path, params: question, as: :json, headers: headers
+
+      expect(sent_html.last).to include('id="empire-open-question"', "&lt;127.0: c 0,0&gt;", "waiting for your answer")
+    end
+
+    it "clears any open question when the command prompt comes back" do
+      post path, params: batch, as: :json, headers: headers
+
+      expect(sent_html.first).to include('action="remove"', 'target="empire-open-question"')
     end
 
     it "sends no prompt when there is none, so a telegram does not clear it" do
@@ -175,6 +199,116 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       post path, params: break_confirmed, as: :json, headers: headers
 
       expect(record.reload.broke_sanctuary_at).to be_present
+    end
+  end
+
+  describe "the command journal" do
+    before { with_secret(secret) }
+
+    let!(:game) { FactoryBot.create(:game, name: "alpha", turn: 4) }
+    let!(:country_row) { FactoryBot.create(:country, game: game, name: country) }
+
+    def post_with(payload)
+      post path, params: { output: payload }, as: :json, headers: headers
+    end
+
+    it "persists a command journal record from a batch that carries one, and still broadcasts" do
+      with_journal = batch.deep_dup
+      with_journal[:output][:journal] = {
+        sequence: 7, command: "census", issued_at: "2026-09-23T12:00:00Z"
+      }
+
+      post_with(with_journal[:output])
+
+      expect(response).to have_http_status(:no_content)
+      record = Command.find_by(game: game, country: country_row, sequence: 7)
+      expect(record).to be_present
+      expect(record.command).to eq("census")
+      expect(record.turn).to eq(4)
+      expect(record.command?).to be(true)
+      # The output still reached the transcript.
+      expect(transcript_html).to be_present
+    end
+
+    it "persists an intercepted command as kind intercepted" do
+      with_journal = batch.deep_dup
+      with_journal[:output][:journal] = {
+        sequence: 3, command: "country", issued_at: "2026-09-23T12:00:00Z", intercepted: true
+      }
+
+      post_with(with_journal[:output])
+
+      expect(Command.find_by(game: game, country: country_row, sequence: 3).intercepted?).to be(true)
+    end
+
+    it "creates no row when a batch carries no journal" do
+      post_with(batch[:output])
+
+      expect(response).to have_http_status(:no_content)
+      expect(Command.where(game: game, country: country_row).count).to eq(0)
+    end
+
+    it "leaves an existing row alone for a repeated sequence (at-most-once)" do
+      payload = batch.deep_dup[:output].merge(
+        journal: { sequence: 1, command: "move 5 5", issued_at: "2026-09-23T12:00:00Z" }
+      )
+      post_with(payload)
+      post_with(payload)
+
+      expect(Command.where(game: game, country: country_row, sequence: 1).count).to eq(1)
+      expect(response).to have_http_status(:no_content)
+    end
+
+    it "ignores a journal on a non-batch kind, so an async message records nothing" do
+      inform = { kind: "inform", text: "A telegram is waiting." }
+      post_with(inform)
+
+      expect(response).to have_http_status(:no_content)
+      expect(Command.where(game: game, country: country_row).count).to eq(0)
+    end
+  end
+
+  describe "muting notifications" do
+    before { with_secret(secret) }
+
+    let!(:game) { FactoryBot.create(:game, name: "alpha") }
+
+    def post_inform
+      post path,
+           params: { output: { kind: "inform", text: "Country Sylvania has changed their relations with you." } },
+           as: :json, headers: headers
+    end
+
+    # A declaration of war reaches the target as the server's async "telegram
+    # arrived" inform. A player who muted notifications (AD5) is not poked by
+    # it — the relation still changes in Empire, the page just stays quiet
+    # (AD8).
+    it "does not poke a player who has muted notifications" do
+      muted = FactoryBot.create(:user, mute_notifications: true)
+      FactoryBot.create(:country, game: game, name: country, user: muted)
+
+      expect { post_inform }.to_not have_broadcasted_to(stream)
+      expect(response).to have_http_status(:no_content)
+      expect(Scrollback.count).to eq(0)
+    end
+
+    it "still pokes a player who has not muted notifications" do
+      FactoryBot.create(:country, game: game, name: country)
+
+      expect { post_inform }.to have_broadcasted_to(stream).once
+      expect(Scrollback.count).to eq(1)
+    end
+
+    # The mute is scoped to the inform poke. Flash stays as sudden as it is,
+    # and the transcript and prompt for actual commands are untouched.
+    it "leaves kinds other than inform alone for a muted player" do
+      muted = FactoryBot.create(:user, mute_notifications: true)
+      FactoryBot.create(:country, game: game, name: country, user: muted)
+
+      expect { post path,
+                params: { output: { kind: "flash", text: "urgent" } },
+                as: :json, headers: headers }
+        .to have_broadcasted_to(stream).once
     end
   end
 end

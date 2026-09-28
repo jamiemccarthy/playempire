@@ -334,6 +334,62 @@ RSpec.describe Empire::API do
     end
   end
 
+  describe "GET /games/:game/sessions/:id/relations" do
+    it "returns what RelationsView gathers for a deity session" do
+      _status, body = call("POST", "/games/alpha/sessions",
+                           body: { country: "POGO", password: "peter", deity: true })
+      session = body.fetch("session")
+
+      records = [ { uid: 1, relations: [ "allied", "neutral" ] } ]
+      allow(Empire::RelationsView).to receive(:fetch).and_return(records)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/relations")
+
+      expect(status).to eq(200)
+      expect(body).to eq("relations" => [ { "uid" => 1, "relations" => [ "allied", "neutral" ] } ])
+    end
+
+    it "answers 403 for a non-deity session" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/relations")
+
+      expect(status).to eq(403)
+      expect(body["error"]).to match(/deity/)
+    end
+
+    it "answers 404 for a session it does not hold" do
+      status, = call("GET", "/games/alpha/sessions/nope/relations")
+
+      expect(status).to eq(404)
+    end
+  end
+
+  describe "GET /games/:game/sessions/:id/world" do
+    def open_deity_session
+      _status, body = call("POST", "/games/alpha/sessions",
+                           body: { country: "POGO", password: "peter", deity: true })
+      body.fetch("session")
+    end
+
+    it "answers 403 for a non-deity session" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/world")
+
+      expect(status).to eq(403)
+      expect(body["error"]).to match(/deity/)
+    end
+
+    it "answers 404 for a session it does not hold" do
+      status, = call("GET", "/games/alpha/sessions/nope/world")
+
+      expect(status).to eq(404)
+    end
+  end
+
   describe "GET /games/:game/capitals" do
     subject(:app) do
       described_class.new(

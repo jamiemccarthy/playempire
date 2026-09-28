@@ -32,6 +32,16 @@ Rails.application.routes.draw do
     get :sent, on: :collection
   end
 
+  # The message board (AE1). Reading is open to anyone; posting needs a
+  # session. Categories -> threads -> posts, Markdown bodies.
+  namespace :forum do
+    resources :categories, only: [ :index, :show ] do
+      resources :threads, only: [ :new, :create, :show ] do
+        resources :posts, only: [ :create ]
+      end
+    end
+  end
+
   # Friendly 429
   get "rate_limited", to: "errors#rate_limited", as: :rate_limited
 
@@ -54,6 +64,20 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
 
+    # Messages between countries, stored and moderated in Rails (AD4).
+    get  "messages",          to: "messages#index",       as: :messages
+    post "messages",          to: "messages#create"
+    post "messages/read",     to: "messages#mark_read",   as: :messages_mark_read
+    post "messages/mute",     to: "messages#toggle_mute", as: :message_mute
+    post "messages/mask",     to: "messages#toggle_mask", as: :message_mask
+
+    # Blocking a sender (AD5). One pair of users, permanent across games.
+    post "messages/:id/block",   to: "blocks#create",  as: :message_block
+    post "messages/:id/unblock", to: "blocks#destroy", as: :message_unblock
+
+    # Reporting a message, captured at report time (AD6).
+    post "messages/:id/report",  to: "reports#create", as: :message_report
+
     # Reserving a seat in a game that has not started yet.
     resource :reservation, only: %i[create destroy], as: :game_reservation
 
@@ -61,6 +85,15 @@ Rails.application.routes.draw do
 
     get  "map",        to: "maps#show",    as: :map
     get  "nation",     to: "nations#show", as: :nation
+
+    get  "snapshots",     to: "snapshots#index", as: :snapshots
+    get  "snapshots/:turn", to: "snapshots#show", as: :snapshot
+
+    get  "timeline", to: "timelines#show", as: :timeline
+
+    # A cached animated slice, served as an image (AE5); gated by the shared
+    # history-visibility rule.
+    get  "slices/:id", to: "slices#show", as: :slice
   end
 
   # The gateway process posts each session's output here, and asks for per-game
@@ -89,6 +122,8 @@ Rails.application.routes.draw do
   # Admin — requires a signed-in admin. Non-admins get 404.
   namespace :admin do
     root "dashboard#index", as: :root
+    get "moderation", to: "moderation#index", as: :moderation
+    post "moderation/resolve", to: "moderation#resolve", as: :moderation_resolve
     resources :games, only: %i[index new create show destroy] do
       member do
         post :start
@@ -98,6 +133,7 @@ Rails.application.routes.draw do
         patch :schedule, to: "games#update_schedule"
       end
     end
+    resources :categories, only: %i[index new create destroy]
 
     mount MissionControl::Jobs::Engine, at: "/jobs"
   end

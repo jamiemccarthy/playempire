@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { formatMobility } from "empire_mobility"
 
 // The command help pane: as the player types, fetches what the command
 // expects next and shows it — without sending anything to Empire.
@@ -34,14 +35,36 @@ export default class extends Controller {
     this.onInput = (event) => {
       this.onInputChanged(event.detail.text)
     }
+    // The map checks the typed route against the sectors it shows (see
+    // map_interaction_controller.js). Its verdict arrives on its own schedule,
+    // before or after this pane's fetch, so it is kept and applied whenever
+    // the two are about the same text.
+    this.routeProblem = null
+    this.onRoute = (event) => {
+      this.routeProblem = event.detail
+      if (this.lastData && this.lastText === event.detail.text) this.render(this.lastData)
+    }
+    // A manual link in the pane opens the manual modal at that page instead
+    // of leaving the play page (plays/show.html.erb wires command-help:manual
+    // to the modal). A modified click still opens a new tab as usual.
+    this.onManualClick = (event) => {
+      const link = event.target.closest("a[href^='/manual']")
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      this.dispatch("manual", { detail: { url: link.getAttribute("href") } })
+    }
+    if (this.hasOutputTarget) this.outputTarget.addEventListener("click", this.onManualClick)
     document.addEventListener("command:asking", this.onAsking)
     document.addEventListener("command:input", this.onInput)
+    document.addEventListener("map:route", this.onRoute)
   }
 
   disconnect() {
     this.clearTimer()
+    if (this.hasOutputTarget) this.outputTarget.removeEventListener("click", this.onManualClick)
     document.removeEventListener("command:asking", this.onAsking)
     document.removeEventListener("command:input", this.onInput)
+    document.removeEventListener("map:route", this.onRoute)
   }
 
   // Called when the command input changes, via the command_controller's
@@ -67,6 +90,8 @@ export default class extends Controller {
         headers: { "Accept": "application/json" }
       })
       const data = await response.json()
+      this.lastData = data
+      this.lastText = text
       this.render(data)
     } catch (e) {
       // Network errors are not worth showing — the pane just stays empty.
@@ -90,11 +115,18 @@ export default class extends Controller {
       return
     }
 
-    const args = (data.arguments || []).map((arg) => {
-      const cls = arg.current ? "pe-cmdhelp__arg pe-cmdhelp__arg--current" : "pe-cmdhelp__arg"
+    // An invalid argument shows why in place of its description; the
+    // arguments after it are blocked until it is fixed.
+    const args = this.withRouteProblem(data.arguments || []).map((arg) => {
+      let cls = "pe-cmdhelp__arg"
+      if (arg.current) cls += " pe-cmdhelp__arg--current"
+      if (arg.invalid) cls += " pe-cmdhelp__arg--invalid"
+      if (arg.blocked) cls += " pe-cmdhelp__arg--blocked"
       const opt = arg.optional ? " <span class=\"pe-cmdhelp__opt\">optional</span>" : ""
       const rep = arg.repeatable ? " <span class=\"pe-cmdhelp__rep\">repeatable</span>" : ""
-      const desc = arg.description ? ` <span class="pe-cmdhelp__desc">${this.escape(arg.description)}</span>` : ""
+      const desc = arg.invalid && arg.problem
+        ? ` <span class="pe-cmdhelp__problem">${this.escape(arg.problem)}</span>`
+        : arg.description ? ` <span class="pe-cmdhelp__desc">${this.escape(arg.description)}</span>` : ""
       const name = arg.type === "choice" && arg.alternatives
         ? arg.alternatives.join(" | ")
         : arg.name
@@ -110,7 +142,42 @@ export default class extends Controller {
         <code>${this.escape(data.command)}</code>${manual}
       </div>
       ${args ? `<ul class="pe-cmdhelp__args">${args}</ul>` : ""}
+      ${this.mobilityLine()}
     `
+  }
+
+  // The map's estimate of what the typed route costs (empire_mobility.js),
+  // when it has one for this same text.
+  mobilityLine() {
+    const mobility = this.routeProblem?.text === this.lastText ? this.routeProblem.mobility : null
+    if (!mobility) return ""
+
+    const used = `about ${formatMobility(mobility.cost)} of the ${mobility.available} mobility in ${mobility.from}`
+    const note = mobility.partial
+      ? " so far. The map can't price the rest of the route, so the total will be higher."
+      : ". Empire rounds the total up or down when it charges."
+    return `<p class="pe-cmdhelp__mobility">This route uses ${this.escape(used)}${this.escape(note)}</p>`
+  }
+
+  // The endpoint checks each word's form; only the map knows whether a route
+  // crosses sectors the server would refuse. When the map found a problem with
+  // this same text and nothing earlier is already invalid, the route argument
+  // takes the map's reason and the arguments after it are blocked.
+  withRouteProblem(args) {
+    const problem = this.routeProblem
+    if (!problem?.problem || problem.text !== this.lastText) return args
+    if (args.some((arg) => arg.invalid)) return args
+
+    const index = args.findIndex((arg) => arg.name === "PATH" || (arg.alternatives || []).includes("PATH"))
+    if (index < 0) return args
+
+    return args.map((arg, i) => ({
+      ...arg,
+      current: false,
+      invalid: i === index,
+      problem: i === index ? problem.problem : arg.problem,
+      blocked: i > index
+    }))
   }
 
   renderManual(data) {
@@ -165,6 +232,7 @@ export default class extends Controller {
   }
 
   clear() {
+    this.lastData = null
     if (this.hasOutputTarget) {
       this.outputTarget.innerHTML = ""
     }

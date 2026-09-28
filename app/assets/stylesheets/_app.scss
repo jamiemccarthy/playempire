@@ -531,31 +531,35 @@ textarea {
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 
-  // The unit rosters are the standalone page's primary content, not a
-  // glance — they're what pushes this pane past a sidebar-sized crop, so the
-  // sidebar shows the stat summary only and leaves rosters to `Open`.
-  .pe-nation__roster { display: none; }
+  // The same element becomes the full `Open` modal, so the crop below
+  // applies only while the dialog sits inline in the sidebar.
+  .pe-modal:not(:modal) {
+    // The unit rosters are the standalone page's primary content, not a
+    // glance — they're what pushes this pane past a sidebar-sized crop, so the
+    // sidebar shows the stat summary only and leaves rosters to `Open`.
+    .pe-nation__roster { display: none; }
 
-  // Flat label/value rows rather than the full page's bordered, padded
-  // cards — those read as oversized at sidebar width and are what forced
-  // this pane to scroll internally.
-  .pe-nation__stats { grid-template-columns: 1fr; gap: var(--pe-space-1); margin: 0; }
-  .pe-nation__stat {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--pe-space-2);
-    padding: 0;
-    border: none;
-    background: none;
-    border-radius: 0;
+    // Flat label/value rows rather than the full page's bordered, padded
+    // cards — those read as oversized at sidebar width and are what forced
+    // this pane to scroll internally.
+    .pe-nation__stats { grid-template-columns: 1fr; gap: var(--pe-space-1); margin: 0; }
+    .pe-nation__stat {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--pe-space-2);
+      padding: 0;
+      border: none;
+      background: none;
+      border-radius: 0;
 
-    dt { white-space: nowrap; }
-    dd {
-      margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      dt { white-space: nowrap; }
+      dd {
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     }
   }
 
@@ -706,6 +710,22 @@ textarea {
   margin-top: var(--pe-space-2);
 }
 
+// A question a running command asked, with the player's answer after it on
+// the same line, as a terminal shows it. While unanswered, the line carries a
+// "waiting" note in the pending-status colour.
+.pe-transcript__line--question {
+  color: var(--pe-text-primary);
+}
+
+.pe-transcript__answer {
+  color: var(--pe-text-secondary);
+}
+
+.pe-transcript__waiting {
+  color: var(--pe-status-warning);
+  font-style: italic;
+}
+
 // Messages nobody asked for: a telegram arriving, a country declaring war.
 .pe-transcript__line--flash,
 .pe-transcript__line--inform {
@@ -738,6 +758,56 @@ textarea {
   color: var(--pe-text-primary);
 }
 
+// Empire is waiting on the player to answer a question mid-command. Amber is
+// the pending-status colour, kept apart from the accent, which means "you can
+// act on this". The badge and the words beside it say the same thing, so the
+// colour is never the only cue.
+.pe-prompt--asking {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--pe-space-2);
+  padding: var(--pe-space-3);
+  border: var(--pe-line-width) solid var(--pe-status-warning);
+  border-radius: var(--pe-radius-sm);
+}
+
+.pe-prompt__status {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-3);
+  flex-wrap: wrap;
+  margin: 0;
+  max-width: none; // a one-line status, not body copy
+}
+
+.pe-prompt__badge {
+  color: var(--pe-status-warning);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pe-prompt__detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--pe-space-3);
+  row-gap: var(--pe-space-1);
+  margin: 0;
+}
+
+// Each row is a wrapper for its term and definition; `display: contents`
+// lets both sit in the parent grid's two columns.
+.pe-prompt__row { display: contents; }
+
+.pe-prompt__detail dd {
+  margin: 0;
+  color: var(--pe-text-primary);
+}
+
+.pe-prompt__hint {
+  color: var(--pe-text-secondary);
+}
+
 .pe-command {
   display: flex;
   align-items: center;
@@ -758,6 +828,17 @@ textarea {
   &:focus { border-color: var(--pe-line-accent); }
 
   &::placeholder { color: var(--pe-text-secondary); }
+}
+
+// Answering a question rather than sending a command: the field, its label,
+// and the button wording all change together (see command_controller.js).
+.pe-command--asking {
+  .pe-label { color: var(--pe-status-warning); }
+
+  .pe-command__input,
+  .pe-command__input:focus {
+    border-color: var(--pe-status-warning);
+  }
 }
 
 // ── The masthead and the pages that carry it ──────────────────────────────
@@ -846,6 +927,10 @@ textarea {
 
 .pe-games__action {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--pe-space-2);
 }
 
 // ── The game show page ────────────────────────────────────────────────────
@@ -1001,6 +1086,244 @@ textarea {
 .pe-map__swatch.pe-map__cell--sighted { background: var(--pe-text-primary); }
 .pe-map__swatch.pe-map__cell--remembered { background: var(--pe-text-secondary); }
 
+// ── The replay timeline ─────────────────────────────────────────────────────
+//
+// The scrub bar sits above a world-ownership chart (reuses .pe-map) and the
+// list of commands that ran during the selected turn. Layout only: the tokens
+// and the .pe-map cells do the visual work, and the map's own visual language
+// remains the documented open item rather than being settled here.
+
+.pe-timeline {
+  display: grid;
+  gap: var(--pe-space-4);
+  align-items: start;
+}
+
+.pe-timeline__scrub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pe-space-4);
+}
+
+.pe-timeline__caption {
+  margin: 0;
+
+  .pe-text-secondary {
+    margin-left: var(--pe-space-3);
+  }
+}
+
+.pe-timeline__nav {
+  display: flex;
+  gap: var(--pe-space-4);
+}
+
+.pe-timeline__commands-heading {
+  margin: var(--pe-space-4) 0 0;
+}
+
+.pe-timeline__commands {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--pe-space-2);
+
+  > li {
+    display: grid;
+    grid-template-columns: max-content 1fr max-content;
+    gap: var(--pe-space-3);
+    align-items: baseline;
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+  }
+
+  time {
+    color: var(--pe-text-secondary);
+  }
+}
+
+// ── Game-reference embeds in forum posts ───────────────────────────────────
+//
+// A figure dropped into a post body when a player references a finished game
+// (AE3/AE4). Reuses the timeline's .pe-map ownership cells for a sector
+// window; the unit record and the command-and-output embeds are small tables
+// on raised panels, ledger rather than chart.
+
+.pe-embed {
+  margin: var(--pe-space-3) 0;
+  padding: var(--pe-space-2) var(--pe-space-3);
+  background-color: var(--pe-surface-raised);
+  border-radius: var(--pe-radius-sm);
+
+  .pe-map,
+  .pe-embed__record {
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+  }
+
+  .pe-embed__record {
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: var(--pe-space-1) var(--pe-space-3) var(--pe-space-1) 0;
+      text-align: left;
+    }
+
+    th {
+      color: var(--pe-text-secondary);
+      font-weight: normal;
+    }
+  }
+
+  .pe-embed__command {
+    margin: var(--pe-space-2) 0 var(--pe-space-1);
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-sm);
+    color: var(--pe-text-accent);
+  }
+
+  .pe-embed__slice {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--pe-radius-sm);
+  }
+
+  .pe-embed__output {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: var(--pe-font-mono);
+    font-size: var(--pe-text-xs);
+    color: var(--pe-text-secondary);
+  }
+}
+
+.pe-embed__caption {
+  margin-top: var(--pe-space-2);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+}
+
+// ── The messages page ─────────────────────────────────────────────────────
+//
+// The composer (which kind, who for a telegram, the body) and the inbox of
+// received messages with their read state. Same raised-card treatment as the
+// nation stats: a chart-white panel on the sea, an unread message marked
+// with the magenta chart line that signals caution elsewhere.
+
+.pe-messages {
+  margin-bottom: var(--pe-space-10);
+}
+
+.pe-messages__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pe-space-3);
+  margin: var(--pe-space-6) 0 var(--pe-space-3);
+}
+
+.pe-messages__compose {
+  display: grid;
+  gap: var(--pe-space-3);
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  padding: var(--pe-space-4);
+
+  // The recipient field belongs to a telegram only. It sits inline after the
+  // kind selector so the eye reads "to a country, named here" as one phrase.
+  .pe-messages__to {
+    display: grid;
+    grid-template-columns: max-content auto minmax(0, 1fr);
+    gap: var(--pe-space-3);
+    align-items: center;
+  }
+
+  .pe-messages__body-row {
+    display: grid;
+    gap: var(--pe-space-2);
+
+    textarea { resize: vertical; }
+  }
+}
+
+.pe-messages__item {
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  background-color: var(--pe-surface-raised);
+  padding: var(--pe-space-3) var(--pe-space-4);
+  margin-bottom: var(--pe-space-3);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+
+  // An unread message is the one live thing waiting here, so it is the one
+  // thing accented.
+  &.pe-messages__item--unread {
+    border-left: calc(var(--pe-line-width) * 3) solid var(--pe-line-accent);
+  }
+}
+
+.pe-messages__item-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pe-space-3);
+  align-items: baseline;
+}
+
+.pe-messages__from {
+  margin: var(--pe-space-2) 0 0;
+  color: var(--pe-text-secondary);
+  font-size: var(--pe-text-xs);
+}
+
+.pe-messages__body {
+  margin: var(--pe-space-2) 0 0;
+  white-space: pre-wrap;
+}
+
+// ── The moderation queue ──────────────────────────────────────────────────
+//
+// The admin's list of reports and serious-word hits to work through. Same
+// raised cards as the messages inbox; a resolved item is demoted to the
+// quietest text colour so the open ones read as the real queue.
+
+.pe-moderation__item {
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: var(--pe-radius-sm);
+  background-color: var(--pe-surface-raised);
+  padding: var(--pe-space-3) var(--pe-space-4);
+  margin-bottom: var(--pe-space-3);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+
+  &.pe-moderation__item--resolved {
+    color: var(--pe-text-secondary);
+  }
+}
+
+.pe-moderation__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--pe-space-3);
+}
+
+.pe-moderation__meta {
+  margin: var(--pe-space-2) 0 0;
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+}
+
+.pe-moderation__body {
+  margin: var(--pe-space-2) 0 0;
+  white-space: pre-wrap;
+}
+
 // ── The nation status page ────────────────────────────────────────────────
 //
 // A summary card (`xdump country *`) plus one roster table per unit kind.
@@ -1122,6 +1445,16 @@ textarea {
 .pe-manual__entry-level {
   margin-left: auto;
   white-space: nowrap;
+}
+
+// Subject links on the index: a compact wrapping row, like see-also.
+.pe-manual__subjects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pe-space-2) var(--pe-space-4);
 }
 
 .pe-manual__empty {
@@ -1259,12 +1592,57 @@ textarea {
     color: var(--pe-text-base);
   }
 
+  // Every row carries a transparent border so the invalid row's box and the
+  // blocked rows' hatching do not shift the list when they appear.
+  padding: 0 var(--pe-space-1);
+  border: var(--pe-line-width) solid transparent;
+  border-radius: var(--pe-radius-sm);
+
   &--current {
     code {
       color: var(--pe-text-accent);
       font-weight: 600;
     }
   }
+
+  // The typed word that cannot fill this argument. The box is the signal at a
+  // glance; the problem text beside it says what was expected, so the colour
+  // is never the only cue.
+  &--invalid {
+    border-color: var(--pe-status-danger);
+
+    code {
+      color: var(--pe-status-danger);
+      font-weight: 600;
+    }
+  }
+
+  // Arguments after an invalid one: hatched and dimmed, because nothing typed
+  // there counts until the invalid word is fixed.
+  &--blocked {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--pe-line-hairline) 0 1px,
+      transparent 1px 6px
+    );
+
+    code,
+    .pe-cmdhelp__desc {
+      color: var(--pe-text-disabled);
+    }
+  }
+}
+
+.pe-cmdhelp__problem {
+  color: var(--pe-status-danger);
+}
+
+// The map's estimate of a typed route's mobility cost, under the arguments.
+.pe-cmdhelp__mobility {
+  margin: var(--pe-space-1) 0 0;
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+  max-width: none;
 }
 
 .pe-cmdhelp__opt,
@@ -1430,5 +1808,73 @@ textarea {
   input[type="text"] {
     width: auto;
     min-width: 12ch;
+  }
+}
+
+// ── Modal info panes (AJ5) ────────────────────────────────────────────────
+// A native <dialog> dropped over the play page. The :modal guard matters: an
+// unguarded display value would beat the browser's implicit display:none and
+// render the closed dialog in the document flow. On a chart, depth is
+// luminance, so the backdrop is the near-black page pigment at reduced
+// opacity rather than a shadow.
+//
+// The Nation and Map dialogs are also the sidebar and map panes: open but
+// non-modal, in the page flow. That state strips the browser's dialog box
+// (absolute position, border, padding, canvas background) so the pane reads
+// as part of the page, and hides the Close button.
+
+.pe-modal {
+  &:modal {
+    display: block;
+    width: min(720px, 92vw);
+    max-height: 86vh;
+    padding: var(--pe-space-4);
+    border: var(--pe-line-width) solid var(--pe-line-hairline);
+    border-radius: var(--pe-radius-sm);
+    background: var(--pe-surface-overlay);
+    color: var(--pe-text-primary);
+    color-scheme: dark;
+
+    &::backdrop {
+      background: var(--pe-palette-deep);
+      opacity: 0.7;
+    }
+  }
+
+  &[open]:not(:modal) {
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+
+    .pe-modal__actions { display: none; }
+  }
+
+  &:modal &__scroll {
+    overflow-y: auto;
+    max-height: 70vh;
+    min-height: 0;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--pe-space-3);
+  }
+
+  // Back sits at the far left, away from Close. .pe-btn's display would
+  // otherwise override the hidden attribute.
+  &__back {
+    margin-right: auto;
+
+    &[hidden] {
+      display: none;
+    }
   }
 }

@@ -37,6 +37,16 @@ RSpec.describe "Games", type: :request do
       expect(response.body).not_to include(game_claim_path(game))
     end
 
+    it "shows a Map shortcut for a running game the player is in" do
+      FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                  capital_x: 32, capital_y: 12)
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("href=\"#{game_map_path(game)}\"")
+    end
+
     it "offers neither when the game is full" do
       FactoryBot.create(:country, game: game, user: FactoryBot.create(:user), number: 1)
       sign_in
@@ -66,6 +76,25 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("Sign out")
     end
 
+    it "shows the primary nav: Games and Forum" do
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include(forum_categories_path)
+      expect(response.body).to include(games_path)
+      expect(response.body).not_to include(admin_root_path)
+    end
+
+    it "adds Admin to the primary nav for an admin" do
+      admin = FactoryBot.create(:user, admin: true)
+      post session_path, params: { email_address: admin.email_address, password: "password123" }
+
+      get games_path
+
+      expect(response.body).to include(admin_root_path)
+    end
+
     it "shows finished games with their ending reason" do
       finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
                                            finished_at: Time.current,
@@ -79,6 +108,16 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("finished-game")
       expect(response.body).to include("Scheduled end")
       expect(response.body).to include("Freedonia")
+    end
+
+    it "shows a Timeline shortcut for a finished game" do
+      finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
+                                          finished_at: Time.current)
+      sign_in
+
+      get games_path
+
+      expect(response.body).to include("href=\"#{game_timeline_path(finished)}\"")
     end
 
     it "shows a pending game with a reserve form" do
@@ -216,9 +255,43 @@ RSpec.describe "Games", type: :request do
 
       get game_path(finished)
 
-      expect(response.body).to include("Final standings")
+      expect(response.body).to include("Standings")
       expect(response.body).to include("Freedonia")
       expect(response.body).to include("Ruritania")
+    end
+
+    it "lets a signed-out visitor read a finished game" do
+      finished = FactoryBot.create(:game, name: "old-game", status: "finished",
+                                           finished_at: Time.current)
+      get game_path(finished)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("old-game")
+    end
+
+    it "still redirects a signed-out visitor away from a running game" do
+      get game_path(game)
+
+      expect(response).to redirect_to(new_session_path)
+    end
+
+    it "ranks standings by sectors owned at the final snapshot" do
+      finished = FactoryBot.create(:game, name: "old-game", status: "finished",
+                                           finished_at: Time.current)
+      WorldSnapshot.capture!(game: finished, turn: 1, tables: {
+        "sect" => [ { "xloc" => 1, "yloc" => 1, "owner" => 1, "effic" => 100 },
+                    { "xloc" => 2, "yloc" => 1, "owner" => 1, "effic" => 100 },
+                    { "xloc" => 3, "yloc" => 1, "owner" => 2, "effic" => 100 } ],
+        "nat"  => [ { "cnum" => 1, "cname" => "Freedonia" },
+                    { "cnum" => 2, "cname" => "Ruritania" } ]
+      })
+      sign_in
+
+      get game_path(finished)
+
+      expect(response.body).to include("2 sectors")
+      expect(response.body).to include("1 sector")
+      expect(response.body.index("Freedonia")).to be < response.body.index("Ruritania")
     end
 
     it "shows reservation form for a pending game with seats available" do

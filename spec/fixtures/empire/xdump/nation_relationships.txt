@@ -1,0 +1,8 @@
+XDUMP nation-relationships 1787531353
+-1 "unknown"
+0 "at-war"
+1 "hostile"
+2 "neutral"
+3 "friendly"
+4 "allied"
+/6

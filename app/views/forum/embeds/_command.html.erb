@@ -1,0 +1,18 @@
+<%# One journaled command and its output (AE4 command). Command text and each
+   output line are game-journal data, not the poster's words; they are escaped
+   by ERB and re-inserted only after the sanitizer has run, so markup is not
+   carried through. %>
+<figure class="pe-embed">
+  <figcaption class="pe-embed__caption">
+    <span class="pe-label"><%= payload[:game].name %></span> ·
+    <%= payload[:command].country.name %> ·
+    command <%= payload[:command].sequence %> ·
+    turn <%= payload[:command].turn %>
+  </figcaption>
+  <pre class="pe-embed__command"><code><%= payload[:command].command %></code></pre>
+  <% output = payload[:command].parsed_output %>
+  <% text = output.is_a?(Array) ? output.filter_map { |line| line.is_a?(Hash) ? line["runs"]&.map { |r| r["text"] }&.join : line }.join("\n") : output.to_s %>
+  <% unless text.strip.empty? %>
+    <pre class="pe-embed__output"><%= text %></pre>
+  <% end %>
+</figure>

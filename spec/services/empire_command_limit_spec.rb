@@ -13,6 +13,7 @@ RSpec.describe EmpireCommandLimit, type: :service do
       expect(EmpireCommandLimit.for("ap").command).to eq("apropos")
       expect(EmpireCommandLimit.for("x").command).to eq("xdump")
       expect(EmpireCommandLimit.for("wa").command).to eq("wall")
+      expect(EmpireCommandLimit.for("dec").command).to eq("declare")
     end
 
     # Shorter than that and Empire calls it ambiguous, so no command runs and
@@ -21,6 +22,7 @@ RSpec.describe EmpireCommandLimit, type: :service do
       expect(EmpireCommandLimit.for("a")).to be_nil
       expect(EmpireCommandLimit.for("an")).to be_nil
       expect(EmpireCommandLimit.for("w")).to be_nil
+      expect(EmpireCommandLimit.for("de")).to be_nil
     end
 
     it "ignores the arguments after the command" do
@@ -62,7 +64,7 @@ RSpec.describe EmpireCommandLimit, type: :service do
     end
 
     it "holds diplomacy and bulk reads to the relaxed tier" do
-      %w[telegram flash wall xdump].each do |command|
+      %w[telegram flash wall xdump declare].each do |command|
         expect(EmpireCommandLimit.for(command).tier).to eq(EmpireCommandLimit::RELAXED)
       end
     end

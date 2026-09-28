@@ -1,0 +1,42 @@
+<% content_for :title, "#{@thread.title} — Forum — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <p>
+      <%= link_to "Forum", forum_categories_path, class: "pe-link-nav" %>
+      · <%= link_to @category.name, forum_category_path(@category), class: "pe-link-nav" %>
+    </p>
+    <h1><%= @thread.title %></h1>
+
+    <% @posts.each do |post| %>
+      <article class="pe-messages__item">
+        <header class="pe-messages__item-head">
+          <span class="pe-label"><%= post.author&.email_address %></span>
+          <span class="pe-text-secondary"><%= post.created_at.strftime("%Y-%m-%d %H:%M") %></span>
+        </header>
+        <div class="pe-messages__body"><%= forum_markdown(post.body, mask_words: @mask_words) %></div>
+      </article>
+    <% end %>
+    <% if @posts.empty? %>
+      <p class="pe-text-secondary">No posts.</p>
+    <% end %>
+
+    <% if authenticated? %>
+      <section class="pe-messages">
+        <h2 class="pe-messages__heading">Reply</h2>
+        <%= form_with model: @post, url: forum_category_thread_posts_path(@category, @thread),
+              scope: :forum_post, class: "pe-messages__compose" do |form| %>
+          <p class="pe-messages__body-row">
+            <%= form.label :body, "Body", class: "pe-label" %>
+            <%= form.text_area :body, rows: 4 %>
+          </p>
+          <%= form.submit "Post", class: "pe-btn pe-btn-primary" %>
+        <% end %>
+      </section>
+    <% else %>
+      <p class="pe-text-secondary"><%= link_to "Sign in", new_session_path, class: "pe-link-nav" %> to reply.</p>
+    <% end %>
+  </main>
+</div>

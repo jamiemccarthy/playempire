@@ -2,11 +2,15 @@
 # holds to a rate of its own.
 #
 # Most of Empire's 183 commands need no limit here, because Empire charges them
-# BTUs and its own economy is the throttle. These seven cost nothing, so nothing
+# BTUs and its own economy is the throttle. These cost nothing, so nothing
 # on the Empire side slows them down: three either read the container's
 # filesystem or put free-form text where every player will see it, and four are
 # diplomacy and bulk table reads that are fine at a conversational rate and not
 # at a machine one.
+#
+# `declare` is the exception. Its 2 BTUs are too weak a brake on rapidly
+# flipping relations, which is how one player spams another with the telegram
+# notice a change raises, so it shares the relaxed tier (AD8).
 #
 # Matching is by prefix, because Empire itself resolves a command that way
 # (`comtch`, src/lib/subs/comtch.c): "ann" runs `announce` and "x" runs `xdump`.
@@ -52,9 +56,13 @@ class EmpireCommandLimit
     # narrows who can be reached — `wall` goes to allies only and `flash` needs
     # a friendly relation, both checked in sendmessage (src/lib/commands/flash.c)
     # — so the job here is only to stop a flood, not to ration a conversation.
+    # `declare` is here too: flipping relations is how one player spams another
+    # with the notice a change raises, and its 2 BTU cost is too weak a brake
+    # (AD8).
     new(command: "telegram", minimum_abbreviation: 3, tier: RELAXED),
     new(command: "flash",    minimum_abbreviation: 3, tier: RELAXED),
     new(command: "wall",     minimum_abbreviation: 2, tier: RELAXED),
+    new(command: "declare",  minimum_abbreviation: 3, tier: RELAXED),
     new(command: "xdump",    minimum_abbreviation: 1, tier: RELAXED)
   ].freeze
 

@@ -180,4 +180,40 @@ RSpec.describe Game, type: :model do
       expect(game.update_frequency).to eq("every 60 ETUs")
     end
   end
+
+  describe "#started_running_at" do
+    it "is the set-up time for a game that ran immediately" do
+      set_up = Time.utc(2026, 9, 20, 8, 0, 0)
+      game = FactoryBot.build(:game, status: "running", set_up_at: set_up)
+      expect(game.started_running_at).to eq(set_up)
+    end
+
+    it "is the scheduled start for a game that waited as pending" do
+      set_up = Time.utc(2026, 9, 20, 8, 0, 0)
+      starts = Time.utc(2026, 9, 21, 9, 0, 0)
+      game = FactoryBot.build(:game, status: "running", set_up_at: set_up, starts_at: starts)
+      expect(game.started_running_at).to eq(starts)
+    end
+
+    it "is nil before the world is built" do
+      expect(FactoryBot.build(:game, set_up_at: nil).started_running_at).to be_nil
+    end
+  end
+
+  describe "#last_command_at" do
+    it "is the most recent command's issued time" do
+      game = FactoryBot.create(:game)
+      country = FactoryBot.create(:country, game: game)
+      Command.create!(game: game, country: country, sequence: 1,
+                      issued_at: Time.utc(2026, 9, 20, 8, 0, 0),
+                      command: "move c", kind: :command, output: Command.gzip("[]"))
+
+      expect(game.last_command_at).to eq(Time.utc(2026, 9, 20, 8, 0, 0))
+    end
+
+    it "is nil when nobody has typed" do
+      game = FactoryBot.create(:game)
+      expect(game.last_command_at).to be_nil
+    end
+  end
 end

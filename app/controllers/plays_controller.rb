@@ -29,17 +29,41 @@ class PlaysController < ApplicationController
       game: @game.name, country: @country.gateway_name
     )
     @scrollback_text = @country.scrollback&.full_text
+    @unread_messages = @country.received_deliveries.unread.count
   end
 
   def create
-    return head :no_content if command_line.empty?
+    # An empty line means something only as an answer — Empire reads it as no,
+    # stop, or skip — so it goes through only while Empire is waiting for one.
+    # At a command prompt it would do nothing. The page holds an empty answer
+    # back until the question has been on screen a moment; this is the check
+    # against what the gateway says right now.
+    return head :no_content if command_line.empty? && !@session.awaiting_argument?
+
+    # A ship name is stored in Empire and shown to every player, so a `name`
+    # that would store a masked word is refused here rather than forwarded —
+    # there is no render step to mask it on afterwards (AD9).
+    if (refusal = NameModeration.refusal(command_line))
+      EmpireOutputBroadcast.deliver(
+        game: @game.name, country: @country.gateway_name,
+        payload: { kind: "refused", text: refusal }
+      )
+      return head :no_content
+    end
 
     # Empire never sends a command back, so the transcript would show answers
     # with no questions. Echo it before sending, so the player sees it land
-    # even if the command takes a moment.
-    EmpireOutputBroadcast.echo(
-      game: @game.name, country: @country.gateway_name, line: command_line
-    )
+    # even if the command takes a moment. An answer to a question goes on the
+    # question's own line, as a terminal shows it; an empty answer gets a
+    # note, since a bare line reads as nothing having been sent.
+    shown = command_line.presence || "(empty answer)"
+    if @session.awaiting_argument? && @session.question.present?
+      EmpireOutputBroadcast.answer(
+        game: @game.name, country: @country.gateway_name, question: @session.question, line: shown
+      )
+    else
+      EmpireOutputBroadcast.echo(game: @game.name, country: @country.gateway_name, line: shown)
+    end
     EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line)
 
     head :no_content

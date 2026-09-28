@@ -22,6 +22,8 @@ class ScrollbackCapture
       Array(payload[:lines]).map { |line| plain_runs(line[:runs]) }.join("\n")
     when "echo"
       "> #{payload[:text]}"
+    when "answer"
+      "#{payload[:question].to_s.rstrip} #{payload[:text]}"
     else
       (payload[:text].presence || payload[:detail]).to_s
     end

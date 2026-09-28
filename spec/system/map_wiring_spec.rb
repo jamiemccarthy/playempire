@@ -100,6 +100,221 @@ RSpec.describe "Map and command line wiring", type: :system do
       type_command("")
       expect(page).to have_no_css("svg.pe-map__path")
     end
+
+    # How far, in pixels, the route's first point sits from the centre of the
+    # origin cell, as [dx, dy] in viewport coordinates.
+    def route_start_offset(x, y)
+      page.evaluate_script(<<~JS)
+        (() => {
+          const svg = document.querySelector("svg.pe-map__path")
+          const start = svg.querySelector("polyline").points[0]
+          const s = svg.getBoundingClientRect()
+          const c = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]').getBoundingClientRect()
+          return [s.left + start.x - (c.left + c.width / 2), s.top + start.y - (c.top + c.height / 2)]
+        })()
+      JS
+    end
+
+    def scroll_map_to(position)
+      page.execute_script(<<~JS)
+        const body = document.querySelector(".pe-shell__map-body")
+        body.scrollTop = #{position == :bottom ? "body.scrollHeight" : 0}
+      JS
+    end
+
+    it "starts the route on the origin cell wherever the map pane is scrolled" do
+      # Tall enough that the map pane scrolls. Hex rows: x + y is always even.
+      cells = (-30..30).flat_map do |y|
+        (-20..20).select { |x| (x + y).even? }.map do |x|
+          { "x" => x, "y" => y, "char" => ".", "tier" => "sighted", "sect" => nil }
+        end
+      end
+      stub_map(cells)
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+      expect(page.evaluate_script(
+        "(b => b.scrollHeight > b.clientHeight)(document.querySelector('.pe-shell__map-body'))"
+      )).to be(true)
+
+      # Drawn while scrolled down, then scrolled back: the overlay has to stay
+      # on the cell in both, not just where it was drawn.
+      scroll_map_to(:bottom)
+      type_command("move c 0,0 10 u")
+      expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+      route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
+
+      scroll_map_to(:top)
+      route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
+
+      type_command("move c 0,0 10 uu")
+      route_start_offset(0, 0).each { |d| expect(d.abs).to be < 2 }
+    end
+
+    describe "keeping the route's end in sight" do
+      before do
+        cells = (-30..30).flat_map do |y|
+          (-20..20).select { |x| (x + y).even? }.map do |x|
+            { "x" => x, "y" => y, "char" => ".", "tier" => "sighted", "sect" => nil }
+          end
+        end
+        stub_map(cells)
+      end
+
+      # Scrolls the pane so the cell's bottom edge sits on the pane's bottom edge.
+      def put_at_bottom_of_pane(x, y)
+        page.execute_script(<<~JS)
+          const body = document.querySelector(".pe-shell__map-body")
+          const cell = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]')
+          body.scrollTop += cell.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom
+        JS
+      end
+
+      # How far the cell's bottom sits above the pane's visible bottom edge,
+      # in multiples of the cell's height.
+      def rows_above_pane_bottom(x, y)
+        page.evaluate_script(<<~JS)
+          (() => {
+            const body = document.querySelector(".pe-shell__map-body")
+            const cell = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]').getBoundingClientRect()
+            const visibleBottom = body.getBoundingClientRect().top + body.clientTop + body.clientHeight
+            return (visibleBottom - cell.bottom) / cell.height
+          })()
+        JS
+      end
+
+      def map_scroll_top
+        page.evaluate_script("document.querySelector('.pe-shell__map-body').scrollTop")
+      end
+
+      it "scrolls the pane as a typed route heads past its bottom edge" do
+        sign_in_and_visit
+        expect(page).to have_css("td[data-x='0'][data-y='0']")
+        put_at_bottom_of_pane(0, 0)
+
+        # n is down and to the right: six steps end at 6,6.
+        type_command("move c 0,0 10 nnnnnn")
+        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+
+        expect(rows_above_pane_bottom(6, 6)).to be_within(0.1).of(2)
+      end
+
+      it "does not scroll when the map refreshes under a route already drawn" do
+        sign_in_and_visit
+        expect(page).to have_css("td[data-x='0'][data-y='0']")
+        type_command("move c 0,0 10 nn")
+        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+
+        # The player scrolls away from the route to look at something else.
+        put_at_bottom_of_pane(0, -20)
+        scrolled_to = map_scroll_top
+
+        page.execute_script(
+          "document.getElementById('map-pane').dispatchEvent(new Event('turbo:frame-load'))"
+        )
+        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+        expect(map_scroll_top).to eq(scrolled_to)
+      end
+    end
+  end
+
+  describe "checking a typed route against the map (5a, 5b)" do
+    before do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 1, "y" => -1, "char" => "-", "tier" => "owned", "sect" => nil },
+        { "x" => 1, "y" => 1, "char" => "-", "tier" => "sighted", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => ".", "tier" => "sighted", "sect" => nil }
+      ])
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+    end
+
+    it "marks a move into a sector the player does not own, on the map and in the help pane" do
+      type_command("move c 0,0 10 n")
+
+      expect(page).to have_css("svg.pe-map__path .pe-map__route--blocked", visible: :all)
+      expect(page).to have_css("svg.pe-map__path .pe-map__route-refused", visible: :all)
+      expect(page).to have_css(".pe-cmdhelp__arg--invalid", text: /PATH/)
+      expect(page).to have_css(".pe-cmdhelp__problem",
+                               text: "1,1 isn't yours, and move only enters your own sectors (explore claims new ones)")
+    end
+
+    it "lets explore into unowned land, but not across sea" do
+      type_command("explore c 0,0 10 n")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "explore")
+      expect(page).to have_css("svg.pe-map__path .pe-map__route", visible: :all)
+      expect(page).to have_no_css(".pe-map__route--blocked", visible: :all)
+      expect(page).to have_no_css(".pe-cmdhelp__arg--invalid")
+
+      type_command("explore c 0,0 10 j")
+      expect(page).to have_css(".pe-cmdhelp__problem", text: "2,0 is sea, which nothing can move into")
+    end
+
+    it "clears the warning when the route is fixed" do
+      type_command("move c 0,0 10 n")
+      expect(page).to have_css(".pe-cmdhelp__arg--invalid")
+
+      type_command("move c 0,0 10 u")
+      expect(page).to have_css(".pe-cmdhelp__arg--current", text: /PATH/)
+      expect(page).to have_no_css(".pe-cmdhelp__arg--invalid")
+      expect(page).to have_no_css(".pe-map__route--blocked", visible: :all)
+    end
+  end
+
+  describe "estimating what a typed route costs in mobility" do
+    # The capital at 100% packs civilians ten to a unit of weight
+    # (item.config), so 100 civilians weigh 10. Entering the wilderness costs
+    # 0.4 a unit and the mountain 2.4 (sect.config at 0% efficiency).
+    before do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned",
+          "sect" => { "effic" => 100, "road" => 0, "mobil" => 20, "civil" => 1000 } },
+        { "x" => 1, "y" => -1, "char" => "-", "tier" => "owned",
+          "sect" => { "effic" => 0, "road" => 0, "mobil" => 0, "civil" => 0 } },
+        { "x" => 2, "y" => -2, "char" => "^", "tier" => "owned",
+          "sect" => { "effic" => 0, "road" => 0, "mobil" => 0, "civil" => 0 } },
+        { "x" => 1, "y" => 1, "char" => "-", "tier" => "sighted", "sect" => nil }
+      ])
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+    end
+
+    it "shows the cost against the start sector's mobility" do
+      type_command("move c 0,0 100 u")
+
+      expect(page).to have_css(".pe-cmdhelp__mobility",
+                               text: "This route uses about 4 of the 20 mobility in 0,0.")
+      expect(page).to have_no_css(".pe-map__route--blocked", visible: :all)
+    end
+
+    it "refuses the step the start sector hasn't the mobility for" do
+      type_command("move c 0,0 100 uu")
+
+      expect(page).to have_css(".pe-cmdhelp__problem",
+                               text: "not enough mobility: entering 2,-2 costs about 24, and about 16 is left")
+      expect(page).to have_css("svg.pe-map__path .pe-map__route-refused", visible: :all)
+      expect(page).to have_no_css(".pe-cmdhelp__mobility")
+    end
+
+    it "shows no cost for a route refused for another reason" do
+      type_command("move c 0,0 100 n")
+
+      expect(page).to have_css(".pe-cmdhelp__problem", text: /1,1 isn't yours/)
+      expect(page).to have_no_css(".pe-cmdhelp__mobility")
+    end
+
+    # move moves what the sector holds when asked for more; test prices the
+    # amount asked for.
+    it "prices a move of more than the sector holds at what it holds" do
+      type_command("move c 0,0 5000 u")
+      expect(page).to have_css(".pe-cmdhelp__problem",
+                               text: "not enough mobility: entering 1,-1 costs about 40, and about 20 is left")
+
+      type_command("test c 0,0 5000 u")
+      expect(page).to have_css(".pe-cmdhelp__problem",
+                               text: "not enough mobility: entering 1,-1 costs about 200, and about 20 is left")
+    end
   end
 
   describe "click-to-fill (Y4/Y5)" do
@@ -114,11 +329,23 @@ RSpec.describe "Map and command line wiring", type: :system do
       expect(page).to have_css("td[data-x='0'][data-y='0']")
 
       # Type a command so the help endpoint resolves to "move" and the
-      # current argument is <SECT> (the second argument).
-      type_command("move c")
+      # current argument is <SECT> (the second argument). The trailing space
+      # finishes the commodity word; without it, COMM would still be current.
+      type_command("move c ")
 
       # Wait for the help fetch to settle.
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+
+      # The click is decided by the map controller's own lookup of the current
+      # argument, a separate request from the help pane's, so wait for that one.
+      map_arg_type = <<~JS
+        window.Stimulus.getControllerForElementAndIdentifier(
+          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
+        ).currentArgType
+      JS
+      Timeout.timeout(Capybara.default_max_wait_time) do
+        sleep 0.05 until page.evaluate_script(map_arg_type) == "SECT"
+      end
 
       # Click a map cell.
       page.find("td[data-x='2'][data-y='0']").click

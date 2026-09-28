@@ -25,6 +25,29 @@ module EmpireCommands
       def resolve(prefix, **context)
         new.resolve(prefix, **context)
       end
+
+      # The commands a player can see, after the permit-bit filter — the same
+      # rule resolve() applies. Tab autocomplete and the help pane both derive
+      # their vocabulary here, so one rule answers for everyone.
+      def visible_commands(deity: false, sanctuary: false, active: true,
+                           testing: false, has_capital: true, not_broke: true,
+                           commands: CommandTable::ALL)
+        bits = held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
+        commands.select { |command| (command.permit_bits - bits).empty? }
+      end
+
+      private
+
+      # The permit bits a player in this standing holds.
+      def held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
+        bits =
+          if deity then %i[GOD NORM NONVIS CAP MONEY]
+          elsif active then [ :NORM, :NONVIS, (:CAP if has_capital), (:MONEY if not_broke) ].compact
+          elsif sanctuary then %i[SANCT NONVIS]
+          else []
+          end
+        bits + [ :EXEC, (:TESTING if testing) ].compact
+      end
     end
 
     # prefix    — the typed string (case-insensitive)
@@ -40,8 +63,9 @@ module EmpireCommands
                 commands: CommandTable::ALL)
       return nil if prefix.nil? || prefix.strip.empty?
 
-      bits = held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
-      visible = commands.select { |command| (command.permit_bits - bits).empty? }
+      visible = self.class.visible_commands(deity:, sanctuary:, active:,
+                                            testing:, has_capital:, not_broke:,
+                                            commands:)
 
       typed = prefix.downcase
       candidates = visible.select { |command| command.name.downcase.start_with?(typed) }
@@ -50,19 +74,6 @@ module EmpireCommands
       return candidates.first if candidates.size < 2
 
       raise AmbiguousError, "Ambiguous prefix #{prefix.inspect}: matches #{candidates.map(&:name).join(", ")}"
-    end
-
-    private
-
-    # The permit bits a player in this standing holds.
-    def held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
-      bits =
-        if deity then %i[GOD NORM NONVIS CAP MONEY]
-        elsif active then [ :NORM, :NONVIS, (:CAP if has_capital), (:MONEY if not_broke) ].compact
-        elsif sanctuary then %i[SANCT NONVIS]
-        else []
-        end
-      bits + [ :EXEC, (:TESTING if testing) ].compact
     end
   end
 end

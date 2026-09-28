@@ -20,6 +20,8 @@ class Game < ApplicationRecord
   has_many :countries, dependent: :destroy
   has_many :users, through: :countries
   has_many :game_reservations, dependent: :destroy
+  has_many :commands, dependent: :destroy
+  has_many :messages, dependent: :destroy
 
   # The name reaches the gateway as a URL path segment and identifies an Empire
   # container, so keep it to something that needs no escaping anywhere.
@@ -34,6 +36,14 @@ class Game < ApplicationRecord
 
   def running? = status == "running"
   def finished? = status == "finished"
+
+  # Whether `viewer` may read this game's posthumous history — its snapshots,
+  # command journal, and embeds (AB4/AC5/AE6). Finished games are public; a
+  # running game is admin-only so a player cannot see what their opponents
+  # were doing.
+  def history_visible_to?(viewer)
+    finished? || viewer&.admin?
+  end
   def pending? = status == "pending"
   def set_up? = set_up_at.present?
 
@@ -44,6 +54,23 @@ class Game < ApplicationRecord
   def country_for(user) = countries.find_by(user: user)
 
   def reservation_for(user) = game_reservations.active.find_by(user: user)
+
+  # The moment the game began running. A game set up with a starts_at in the
+  # future waits as pending and starts at starts_at (GameStartJob); one that
+  # starts immediately goes running at set-up. Nil before the world is built.
+  def started_running_at
+    return nil unless set_up_at
+    return set_up_at unless starts_at
+
+    starts_at > set_up_at ? starts_at : set_up_at
+  end
+
+  # The time of the most recent command a player ran, read from the command
+  # journal. Nil until someone has typed, because the journal skips silent
+  # keepalives and password edits.
+  def last_command_at
+    commands.maximum(:issued_at)
+  end
 
   # The maximum number of players. For a set-up game this is the number of
   # countries fairland placed; for a game still being set up it is zero.

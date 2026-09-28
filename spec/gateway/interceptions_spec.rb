@@ -75,6 +75,60 @@ RSpec.describe Empire::Interceptions do
       expect(described_class::INFO[0].respond.call("info"))
         .to be_any { |t| t.include?("topic") }
     end
+
+    it "catches every abbreviation of telegram the server would accept" do
+      %w[tel tele teleg telegram TELEGRAM].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches every abbreviation of announce the server would accept" do
+      %w[ann anno annou announce].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches every abbreviation of flash the server would accept" do
+      %w[fla flas flash].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches every abbreviation of wall the server would accept" do
+      %w[wa wal wall].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches every abbreviation of pray the server would accept" do
+      %w[pra pray].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches every abbreviation of read the server would accept" do
+      %w[read READ].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches every abbreviation of wire the server would accept" do
+      %w[wir wire].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+    end
+
+    it "catches the communication commands with their arguments attached" do
+      expect(reaches_server?("telegram Freedonia hello")).to be(false)
+      expect(reaches_server?("announce dinner is ready")).to be(false)
+    end
+
+    it "answers each communication command with where the capability went" do
+      described_class::COMMUNICATION.each do |interception|
+        expect(interception.respond.call(interception.command))
+          .to be_any { |t| t.include?("web client") }
+      end
+    end
   end
 
   describe "what it lets through" do
@@ -85,7 +139,13 @@ RSpec.describe Empire::Interceptions do
     end
 
     it "forwards other commands that merely start the same way" do
-      %w[census capital collect coastwatch plane].each do |line|
+      %w[census capital collect coastwatch plane reject].each do |line|
+        expect(reaches_server?(line)).to be(true), "#{line} was wrongly caught"
+      end
+    end
+
+    it "forwards a spelling too short to reach any communication command" do
+      %w[t a f w p r].each do |line|
         expect(reaches_server?(line)).to be(true), "#{line} was wrongly caught"
       end
     end

@@ -88,6 +88,7 @@
             <div class="pe-games__action">
               <% if country %>
                 <%= link_to "Play", game_play_path(game), class: "pe-btn pe-btn-primary" %>
+                <%= link_to "Map", game_map_path(game), class: "pe-link-nav" %>
               <% elsif @unclaimed.fetch(game.id, 0).positive? %>
                 <%= link_to "Claim a country", game_claim_path(game), class: "pe-btn pe-btn-secondary" %>
               <% else %>
@@ -126,6 +127,7 @@
 
             <div class="pe-games__action">
               <%= link_to "View", game_path(game), class: "pe-btn pe-btn-secondary" %>
+              <%= link_to "Timeline", game_timeline_path(game), class: "pe-link-nav" %>
             </div>
           </li>
         <% end %>

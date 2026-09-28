@@ -24,6 +24,23 @@ end
 
 **Rule:** use the `skip:` parameter form for any example whose `before` hooks do work that can fail (browser interaction, external API calls, expensive setup). The inline form is only safe when the `before` block is side-effect-free pure-Ruby setup, OR when the skip condition depends on runtime info (e.g. an environment variable, a `defined?` check).
 
+## `pending` for a test that is genuinely broken but will be fixed
+
+When a spec fails because a feature is not finished in this environment (a page that renders nothing without a service or API stub that is not set up, a row of data that never appears), mark it `pending` rather than deleting it or shipping a red suite:
+
+```ruby
+it "shows the widget's price on the index" do
+  pending "the index page needs widget data that is not loaded in this test environment"
+  expect(page).to have_css(".widget-price", text: "$12.00")
+end
+```
+
+`pending` as the first statement in the body runs the `before` hooks and the rest of the example, but treats any failure as pending instead of failed — so the suite goes green while the test still runs. The point over `skip`: if the underlying problem is later fixed and the body starts **passing**, RSpec reports the example as failed with a "FIXME" message instead of quietly green. That failure is the signal to remove the `pending` line. `skip` never does this, so `skip` is for cases that are expected to stay out indefinitely; `pending` is for "expected to be fixed, alert me when it is."
+
+Two caveats:
+- `pending` inside the body behaves like inline `skip`: `before` hooks already ran. If a `before` hook itself can fail, use `pending` with the reason as an `it` parameter form instead — `it "...", pending: "reason" do` — which is marked pending before any hook runs.
+- Keep the reason specific enough to search on and to know what to remove: name the missing piece (the stub, the service, the migration, the data), not just "broken."
+
 ## `dom_id` is not available in RSpec example context
 
 `dom_id(record)` is a Rails view helper mixed into `ActionView::RecordIdentifier`. It is not available directly in RSpec examples. Use a CSS text scope or the CSS id string:

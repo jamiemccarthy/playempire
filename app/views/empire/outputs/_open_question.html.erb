@@ -1,0 +1,4 @@
+<%# The question a running command is waiting on, as the transcript's last
+    line. EmpireOutputBroadcast removes it when the player answers (an
+    "answer" line takes its place) or when any new prompt arrives. %>
+<div id="<%= EmpireOutputBroadcast::OPEN_QUESTION %>" class="pe-transcript__line pe-transcript__line--question"><%= question.to_s.rstrip %> <span class="pe-transcript__waiting">waiting for your answer</span></div>

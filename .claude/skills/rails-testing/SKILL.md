@@ -152,6 +152,7 @@ RSpec 3.13 in 2026-08.
 | Same seed fails sometimes, passes others | Non-deterministic browser flake (not ordering) | `rails-turbo/system-specs.md` |
 | `NameError: undefined local variable 'dom_id'` in a spec | `dom_id` is a view helper, not in RSpec example context | `rspec-patterns.md` |
 | `skip "..."` inside `it` body runs `before` hooks first; hook fails | Use `it "...", skip: "reason"` parameter form | `rspec-patterns.md` |
+| A spec fails because a feature isn't finished here; keep the suite green but be alerted when it's fixed | `pending` as the first body line (or `it "...", pending: "reason"` if a `before` hook can fail) | `rspec-patterns.md` |
 | Can't `update!(state: :archived)` because state machine blocks it | Use `update_column` to bypass validations for test setup | `rspec-patterns.md` |
 | Cross-state validator blocks a record you need in a specific state | `record.save!(validate: false)` | `rspec-patterns.md` |
 | `email_address` factory collides when one example creates two users | Static value instead of `sequence(:email_address)` | `factories.md` |

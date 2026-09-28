@@ -1,5 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
+// How long a question has to have been on screen before an empty line
+// answers it. Empire reads an empty answer as no, stop, or skip, and a player
+// who double-taps Enter on a command that asks a question should not answer
+// it before they have seen it.
+const EMPTY_ANSWER_DELAY_MS = 800
+
 // The command input, and the transcript it feeds.
 //
 // Output never comes back in the response to a submission — it arrives over
@@ -7,13 +13,17 @@ import { Controller } from "@hotwired/stimulus"
 // arrive that nobody asked for. So this clears the field on submit and lets the
 // broadcast fill the transcript whenever it gets there.
 export default class extends Controller {
-  static targets = ["input", "transcript", "prompt", "pane"]
+  static targets = ["input", "transcript", "prompt", "pane", "form", "sendLabel", "sendButton"]
   static values = {
     paneReloadInterval: { type: Number, default: 6000 },
     // Whether the server is waiting on an answer at the moment the page
     // renders. After that the prompt element is the source of truth, but the
     // panes connect before it does, so the first answer has to come from here.
-    asking: { type: Boolean, default: false }
+    asking: { type: Boolean, default: false },
+    // The command names this player can see, embedded at render. Tab completes
+    // against the same vocabulary the help pane uses, not the bare 183-name
+    // table — deity and testing commands never leak to a player's autocomplete.
+    commands: { type: Array, default: [] }
   }
 
   // Runs once, before Stimulus fires connected callbacks for targets already
@@ -33,11 +43,26 @@ export default class extends Controller {
     })
     this.observer.observe(this.transcriptTarget, { childList: true })
     this.scrollToLatest()
+    this.shortcutToFocus = this.shortcutToFocus.bind(this)
+    document.addEventListener("keydown", this.shortcutToFocus)
   }
 
   disconnect() {
     this.observer?.disconnect()
     if (this.pendingPaneReload) clearTimeout(this.pendingPaneReload)
+    document.removeEventListener("keydown", this.shortcutToFocus)
+  }
+
+  // When nothing on the page is focused (the cursor is on <body>), Tab and "/"
+  // move it to the command line. The listener is on document rather than the
+  // shell element, because that state lives on <body>, which is outside the
+  // shell. Once any control holds focus, both keys keep their ordinary meaning
+  // — Tab steps through focusable elements and "/" types into the field.
+  shortcutToFocus(event) {
+    if (document.activeElement !== document.body) return
+    if (event.key !== "Tab" && event.key !== "/") return
+    event.preventDefault()
+    this.inputTarget.focus()
   }
 
   // Frames carry their URL in data-pane-url rather than src, so Turbo doesn't
@@ -63,11 +88,34 @@ export default class extends Controller {
     // Tell the help pane to switch off while the server is mid-question.
     this.element.dispatchEvent(new CustomEvent("command:asking", { detail: { asking: this.asking }, bubbles: true }))
 
+    this.askedAt = this.asking ? Date.now() : null
+    this.showAsking(element)
+  }
+
+  // The Send area's two states: a new command, or an answer to the question
+  // the running command asked. The placeholder carries the short hint for
+  // what to type when there is one, else Empire's own question.
+  showAsking(prompt) {
+    if (this.hasFormTarget) this.formTarget.classList.toggle("pe-command--asking", this.asking)
+    const word = this.asking ? "Answer" : "Send"
+    if (this.hasSendLabelTarget) this.sendLabelTarget.textContent = word
+    if (this.hasSendButtonTarget) this.sendButtonTarget.value = word
     if (!this.hasInputTarget) return
 
     this.inputTarget.placeholder = this.asking
-      ? (element.dataset.promptText || "Answer").trim()
+      ? (prompt.dataset.promptHint || prompt.dataset.promptText || "Answer").trim()
       : "Command"
+  }
+
+  // An empty line is only worth sending as an answer: at a command prompt
+  // Empire ignores it. As an answer it is sent only once the question has had
+  // time to be read (see EMPTY_ANSWER_DELAY_MS). The server checks again that
+  // Empire is really waiting for an answer before passing it on.
+  submitting(event) {
+    if (this.inputTarget.value.trim() !== "") return
+    if (this.asking && this.askedAt && Date.now() - this.askedAt >= EMPTY_ANSWER_DELAY_MS) return
+
+    event.preventDefault()
   }
 
   sent(event) {
@@ -84,6 +132,34 @@ export default class extends Controller {
   // without needing its own action on the input.
   inputChanged() {
     this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: this.inputTarget.value }, bubbles: true }))
+  }
+
+  // A Tab in the command field completes the first word the way Empire's comtch
+  // resolves a prefix: when what's typed is a unique prefix of one visible
+  // command and not already the whole name, fill in the rest. A Tab never
+  // leaves the field — nothing typed, an ambiguous prefix, or an already-exact
+  // word just does nothing. Only the command word (the first token) is
+  // completed; the arguments after a space are Empire's to prompt for.
+  autocomplete(event) {
+    const value = this.inputTarget.value
+    // Once a space is present, the first token is done and later tokens are
+    // arguments, not commands.
+    if (value.includes(" ") || value.trim() === "") {
+      event.preventDefault()
+      return
+    }
+
+    const prefix = value.trim().toLowerCase()
+    const matches = this.commandsValue.filter((name) => name.startsWith(prefix))
+
+    // No match, ambiguous, or already the full name: nothing to fill in.
+    if (matches.length !== 1 || matches[0].toLowerCase() === prefix) {
+      event.preventDefault()
+      return
+    }
+
+    event.preventDefault()
+    this.inputTarget.value = matches[0]
   }
 
   scrollToLatest() {

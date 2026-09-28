@@ -17,7 +17,10 @@ class CommandHelpController < ApplicationController
 
   # GET /games/:game_name/command_help?input=mov
   def show
-    input = params[:input].to_s.strip
+    # Kept unstripped for help_payload: a trailing space is how it tells a
+    # finished word from one still being typed.
+    raw_input = params[:input].to_s
+    input = raw_input.strip
     render json: {} and return if input.empty?
 
     # info/help are intercepted: the pane shows the manual page for the topic.
@@ -29,7 +32,7 @@ class CommandHelpController < ApplicationController
     command = resolve_command(input)
 
     if command
-      render json: help_payload(command, input)
+      render json: help_payload(command, raw_input.lstrip)
     else
       render json: { error: "no match" }
     end
@@ -97,10 +100,24 @@ class CommandHelpController < ApplicationController
     }
   end
 
+  # Each argument carries at most one of three marks:
+  #   current — the argument the player is typing, or will type next
+  #   invalid — the first typed word that cannot be what its argument needs,
+  #             with `problem` saying what was expected
+  #   blocked — every argument after an invalid one; nothing there counts
+  #             until the invalid word is fixed
+  # While any word is invalid, no argument is current.
+  #
+  # Words are matched to arguments by position, which is how the server reads
+  # them (player->argp[1], argp[2], ...). A word with no space after it is
+  # still being typed, so its own argument is current, not the next one.
   def help_payload(command, input)
     parsed = EmpireCommands::FormParser.parse(command.form)
     typed_args = input.split(/\s+/).drop(1) # drop the command name
-    next_index = typed_args.size
+    still_typing = typed_args.any? && !input.match?(/\s\z/)
+    current_index = still_typing ? typed_args.size - 1 : typed_args.size
+
+    invalid_index, problem = first_invalid_argument(parsed.arguments, typed_args, still_typing)
 
     arguments = parsed.arguments.map.with_index do |arg, i|
       entry = {
@@ -108,8 +125,11 @@ class CommandHelpController < ApplicationController
         type: arg[:type],
         optional: arg[:optional],
         repeatable: arg[:repeatable],
-        current: i == next_index
+        current: invalid_index.nil? && i == current_index,
+        invalid: i == invalid_index,
+        blocked: !invalid_index.nil? && i > invalid_index
       }
+      entry[:problem] = problem if i == invalid_index
 
       if arg[:type] == :choice
         entry[:alternatives] = arg[:alternatives]
@@ -130,6 +150,23 @@ class CommandHelpController < ApplicationController
       manual_page: manual_page_for(command.name),
       arguments: arguments
     }
+  end
+
+  # The index of the first typed word that fails its argument's check, and
+  # the check's description of what was expected — or nil if none fails.
+  # Checking stops at a repeatable argument, since past one the positions no
+  # longer line up with the form.
+  def first_invalid_argument(arguments, typed_args, still_typing)
+    typed_args.each_with_index do |word, i|
+      arg = arguments[i]
+      break if arg.nil?
+
+      complete = !(still_typing && i == typed_args.size - 1)
+      status, problem = EmpireCommands::ArgumentValidator.check(arg, word, complete:)
+      return [ i, "\"#{word}\" is not #{problem}" ] if status == :bad
+      break if arg[:repeatable]
+    end
+    nil
   end
 
   def manual_page_for(name)

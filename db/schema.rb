@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_25_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -86,6 +86,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.index ["visitor_token", "started_at"], name: "index_ahoy_visits_on_visitor_token_and_started_at"
   end
 
+  create_table "blocks", force: :cascade do |t|
+    t.bigint "blocked_id", null: false
+    t.bigint "blocker_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_blocks_on_blocked_id"
+    t.index ["blocker_id", "blocked_id"], name: "index_blocks_on_blocker_id_and_blocked_id", unique: true
+  end
+
+  create_table "commands", force: :cascade do |t|
+    t.text "command", null: false
+    t.bigint "country_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.datetime "issued_at", null: false
+    t.integer "kind", default: 0, null: false
+    t.binary "output", null: false
+    t.integer "sequence", null: false
+    t.integer "turn"
+    t.datetime "updated_at", null: false
+    t.index ["country_id"], name: "index_commands_on_country_id"
+    t.index ["game_id", "country_id", "issued_at"], name: "index_commands_on_game_id_and_country_id_and_issued_at"
+    t.index ["game_id", "country_id", "sequence"], name: "index_commands_on_game_id_and_country_id_and_sequence", unique: true
+    t.index ["game_id", "turn"], name: "index_commands_on_game_id_and_turn"
+  end
+
   create_table "countries", force: :cascade do |t|
     t.datetime "broke_sanctuary_at"
     t.integer "capital_x"
@@ -130,6 +156,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.datetime "updated_at", null: false
     t.text "value"
     t.index ["feature_key", "key", "value"], name: "index_flipper_gates_on_feature_key_and_key_and_value", unique: true
+  end
+
+  create_table "forum_categories", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_forum_categories_on_name", unique: true
+  end
+
+  create_table "forum_posts", force: :cascade do |t|
+    t.bigint "author_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "thread_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_forum_posts_on_author_id"
+    t.index ["thread_id"], name: "index_forum_posts_on_thread_id"
+  end
+
+  create_table "forum_threads", force: :cascade do |t|
+    t.bigint "author_id", null: false
+    t.bigint "category_id", null: false
+    t.datetime "created_at", null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_forum_threads_on_author_id"
+    t.index ["category_id"], name: "index_forum_threads_on_category_id"
   end
 
   create_table "game_reservations", force: :cascade do |t|
@@ -180,6 +233,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
   add_check_constraint "games", "empire_port > 0 AND empire_port < 65536", name: "games_empire_port_range", validate: false
   add_check_constraint "games", "reminder_offset_minutes >= 0", name: "games_reminder_offset_minutes_non_negative", validate: false
 
+  create_table "message_deliveries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "message_id", null: false
+    t.datetime "read_at"
+    t.bigint "recipient_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id", "recipient_id"], name: "index_message_deliveries_on_message_id_and_recipient_id", unique: true
+    t.index ["recipient_id", "created_at"], name: "index_message_deliveries_on_recipient_id_and_created_at"
+    t.index ["recipient_id", "read_at"], name: "index_message_deliveries_on_recipient_id_and_read_at"
+  end
+
+  create_table "messages", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.integer "kind", default: 0, null: false
+    t.bigint "sender_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id"], name: "index_messages_on_game_id"
+    t.index ["sender_id"], name: "index_messages_on_sender_id"
+  end
+
   create_table "password_resets", force: :cascade do |t|
     t.datetime "consumed_at"
     t.datetime "created_at", null: false
@@ -192,6 +267,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.index ["user_id"], name: "index_password_resets_on_user_id"
   end
 
+  create_table "reports", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id"
+    t.bigint "reportable_id"
+    t.string "reportable_type"
+    t.bigint "reporter_id", null: false
+    t.datetime "resolved_at"
+    t.string "sender_name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id"], name: "index_reports_on_game_id"
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
+    t.index ["reporter_id"], name: "index_reports_on_reporter_id"
+  end
+
   create_table "scrollbacks", force: :cascade do |t|
     t.binary "archive"
     t.bigint "country_id", null: false
@@ -199,6 +289,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.text "recent", default: "", null: false
     t.datetime "updated_at", null: false
     t.index ["country_id"], name: "index_scrollbacks_on_country_id", unique: true
+  end
+
+  create_table "serious_matches", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "game_id"
+    t.bigint "recordable_id", null: false
+    t.string "recordable_type", null: false
+    t.datetime "resolved_at"
+    t.datetime "updated_at", null: false
+    t.string "word", null: false
+    t.index ["game_id", "created_at"], name: "index_serious_matches_on_game_id_and_created_at"
+    t.index ["recordable_type", "recordable_id"], name: "index_serious_matches_on_recordable"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -222,6 +324,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.datetime "updated_at", null: false
     t.index ["email_address"], name: "index_signup_sessions_on_email_address"
     t.index ["token_digest"], name: "index_signup_sessions_on_token_digest", unique: true
+  end
+
+  create_table "slices", force: :cascade do |t|
+    t.integer "centre_x", null: false
+    t.integer "centre_y", null: false
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.integer "turn_from", null: false
+    t.integer "turn_to", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "centre_x", "centre_y", "turn_from", "turn_to"], name: "idx_on_game_id_centre_x_centre_y_turn_from_turn_to_3fdabe4dc9", unique: true
   end
 
   create_table "solid_cable_messages", force: :cascade do |t|
@@ -372,20 +485,58 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
     t.bigint "email_address_id", null: false
     t.datetime "last_login_at"
     t.datetime "last_password_reset_sent_at"
+    t.boolean "mask_language", default: true, null: false
+    t.boolean "mute_notifications", default: false, null: false
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address_id"], name: "index_users_on_email_address_id", unique: true
   end
 
+  create_table "words", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "kind", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.string "word", null: false
+    t.index ["kind", "word"], name: "index_words_on_kind_and_word", unique: true
+  end
+
+  create_table "world_snapshots", force: :cascade do |t|
+    t.datetime "captured_at", null: false
+    t.datetime "created_at", null: false
+    t.binary "data", null: false
+    t.bigint "game_id", null: false
+    t.integer "kind", default: 0, null: false
+    t.integer "turn", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "kind", "turn"], name: "index_world_snapshots_on_game_id_and_kind_and_turn"
+    t.index ["game_id", "turn"], name: "index_world_snapshots_on_game_id_and_turn", unique: true
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "blocks", "users", column: "blocked_id"
+  add_foreign_key "blocks", "users", column: "blocker_id"
+  add_foreign_key "commands", "countries"
+  add_foreign_key "commands", "games"
   add_foreign_key "countries", "games"
   add_foreign_key "countries", "users"
+  add_foreign_key "forum_posts", "forum_threads", column: "thread_id"
+  add_foreign_key "forum_posts", "users", column: "author_id"
+  add_foreign_key "forum_threads", "forum_categories", column: "category_id"
+  add_foreign_key "forum_threads", "users", column: "author_id"
   add_foreign_key "game_reservations", "games"
   add_foreign_key "game_reservations", "users"
+  add_foreign_key "message_deliveries", "countries", column: "recipient_id"
+  add_foreign_key "message_deliveries", "messages"
+  add_foreign_key "messages", "countries", column: "sender_id"
+  add_foreign_key "messages", "games"
   add_foreign_key "password_resets", "users"
+  add_foreign_key "reports", "games"
+  add_foreign_key "reports", "users", column: "reporter_id"
   add_foreign_key "scrollbacks", "countries"
+  add_foreign_key "serious_matches", "games"
   add_foreign_key "sessions", "users"
+  add_foreign_key "slices", "games"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
@@ -393,4 +544,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_230000) do
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "users", "email_addresses"
+  add_foreign_key "world_snapshots", "games"
 end

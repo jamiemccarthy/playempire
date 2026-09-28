@@ -1,7 +1,9 @@
 <div class="pe-chart-ground" aria-hidden="true"></div>
 
 <main class="pe-gate">
-  <p class="pe-label pe-gate__eyebrow">Not open yet</p>
+  <% unless launched? %>
+    <p class="pe-label pe-gate__eyebrow">Not open yet</p>
+  <% end %>
 
   <h1 class="pe-gate__title">Play Empire</h1>
 
@@ -19,6 +21,13 @@
   <% if authenticated? %>
     <p class="pe-gate__note">
       <%= link_to "Go to your games", games_path %>
+    </p>
+  <% elsif launched? %>
+    <p class="pe-gate__note">
+      <%= link_to "Create an account", signup_new_path, class: "pe-link-nav" %>
+    </p>
+    <p class="pe-gate__note">
+      Already playing? <%= link_to "Sign in", new_session_path, class: "pe-link-nav" %>.
     </p>
   <% else %>
     <p class="pe-gate__note">

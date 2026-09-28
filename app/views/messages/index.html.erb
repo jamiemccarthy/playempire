@@ -1,0 +1,101 @@
+<% content_for :title, "Messages — #{@game.name} — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <header class="pe-play__header">
+      <h1><%= @game.name %></h1>
+      <p>
+        <span class="pe-label">Messages</span>
+        <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
+        <%# Both preferences are about this reader. Muting silences a message's
+            live arrival (AD5); the mask is the replaceable word list (AD7). %>
+        <%= button_to(current_user.mute_notifications ? "Unmute notifications" : "Mute notifications",
+                      game_message_mute_path(@game), method: :post,
+                      class: "pe-btn pe-btn-quiet") %>
+        <%= button_to(current_user.mask_language ? "Mask words on" : "Mask words off",
+                      game_message_mask_path(@game), method: :post,
+                      class: "pe-btn pe-btn-quiet") %>
+      </p>
+    </header>
+
+    <%# The same frame the play page's Messages modal loads — see plays/show.html.erb.
+        Standalone here, the frame just wraps content already on the page. %>
+    <%= turbo_frame_tag "messages-modal" do %>
+    <section class="pe-messages">
+      <h2 class="pe-messages__heading">Send</h2>
+      <%= form_with url: game_messages_path(@game), scope: :message, class: "pe-messages__compose",
+             data: { controller: "messages" } do |form| %>
+        <p class="pe-messages__to">
+          <%= form.label :kind, "To", class: "pe-label" %>
+          <%= form.select :kind, [ [ "a country", "direct" ],
+                                   [ "every country", "announce" ],
+                                   [ "your allies", "wall" ] ],
+                          data: { action: "messages#toggle" } %>
+          <%= form.text_field :recipient_names,
+                placeholder: "Country names, comma-separated",
+                data: { messages_target: "recipients" } %>
+        </p>
+        <p class="pe-messages__body-row">
+          <%= form.label :body, "Body", class: "pe-label" %>
+          <%= form.text_area :body, rows: 4 %>
+        </p>
+        <%= form.submit "Send", class: "pe-btn pe-btn-primary" %>
+      <% end %>
+    </section>
+
+    <section class="pe-messages">
+      <h2 class="pe-messages__heading">
+        Inbox
+        <%= form_with url: game_messages_mark_read_path(@game), method: :post, class: "pe-messages__mark-all" do %>
+          <%= submit_tag "Mark all read", class: "pe-btn pe-btn-quiet" %>
+        <% end %>
+      </h2>
+
+      <div id="messages-inbox">
+        <% if @messages.any? %>
+          <% @messages.each do |delivery| %>
+            <% sender_user = delivery.message.sender&.user %>
+            <article class="pe-messages__item <%= delivery.unread? ? "pe-messages__item--unread" : "" %>">
+              <header class="pe-messages__item-head">
+                <span class="pe-label">
+                  <%= delivery.unread? ? "Unread" : "Read" %> · <%= delivery.message.kind %>
+                </span>
+                <%# Blocking is a two-person thing: offered for other players'
+                    messages only, and toggling it explains itself (AD5). %>
+                <% if sender_user.present? && sender_user != current_user %>
+                  <% if current_user.blocked_with?(sender_user) %>
+                    <%= button_to "Unblock #{sender_user.email_address}",
+                                  game_message_unblock_path(@game, delivery.message), method: :post,
+                                  class: "pe-btn pe-btn-quiet" %>
+                  <% else %>
+                    <%= button_to "Block #{sender_user.email_address}",
+                                  game_message_block_path(@game, delivery.message), method: :post,
+                                  class: "pe-btn pe-btn-quiet" %>
+                  <% end %>
+                <% end %>
+                <%# A report snapshots the message as it is now, so flagging it
+                    outlives any later edit (AD6). %>
+                <%= button_to "Report", game_message_report_path(@game, delivery.message),
+                              method: :post, class: "pe-btn pe-btn-quiet" %>
+                <span class="pe-text-secondary">
+                  <%= delivery.created_at.strftime("%Y-%m-%d %H:%M") %>
+                </span>
+              </header>
+              <p class="pe-messages__from">
+                From <%= delivery.message.sender&.name %>
+              </p>
+              <p class="pe-messages__body"><%= Masking.mask(delivery.message.body, mask_words: current_user.mask_language?) %></p>
+            </article>
+          <% end %>
+        <% else %>
+          <p class="pe-text-secondary">No messages yet.</p>
+        <% end %>
+      </div>
+    </section>
+    <% end %>
+  </main>
+</div>

@@ -116,8 +116,9 @@ module Admin
       return "docker unreachable" unless manager.available?
       return "no container" unless game.container_name
 
-      container = manager.list.find { |c| c[:labels]["empire.game_id"] == game.id.to_s }
-      container ? container[:status] : "not found"
+      # Match by the name the Game row stores, not a label: the name is set at
+      # creation and never depends on how the container was built.
+      manager.status_for(game.container_name) || "not found"
     end
 
     def schedule_path

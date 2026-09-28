@@ -87,14 +87,24 @@ RSpec.describe "Admin", type: :request do
   end
 
   describe "show game" do
-    it "shows game details" do
-      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
+    it "shows game details, including when it started and last ran a command" do
+      game = FactoryBot.create(:game, name: "alpha", status: "running",
+                                set_up_at: Time.utc(2026, 9, 20, 8, 0, 0),
+                                container_name: "playempire-game-1")
+      country = FactoryBot.create(:country, game: game, number: 1, name: "Freedonia")
+      Command.create!(game: game, country: country, sequence: 1,
+                      issued_at: Time.utc(2026, 9, 20, 9, 0, 0),
+                      command: "move c", kind: :command, output: Command.gzip("[]"))
       sign_in_as(admin)
 
       get admin_game_path(game)
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("alpha")
+      expect(response.body).to include("Started running")
+      expect(response.body).to include("2026-09-20T08:00:00Z")
+      expect(response.body).to include("Last human command")
+      expect(response.body).to include("2026-09-20T09:00:00Z")
     end
 
     it "returns 404 for a non-admin" do

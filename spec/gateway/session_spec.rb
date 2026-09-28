@@ -140,8 +140,40 @@ RSpec.describe Empire::Session do
       2.times { session.poll }
 
       expect(handler.batches.first[:prompt])
-        .to eq({ type: :argument, text: "Country #: " })
+        .to eq({ type: :argument, text: "Country #: ", command: nil })
       expect(session.awaiting).to eq(:argument)
+    end
+
+    it "names the running command and keeps its question until the command prompt" do
+      connection = ReactiveConnection.new(
+        ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
+        replies: {
+          "move c 0,0 10 nnnbh" => [ "1 You can't go there...", "4 <127.0: c 0,0> " ],
+          "h" => [ "1 Move aborted", "6 0 640" ]
+        }
+      )
+      session = build_session(connection)
+      session.login
+      session.poll
+      reader = Thread.new { loop { break unless session.poll } }
+
+      session.send_line("move c 0,0 10 nnnbh")
+      sleep 0.05
+
+      # Only the command word is kept: the rest of a line can hold a password.
+      expect(handler.batches.last[:prompt])
+        .to eq({ type: :argument, text: "<127.0: c 0,0> ", command: "move" })
+      expect(session.running_command).to eq("move")
+      expect(session.question).to eq("<127.0: c 0,0> ")
+
+      session.send_line("h")
+      sleep 0.05
+
+      expect(session.running_command).to be_nil
+      expect(session.question).to be_nil
+    ensure
+      session&.close
+      reader&.kill
     end
 
     it "decodes highlighting into runs" do

@@ -44,6 +44,9 @@ gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", "~> 2.0"
+
+# CommonMark to HTML for the message board.
+gem "commonmarker"
 # Explicit: image_processing 2.x makes ruby-vips a soft dep, and Rails 8.1's
 # default `variant_processor = :vips` only kicks in if it's loadable.
 # Pinning here so a future image_processing bump doesn't silently break image

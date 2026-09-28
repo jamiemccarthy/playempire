@@ -38,5 +38,11 @@ class EmpireSession
   # line sent now.
   def busy? = awaiting.nil?
 
+  # At an argument prompt: the question the running command asked, and the
+  # first word of that command as the player typed it. Nil otherwise, and nil
+  # from a gateway too old to report them.
+  def question = payload["question"]
+  def running_command = payload["command"]
+
   def playing? = phase.to_s == "playing"
 end

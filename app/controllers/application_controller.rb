@@ -12,6 +12,10 @@ class ApplicationController < ActionController::Base
 
   before_action :enforce_launch_gate
 
+  # Expose the launch state to views (AJ1): the homepage shows sign-in/sign-up
+  # only once the site is launched.
+  helper_method :launched?
+
   private
 
   # Until the launch flag is on, the site shows only the coming-soon page and

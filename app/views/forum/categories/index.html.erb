@@ -1,0 +1,24 @@
+<% content_for :title, "Forum — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Forum</h1>
+
+    <ul class="pe-games">
+      <% @categories.each do |category| %>
+        <li class="pe-games__game">
+          <h2 class="pe-games__name">
+            <%= link_to category.name, forum_category_path(category), class: "pe-link-nav" %>
+          </h2>
+          <p class="pe-games__detail"><%= category.threads.size %> threads</p>
+        </li>
+      <% end %>
+    </ul>
+
+    <% if @categories.empty? %>
+      <p class="pe-text-secondary">No categories yet.</p>
+    <% end %>
+  </main>
+</div>

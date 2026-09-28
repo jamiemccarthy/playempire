@@ -1,42 +1,35 @@
 <div class="pe-chart-ground" aria-hidden="true"></div>
 
 <main class="pe-page pe-manual">
-  <header class="pe-masthead">
-    <%= link_to "Playempire", root_path, class: "pe-masthead__wordmark" %>
-    <nav class="pe-masthead__nav" aria-label="Main">
-      <%= link_to "Manual", manual_path, class: "pe-link-nav" %>
-    </nav>
-  </header>
+  <%= render "manual/masthead" %>
 
-  <h1>Empire Manual</h1>
+  <%# The play page's Command help modal loads this same frame and browses the
+      manual inside it (plays/show.html.erb). Standalone, _top makes links
+      ordinary page visits, so the address bar follows. %>
+  <%= turbo_frame_tag "manual-modal", target: "_top" do %>
+    <h1>Empire Manual</h1>
 
-  <%= form_with url: manual_path, method: :get, local: true, class: "pe-manual__search" do |form| %>
-    <%= form.search_field :q, value: params[:q], placeholder: "Search pages…",
-                          autocomplete: "off" %>
-    <%= form.submit "Search", class: "pe-btn pe-btn-secondary" %>
-  <% end %>
+    <%= form_with url: manual_path, method: :get, local: true, class: "pe-manual__search" do |form| %>
+      <%= form.search_field :q, value: params[:q], placeholder: "Search pages…",
+                            autocomplete: "off" %>
+      <%= form.submit "Search", class: "pe-btn pe-btn-secondary" %>
+    <% end %>
 
-  <% ManualController::CLASSES.each do |klass| %>
-    <% pages = @pages_by_class[klass] %>
-    <% next if pages.blank? %>
-    <section class="pe-manual__section">
-      <h2 class="pe-manual__class-title"><%= klass.pluralize %></h2>
-      <ul class="pe-manual__list">
-        <% pages.sort_by { |p| p["name"].to_s.downcase }.each do |page| %>
-          <li class="pe-manual__entry">
-            <%= link_to page["name"], manual_page_path(page["name"].downcase),
-                        class: "pe-manual__entry-name" %>
-            <span class="pe-manual__entry-summary"><%= page["summary"] %></span>
-            <% if page["level"] == "Expert" %>
-              <span class="pe-label pe-manual__entry-level">Expert</span>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-    </section>
-  <% end %>
+    <% if params[:q].blank? %>
+      <section class="pe-manual__section">
+        <h2 class="pe-manual__class-title">Subjects</h2>
+        <ul class="pe-manual__subjects">
+          <% @subjects.each do |subject| %>
+            <li><%= link_to subject, manual_page_path(subject.downcase) %></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
 
-  <% if @pages.empty? %>
-    <p class="pe-manual__empty">No pages found.</p>
+    <%= render "manual/page_list", pages_by_class: @pages_by_class %>
+
+    <% if @pages.empty? %>
+      <p class="pe-manual__empty">No pages found.</p>
+    <% end %>
   <% end %>
 </main>

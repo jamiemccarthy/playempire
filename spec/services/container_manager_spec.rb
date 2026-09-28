@@ -73,19 +73,38 @@ RSpec.describe ContainerManager, type: :service do
   end
 
   describe "#list" do
-    it "returns containers with parsed labels and status" do
+    it "returns containers with id, name, the game label, and status" do
       expect(Open3).to receive(:capture2e)
         .with("docker", "ps", "-a",
               "--filter", "label=empire.game_id",
-              "--format", "{{.ID}}\t{{.Label}}\t{{.Status}}")
-        .and_return([ "abc\tempire.game_id=1,other=x\tUp 2 minutes\ndef\tempire.game_id=2\tExited (0) 5 minutes ago\n",
+              "--format", "{{.ID}}\t{{.Names}}\t{{.Label \"empire.game_id\"}}\t{{.Status}}")
+        .and_return([ "abc\tplayempire-game-1\t1\tUp 2 minutes\n" \
+                      "def\tplayempire-game-2\t2\tExited (0) 5 minutes ago\n",
                       double(success?: true) ])
 
       result = manager.list
 
       expect(result.length).to eq(2)
-      expect(result[0]).to eq(id: "abc", labels: { "empire.game_id" => "1", "other" => "x" }, status: "running")
-      expect(result[1]).to eq(id: "def", labels: { "empire.game_id" => "2" }, status: "exited")
+      expect(result[0]).to eq(
+        id: "abc", name: "playempire-game-1",
+        labels: { "empire.game_id" => "1" }, status: "running"
+      )
+      expect(result[1]).to eq(
+        id: "def", name: "playempire-game-2",
+        labels: { "empire.game_id" => "2" }, status: "exited"
+      )
+    end
+
+    it "sets empty labels for a container that predates the label" do
+      expect(Open3).to receive(:capture2e)
+        .and_return([ "abc\tplayempire-game-9\t\tUp 2 minutes\n",
+                      double(success?: true) ])
+
+      result = manager.list
+
+      expect(result[0]).to eq(
+        id: "abc", name: "playempire-game-9", labels: {}, status: "running"
+      )
     end
 
     it "returns empty array on failure" do
@@ -93,6 +112,23 @@ RSpec.describe ContainerManager, type: :service do
         .and_return([ "", double(success?: false) ])
 
       expect(manager.list).to eq([])
+    end
+  end
+
+  describe "#status_for" do
+    it "returns Docker's status for a named container" do
+      expect(Open3).to receive(:capture2e)
+        .with("docker", "inspect", "--format", "{{.State.Status}}", "playempire-game-3")
+        .and_return([ "running\n", double(success?: true) ])
+
+      expect(manager.status_for("playempire-game-3")).to eq("running")
+    end
+
+    it "returns nil for a container Docker does not have" do
+      expect(Open3).to receive(:capture2e)
+        .and_return([ "Error: No such object\n", double(success?: false) ])
+
+      expect(manager.status_for("playempire-game-999")).to be_nil
     end
   end
 

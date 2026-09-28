@@ -51,6 +51,29 @@ module MapsHelper
     lines.join("\n")
   end
 
+  # Item letters (src/lib/global/item.config) and the `xdump sect` field that
+  # holds each one's stock.
+  ITEM_FIELDS = {
+    "c" => "civil", "m" => "milit", "s" => "shell", "g" => "gun", "p" => "petrol",
+    "i" => "iron", "d" => "dust", "b" => "bar", "f" => "food", "o" => "oil",
+    "l" => "lcm", "h" => "hcm", "u" => "uw", "r" => "rad"
+  }.freeze
+
+  # What the map's route check needs to estimate a move's mobility cost from
+  # an owned sector: efficiency and roads (which set the cost of entering it),
+  # the mobility it has to spend, and its stock of each item (a move of more
+  # than the sector holds moves what it holds). JSON for a data attribute;
+  # nil for a cell with no `xdump sect` record.
+  def map_cell_sector_json(cell)
+    sect = cell&.dig("sect")
+    return nil unless sect
+
+    {
+      effic: sect["effic"], road: sect["road"], mobil: sect["mobil"],
+      items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact
+    }.to_json
+  end
+
   private
 
   def map_cell_sect_lines(sect)
