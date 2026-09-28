@@ -381,6 +381,45 @@ RSpec.describe "Forum", type: :request do
       end
     end
 
+    # Each embedded reference is swapped for a placeholder shorter than itself,
+    # so every later position in the post moves left. The references after the
+    # first embed must still be found, and still be checked against the code
+    # spans at their original positions.
+    context "when a post has more than one reference" do
+      it "embeds two references a few characters apart" do
+        pending("after the first swap, the search for the next reference starts past it and finds nothing")
+        post_body = "[[game:epic|sector:2,2@5]] [[game:epic|sector:2,2@5]]"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body.scan('<figure class="pe-embed"').size).to eq(2)
+      end
+
+      it "keeps a reference in a code span after an embed as literal text" do
+        pending("the second reference's position has moved left, out of the code span it sits in")
+        post_body = "[[game:epic|sector:2,2@5]] and some more words `see: [[game:epic|sector:2,2@5]]`"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include("<code>see: [[game:epic|sector:2,2@5]]</code>")
+        expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
+      end
+
+      it "embeds a reference that follows a code span after an embed" do
+        pending("the second reference's position has moved left, into the code span before it")
+        post_body = "[[game:epic|sector:2,2@5]] then `code here` [[game:epic|sector:2,2@5]]"
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+
+        get forum_category_thread_path(category, thread)
+
+        expect(response.body).to include("<code>code here</code>")
+        expect(response.body.scan('<figure class="pe-embed"').size).to eq(2)
+      end
+    end
+
     # With smart punctuation on, Commonmarker renders -- as an en dash. A country
     # name may contain "--", so the reference has to be found in the raw post
     # text, before rendering changes it.
