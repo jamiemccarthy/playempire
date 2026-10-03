@@ -17,7 +17,7 @@ Both buckets sit behind one S3-compatible endpoint,
 `https://<account id>.r2.cloudflarestorage.com`, built from
 `CLOUDFLARE_ACCOUNT_ID`.
 
-Assets are served via a custom domain (typically `assets.playempire.org`). Static images live under the `/images/` prefix in the bucket.
+Assets are served via a custom domain (typically `assets.playempire.net`). Static images live under the `/images/` prefix in the bucket.
 
 ## Storage in this project
 
@@ -72,14 +72,14 @@ The endpoint URL is the same for both buckets — only the bucket name in the S3
 
 After upload, files are available at:
 ```
-https://assets.playempire.org/images/filename.jpg
+https://assets.playempire.net/images/filename.jpg
 ```
 
 In development (before custom domain is configured), use the R2 public bucket URL or the endpoint directly.
 
 ## Referencing static R2 assets in views
 
-Build URLs from `config.active_storage.asset_host` — the environment-aware host `config/environments/development.rb` and `production.rb` set (dev: the bucket's `pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev` URL; prod: `assets.playempire.org`). Reading the config rather than hardcoding a host makes dev and prod just work:
+Build URLs from `config.active_storage.asset_host` — the environment-aware host `config/environments/development.rb` and `production.rb` set (dev: the bucket's `pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev` URL; prod: `assets.playempire.net`). Reading the config rather than hardcoding a host makes dev and prod just work:
 
 ```ruby
 # app/helpers/application_helper.rb
@@ -103,7 +103,7 @@ end
 
 ## CORS Considerations
 
-The R2 bucket has a CORS policy allowing GET requests from the production origin (`https://playempire.org`) and `http://localhost:3000`. Whether CORS matters depends on *how* the browser loads the asset, and the failure mode is silent:
+The R2 bucket has a CORS policy allowing GET requests from the production origin (`https://playempire.net`) and `http://localhost:3000`. Whether CORS matters depends on *how* the browser loads the asset, and the failure mode is silent:
 
 - **No CORS needed** (no-cors load): plain `<img src>` and CSS `background-image`. These always display regardless of CORS policy.
 - **CORS required** (bucket must allow the page origin, or it fails *silently*):

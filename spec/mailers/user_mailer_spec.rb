@@ -6,7 +6,7 @@ RSpec.describe UserMailer, type: :mailer do
     let(:mail) { UserMailer.with(signup_session: signup_session, raw_token: signup_session.raw_token).verify_email }
 
     it "has the right from, to, and subject" do
-      expect(mail.from).to eq([ "no-reply@mail.playempire.org" ])
+      expect(mail.from).to eq([ "no-reply@mail.playempire.net" ])
       expect(mail.to).to eq([ "new@example.com" ])
       expect(mail.subject).to eq("Verify your email")
     end

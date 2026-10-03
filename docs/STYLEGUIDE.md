@@ -202,7 +202,7 @@ stops being the signature and becomes decoration.
 
 - **Fonts load from Google.** That is the one third-party request the site
   makes; everything else is served from the origin or from
-  `assets.playempire.org`. Self-hosting both families to R2 would remove it —
+  `assets.playempire.net`. Self-hosting both families to R2 would remove it —
   see the `r2-upload` skill.
 - **The map's own visual language is not designed yet.** Terrain, unit glyphs,
   and the character grid itself need their own pass once the game exists. The

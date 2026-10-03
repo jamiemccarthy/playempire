@@ -266,7 +266,7 @@ minutes — not a threshold.
   - The SMTP key is restricted to the production VM's IP address, so a send
     from anywhere else is rejected; development delivers to letter_opener and
     never reaches Brevo.
-  - Mail must be sent from an address at `mail.playempire.org`. That subdomain
+  - Mail must be sent from an address at `mail.playempire.net`. That subdomain
     carries the DKIM records Brevo signs with; the apex has no authentication
     of its own and would fail DMARC.
   - Supersedes an earlier choice of Resend. The `resend` gem and its

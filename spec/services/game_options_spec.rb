@@ -131,7 +131,7 @@ RSpec.describe GameOptions, type: :service do
         "EMPIRE_BLITZ" => "0",
         "EMPIRE_UPDATE_MINUTES" => "10",
         "EMPIRE_PRIVNAME" => "playempire",
-        "EMPIRE_PRIVLOG" => "deity@mail.playempire.org",
+        "EMPIRE_PRIVLOG" => "deity@mail.playempire.net",
         "EMPIRE_BACKUP_KEEP" => "288"
       })
     end
@@ -157,7 +157,7 @@ RSpec.describe GameOptions, type: :service do
       content = options.econfig_content
 
       expect(content).to include('privname "playempire"')
-      expect(content).to include('privlog  "deity@mail.playempire.org"')
+      expect(content).to include('privlog  "deity@mail.playempire.net"')
       expect(content).to include("WORLD_X 64")
       expect(content).to include("WORLD_Y 32")
       expect(content).to include("etu_per_update 60")

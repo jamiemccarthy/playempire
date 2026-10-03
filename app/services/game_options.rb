@@ -21,7 +21,7 @@ class GameOptions
   }.freeze
 
   PRIVNAME = "playempire"
-  PRIVLOG = "deity@mail.playempire.org"
+  PRIVLOG = "deity@mail.playempire.net"
   BACKUP_KEEP = "288"
   CONTINENT_SIZE = 30
   ISLAND_SIZE = 2

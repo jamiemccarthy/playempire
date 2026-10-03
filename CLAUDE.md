@@ -160,15 +160,19 @@ are present:
   even at zero traffic, so traces would exhaust it in days.
 - **Brevo** — transactional email over plain SMTP (`smtp-relay.brevo.com:587`);
   development uses letter_opener. Mail must be sent **from an address at
-  `mail.playempire.org`**, which is the domain carrying the DKIM records Brevo
+  `mail.playempire.net`**, which is the domain carrying the DKIM records Brevo
   signs with; the apex has no authentication of its own and fails DMARC. The
   free tier is a hard cap of 300 emails/day, which is fine for signup and
   password-reset mail and nowhere near enough for per-tick notifications.
 - **Cloudflare** — DNS, the proxy in front of the origin (SSL mode Full
-  (strict)), and R2. DNSSEC is on and validating.
+  (strict)), and R2. DNSSEC is on and validating. The site lives at
+  `playempire.net`. The `playempire.org` zone is kept only to redirect: a
+  Cloudflare redirect rule sends its apex and `www` to `playempire.net` with
+  the path, and Email Routing still forwards mail sent to its old addresses.
+  Don't delete the zone or let the domain lapse.
 - **Cloudflare R2** — S3-compatible storage behind Active Storage. Buckets
   `playempire-development-2` and `playempire-production-2`, both in Western
-  Europe. Production files are served from `https://assets.playempire.org`.
+  Europe. Production files are served from `https://assets.playempire.net`.
   For uploading static assets, see the `r2-upload` skill.
 - **Flipper** — feature flags: `Flipper.enable(:feature)` /
   `Flipper.enabled?(:feature, current_user)`. The launch gate is

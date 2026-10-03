@@ -7,7 +7,7 @@ Cities build armies and fleets, the map stays dark until someone sails into it,
 and the world keeps moving whether or not you are watching.
 
 **Status: pre-launch.** The site is deployed at
-[playempire.org](https://playempire.org/) behind a launch gate — the root path
+[playempire.net](https://playempire.net/) behind a launch gate — the root path
 serves a coming-soon page and every other path returns 404 until the
 `:f202608_launched` feature flag is turned on. The game itself is not built yet.
 

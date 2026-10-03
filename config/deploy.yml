@@ -179,7 +179,7 @@ accessories:
         EMPIRE_BLITZ: "0"
         EMPIRE_UPDATE_MINUTES: "10"
         EMPIRE_PRIVNAME: "playempire"
-        EMPIRE_PRIVLOG: "deity@mail.playempire.org"
+        EMPIRE_PRIVLOG: "deity@mail.playempire.net"
         # How many archives config/empire/pre_update_hook keeps. A blitz
         # (10-min updates) holds ~2 days; a long-term game (daily updates)
         # holds ~288 days.
@@ -196,5 +196,5 @@ accessories:
       - playempire-empire-alpha-backup:/backup
 
 proxy:
-  host: playempire.org
+  host: playempire.net
   ssl: true   # kamal-proxy fetches a Let's Encrypt cert via HTTP-01

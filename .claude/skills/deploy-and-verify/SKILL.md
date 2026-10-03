@@ -34,7 +34,7 @@ services the verification steps below lean on are both in use here:
 
 ### 1. Smoke-test the site
 
-Open `https://playempire.org/` and confirm:
+Open `https://playempire.net/` and confirm:
 - The page loads (no 500, no blank screen)
 - If the launch-gate Flipper flag is disabled: coming soon page appears
 - If enabled: homepage renders correctly
@@ -82,10 +82,10 @@ change made by hand on the host is gone after the next one.
 
 ### 5. Verify assets loaded correctly
 
-Open the browser DevTools Network tab on `https://playempire.org/` and confirm:
+Open the browser DevTools Network tab on `https://playempire.net/` and confirm:
 - `application.css` loads with a digest fingerprint (e.g. `application-abc123.css`)
 - No 404s for JS or CSS assets
-- Any R2-hosted assets load from `assets.playempire.org` (confirms R2 + CORS working)
+- Any R2-hosted assets load from `assets.playempire.net` (confirms R2 + CORS working)
 
 ### 6. After a DNS or firewall change — not every deploy
 

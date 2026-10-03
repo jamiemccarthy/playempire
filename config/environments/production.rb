@@ -27,7 +27,7 @@ Rails.application.configure do
   # Browsers fetch files straight from R2 instead of through Rails. Read by
   # helpers via Rails.application.config.active_storage.asset_host — there is
   # no ActiveStorage.asset_host module reader, don't reach for one.
-  config.active_storage.asset_host = "https://assets.playempire.org"
+  config.active_storage.asset_host = "https://assets.playempire.net"
 
   # Cloudflare terminates TLS and forwards plain HTTP to kamal-proxy, then
   # Thruster. Without assume_ssl, Rails sees HTTP and force_ssl redirects
@@ -64,14 +64,14 @@ Rails.application.configure do
   config.action_mailer.raise_delivery_errors = true
 
   # Host used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "playempire.org" }
+  config.action_mailer.default_url_options = { host: "playempire.net" }
 
   # Brevo over plain SMTP — no provider gem involved. The login is the
   # auto-assigned <numeric-id>@smtp-brevo.com address, not the signup email.
   # The key is restricted to the VM's IP, so sends from anywhere else are
   # rejected; development delivers to letter_opener and never reaches Brevo.
   #
-  # Mail must be sent From an address at mail.playempire.org — that subdomain
+  # Mail must be sent From an address at mail.playempire.net — that subdomain
   # is what carries the DKIM records Brevo signs with, and the apex has no
   # authentication of its own. See ApplicationMailer's default from:.
   config.action_mailer.delivery_method = :smtp
@@ -100,11 +100,11 @@ Rails.application.configure do
 
   # DNS rebinding and Host-header protection.
   config.hosts = [
-    "playempire.org",
-    /.*\.playempire\.org/,  # www., assets., etc.
+    "playempire.net",
+    /.*\.playempire\.net/,  # www., assets., etc.
     # The gateway posts to /internal/... over the private Docker network,
     # addressing this role by the network alias config/deploy.yml gives it.
-    # That Host header is not playempire.org, so without this line every post
+    # That Host header is not playempire.net, so without this line every post
     # comes back "Blocked hosts".
     "playempire-internal"
   ]
