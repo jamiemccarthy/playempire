@@ -7,6 +7,12 @@ Capybara.register_driver :headless_chrome do |app|
   options.add_argument("--no-sandbox")
   options.add_argument("--disable-dev-shm-usage")
   options.add_argument("--window-size=1400,1400")
+  # Signing in with a breached username/password pair (the factories'
+  # "userN@example.com" / "password123" often is one) makes Chrome open its
+  # "Change your password" dialog over the tab. Headless, the dialog is
+  # invisible, but the tab ignores all keyboard and mouse input until a
+  # navigation to a different site closes it.
+  options.add_preference("profile.password_manager_leak_detection", false)
 
   Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
 end

@@ -41,7 +41,6 @@ require_relative "support/rack_attack"
 require_relative "support/launch_gate"
 require_relative "support/active_job"
 require_relative "support/capybara"
-require_relative "support/system_click_helpers"
 require_relative "support/system_authentication_helpers"
 
 # Ensures that the test database schema matches the current schema file.

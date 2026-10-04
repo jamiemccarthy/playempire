@@ -61,8 +61,8 @@ RSpec.describe "Playing a game", type: :system do
     sign_in_as(user)
     visit game_play_path(game)
 
-    robust_fill_in "Send", with: "census"
-    js_click_button "Send"
+    fill_in "Send", with: "census"
+    click_button "Send"
 
     expect(page).to have_css("#empire-transcript", text: "> census")
     expect(page).to have_field("command_line", with: "")
@@ -184,10 +184,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(EmpireGateway).not_to have_received(:send_line)
 
       sleep 0.8
-      # Submitted as Enter would submit it, through the form's submit event,
-      # rather than by a Selenium keypress, which headless Chrome drops in
-      # some test orders (rails-turbo skill, system-specs.md § Problem A).
-      page.execute_script("arguments[0].form.requestSubmit()", find_field("command_line"))
+      find_field("command_line").send_keys(:enter)
 
       expect(page).to have_css(".pe-transcript__line--echo", text: "> (empty answer)")
       expect(EmpireGateway).to have_received(:send_line).with(game: "alpha", session_id: "sess-1", line: "")
@@ -217,15 +214,8 @@ RSpec.describe "Playing a game", type: :system do
                                    broke_sanctuary_at: Time.current)
     end
 
-    # Simulates what command_controller's inputChanged() does when the player
-    # types: dispatches a command:input custom event on the .pe-shell element.
-    # We dispatch directly because robust_fill_in's synthetic input event
-    # doesn't trigger Stimulus's data-action handler in the test browser.
     def type_command(text)
-      page.execute_script(
-        "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
-        "new CustomEvent('command:input', { detail: { text: #{text.to_json} }, bubbles: true }))"
-      )
+      fill_in "command_line", with: text
     end
 
     it "shows command arguments as the player types" do
@@ -327,7 +317,7 @@ RSpec.describe "Playing a game", type: :system do
     it "completes a unique command prefix on Tab" do
       sign_in_as(user)
       visit game_play_path(game)
-      robust_fill_in "Send", with: "mov"
+      fill_in "Send", with: "mov"
       tab_in_command_field
 
       expect(page).to have_field("command_line", with: "move")
@@ -336,7 +326,7 @@ RSpec.describe "Playing a game", type: :system do
     it "leaves an ambiguous prefix alone" do
       sign_in_as(user)
       visit game_play_path(game)
-      robust_fill_in "Send", with: "a"
+      fill_in "Send", with: "a"
       tab_in_command_field
 
       expect(page).to have_field("command_line", with: "a")
@@ -345,7 +335,7 @@ RSpec.describe "Playing a game", type: :system do
     it "leaves an already-complete command alone and does not touch arguments" do
       sign_in_as(user)
       visit game_play_path(game)
-      robust_fill_in "Send", with: "move c"
+      fill_in "Send", with: "move c"
       tab_in_command_field
 
       expect(page).to have_field("command_line", with: "move c")
@@ -362,7 +352,7 @@ RSpec.describe "Playing a game", type: :system do
 
       # Pane titles are uppercased by CSS, and Selenium reports the rendered text.
       within(page.find("h4", text: /messages/i).ancestor("section")) do
-        js_click_button "Open"
+        click_button "Open"
       end
 
       # The dialog shows the full messages page (its compose form and inbox),
@@ -370,7 +360,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_css("dialog:modal .pe-messages__compose")
       expect(page).to have_content("fall back to the capital")
 
-      js_click_button "Close"
+      click_button "Close"
       expect(page).to have_no_css("dialog:modal")
       expect(page).to have_no_css(".pe-messages__compose")
     end
@@ -387,7 +377,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_no_css("#nation-pane .pe-nation__roster")
 
       within(page.find("h4", text: /nation/i).ancestor("section")) do
-        js_click_button "Open"
+        click_button "Open"
       end
 
       # The modal is the same frame, shown whole — rosters included.
@@ -400,10 +390,7 @@ RSpec.describe "Playing a game", type: :system do
 
     describe "the manual, from Command help" do
       def type_command(text)
-        page.execute_script(
-          "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
-          "new CustomEvent('command:input', { detail: { text: #{text.to_json} }, bubbles: true }))"
-        )
+        fill_in "command_line", with: text
       end
 
       it "opens the whole manual and browses it without leaving the play page" do
@@ -411,20 +398,20 @@ RSpec.describe "Playing a game", type: :system do
         visit game_play_path(game)
 
         within(page.find("h4", text: /command help/i).ancestor("section")) do
-          js_click_button "Open"
+          click_button "Open"
         end
         expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
 
-        within("dialog:modal") { js_click_link "move", exact: true }
+        within("dialog:modal") { click_link "move", exact: true }
         expect(page).to have_css("dialog:modal h1", text: "MOVE")
 
         # A see-also link to a subject, which Empire's build generates rather
         # than ships as a page.
-        within("dialog:modal") { js_click_link "Transportation" }
+        within("dialog:modal") { click_link "Transportation" }
         expect(page).to have_css("dialog:modal h1", text: "Transportation")
         expect(page).to have_current_path(game_play_path(game))
 
-        js_click_button "Close"
+        click_button "Close"
         expect(page).to have_no_css("dialog:modal")
       end
 
@@ -437,31 +424,36 @@ RSpec.describe "Playing a game", type: :system do
         visit game_play_path(game)
 
         within(page.find("h4", text: /command help/i).ancestor("section")) do
-          js_click_button "Open"
+          click_button "Open"
         end
         expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
         expect(page).to have_no_button("Back")
 
-        page.execute_script("document.querySelector('dialog:modal .pe-modal__scroll').scrollTop = 400")
-        within("dialog:modal") { js_click_link "move", exact: true }
+        # Scroll down to the link the way a reader would, so the click has no
+        # reason to scroll the manual itself.
+        move_link = within("dialog:modal") { find_link("move", exact: true) }
+        page.execute_script("arguments[0].scrollIntoView({ block: 'center' })", move_link)
+        left_at = manual_scroll_top
+        expect(left_at).to be > 0
+        move_link.click
         expect(page).to have_css("dialog:modal h1", text: "MOVE")
         expect(manual_scroll_top).to eq(0)
-        within("dialog:modal") { js_click_link "Transportation" }
+        within("dialog:modal") { click_link "Transportation" }
         expect(page).to have_css("dialog:modal h1", text: "Transportation")
 
-        js_click_button "Back"
+        click_button "Back"
         expect(page).to have_css("dialog:modal h1", text: "MOVE")
-        js_click_button "Back"
+        click_button "Back"
         expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
-        expect(manual_scroll_top).to be_within(5).of(400)
+        expect(manual_scroll_top).to be_within(5).of(left_at)
         expect(page).to have_no_button("Back")
 
         # Reopening starts a fresh history.
-        within("dialog:modal") { js_click_link "move", exact: true }
+        within("dialog:modal") { click_link "move", exact: true }
         expect(page).to have_button("Back")
-        js_click_button "Close"
+        click_button "Close"
         within(page.find("h4", text: /command help/i).ancestor("section")) do
-          js_click_button "Open"
+          click_button "Open"
         end
         expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
         expect(page).to have_no_button("Back")
@@ -472,7 +464,7 @@ RSpec.describe "Playing a game", type: :system do
         visit game_play_path(game)
 
         type_command("help move")
-        within(".pe-cmdhelp__manual-page") { js_click_link "open" }
+        within(".pe-cmdhelp__manual-page") { click_link "open" }
 
         expect(page).to have_css("dialog:modal h1", text: "MOVE")
         expect(page).to have_current_path(game_play_path(game))

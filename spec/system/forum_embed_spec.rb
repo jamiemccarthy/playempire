@@ -63,8 +63,8 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
     sign_in_as(author)
     visit forum_category_thread_path(category, thread)
     within(".pe-messages__compose") do
-      robust_fill_in "Body", with: "our reply [[game:epic|sector:2,2@5]]"
-      js_click_button "Post"
+      fill_in "Body", with: "our reply [[game:epic|sector:2,2@5]]"
+      click_button "Post"
     end
 
     # The redirect back to the thread carries the new post and its embed.

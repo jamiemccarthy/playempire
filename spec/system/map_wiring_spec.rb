@@ -21,13 +21,8 @@ RSpec.describe "Map and command line wiring", type: :system do
     visit game_play_path(game)
   end
 
-  # Dispatches a command:input event on the .pe-shell element, the same
-  # way command_controller's inputChanged() does.
   def type_command(text)
-    page.execute_script(
-      "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
-      "new CustomEvent('command:input', { detail: { text: #{text.to_json} }, bubbles: true }))"
-    )
+    fill_in "command_line", with: text
   end
 
   # Stubs the map pane so it renders cells with data-x / data-y attributes.
@@ -361,12 +356,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       sign_in_and_visit
       expect(page).to have_css("td[data-x='0'][data-y='0']")
 
-      # Set the input value and dispatch the input event.
-      page.execute_script(
-        "const input = document.querySelector('#command_line');" \
-        "input.value = 'move c';" \
-        "input.dispatchEvent(new Event('input', { bubbles: true }));"
-      )
+      fill_in "command_line", with: "move c"
 
       # Simulate the server entering an asking state.
       page.execute_script(

@@ -38,9 +38,9 @@ RSpec.describe "Messages arrive live", type: :system do
       sign_in_as(sender_user)
       visit game_messages_path(game)
       within(".pe-messages__compose") do
-        robust_fill_in "Country names, comma-separated", with: "Sylvania"
-        robust_fill_in "Body", with: "fall back to the capital"
-        js_click_button "Send"
+        fill_in "Country names, comma-separated", with: "Sylvania"
+        fill_in "Body", with: "fall back to the capital"
+        click_button "Send"
       end
     end
 
@@ -63,8 +63,8 @@ RSpec.describe "Messages arrive live", type: :system do
       visit game_messages_path(game)
       within(".pe-messages__compose") do
         select "every country", from: "To"
-        robust_fill_in "Body", with: "meeting at dawn"
-        js_click_button "Send"
+        fill_in "Body", with: "meeting at dawn"
+        click_button "Send"
       end
     end
 
@@ -87,9 +87,9 @@ RSpec.describe "Messages arrive live", type: :system do
       sign_in_as(sender_user)
       visit game_messages_path(game)
       within(".pe-messages__compose") do
-        robust_fill_in "Country names, comma-separated", with: "Sylvania"
-        robust_fill_in "Body", with: "first home"
-        js_click_button "Send"
+        fill_in "Country names, comma-separated", with: "Sylvania"
+        fill_in "Body", with: "first home"
+        click_button "Send"
       end
     end
 
@@ -100,7 +100,7 @@ RSpec.describe "Messages arrive live", type: :system do
     # The recipient blocks the sender from the messages page.
     Capybara.using_session(:recipient) do
       visit game_messages_path(game)
-      js_click_button("Block #{sender_user.email_address}")
+      click_button("Block #{sender_user.email_address}")
       expect(page).to have_button("Unblock #{sender_user.email_address}")
     end
 
@@ -108,9 +108,9 @@ RSpec.describe "Messages arrive live", type: :system do
     Capybara.using_session(:sender) do
       visit game_messages_path(game)
       within(".pe-messages__compose") do
-        robust_fill_in "Country names, comma-separated", with: "Sylvania"
-        robust_fill_in "Body", with: "second wave"
-        js_click_button "Send"
+        fill_in "Country names, comma-separated", with: "Sylvania"
+        fill_in "Body", with: "second wave"
+        click_button "Send"
       end
     end
 

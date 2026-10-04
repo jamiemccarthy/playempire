@@ -10,10 +10,10 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
 
   it "walks a new user from signup through to a signed-in session" do
     visit signup_new_path
-    robust_fill_in "Secret word", with: ENV.fetch("SIGNUP_SHARED_SECRET")
-    robust_fill_in "Email address", with: "browser-test@example.com"
+    fill_in "Secret word", with: ENV.fetch("SIGNUP_SHARED_SECRET")
+    fill_in "Email address", with: "browser-test@example.com"
 
-    js_click_button "Send verification email"
+    click_button "Send verification email"
     # Sync point: the click just fires a real HTTP request over Selenium, so
     # this wait proves the server finished handling it (and therefore that
     # any deferred mail job has actually landed in the queue) before we try
@@ -27,9 +27,9 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
     visit verify_url
     expect(page).to have_text("Set your password")
 
-    robust_fill_in "Password", with: "password123"
-    robust_fill_in "Confirm password", with: "password123"
-    js_click_button "Create account"
+    fill_in "Password", with: "password123"
+    fill_in "Confirm password", with: "password123"
+    click_button "Create account"
 
     expect(page).to have_no_field("Password")
     expect(User.find_by(email_address_id: EmailAddress.lookup("browser-test@example.com").id)).to be_present
@@ -54,9 +54,9 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
     user = FactoryBot.create(:user, email_address: "reset-test@example.com", password: "old_password1")
 
     visit new_password_reset_path
-    robust_fill_in "Email address", with: user.email_address
+    fill_in "Email address", with: user.email_address
 
-    js_click_button "Send reset link"
+    click_button "Send reset link"
     expect(page).to have_text("check your email")
     perform_enqueued_jobs
 
@@ -66,9 +66,9 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
     visit reset_url
     expect(page).to have_text("Choose a new password")
 
-    robust_fill_in "New password", with: "new_password123"
-    robust_fill_in "Confirm new password", with: "new_password123"
-    js_click_button "Reset password"
+    fill_in "New password", with: "new_password123"
+    fill_in "Confirm new password", with: "new_password123"
+    click_button "Reset password"
 
     expect(page).to have_no_field("New password")
     expect(user.reload.authenticate("new_password123")).to eq(user)

@@ -33,11 +33,11 @@ RSpec.describe "Words are masked for each reader", type: :system do
     expect(Message.last.body).to eq("really damn now")
 
     # The reader's own switch turns the mask off, and the word shows raw.
-    js_click_button "Mask words on"
+    click_button "Mask words on"
     expect(page).to have_css(".pe-messages__body", text: "really damn now")
 
     # And back on again — the stored message is still the original either way.
-    js_click_button "Mask words off"
+    click_button "Mask words off"
     expect(page).to have_css(".pe-messages__body", text: "really XXXX now")
     expect(Message.last.body).to eq("really damn now")
   end
