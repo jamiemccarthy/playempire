@@ -421,6 +421,9 @@ export default class extends Controller {
     try {
       const response = await fetch(url, { headers: { "Accept": "application/json" } })
       const data = await response.json()
+      // One request goes out per keystroke and replies can land out of order;
+      // only the reply for the latest text may set the argument type.
+      if (text !== this.lastHelpText) return
 
       this.noteCommand(data && !data.error && !data.info ? data.command : null)
       if (!data || data.error || data.info) {
@@ -433,7 +436,7 @@ export default class extends Controller {
         ? current.alternatives.join("|")
         : current.name) : null
     } catch {
-      this.currentArgType = null
+      if (text === this.lastHelpText) this.currentArgType = null
     }
   }
 
