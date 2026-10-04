@@ -85,8 +85,10 @@ module Empire
       when Net::HTTPNotFound
         raise NotFound, "Rails has no game at #{path}"
       else
-        log("Rails returned #{response.code} for #{path}")
-        raise "Rails returned #{response.code} for #{path}"
+        message = "Rails returned #{response.code} for #{path}"
+        reason = error_in(response)
+        log(reason ? "#{message}: #{reason}" : message)
+        raise message
       end
     rescue NotFound
       raise
@@ -101,6 +103,14 @@ module Empire
         connection.open_timeout = @open_timeout
         connection.read_timeout = @read_timeout
       end
+    end
+
+    # The "error" field of a JSON error body, or nil when there is none.
+    def error_in(response)
+      body = JSON.parse(response.body.to_s)
+      body["error"] if body.is_a?(Hash)
+    rescue JSON::ParserError
+      nil
     end
 
     def encode(segment) = URI.encode_www_form_component(segment.to_s)

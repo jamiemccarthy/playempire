@@ -73,6 +73,16 @@ RSpec.describe Game, type: :model do
       expect(game.empire_port_or_default).to eq(6665)
     end
 
+    it "has no host when the columns are nil and the environment sets no default" do
+      original = Rails.application.config.x.empire_default_host
+      Rails.application.config.x.empire_default_host = nil
+      game = FactoryBot.build(:game)
+
+      expect(game.empire_host_or_default).to be_nil
+    ensure
+      Rails.application.config.x.empire_default_host = original
+    end
+
     it "refuses a port outside the valid range" do
       expect(FactoryBot.build(:game, empire_port: 0)).not_to be_valid
       expect(FactoryBot.build(:game, empire_port: 99999)).not_to be_valid

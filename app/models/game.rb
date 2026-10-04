@@ -93,9 +93,10 @@ class Game < ApplicationRecord
     starts_at - reminder_offset_minutes.minutes
   end
 
-  # Where the gateway connects to this game's Empire server. Defaults to
-  # localhost:6665 when the columns are nil, which is the dev default.
-  def empire_host_or_default = empire_host.presence || "127.0.0.1"
+  # Where the gateway connects to this game's Empire server. When the column
+  # is empty this falls back to config.x.empire_default_host: 127.0.0.1
+  # locally, and nil in production, where no fallback address is right.
+  def empire_host_or_default = empire_host.presence || Rails.application.config.x.empire_default_host
 
   def empire_port_or_default
     empire_port.presence || 6665

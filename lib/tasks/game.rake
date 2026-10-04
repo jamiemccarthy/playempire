@@ -43,7 +43,7 @@ namespace :game do
     puts "Set up: #{game.set_up? ? 'yes' : 'no'}"
     puts "World: #{game.world_x}x#{game.world_y}, #{game.etu_per_update} ETUs/update, #{game.blitz ? 'blitz' : 'normal'}"
     puts "Container name: #{game.container_name || '(none)'}"
-    puts "Empire host: #{game.empire_host_or_default}:#{game.empire_port_or_default}"
+    puts "Empire host: #{game.empire_host_or_default || '(not set)'}:#{game.empire_port_or_default}"
     puts "Countries: #{game.countries.count}"
     puts "Ending rule: #{game.ending_rule || '(none)'}"
 

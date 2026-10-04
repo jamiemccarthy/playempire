@@ -23,13 +23,23 @@ module Internal
     # run setup commands without a second round trip; it is encrypted at rest
     # and only decrypted for this call, which never reaches anything but the
     # gateway on the private network.
+    #
+    # Answers 503 with an error naming the game when it has no host recorded
+    # and the environment supplies no default (production). The gateway logs
+    # that error, which is where to look when a game cannot be played.
     def connection
       game = Game.find_by(name: params[:game_name])
       return head :not_found if game.nil?
 
+      host = game.empire_host_or_default
+      if host.nil?
+        return render json: { error: "game #{game.name} has no empire_host; set it to its Empire server's container name" },
+                      status: :service_unavailable
+      end
+
       render json: {
         name: game.name,
-        host: game.empire_host_or_default,
+        host: host,
         port: game.empire_port_or_default,
         deity_password: game.deity_login_password,
         blitz: game.blitz,

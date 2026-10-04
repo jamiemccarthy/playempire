@@ -98,6 +98,10 @@ Rails.application.configure do
   # Off in dev/test so neither environment needs real reCAPTCHA credentials.
   config.x.enable_recaptcha = true
 
+  # Every game here must record its Empire server's container name in
+  # empire_host. See config.x.empire_default_host in config/application.rb.
+  config.x.empire_default_host = nil
+
   # DNS rebinding and Host-header protection.
   config.hosts = [
     "playempire.net",

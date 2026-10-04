@@ -64,6 +64,38 @@ RSpec.describe "Internal::GamesController", type: :request do
       expect(body["port"]).to eq(6665)
     end
 
+    describe "when the environment has no default host, as in production" do
+      around do |example|
+        original = Rails.application.config.x.empire_default_host
+        Rails.application.config.x.empire_default_host = nil
+        example.run
+      ensure
+        Rails.application.config.x.empire_default_host = original
+      end
+
+      it "answers 503 naming the game when it has no stored host" do
+        with_secret(secret)
+        FactoryBot.create(:game, name: "alpha")
+
+        get "/internal/games/alpha/connection", headers: headers
+
+        expect(response).to have_http_status(:service_unavailable)
+        expect(JSON.parse(response.body)["error"]).to eq(
+          "game alpha has no empire_host; set it to its Empire server's container name"
+        )
+      end
+
+      it "still returns a stored host" do
+        with_secret(secret)
+        FactoryBot.create(:game, name: "alpha", empire_host: "playempire-empire-alpha")
+
+        get "/internal/games/alpha/connection", headers: headers
+
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)["host"]).to eq("playempire-empire-alpha")
+      end
+    end
+
     describe "authentication" do
       it "refuses a request with no Authorization header" do
         with_secret(secret)

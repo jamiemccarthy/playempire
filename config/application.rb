@@ -51,6 +51,12 @@ module Playempire
     config.active_record.encryption.deterministic_key   = ENV["ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY"]
     config.active_record.encryption.key_derivation_salt = ENV["ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"]
 
+    # Where the gateway connects for a game whose empire_host column is empty.
+    # Locally that is an Empire server on this machine. Production sets it to
+    # nil, because there 127.0.0.1 is the gateway's own container: a game with
+    # no host recorded must fail with a reason rather than dial loopback.
+    config.x.empire_default_host = "127.0.0.1"
+
     config.semantic_logger.application = "playempire"
     config.semantic_logger.environment = Rails.env
     config.rails_semantic_logger.appenders do |appenders|
