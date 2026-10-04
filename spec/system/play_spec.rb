@@ -184,7 +184,10 @@ RSpec.describe "Playing a game", type: :system do
       expect(EmpireGateway).not_to have_received(:send_line)
 
       sleep 0.8
-      find_field("command_line").send_keys(:enter)
+      # Submitted as Enter would submit it, through the form's submit event,
+      # rather than by a Selenium keypress, which headless Chrome drops in
+      # some test orders (rails-turbo skill, system-specs.md § Problem A).
+      page.execute_script("arguments[0].form.requestSubmit()", find_field("command_line"))
 
       expect(page).to have_css(".pe-transcript__line--echo", text: "> (empty answer)")
       expect(EmpireGateway).to have_received(:send_line).with(game: "alpha", session_id: "sess-1", line: "")
