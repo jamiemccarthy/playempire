@@ -105,7 +105,9 @@ repo owned by a user account. Repository rulesets, the newer mechanism that
 covers the same ground, are gated identically and are not a way around it: on a
 private repo on the free plan, `repos/{owner}/{repo}/rulesets` and
 `repos/{owner}/{repo}/branches/main/protection` both return 403 "Upgrade to
-GitHub Pro or make this repository public."
+GitHub Pro or make this repository public." GitHub's own documentation agrees
+as of 2026-09-12: rulesets on public repositories for Free and Free for
+organizations, public and private for Pro, Team and Enterprise Cloud.
 
 A deployment branch policy is not gated that way. Verified on 2026-08-30 against
 a private repository on the free plan, where the two calls above succeeded and
@@ -202,7 +204,7 @@ errors is the one that does not apply.
 ## Adding a new secret
 
 The mechanics — the four places a variable has to be wired through, and how to
-confirm it arrived — are in `deploy-and-verify/SKILL.md` § "Adding a new prod
+confirm it arrived — are in `deploy-and-verify/references/secrets-in-production.md` § "Adding a new prod
 env var or secret". The placement question is the one this file answers: if the
 deploy job consumes it, it goes in the `production` environment. The repository
 tier is only for something CI itself needs — and before putting anything there,

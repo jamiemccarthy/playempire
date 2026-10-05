@@ -135,7 +135,7 @@ the work:
   able to release.
 - **Action pinning.** Any action handed a secret should be pinned to a commit
   SHA, with the version in a trailing comment — the comment keeps it
-  maintainable and lets Dependabot offer upgrades. A **tag** can be repointed by
+  readable when bumping the pin by hand. A **tag** can be repointed by
   whoever owns it, and the next deploy would hand root to whatever it then
   points at.
 
@@ -183,10 +183,11 @@ acceptable, it does not belong in that tier.
 A secret printed to a terminal is in the session record permanently. There is
 no editing it out afterwards — the only remedy is rotating the secret.
 
-This is why the project has a `PreToolUse` hook blocking commands that would
-print `.env`, `.kamal/secrets`, `config/master.key`, or a credentials key, and
-why `bin/secrets` reports lengths rather than values. CLAUDE.md § Secrets has
-the details.
+This is why the project has a command guard blocking anything that would print
+`.env`, `.kamal/secrets`, `config/master.key`, or a credentials key — in two
+copies, one for Claude Code and one for opencode, which have to be kept in sync
+— and why `bin/secrets` reports lengths rather than values. CLAUDE.md § Secrets
+has the details.
 
 Two habits that follow:
 

@@ -1,6 +1,6 @@
 ---
 name: rails-secrets
-description: Where every credential in this project lives, what protects it there, and who can read it — the laptop's `.env` and `.kamal/secrets`, Rails encrypted credentials, GitHub's two secret tiers, the CI job environment, and the running container. Load when adding, moving, rotating, or auditing any credential, token, connection string, or key; when deciding where a new secret belongs; when wiring a secret through CI or Kamal; when a secret might have been exposed and you need to know whether to rotate; when asking "can a pull request read this", "is this safe to commit", "why does CI need a key at all", or "where did this value actually come from". Also covers auditing an existing project end to end — working tree, git history, GitHub configuration, CI job reach, and the production host — and what a dummy value is for and where they are required. Use even when the question sounds casual — "should this go in .env or GitHub", "is the master key in CI", "what happens if a gem is compromised" all match.
+description: Where every credential in this project lives, what protects it there, and who can read it — the laptop's `.env` and `.kamal/secrets`, Rails encrypted credentials, GitHub's two secret tiers, the CI job environment, and the running container. Load when adding, moving, rotating, or auditing any credential, token, connection string, or key; when deciding where a new secret belongs; when wiring a secret through CI or Kamal; when a secret might have been exposed and you need to know whether to rotate; when asking "is this safe to commit", "why does CI need a key at all", or "should this go in .env or GitHub". Also covers auditing an existing project end to end — working tree, git history, GitHub configuration, CI job reach, and the production host — and what a dummy value is for and where they are required. Use even when the question sounds casual.
 ---
 
 # rails-secrets
@@ -18,8 +18,9 @@ see § Related material at the bottom. This skill is the map they all assume.
 
 1. **Never let a value reach the transcript.** A printed secret is in the
    session record permanently, and rotating it is the only remedy afterwards.
-   `bin/secrets` is the safe outlet; a `PreToolUse` hook blocks the unsafe
-   ones. See CLAUDE.md § Secrets.
+   `bin/secrets` is the safe outlet; a command guard blocks the unsafe ones,
+   in two copies (Claude Code and opencode) that are kept in sync. See
+   CLAUDE.md § Secrets.
 2. **A production credential belongs in the `production` environment tier and
    nowhere else.** The repository tier is readable by every job on every
    pushed branch. rails-base is arranged so that nothing *needs* to live
@@ -165,11 +166,12 @@ reconsider the design — not to protect the dummy.
 
 This skill is the map. The procedures live where the work happens:
 
-- **CLAUDE.md § Secrets** — `bin/secrets`, the `PreToolUse` hook, the rule
-  about never printing a value. The enforcement layer.
+- **CLAUDE.md § Secrets** — `bin/secrets`, the two copies of the command
+  guard and why they must stay in sync, the rule about never printing a value.
+  The enforcement layer.
 - **`rails-stack/references/configuration.md` § Secrets** — the standing
   reference for the two GitHub tiers and per-environment credentials.
-- **`deploy-and-verify/SKILL.md` § Adding a new prod env var or secret** — the
+- **`deploy-and-verify/references/secrets-in-production.md` § Adding a new prod env var or secret** — the
   four places a new variable has to be wired through, and how to confirm it
   arrived in the container without printing it.
 - **CLAUDE.md § Production Env Vars and § Third-Party Services** — which

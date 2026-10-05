@@ -32,11 +32,12 @@ patterns that cannot themselves be secret (a variable *name*, a YAML key).
 
 ### Write patterns that don't spell the protected paths
 
-The `PreToolUse` hook (`.claude/hooks/deny-secret-reads.py`) blocks any Bash
-command whose text names `.env`, `.kamal/secrets`, `config/master.key`, or a
-credentials key in a way that could print it. It reads the command text, which
-means a command that *searches for* one of those names trips it even though it
-would disclose nothing:
+The command guard blocks any Bash command whose text names `.env`,
+`.kamal/secrets`, `config/master.key`, or a credentials key in a way that could
+print it — `.claude/hooks/deny-secret-reads.py` under Claude Code,
+`.opencode/plugins/deny-secret-reads.ts` under opencode, with the same matcher
+in both. It reads the command text, which means a command that *searches for*
+one of those names trips it even though it would disclose nothing:
 
 ```bash
 git ls-files | grep -Ei '(^|/)\.env($|\.)'   # blocked — the pattern spells .env
@@ -179,14 +180,19 @@ in common — `bin/secrets diff` lists them.
 The comparison is done on digests inside the script, so neither value is ever
 held for printing, and the answer is only ever `IDENTICAL` or `DIFFERS`.
 
-### The hook still works
+### The guard still works
+
+One suite per copy, and both should print "all N cases pass" with the same N:
 
 ```bash
-.claude/hooks/test_deny_secret_reads.py
+.claude/hooks/test_deny_secret_reads.py    # Claude Code
+bun .opencode/test/deny-secret-reads.ts   # opencode
 ```
 
-Its allow cases matter as much as its block cases — a hook that blocks ordinary
-work gets switched off, and then protects nothing.
+The allow cases matter as much as the block cases — a guard that blocks ordinary
+work gets switched off, and then protects nothing. Differing counts, or one
+suite passing a case the other fails, means the two copies have drifted; they
+are hand-ported and share no source, so reconcile them before trusting either.
 
 ---
 
@@ -431,7 +437,7 @@ it produces a plausible, wrong audit.
 Names only — `printenv` alone would print every value:
 
 ```bash
-kamal app exec --reuse -- sh -c 'printenv | cut -d= -f1 | sort'
+bundle exec kamal app exec --reuse -- sh -c 'printenv | cut -d= -f1 | sort'
 ```
 
 Compare against `env: secret:` and `env: clear:` in `config/deploy.yml`. A name
@@ -442,7 +448,7 @@ arrived.
 Then, per name that must be non-blank:
 
 ```bash
-kamal app exec --reuse -- sh -c 'printenv VAR_NAME | wc -c'
+bundle exec kamal app exec --reuse -- sh -c 'printenv VAR_NAME | wc -c'
 ```
 
 `0` is missing or empty. Never `printenv | grep VAR_NAME`.

@@ -24,9 +24,11 @@ which rails-base ships and explains in comments:
 - **No `DATABASE_URL`.** Setting one would clobber `RAILS_ENV=test`, so
   `config/database.yml` handles development and test instead.
 - **No `AWS_REGION` or `AWS_ENDPOINT`.** `config/storage.yml` hardcodes
-  `region: auto` and builds the endpoint from `CLOUDFLARE_ACCOUNT_ID`, because
-  the AWS SDK validates the region before honouring an endpoint — an unset
-  `AWS_REGION` raises `MissingRegionError` at boot rather than falling back.
+  `region: auto`, because the AWS SDK validates the region before honouring an
+  endpoint — an unset `AWS_REGION` raises `MissingRegionError` at boot rather
+  than falling back. It builds the endpoint from `CLOUDFLARE_ACCOUNT_ID`. (This
+  project's buckets have no data-residency jurisdiction, so it does not read the
+  `CLOUDFLARE_R2_JURISDICTION` that rails-base supports.)
 
 **The R2 credentials here are the development token's.** The laptop never holds
 the production pair. If you find yourself pasting a production value into
@@ -184,7 +186,7 @@ and the deploy job's `env:` block in `ci.yml`).
 Confirm a value arrived without printing it, by asking for its length:
 
 ```bash
-kamal app exec --reuse -- sh -c 'printenv VAR_NAME | wc -c'
+bundle exec kamal app exec --reuse -- sh -c 'printenv VAR_NAME | wc -c'
 ```
 
 `0` means missing or empty. Never `printenv | grep VAR_NAME` — that puts the
@@ -192,5 +194,5 @@ live value in the transcript, and rotation becomes the only remedy.
 
 `--reuse` matters for a second reason: without it Kamal starts a new container
 and logs into the registry on the host first, leaving a durable token in
-`/root/.docker/config.json`. See `deploy-and-verify/SKILL.md` § "Identifying
+`/root/.docker/config.json`. See `deploy-and-verify/references/secrets-in-production.md` § "Identifying
 which registry credential the VM is holding".
