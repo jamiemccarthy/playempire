@@ -49,6 +49,14 @@ MUST_BLOCK = [
     # Pins the -common boundary: only that exact name is exempt.
     "cat .kamal/secrets.staging",
     "cat .kamal/secrets-commonplace",
+    # macOS's filesystem ignores case.
+    "cat .ENV",
+    # A quick script fed on stdin reads the file itself.
+    "python3 <<'EOF'\nprint(open('.env').read())\nEOF",
+    "bin/rails runner - <<'EOF'\nputs File.read('.env')\nEOF",
+    "cd /app && bash <<'EOF'\ncat .env\nEOF",
+    # A here-string starts no heredoc, so the next line is still a command.
+    "wc -w <<< hello\ncat .env",
 ]
 
 MUST_ALLOW = [
@@ -73,6 +81,7 @@ MUST_ALLOW = [
     "wc -c config/master.key",
     # Writing a file that merely mentions the paths in its text.
     "cat > docs/notes.md <<'EOF'\nSecrets live in .kamal/secrets and .env.\nEOF",
+    "git commit -q -F - <<'EOF'\nDocument where .env lives\nEOF",
     # Committed, holds only NAME=$NAME indirections, so reading it is fine.
     "cat .kamal/secrets-common",
     "grep -n RAILS_MASTER_KEY .kamal/secrets-common",

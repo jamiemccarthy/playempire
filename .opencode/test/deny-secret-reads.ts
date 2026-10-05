@@ -33,6 +33,14 @@ const MUST_BLOCK: string[] = [
   // An echo used as a label blocks the whole compound command: each
   // semicolon-separated segment is judged alone, and echo is not allowlisted.
   `echo "### lint .env"; bin/secrets lint .env`,
+  // macOS's filesystem ignores case.
+  `cat .ENV`,
+  // A quick script fed on stdin reads the file itself.
+  `python3 <<'EOF'\nprint(open('.env').read())\nEOF`,
+  `bin/rails runner - <<'EOF'\nputs File.read('.env')\nEOF`,
+  `cd /app && bash <<'EOF'\ncat .env\nEOF`,
+  // A here-string starts no heredoc, so the next line is still a command.
+  `wc -w <<< hello\ncat .env`,
 ]
 
 const MUST_ALLOW: string[] = [
@@ -56,6 +64,7 @@ const MUST_ALLOW: string[] = [
   `gh secret set RAILS_MASTER_KEY --env production < config/master.key`,
   `wc -c config/master.key`,
   `cat > docs/notes.md <<'EOF'\nSecrets live in .kamal/secrets and .env.\nEOF`,
+  `git commit -q -F - <<'EOF'\nDocument where .env lives\nEOF`,
 ]
 
 // The grep tool's arguments. These have no Python counterpart: Claude Code's

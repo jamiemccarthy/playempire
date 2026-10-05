@@ -22,14 +22,15 @@
 // express a path rule for it.
 import type { Plugin } from "@opencode-ai/plugin"
 
-// Files whose contents must never reach the transcript.
+// Files whose contents must never reach the transcript. Matched ignoring case,
+// because macOS's default filesystem does: `cat .ENV` reads `.env`.
 // `.kamal/secrets-common` is deliberately excluded: it is committed and holds
 // only NAME=$NAME indirections, so reading it discloses nothing.
 const SECRET_PATH =
-  /(?:^|[^A-Za-z0-9_.\-])(?:\.kamal\/secrets(?!-common(?![A-Za-z0-9_.\-]))[^\s]*|\.env(?:\.[A-Za-z0-9_\-]+)?(?![A-Za-z0-9_.\-])|config\/master\.key|config\/credentials\/[^\s]*\.key)/
+  /(?:^|[^A-Za-z0-9_.\-])(?:\.kamal\/secrets(?!-common(?![A-Za-z0-9_.\-]))[^\s]*|\.env(?:\.[A-Za-z0-9_\-]+)?(?![A-Za-z0-9_.\-])|config\/master\.key|config\/credentials\/[^\s]*\.key)/i
 
 // Mentions that cannot disclose anything.
-const EXAMPLE_FILE = /\.env\.(?:example|sample)/g
+const EXAMPLE_FILE = /\.env\.(?:example|sample)/gi
 const REDIRECT_TARGET = />>?\s*[^\s;|&<>]+/g
 
 // Verbs that name the file without revealing its contents.
@@ -41,12 +42,16 @@ const SAFE_VERBS = [
 ]
 
 // Verbs that run a heredoc body as commands, so its body still has to be read.
+// Any word on the heredoc's line counts, so `cd app && bash <<EOF` and
+// `cat <<EOF | bash` are caught too.
 const EXECUTING_VERBS = [
   "ssh", "sh", "bash", "zsh", "eval", "xargs", "docker", "podman",
   "kamal", "kubectl",
+  "python", "python3", "ruby", "node", "perl", "bin/rails",
 ]
 
-const HEREDOC_START = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/
+// `<<<` is a here-string, not a heredoc, so it starts no body to skip.
+const HEREDOC_START = /(?<!<)<<(?!<)-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/
 
 const MESSAGE = `Blocked: that command names a file holding live secret values.
 
@@ -80,8 +85,7 @@ function stripHeredocBodies(command: string): string {
     index++
     const match = HEREDOC_START.exec(line)
     if (!match) continue
-    const tokens = splitWords(line)
-    if (tokens.length > 0 && EXECUTING_VERBS.includes(tokens[0].replace(/^\(+/, ""))) continue
+    if (splitWords(line).some(token => EXECUTING_VERBS.includes(token.replace(/^\(+/, "")))) continue
     const delimiter = match[2]
     while (index < lines.length && lines[index].trim() !== delimiter) {
       index++

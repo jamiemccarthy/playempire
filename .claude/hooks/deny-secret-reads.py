@@ -36,7 +36,8 @@ import json
 import re
 import sys
 
-# Files whose contents must never reach the transcript.
+# Files whose contents must never reach the transcript. Matched ignoring case,
+# because macOS's default filesystem does: `cat .ENV` reads `.env`.
 SECRET_PATH = re.compile(
     r"(?:^|[^A-Za-z0-9_.\-])"
     r"(?:"
@@ -46,11 +47,12 @@ SECRET_PATH = re.compile(
     r"|\.env(?:\.[A-Za-z0-9_\-]+)?(?![A-Za-z0-9_.\-])"
     r"|config/master\.key"
     r"|config/credentials/[^\s]*\.key"
-    r")"
+    r")",
+    re.IGNORECASE,
 )
 
 # Mentions that cannot disclose anything.
-EXAMPLE_FILE = re.compile(r"\.env\.(?:example|sample)")
+EXAMPLE_FILE = re.compile(r"\.env\.(?:example|sample)", re.IGNORECASE)
 REDIRECT_TARGET = re.compile(r">>?\s*[^\s;|&<>]+")
 
 # Verbs that name the file without revealing its contents.
@@ -62,12 +64,16 @@ SAFE_VERBS = (
 )
 
 # Verbs that run a heredoc body as commands, so its body still has to be read.
+# Any word on the heredoc's line counts, so `cd app && bash <<EOF` and
+# `cat <<EOF | bash` are caught too.
 EXECUTING_VERBS = (
     "ssh", "sh", "bash", "zsh", "eval", "xargs", "docker", "podman",
     "kamal", "kubectl",
+    "python", "python3", "ruby", "node", "perl", "bin/rails",
 )
 
-HEREDOC_START = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# `<<<` is a here-string, not a heredoc, so it starts no body to skip.
+HEREDOC_START = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 MESSAGE = """Blocked: that command names a file holding live secret values.
 
@@ -103,8 +109,7 @@ def strip_heredoc_bodies(command):
         match = HEREDOC_START.search(line)
         if not match:
             continue
-        tokens = line.split()
-        if tokens and tokens[0].lstrip("(") in EXECUTING_VERBS:
+        if any(token.lstrip("(") in EXECUTING_VERBS for token in line.split()):
             continue
         delimiter = match.group(2)
         while index < len(lines) and lines[index].strip() != delimiter:

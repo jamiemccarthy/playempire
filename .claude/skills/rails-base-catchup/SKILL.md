@@ -495,10 +495,14 @@ is the counterpart to `.claude/settings.json`'s Read denials.
 Two rules when a change lands in either copy:
 
 - **Apply it to both.** They are hand-ported and share no source, so an
-  upstream hunk touching the path pattern, the safe-verb list, or the segment
-  splitting has a counterpart in the other language. Applying one and not the
-  other leaves the repo protected in one editor and open in the other.
-- **Run both suites afterwards**, and check they report the same count:
+  upstream hunk touching the path pattern, the safe-verb list, the segment
+  splitting, or the heredoc handling has a counterpart in the other language.
+  Applying one and not the other leaves the repo protected in one editor and
+  open in the other.
+- **Run both suites afterwards**, and check the counts line up. The opencode
+  suite also runs its grep-tool cases (`GREP_MUST_BLOCK` and
+  `GREP_MUST_ALLOW`), which have no Claude Code copy, so its total should be
+  the Claude Code total plus those:
 
   ```bash
   .claude/hooks/test_deny_secret_reads.py    # Claude Code
