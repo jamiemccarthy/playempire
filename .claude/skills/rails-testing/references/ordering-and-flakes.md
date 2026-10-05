@@ -18,6 +18,18 @@ When `rake rspec:claude` returns a failure, the seed is captured in the log file
    ```
    Bisect runs many sub-passes to find the minimum set of specs that must precede the failing one for it to fail. Only works for deterministic ordering failures where a specific preceding spec always causes the problem. **Bisect doesn't work through `rake rspec:claude`** — the rake task holds the flock lock for its rspec run and bisect's child processes can't acquire it. Use bare `rspec` for bisecting.
 
+   **When no small set of specs causes it.** Bisect assumes some earlier spec *does* something to the failing one. Sometimes none does. The sign: the full set of preceding specs makes it fail, but each half passes, each three-quarters passes, and even the first and last eighths together pass. The failure depends on *how many* specs ran, not *which*. Look for whatever grows with every spec run:
+
+   - FactoryBot sequences (`sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }`): the failing spec gets a different `n` in every order
+   - database ids, when the test database isn't reset between runs
+   - the clock: elapsed time, or a date boundary crossed mid-run
+   - random values drawn from a shared seed
+   - the size of an in-process cache or pool
+
+   Print the value the failing spec actually got (the email, the id, the time), then try that exact value in a spec run on its own. In one project the failing spec signed in as `user321@example.com`; that email/password pair was in Google's breach list, and Chrome reacted to it (`rails-turbo` skill, `references/system-specs.md` § "Clicks and keystrokes silently ignored"). The 810 earlier specs mattered only because they moved the sequence to 321.
+
+   A bisect can run for over an hour with no visible output and still not converge on a failure like this. A faster loop: save the failing order (`--format json --out order.json` lists each example's id in the order it ran), write a short script that reruns chosen slices of it with bare `rspec` in the same order, and experiment with that. One slice run took about 50 seconds.
+
 4. **Check common culprits when bisect points at a spec:**
    - `stub_const` without cleanup
    - Class attribute set globally and not reset in an `after`
@@ -29,13 +41,38 @@ When `rake rspec:claude` returns a failure, the seed is captured in the log file
    - A bare constant assigned inside a `describe` block (see below)
 
 5. **Browser flakes (non-deterministic):** gather multiple failing seeds, look at the failure message.
-   - Identical message across different seeds + different failing specs = **browser-state accumulation problem**, not a Ruby-level state leak. Fix is `robust_fill_in` / `js_click` / `page.execute_script` on the affected interactions, not a data-cleanup hook. See `rails-turbo/references/system-specs.md` (Problems A–E).
+   - A click, `fill_in` or keypress that silently does nothing, or a `sign_in_as` that stays on the sign-in page, in one example per run and a different one under each seed: check first that the Capybara Chrome driver turns off `password_manager_leak_detection`. The failing example may be the one *after* the example that signed in with the flagged credentials. See `rails-turbo/references/system-specs.md` § "Clicks and keystrokes silently ignored", which also has a diagnostic for whether input reached the page and a way to log which credentials each example used.
    - Different messages across seeds = unrelated flakes; treat each individually.
 
 ## Convergence traps
 
 - **Same seed run 3–5 times**: failing on one run and passing on the next indicates probabilistic browser flake, not deterministic ordering. Run the same seed multiple times before concluding.
 - **"It passed in isolation, it must be pollution"**: not always — system specs can also fail when the Chrome session is freshly started vs. mid-suite. Try running the failing file with a few other random files preceding it before assuming pollution.
+- **"The inputs are identical in passing and failing runs."** Check *which* inputs were compared. In one investigation the page HTML was byte-identical in passing and failing runs, which was taken to mean the cause had to be outside the app. The HTML was identical, but the *data the test typed into it* (the email) was not. Before accepting "nothing differs", list everything that flows into the failing step — what the server sends, what the test sends, the environment, the time — and confirm each one was compared.
+- **An error that appears in the log right when things go wrong** may be an effect of the cause rather than the cause. In one investigation Chrome logged a macOS display error about 100ms before input stopped arriving, and a whole theory was built on it; the error was Chrome creating the window for the invisible dialog that was the real cause. Check whether the same line also appears in passing runs (there it appeared 18 times in a passing run), and treat a coincident line as a timing marker until an experiment shows it causes anything.
+
+## Finding where something goes missing
+
+Order and seed experiments answer *when* a spec fails. They don't say *where* the work goes missing. When something silently fails to happen — a keypress never arrives, a job never runs, an email never sends, a broadcast never renders — trace it along its path and find the **last point that saw it**.
+
+- **Instrument the layer where it vanishes, not the layer where you noticed.** Logging at the page ("no keydown arrived") only confirms the symptom. Logging in the middle of the path — did the browser receive it, did it hand it on — shows where it stopped. For a third-party component, use its own tracing or verbose logging. For Chrome, collect a trace through chromedriver's performance log:
+
+  ```ruby
+  options.logging_prefs = { performance: "ALL" }
+  options.perf_logging_prefs = { traceCategories: "input,latencyInfo" }
+  # ... after the failing step:
+  page.driver.browser.logs.get(:performance)
+  ```
+
+  Those are the Ruby option names in selenium-webdriver 4.49.0 (as of 2026-10-04); passing `perfLoggingPrefs` through `add_option` raises "not w3c compliant". Elsewhere the equivalents are Active Job and Solid Queue logs, Action Mailer delivery logs, and Postgres statement logging.
+- **Read the third-party source at the exact version you run.** Once a trace names the function where the work stops, read that function at the matching release tag, not from memory or general docs. For a gem, `bundle open <gem>`.
+- **Choose experiments that split the possibilities in two.** Prefer an experiment whose result rules out a whole family of explanations over one that tests a single favourite theory. In the keypress investigation, each of these took under a minute and ruled out a family:
+  - text sent through a different internal route (Chrome's IME path) arrived, so the connection from browser to page worked
+  - a new tab worked, so the problem was tied to the one tab
+  - navigating to a different site cured it and navigating within the same site didn't, which pointed at something Chrome keeps per site
+
+  Before running an experiment, write down what each possible result would rule out. If every result leaves the same theories standing, pick a different experiment.
+- **A code path that would produce the symptom is a candidate, not the answer.** Reading source, it is easy to find *a* path that fits and stop there. Confirm it with an experiment that would fail if the candidate were wrong. In the keypress investigation two plausible code paths were found and turned out wrong before the third was confirmed by turning off a single Chrome preference.
 
 ## Seeded DB pollution in the test database
 
@@ -97,6 +134,6 @@ end
 
 Behaviour above reproduced against RSpec 3.13 and Ruby 4.0 in 2026-08.
 
-## Long-session Chrome degradation
+## Clicks and keystrokes that silently drop
 
-A separate family of flakes hits late in long full-suite runs — Chrome's internal event-dispatch state accumulates after hundreds of examples and clicks/keystrokes start silently dropping. See `rails-turbo/references/system-specs.md` for the full taxonomy (Problems A/B/C) and the mitigation ladder (`js_click_button`, `robust_fill_in`, `page.driver.quit` in heavy files, `Capybara.reset_session!` for scroll-heavy files).
+A system spec whose click, typing or keypress silently does nothing — in one test order, at any point in the run, even in the first example — may be Chrome's invisible breached-password dialog after a sign-in with common test credentials. Rule that out first; the fix is one preference in the Capybara Chrome driver. See `rails-turbo/references/system-specs.md` § "Clicks and keystrokes silently ignored", and its next section for the JavaScript stand-ins to use only if input still drops with the preference set.

@@ -43,7 +43,7 @@ end
 <%= button_to "Delete", path, method: :delete, data: { turbo: false }, class: "btn-danger" %>
 ```
 
-Note that `turbo_confirm` is a Turbo-JS feature and won't fire when `turbo: false` is set. If the show page's button previously used `data: { turbo_confirm: "…" }`, remove it — an unambiguous "Delete" label on a full show page is sufficient. The system-spec helper `click_button_accepting_confirm` stubs `window.confirm` harmlessly whether or not a confirm dialog exists, so specs don't need updating.
+Note that `turbo_confirm` is a Turbo-JS feature and won't fire when `turbo: false` is set. If the show page's button previously used `data: { turbo_confirm: "…" }`, remove it — an unambiguous "Delete" label on a full show page is sufficient. A spec that wraps the click in `accept_confirm { ... }` then fails with `Capybara::ModalNotFound`, because no confirm opens; change it to a plain `click_button`.
 
 **Diagnosing the stuck-on-show-page symptom:** browser stays on the show URL after clicking Delete; the entity's `status` does change in the DB (check with `entity.reload`). That proves the request reached the server and the stream response fired — the controller side is fine. The stuck page is evidence that the stream action found no matching DOM element to remove and silently did nothing. Reach for `data: { turbo: false }` on the show page button.
 
@@ -298,3 +298,34 @@ The `min-height: 0` is the second half of the fix. By default, a flex child's `m
 ```
 
 **Diagnosing:** the dialog scrolls the page, not its own contents. Inspect the `.body` element — if its computed height equals its scrollHeight (i.e. no overflow), the problem is `min-height: auto` preventing shrink. If `.body`'s computed height is huge (larger than the dialog), the problem is the `<form>` isn't a flex container so `flex:1` did nothing and `body` got its natural, unconstrained height.
+
+## `<form method="dialog">`: every button without `type` closes the dialog
+
+A `<button>` with no `type` attribute is a submit button, and submitting a
+`method="dialog"` form closes the dialog. That is what the Close button relies
+on. Any other button in the same action bar (Back, Refresh, Copy) closes the
+dialog too, in addition to running its own action, unless it says
+`type="button"`:
+
+```erb
+<form method="dialog" class="modal__actions">
+  <button type="button" data-action="modal#back">Back</button>
+  <button>Close</button>
+</form>
+```
+
+## CSS gotcha: a class that sets `display` overrides the `hidden` attribute
+
+The browser hides `[hidden]` elements with a rule of its own,
+`display: none`. Any stylesheet rule that sets `display` on the same element
+beats it. So a button styled `.btn { display: inline-flex }` stays visible
+after `element.hidden = true`, and nothing reports an error. This is the
+general form of the `display: flex` on `<dialog>` gotcha above.
+
+Fix it once for the whole app, in `application.scss`:
+
+```scss
+[hidden] { display: none !important; }
+```
+
+or only where it bites: `.btn[hidden] { display: none; }`.

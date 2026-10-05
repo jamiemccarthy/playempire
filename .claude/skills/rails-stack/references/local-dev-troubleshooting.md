@@ -45,6 +45,38 @@ If Sass errors aren't surfacing in the browser, check the foreman
 output panel for the `css:` process — `bin/dev` interleaves both
 streams, and Sass errors are usually obvious there.
 
+## CSS changes never reach the browser, and nothing errors
+
+Check `public/assets/` before anything else:
+
+```bash
+ls public/assets/
+```
+
+If it has files in it, that is the problem. Rails' static file server answers
+from `public/` before Propshaft ever compiles anything in development, so a
+precompiled `application-<hash>.css` sitting there is served for every request,
+at the same digest, forever. Meanwhile `dartsass:watch` keeps rebuilding
+`app/assets/builds/application.css` correctly — the source is fine, the build
+is fine, and none of it is being served. There is no error and no warning, and
+restarting `bin/dev` does not help, because the stale file is outside the
+server process.
+
+`public/assets/` is gitignored, so `git status` never mentions it. Anything
+that runs `bin/rails assets:precompile` on the laptop leaves it behind —
+including the prod-image test in the next section.
+
+```bash
+bin/rails assets:clobber    # removes public/assets/
+bin/rails dartsass:build    # rebuild app/assets/builds/
+```
+
+Then restart `bin/dev`. Confirm against the actual HTTP response rather than
+the source files: fetch the page, pull the digest out of the stylesheet link,
+fetch that, and look for the rule you changed.
+
+Run `assets:clobber` after any local precompile, for whatever reason.
+
 ## Testing the prod image locally (cross-arch)
 
 Kamal builds `linux/amd64` for the Hetzner VM. On Apple Silicon
@@ -149,8 +181,9 @@ arrangement.
 ## `bin/dev` won't start — EADDRINUSE on 5000
 
 macOS AirPlay Receiver squats on port 5000, which foreman defaults to.
-`bin/dev` should pass `-p 3000` to foreman to dodge this — confirm the
-script has that flag. (See `gems.md` § foreman.)
+`bin/dev` should pass the project's port to foreman (`-p 3000` here, matching
+the `PORT` fallback in `config/puma.rb`) — confirm the script has that
+flag. (See `gems.md` § foreman.)
 
 ## Dev server won't die
 
@@ -158,10 +191,12 @@ script has that flag. (See `gems.md` § foreman.)
 `bin/dev` appears in no live command line and `pkill -f "bin/dev"` matches
 nothing.
 
-Identify the server by the port it holds, then signal its whole process group:
+Identify the server by the port it holds, then signal its whole process group.
+The port is the `PORT` fallback in `config/puma.rb` (3000 here):
 
 ```bash
-PGID=$(ps -o pgid= -p "$(lsof -ti :3000)" | tr -d ' ')
+WEB_PORT=$(grep -oE 'PORT", *[0-9]+' config/puma.rb | grep -oE '[0-9]+$')
+PGID=$(ps -o pgid= -p "$(lsof -ti :"$WEB_PORT" -sTCP:LISTEN)" | tr -d ' ')
 kill -TERM -"$PGID"     # note the leading '-' on the pgid: that means "the group"
 ```
 
@@ -189,7 +224,7 @@ Prefer the port-and-group form when more than one is running.
 
 If foreman dies without forwarding signals — SIGKILL, a crash, or a `pkill`
 pattern that matched a child instead — the children reparent to PID 1 and keep
-running. puma holds port 3000 and its database connections, the Solid Queue
+running. puma holds the web port and its database connections, the Solid Queue
 supervisor keeps firing recurring jobs and holds connections of its own, and
 dart-sass watchers accumulate; the dart binary routinely outlives its
 `dartsass:watch` parent even on a clean TERM.
@@ -205,6 +240,44 @@ port, so check for survivors rather than assuming one signal did it:
 ps -eo pid,ppid,pgid,command | grep -E "foreman|puma|dartsass|solid-queue|dart-sass" | grep -v grep
 # TERM anything still listed, by pid
 ```
+
+## Your own Chrome won't open after a test run was interrupted
+
+**Symptom (macOS):** launching Chrome.app shows no window, and Quit from the
+Dock does nothing.
+
+**Cause:** a headless Chrome left over from an interrupted browser test. System
+specs (and scripts such as `view-dev-app`'s `look.rb`) drive the installed
+Chrome.app, so a leftover test instance counts as "Chrome is already running".
+macOS activates it instead of launching yours, and being headless it has
+nothing to show. Your own profile is not involved.
+
+Capybara shuts its browser down when a run ends normally. Leftovers come from
+runs that are cut off — a test script or `rspec` stopped with `pkill`, SIGKILL,
+a timeout, or a crash. The killed process and chromedriver go, and Chrome keeps
+running under PID 1. (Seen on 2026-10-04 with macOS 26.6.2 and Chrome 154,
+after `pkill -f` on a standalone Selenium script; which other ways of stopping a
+run leave one behind has not been tested.)
+
+**Find them.** A test instance carries `--enable-automation` and a throwaway
+profile (`--user-data-dir=` under a temporary `scoped_dir`); your own Chrome
+has neither:
+
+```bash
+ps -axo pid,ppid,command | grep "[G]oogle Chrome.app/Contents/MacOS/Google Chrome " | grep -- "--enable-automation"
+```
+
+**Stop them** by pid with plain `kill` (TERM). Chrome takes its helper
+processes down with it within a second or so. Never `pkill` on "Chrome": that
+also matches your own browser.
+
+After interrupting any browser test, run the `ps` check rather than assuming
+the kill cleaned up.
+
+Optional prevention: point the driver at Chrome for Testing
+(`options.binary = ...`). It is a separate app, so a leftover test instance
+can't be mistaken for your Chrome. The cost is a download and a pinned version
+to keep up to date.
 
 ## `kamal setup` keeps failing with the same error after I fixed it
 
@@ -271,7 +344,7 @@ sudo apt-get install libvips
 Then restart `bin/dev`. No bundle reinstall needed.
 
 Why this regressed: `image_processing` 2.x demoted `ruby-vips` from a
-hard transitive dep to a soft one. A dependabot bump can therefore
+hard transitive dep to a soft one. A gem update can therefore
 remove `ruby-vips` from the lockfile silently. rails-base pins
 `gem "ruby-vips"` explicitly to prevent this, but the OS-level
 `libvips` is a separate axis — it must be installed at the OS,

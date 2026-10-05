@@ -30,9 +30,9 @@ What each role tends to do well, where they overstep, and where their reports un
 
 - **Will skip a failing spec rather than fix the underlying code** if not given clear ownership of "is this a spec bug or a code bug." When the testing agent says "skipped this test because X," interrogate X — sometimes X is a real code bug and the skip is masking it.
 - **Mocks where integration would be safer.** If the testing agent reaches for `allow(...).to receive(...)` on internal code, ask whether a factory-built real object would work instead. External APIs and slow operations are legitimate stubs; internal collaborators usually aren't.
-- **Bare `fill_in` / `click_button` in new system specs** — the project requires `robust_fill_in` / `js_click_button`. The brief should call this out; the orchestrator should still check.
+- **JavaScript clicks or value-setting in new system specs** (`page.execute_script("arguments[0].click()", ...)`, setting `.value` from a script) where Capybara's own `click_button` / `fill_in` would do. The stand-ins hide real bugs — no scroll into view, no wait for a covering modal to close, one `input` event instead of one per keystroke, no `maxlength`, and dispatched keys with no default action. If the agent says real input was being dropped, ask whether the Chrome driver turns off `password_manager_leak_detection` (`rails-turbo` skill, `references/system-specs.md`).
 
-## All four agents (including a `gem` agent if present)
+## Every role
 
 **Survive context compaction cleanly.** After compaction they may re-announce prior work — acknowledge, don't re-dispatch.
 
@@ -57,5 +57,5 @@ Things the team-lead does that wastes the team's time:
 - **Dispatching the next phase before the current phase's review is done.** The team's diffs pile up; review costs balloon; one agent's bad change cascades.
 - **Re-explaining the same thing to multiple agents.** If three agents need the same brief, write it once and paste, don't re-author per-agent.
 - **Accepting "looks good to me" reports without verification.** Especially common when tired late in a session. The diff is small enough; read it.
-- **Letting agents go silent.** A teammate without a current task should be told to wait, not left idle — idle agents sometimes start "tidying up" work that wasn't asked for.
-- **Spawning a team for work that turns out to be a single-file fix.** If the first dispatch reveals the work is smaller than expected, dissolve the team and continue solo. Sunk-cost-fallacy on the team setup is a real failure mode.
+- **Vague follow-up dispatches.** A `SendMessage` that says "keep going" or "tidy up" invites unrequested work. Each follow-up names its task and its stopping point.
+- **Spawning a team for work that turns out to be a single-file fix.** If the first dispatch reveals the work is smaller than expected, stop dispatching to the team and continue solo. Sunk-cost-fallacy on the team setup is a real failure mode.

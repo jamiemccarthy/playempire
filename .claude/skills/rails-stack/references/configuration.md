@@ -176,9 +176,9 @@ given a read-only `HCLOUD_TOKEN` — reads the firewall rules and compares their
 sources against Cloudflare's published ranges. Run it after any change to DNS,
 the firewall, or the set of origins.
 
-The `dotenv` prefix is load-bearing when you have a token: the script reads the
-process environment and never opens `.env` itself, so a bare
-`bin/check-origin-firewall` skips the rules half and still exits 0. `dotenv` is
+The `dotenv` prefix is load-bearing: the script reads the process environment
+and never opens `.env` itself, so a bare `bin/check-origin-firewall` cannot read
+the rules and exits 2 rather than reporting a pass it did not earn. `dotenv` is
 the binstub `dotenv-rails` already installs.
 
 ## Receiving mail with Cloudflare Email Routing
@@ -215,6 +215,12 @@ subdomain in the Routing UI as an entry of its own, which puts MX and SPF on
 that name. Observed on a project doing exactly this (2026-08-30): the apex and
 `mail.` each carry their own `route1/2/3.mx.cloudflare.net` set.
 
+Routing **rules** match the whole address in the same way: a rule for
+`name@<domain>` does not cover `name@mail.<domain>`. With both names enabled
+for Routing and only the apex rule in place, mail to the `mail.` address
+bounced with `550 5.1.1 Address does not exist` until it had a rule of its own
+(observed 2026-10-03).
+
 The catch is that the subdomain you add may be the one the transactional
 provider sends from, and then Routing is writing SPF at a name the sender also
 cares about — so check what your provider requires there, before and after.
@@ -241,6 +247,47 @@ Everything above about Cloudflare's behaviour is from its documentation and
 from read-only `dig` queries on 2026-08-30; no record was changed to test it.
 The dashboard is authoritative when it disagrees.
 
+## Core dumps
+
+`config/deploy.yml` sets `ulimit: core=0` on the `web` and `gateway` roles, so
+neither container writes core dumps. The gateway has it because it holds Empire
+passwords, the deity password among them. The accessories (each game's Empire
+server, `docker-socket-proxy`) do not inherit it.
+
+A core dump is the entire contents of process memory written to a file:
+`RAILS_MASTER_KEY`, the database URL, session tokens, and whatever user data was
+in flight at the moment of the crash. The risk that makes this worth setting is
+not an attacker with code execution on the box — they have better options — but
+that a dump lands on disk and is later collected by a backup, a log shipper, or
+a mounted volume, and read somewhere nothing is watching. It is secret material
+at rest in a place nothing audits.
+
+Almost nothing is given up. Ruby does not dump core for ordinary exceptions;
+this only ever applied to a segfault inside a C extension, which in this stack
+means `pg`, `nokogiri` or `ruby-vips`. Ruby prints its own backtrace on those
+anyway.
+
+Two things to know if you touch it. The setting lives under the role's
+`options:`, which requires the `hosts:` form of the `servers:` block — the bare
+list form has nowhere to hang it. And it applies per role, so accessories
+defined elsewhere in the file do not inherit it; add it to each one that runs
+code worth worrying about.
+
+Verified against kamal 2.12.0 on 2026-09-13:
+`Kamal::Utils.optionize({"ulimit" => "core=0"})` returns
+`["--ulimit", "\"core=0\""]`, which reaches `docker run` as written.
+
+## opencode's Ruby language server
+
+`.opencode/opencode.json` carries an explicit `lsp` block, and Ruby language
+support in opencode depends on it. opencode ships a built-in server whose id is
+`ruby-lsp`, but it spawns `rubocop --lsp` from a *globally* installed gem,
+which here would run without `rubocop-rails-omakase` and without this project's
+`.rubocop.yml`. The block overrides that id with `bundle exec ruby-lsp`, which
+picks up the bundled `ruby-lsp` and `ruby-lsp-rails`. Confirm with
+`opencode debug lsp diagnostics <file.rb>` — real diagnostics come back tagged
+`"source": "Prism"`. (Checked against opencode 1.18.25 on 2026-09-05.)
+
 ## Secrets
 
 **Kamal reads two files.** The committed `.kamal/secrets-common` holds one
@@ -265,8 +312,9 @@ Inspect the file with `bin/secrets`, never with `cat` or `grep` —
 `bin/secrets check NAME .kamal/secrets` says whether a name has a value
 without printing it. A blank value satisfies `kamal setup` and then fails at
 runtime, so "name present" and "value present" are different questions.
-Printing the file puts live credentials in the session transcript; the
-`PreToolUse` hook in `.claude/hooks/` blocks that. See CLAUDE.md § Secrets.
+Printing the file puts live credentials in the session transcript; the command
+guard blocks that, whichever editor is open — `.claude/hooks/` under Claude
+Code, `.opencode/plugins/` under opencode. See CLAUDE.md § Secrets.
 
 **The GitHub Actions deploy job needs `environment: production`** as a
 top-level key on the job. Without it, environment-scoped secrets are invisible
@@ -325,6 +373,20 @@ it yet:
 
 ```bash
 bin/rails credentials:edit --environment test
+```
+
+When no one is at the keyboard — an agent passing a script as the editor —
+set both `VISUAL` and `EDITOR`. Rails uses `VISUAL` whenever it is
+set and falls back to `EDITOR` only when it is not
+(`rails/command/helpers/editor.rb`), so a `VISUAL` from the shell profile
+silently wins. If that editor cannot run without a terminal it exits at once,
+and Rails encrypts the untouched template and still reports "File encrypted and
+saved." The result decrypts and boots, and holds no keys. So check afterwards
+that the keys landed (this prints names, not values):
+
+```bash
+VISUAL=<script> EDITOR=<script> bin/rails credentials:edit --environment test < /dev/null
+RAILS_ENV=test bin/rails runner 'p Rails.application.credentials.config.keys'
 ```
 
 Put only dummy values in it. On a fresh fork the encryption keys are the whole

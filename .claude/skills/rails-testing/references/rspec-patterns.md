@@ -24,22 +24,35 @@ end
 
 **Rule:** use the `skip:` parameter form for any example whose `before` hooks do work that can fail (browser interaction, external API calls, expensive setup). The inline form is only safe when the `before` block is side-effect-free pure-Ruby setup, OR when the skip condition depends on runtime info (e.g. an environment variable, a `defined?` check).
 
-## `pending` for a test that is genuinely broken but will be fixed
+## `pending` for a spec that fails for a known reason, and should be told when it stops
 
-When a spec fails because a feature is not finished in this environment (a page that renders nothing without a service or API stub that is not set up, a row of data that never appears), mark it `pending` rather than deleting it or shipping a red suite:
+`skip` doesn't run the example at all, and nothing ever reports when the reason goes away. `pending` runs it and expects it to fail:
+
+- If it fails, the example is reported as pending and the suite stays green.
+- If it passes, RSpec **fails** the example, marked `FIXED`, with `Expected pending '<reason>' to fail. No error was raised.` That is the signal to delete the `pending` line.
+
+So `skip` is for a test that is out indefinitely, and `pending` is for "broken until X is fixed; tell me when it is."
 
 ```ruby
-it "shows the widget's price on the index" do
-  pending "the index page needs widget data that is not loaded in this test environment"
-  expect(page).to have_css(".widget-price", text: "$12.00")
+it "shows the map" do
+  pending "the map region needs the game server, which CI doesn't run"
+  visit game_play_path(game)
+  expect(page).to have_css(".map")
 end
 ```
 
-`pending` as the first statement in the body runs the `before` hooks and the rest of the example, but treats any failure as pending instead of failed — so the suite goes green while the test still runs. The point over `skip`: if the underlying problem is later fixed and the body starts **passing**, RSpec reports the example as failed with a "FIXME" message instead of quietly green. That failure is the signal to remove the `pending` line. `skip` never does this, so `skip` is for cases that are expected to stay out indefinitely; `pending` is for "expected to be fixed, alert me when it is."
+The two forms differ in how they treat a failing `before` hook (checked on rspec-core 3.13.6):
 
-Two caveats:
-- `pending` inside the body behaves like inline `skip`: `before` hooks already ran. If a `before` hook itself can fail, use `pending` with the reason as an `it` parameter form instead — `it "...", pending: "reason" do` — which is marked pending before any hook runs.
-- Keep the reason specific enough to search on and to know what to remove: name the missing piece (the stub, the service, the migration, the data), not just "broken."
+| Form | `before` hooks | A `before` hook raises |
+|---|---|---|
+| `pending "reason"` as the first line of the body | run | example **fails** |
+| `it "...", pending: "reason" do` | run | counted as the expected failure; example is pending |
+
+Unlike `skip:`, the parameter form does not stop hooks from running. It only changes how their failure is counted. That makes it the right choice when a hook is what fails. It also means a hook failing for some new reason is hidden too.
+
+**Confirm the cause before writing the reason.** Mark a spec pending only for a cause you have checked lies outside the code under test. Read the failure, dump `page.html`, or ask the browser whether the element is visible, and check that the cause named in the reason is the one actually happening. Otherwise `pending` hides a real bug until someone happens to fix it. In one project, nine specs were marked pending as "needs a service stub" while the stub was already in their `before` block. The real failure was a regression: the content had moved inside a closed `<dialog>`, so it was never displayed.
+
+Name the specific missing thing in the reason (the stub, the service, the migration), not just "broken," so whoever sees `FIXED` knows what changed.
 
 ## `dom_id` is not available in RSpec example context
 
@@ -157,7 +170,7 @@ This bites hardest in request specs: the symptom isn't "stub didn't work" — th
 
 ## Sentry alerts: static message for grouping, variable detail in `extra`
 
-Sentry groups issues by the **message string**, so interpolating variable detail into the message (`"X stale: feed=ed_visits age=25d"`) makes every distinct value its own issue — one spreading problem fragments into dozens of alerts. Production code should use a static message plus `extra:` (see the deploy-and-verify skill's Sentry gotcha). In specs, that means asserting on `extra`, **not** a message regex — `hash_including` nests cleanly:
+Sentry groups issues by the **message string**, so interpolating variable detail into the message (`"X stale: feed=ed_visits age=25d"`) makes every distinct value its own issue — one spreading problem fragments into dozens of alerts. Production code should use a static message plus `extra:` (see the `deploy-and-verify` skill's `references/jobs-and-alerts.md`). In specs, that means asserting on `extra`, **not** a message regex — `hash_including` nests cleanly:
 
 ```ruby
 expect(Sentry).to have_received(:capture_message).with(
@@ -183,6 +196,17 @@ end
 ```
 
 If the `before` block declared *before* the `let!` declarations referenced `widget_a`, it'd run first and `widget_a` wouldn't exist yet — NameError or nil.
+
+## Don't name a `let` after an HTTP verb in a request spec
+
+`let` and `let!` define a method on the example group, and that method replaces the request helper of the same name. After `let!(:post) { FactoryBot.create(:post) }`, the line `post posts_path, params: { ... }` calls the `let`, which takes no arguments:
+
+```
+ArgumentError:
+  wrong number of arguments (given 2, expected 0)
+```
+
+The error points at the `post` line and says nothing about the `let`. The request never runs. `get`, `put`, `patch`, `delete` and `head` can be replaced the same way. It comes up most with a model named `Post`. Rename the record (`opening_post`, `existing_post`).
 
 ## Test the public surface, not the implementation
 

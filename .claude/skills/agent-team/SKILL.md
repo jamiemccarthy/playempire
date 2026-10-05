@@ -1,6 +1,6 @@
 ---
 name: agent-team
-description: Orchestrate a Claude Code agent team (backend / frontend / testing) for parallelizable Rails work on this app. Load when starting a team session, dispatching a phase of work across agents, or deciding whether to spawn a team vs. work solo. Covers team setup, role split, skills each role should load, dispatch lifecycle, and the behavioral patterns to watch for when reviewing agent reports.
+description: Running parallel Rails work across backend / frontend / testing subagents. Load when work splits across model, controller, view, and spec layers and is big enough to be worth parallelizing, when the user asks for a team or several agents, or when deciding team vs. solo. Covers when to propose a team, role ownership, which skills each role loads, briefing and follow-up dispatch, and verifying agent reports before trusting them.
 ---
 
 # Agent team
@@ -27,7 +27,7 @@ Don't spawn for:
 |---|---|---|
 | `backend` | Models, migrations, controllers, services, jobs. Also any non-UI templates (e.g. mailer text bodies, prompt templates). | `rails-authentication` (when touching auth), `strong-migrations-pg18` (any migration), `rails-testing` (when writing model/request specs). Plus app-specific reference skills. |
 | `frontend` | `app/views/**`, Stimulus controllers, Turbo broadcasts wiring, SCSS, page-level UX | `rails-html-safety`, `rails-turbo`. Optional: a frontend-design skill if the app has one. |
-| `testing` | `spec/**` | `rails-testing` (always), `rails-turbo` (for system specs). Preload `references/system-specs.md` and `references/views-and-forms.md` if the phase has UI changes. |
+| `testing` | `spec/**` | `rails-testing` (always), `rails-turbo` (for system specs). If the phase has UI changes, also preload `rails-turbo`'s `references/system-specs.md` and `references/views-and-forms.md`. |
 
 **Every agent loads the app's general-development skill** if one exists (e.g. an `<app>-general-development` skill that captures app-specific patterns). Without that, agents will write code that doesn't match local conventions.
 
@@ -47,7 +47,8 @@ Frontend agents will sometimes overstep into a backend-owned template if they're
 There is nothing to create or delete: the session has one implicit team, and every `Agent` call puts a subagent in it. The shape is:
 
 1. **Propose, then spawn.** Starting agents is the user's call — CLAUDE.md asks you to raise the idea unprompted, which is not the same as spawning unprompted. Describe the split and wait for a yes.
-2. One `Agent` call per role, with `name: "backend" | "frontend" | "testing"` and `model: "sonnet"`. Agents run in the background on their own and you are notified when one finishes — there is no flag to pass for that, and nothing to poll.
+2. One `Agent` call per role, with `name: "backend" | "frontend" | "testing"` and `model: "sonnet"` (Opus is only worth it for the orchestrator). Agents run in the background on their own and you are notified when one finishes — there is no flag to pass for that, and nothing to poll.
+   The `name` parameter exists only when `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is set (as of Claude Code 2.1.280, 2026-09-23; ask the session to list its `Agent` tool's parameters to re-check). Without it, agents still spawn, but follow-ups go to the agent ID returned by the `Agent` call.
 3. Brief each agent in one message: goal, files they own, files they MUST NOT touch (the other agents' territory), the success criterion.
 4. Dispatch follow-up work with `SendMessage` to the agent's name, which keeps its context. A fresh `Agent` call starts one from cold instead.
 5. `ListAgents` shows who is addressable, if a name stops working.
@@ -56,8 +57,6 @@ There is nothing to create or delete: the session has one implicit team, and eve
 **Never state a pending agent's results.** If the user asks before the completion notice arrives, the answer is that it is still running.
 
 **Don't hand-roll `claude -p` in panes.** How the harness displays agents varies by terminal and is not something to arrange yourself; go through `Agent` and `SendMessage`.
-
-**Agent model**: always pass `model: "sonnet"`. Opus is overkill for the per-agent role and chews tokens; the orchestrator is the only Opus seat that matters.
 
 ## Review discipline — the orchestrator's real job
 
@@ -81,7 +80,7 @@ These are the norms the team is expected to honor — codify them in the agent's
 - **List trade-offs before picking.** When the user asks "should we do A or B," the answer is a brief trade-off comparison + a recommendation — never a unilateral pick + implementation.
 - **Capture lessons at decision time, not at end.** When a problem bites and you decide how to handle it, update the relevant skill / doc *then*, not in an end-of-session brain-dump. The skill update is part of finishing the work.
 - **Only the testing agent runs the spec suite.** Other agents may run a single targeted file via the project's spec command, but full-suite runs are owned by the testing agent so reports stay coherent.
-- **The user deploys; agents and the orchestrator don't.** Don't `git push`, don't trigger workflows, don't ask to deploy. After a phase: "ready for you to commit / deploy."
+- **The user deploys.** No `git push`, no triggering workflows. End a phase with "ready for you to commit / deploy."
 
 ## Quick-reference
 
@@ -94,15 +93,6 @@ These are the norms the team is expected to honor — codify them in the agent's
 | Who decides scope when frontend wants to also tweak the controller? | orchestrator — usually let it happen but confirm in the report what changed |
 | Who reviews the agent's diff before user sees it? | orchestrator. Never pass an agent report through unverified. |
 
-## What this skill doesn't cover yet
+## References
 
-Stubs to fill in as patterns solidify:
-
-- **Briefing template** per role — a starter prompt that loads the right skills, sets the scope boundary, names the success criterion. Today: hand-rolled per dispatch.
-- **Cross-agent coordination patterns** when two agents legitimately need to touch the same file (e.g. controller params for a new picker — backend adds the permit, frontend adds the hidden input).
-- **Compaction recovery** — what to send each agent when their context compacted mid-phase. (Empirically all three roles survive compaction cleanly; this is more about the orchestrator's mental model than the agents'.)
-- **When to dissolve the team early** vs. push through.
-
-References:
-
-- `references/observed-patterns.md` — recurring per-role behaviors to expect and how to manage them
+- `references/observed-patterns.md` — recurring per-role behaviors, and what to check in each kind of report

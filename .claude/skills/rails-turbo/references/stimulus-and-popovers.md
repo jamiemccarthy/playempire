@@ -54,7 +54,7 @@ The default "place popover below the trigger" clips when the trigger is near the
 
 **Critical ordering:** measure `pop.offsetHeight` (needed for the flip calculation) **after** setting `pop.dataset.open = ""`. If the popover is CSS-hidden before `[data-open]` is set, `offsetHeight` returns 0 and the flip condition never triggers. Setting `data-open` first then calling `_reposition()` is safe — both happen synchronously in the same JS task, so the browser batches them into a single paint with no visible flash.
 
-**Viewport-height caveat:** the "prefers below when both directions would clip" branch is not testable in Capybara — viewport height isn't reliably resizable per-example across headless Chrome versions. See `system-specs.md` (Problem D) for why this code path is verified by eye / unit tests rather than system specs.
+**Viewport-height caveat:** the "prefers below when both directions would clip" branch is not testable in Capybara — viewport height isn't reliably resizable per-example across headless Chrome versions. See `system-specs.md` § "Viewport height is not controllable per-example in Capybara" for why this code path is verified by eye / unit tests rather than system specs.
 
 ### Focus after picker close — focus the submit button, not a blur
 
@@ -225,3 +225,141 @@ _handleSubmitEnd(event) {
   setTimeout(() => this.close(), 80)
 }
 ```
+
+## Listening for Turbo frame events
+
+Checked against turbo-rails 2.0.23 (Turbo 8) on 2026-09-27, by reading its
+bundled `turbo.js`.
+
+### `turbo:before-fetch-request` also fires on hover
+
+Turbo 8 fetches a link ahead of time when the pointer rests on it. That fetch
+dispatches `turbo:before-fetch-request` with the **link** as its target, and
+the event bubbles through every ancestor, frames included. A listener that
+treats the event as "the user is navigating" (recording history, saving
+scroll position, showing a spinner) therefore also fires when someone merely
+hovers over a link.
+
+A real frame navigation's fetch targets the `<turbo-frame>` itself, and a form
+submission's targets the `<form>`. Filter on that:
+
+```js
+beforeFetch(event) {
+  const source = event.target
+  const real = source === this.frameTarget ||
+               (source.tagName === "FORM" && this.frameTarget.contains(source))
+  if (!real) return
+  // ...a navigation of this frame really is starting
+}
+```
+
+### `turbo:frame-load` fires after the new content is already visible
+
+Turbo swaps the new content into the frame, then waits for two repaints before
+dispatching `turbo:frame-render` and `turbo:frame-load`. In that gap, a user
+or a system spec can see the new content and act on it. A `frame-load` handler
+that then resets state, such as scrolling the frame's container back to the
+top, undoes what they just did. In specs this shows up as an intermittent
+failure.
+
+To act at the moment the content is swapped in, wrap Turbo's render function
+in `turbo:before-frame-render`:
+
+```js
+// data-action="turbo:before-frame-render->modal#pageRendering"
+pageRendering(event) {
+  const render = event.detail.render
+  event.detail.render = async (currentElement, newElement) => {
+    await render(currentElement, newElement)
+    this.scrollerTarget.scrollTop = 0
+  }
+}
+```
+
+To know that a navigation has started, as soon as the link is clicked, listen
+for `turbo:before-fetch-request` (filtered as above) rather than waiting for
+`frame-load`.
+
+## Browsing a set of pages inside a modal's turbo-frame
+
+For example, a help manual that opens in a modal, where the reader follows
+links from page to page without leaving the page underneath. Checked in
+headless Chrome against Turbo 8.0.23 (turbo-rails 2.0.23) on 2026-09-27.
+
+### One set of views, standalone and inside the modal
+
+Each browsable page wraps its content in the same frame, with `target: "_top"`:
+
+```erb
+<%= turbo_frame_tag "manual-modal", target: "_top" do %>
+  ...page content and links...
+<% end %>
+```
+
+The host page holds an empty frame with the same id and no `target`:
+
+```erb
+<dialog data-modal-target="dialog">
+  <div class="modal__scroll">
+    <turbo-frame id="manual-modal" data-modal-target="frame"></turbo-frame>
+  </div>
+  <form method="dialog" class="modal__actions">
+    <button type="button" data-modal-target="back" data-action="modal#back" hidden>Back</button>
+    <button>Close</button>
+  </form>
+</dialog>
+```
+
+- **Opened on their own**, the pages' `_top` target makes every link an
+  ordinary page visit, so the address bar and browser history follow along.
+- **Inside the host's frame**, links stay in the frame and the host page's URL
+  never changes. What decides is the frame that made the request: Turbo copies
+  the response frame's *contents* into it, not its attributes, so the
+  response's `target="_top"` never reaches the host's frame.
+- **Every link inside the frame must lead to a page that renders the same
+  frame id.** Otherwise the frame shows "Content missing" and fires
+  `turbo:frame-missing`. Check this especially when the pages come from
+  generated HTML.
+
+To open the modal at a particular page, set `frame.src` and call
+`showModal()`. Two things about `src`:
+
+- **Setting it always fetches**, even when it is the URL the frame already
+  shows. It fires `turbo:before-fetch-request` with the frame as target, like
+  any other load.
+- **A `loading="lazy"` frame in a closed dialog fetches nothing until the
+  dialog is shown.** Setting `src` and then calling `showModal()` is fine; the
+  load starts when the frame appears.
+
+Links elsewhere on the host page (a help pane, say) can open the modal instead
+of navigating away. A delegated click handler on their container calls
+`event.preventDefault()` and `this.dispatch("manual", { detail: { url } })`;
+with both controllers on the same element, wire it as
+`data-action="help:manual->modal#openAt"`. Leave modified clicks alone
+(`event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+event.button !== 0`), so Cmd-click still opens a new tab.
+
+### A Back button for the modal's frame
+
+The browser's Back button leaves the host page, so a modal you can browse
+needs its own. It keeps a list of `{ url, scroll }` entries, oldest first:
+
+- **Reset the list** whenever the modal is opened at a page.
+- **On `turbo:before-fetch-request` from the frame** (filtered as in "`turbo:before-fetch-request` also fires on hover" above), unless going back: save the scroll
+  container's `scrollTop` into the last entry, then append
+  `event.detail.url.href` unless it equals the last entry's URL. That
+  comparison also covers opening the modal on the page it already shows,
+  whose refetch arrives here too.
+- **Back:** remove the last entry, set a `goingBack` flag, and set `frame.src`
+  to the new last entry's URL.
+- **On `turbo:before-frame-render`** (wrapping the render as in
+  "`turbo:frame-load` fires after the new content is already visible"
+  above): scroll to the saved position if going back, otherwise to 0, then
+  clear the flag.
+- **Hide Back** while the list has fewer than two entries. It lives in the
+  dialog's `method="dialog"` form, so it needs `type="button"`, and if a class
+  sets its `display`, it needs a `[hidden]` rule (both in
+  `views-and-forms.md`).
+
+Adding the entry when the navigation *starts*, not when the page arrives,
+keeps Back correct for a click made immediately after following a link.

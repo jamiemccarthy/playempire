@@ -44,6 +44,9 @@ Rails.application.routes.draw do
     get :sent, on: :collection
   end
 
+  # Lets a password manager find the reset flow directly (see § "/.well-known/change-password" below)
+  get "/.well-known/change-password", to: redirect("/password_reset/new", status: 302)
+
   # Friendly 429
   get "rate_limited", to: "errors#rate_limited", as: :rate_limited
 
@@ -71,6 +74,7 @@ end
 | `/password_reset/sent` | GET | `PasswordResetsController#sent` |
 | `/password_reset/edit` | GET | `PasswordResetsController#edit` |
 | `/password_reset` | PATCH | `PasswordResetsController#update` |
+| `/.well-known/change-password` | GET | redirect (302) to `/password_reset/new` |
 | `/rate_limited` | GET | `ErrorsController#rate_limited` |
 | `/debug/session` | GET | `Debug::SessionsController#show` |
 
@@ -454,6 +458,16 @@ Three things to verify in specs:
 
 ---
 
+## `/.well-known/change-password`
+
+A plain route-level redirect, no controller: `get "/.well-known/change-password", to: redirect("/password_reset/new", status: 302)`.
+
+This is the URL defined by the W3C "A Well-Known URL for Changing Passwords" spec (<https://www.w3.org/TR/change-password-url/>, checked 2026-09-14). Password managers (1Password, Chrome, Safari, Bitwarden) request it to find where a user can change their password, instead of guessing at a "change password" link on the page. The spec requires a temporary redirect (302, 303, or 307) — never a 301, and never serving the actual form at that URL — which is why the route passes `status: 302` explicitly; Rails' `redirect` helper defaults to 301.
+
+It points at `/password_reset/new`, not a change-password-while-logged-in form, because this skill doesn't build one (see § "Out of scope" in SKILL.md — "use the forgot-password flow"). If a project later adds a real change-password-while-authenticated page, point this redirect at that page instead.
+
+---
+
 ## `ErrorsController#rate_limited`
 
 ```ruby
@@ -531,7 +545,7 @@ user. Because this design keeps the address out of a plain column,
 `EmailAddress`:
 
 ```ruby
-kamal console
+bundle exec kamal console
 > user = EmailAddress.lookup("your@email.com").users.first
 > Flipper.enable_actor(:debug_session, user)
 > Flipper.disable_actor(:debug_session, user)   # when finished

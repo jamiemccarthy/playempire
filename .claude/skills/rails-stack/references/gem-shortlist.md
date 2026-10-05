@@ -77,7 +77,7 @@ marking, so the pages get copied anyway over a long run: a 250 MB preload
 becomes 250 MB per worker in practice. On the 2 GB VM this app deploys to,
 already running Puma with Solid Queue in-process, that is an out-of-memory kill
 that takes the site down rather than just the job — see the `deploy-and-verify`
-skill § "VM out-of-memory" for what that looks like afterwards.
+skill's `references/troubleshooting.md` § "VM out-of-memory" for what that looks like afterwards.
 
 This is a different problem from iterating a result set too large to hold at
 all, which is the row above. This one is about a set you *do* want resident,

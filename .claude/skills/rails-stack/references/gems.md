@@ -29,6 +29,122 @@ Use the escape hatch *only* after vetting the patch release notes /
 diff — the cooldown exists for a reason and routinely bypassing it
 defeats the protection.
 
+## Security updates from Dependabot
+
+The GitHub repo has Dependabot alerts and security updates turned on
+(checked 2026-10-04 with `gh api repos/{owner}/{repo}/vulnerability-alerts`,
+which answers 204, and `.../automated-security-fixes`). Whether malware alerts
+and grouping are also on is shown at the repo's Settings → Advanced Security.
+There is deliberately **no** `.github/dependabot.yml`: that file only
+configures *version* updates, a PR for every new release, and routine upgrades
+here are done by hand when wanted.
+
+So every Dependabot PR is a security fix. With grouping on, there is one PR per
+package type — one for gems, one for GitHub Actions — covering every vulnerable
+package at once.
+
+**When one arrives:**
+
+1. Let CI run on it. A red PR is not safe to merge because it is a security
+   fix.
+2. Read the diff: `gh pr diff <number>`. A gem PR should change only
+   `Gemfile.lock`; an Actions PR only files under `.github/workflows/`.
+   Anything else is a reason to stop and look.
+3. Merge it. Merging to `main` deploys, so the user merges, not Claude.
+   Claude can check the diff and CI results and report back.
+
+GitHub closes the PR by itself if the same update lands another way (for
+example a `bundle update --conservative <gem>` committed by hand).
+
+**The cooldown does not protect these PRs.** Dependabot resolves versions with
+its own Bundler, which is not expected to apply this Gemfile's `cooldown: 3`, so
+its PR can lock a version published hours ago. That is exactly the situation
+the cooldown's escape hatch above describes: read the release notes and the
+upstream diff before merging a version less than 3 days old. If CI or a local
+`bundle install` then refuses the version because of the cooldown, that is
+the same escape hatch. Nobody had watched this happen yet when this was
+written (2026-09-23), so treat the first such PR as the test.
+
+**An alert with no PR** means no fixed version exists yet. List them with:
+
+```bash
+gh api repos/{owner}/{repo}/dependabot/alerts --jq '.[] | select(.state=="open") | "\(.security_advisory.severity) \(.dependency.package.name): \(.security_advisory.summary)"'
+```
+
+Read the advisory for a workaround, and check back.
+
+**A malware alert** means a version in the lockfile is known to be
+malicious, not merely buggy. It runs code during `bundle install`, on the
+laptop and in CI, where secrets are reachable. Treat it as an incident:
+remove the version, then follow the `rails-secrets` skill on what that
+code could have read and what to rotate.
+
+**GitHub Actions versions now only move by hand** (or when an advisory
+triggers a PR). Nothing opens a PR for a routine new release, so bump the pins
+in `.github/workflows/` occasionally, and whenever GitHub announces it is
+retiring a version an action depends on.
+
+## json is pinned to 2.x
+
+The `Gemfile` carries `gem "json", "~> 2.3"`. Rails 8.1.3 needs json 2.x but does
+not say so in its own gemspec, so without the pin Bundler will resolve json 3
+and the app breaks on essentially every request.
+
+Two Rails call sites pass parse options in a shape json 3 rejects (it made
+options keyword-only and now raises on ones it doesn't recognize):
+
+| Call site | What it does | json 3 says |
+|---|---|---|
+| `ActiveSupport::JSON.decode` | `::JSON.parse(json, options)` — positional | `wrong number of arguments (given 2, expected 1)` |
+| `ActiveRecord::Coders::JSON#load` | passes `escape: false`, a *generate* option, into parsing | `unknown keyword: escape` |
+
+The first one is reached by every signed cookie and every `jsonb` column read,
+so it takes down authentication and most of the model layer at once. The second
+only shows up once the first is fixed, on `serialize`-backed and Active Record
+Encryption JSON attributes.
+
+Both are fixed on rails' `8-1-stable` branch and ship in **Rails 8.1.4**,
+unreleased as of 2026-09-13 (8.1.3.1, from 2026-07-29, is the newest release
+and still has both). Re-check against the rails `8-1-stable` CHANGELOGs.
+**Drop the pin once the `rails` pin is `>= 8.1.4`** — there is nothing to fix
+in app code, and a measured run of a real forked project's suite went from 236
+failures to zero on json 3.0.2 with only those two Rails methods backported.
+
+Note that `rubocop` through 1.89 requires `json (~> 2.3)` independently (1.90
+relaxed it to `>= 2.3`), so a bundle holding an older rubocop is pinned whether
+or not this line is present. Don't read a green `bundle install` as evidence the
+pin is unnecessary.
+
+### And when you do unpin: two things to look at
+
+Neither affects a stock rails-base fork. Both are worth a grep before removing
+the pin, because they fail in ways a test suite won't catch.
+
+**json 3 rejects duplicate keys and comments when parsing.** `{"a":1,"a":2}`
+used to return `{"a" => 2}` and now raises `JSON::ParserError`; so does a `//`
+comment. This only matters where the app parses JSON it did not write — a
+third-party feed or webhook body. Anything that came out of `to_json` is fine.
+For an outside feed, raising is usually the behavior you want: json 2 silently
+kept the last of the duplicated values, which produces a wrong number with
+nothing in the logs. So the move is to find out whether the feed has ever sent
+one, not to switch the check off with `allow_duplicate_key: true`. json 2.21.2,
+the version in the current lockfile, already supports both the strict setting
+and a deprecation warning, so a project can answer that before upgrading:
+
+```ruby
+Warning[:deprecated] = true   # the warning is gated on this
+JSON.parse('{"a":1,"a":2}')
+# warning: detected duplicate key "a" in JSON object. This will raise an error
+# in json 3.0 unless enabled via `allow_duplicate_key: true` at line 1 column 1
+```
+
+**`ActiveRecord::Coders::JSON.new` changes signature in 8.1.4**, from a
+positional options hash to `encode_options:` / `decode_options:` keywords. Rails
+constructs it for you when you declare a `jsonb` column or use Active Record
+Encryption, so this only bites a project that names the class itself, as in
+`serialize :payload, coder: ActiveRecord::Coders::JSON.new(...)`. Check with
+`grep -rn "Coders::JSON" app/ lib/` — a fresh fork has no hits.
+
 ## Gemfile.lock platforms hygiene
 
 rails-base's `Gemfile.lock` is pinned to two `PLATFORMS`: `arm64-darwin-*`
@@ -181,12 +297,90 @@ reconstructing it. `SENTRY_DSN` is set in `.env`.
 Verify by raising `1/0` in `bundle exec rails console` — the event should
 appear in the Sentry dashboard within a few seconds.
 
-Copy the `before_send` hook along with the `Sentry.init` block; it is not
-decoration. `send_default_pii = true` attaches the request body and the full
-cookie jar to every event, and Sentry reads that body straight off Rack, so
-`config.filter_parameters` gives it no protection. Without the hook, a failed
-sign-in posts the plaintext password to Sentry and every event carries a
-replayable session cookie.
+**The initializer returns early in test, and without a DSN.** A `SENTRY_DSN`
+in `.env` is loaded by a local `RAILS_ENV=test` run as well, and `.env` is not
+environment-scoped, so without the guard Sentry initializes during the suite
+and `traces_sample_rate` fires on some fraction of examples. webmock blocks the
+outbound request, and the failure lands on whichever example happened to be
+running, with a backtrace in ActiveRecord or ActionController rather than in
+any spec — pass or fail then depends on the seed, which reads as a flake. A
+spec that needs to assert on Sentry should stub `Sentry.capture_exception`.
+
+**What Sentry collects is declared, not scrubbed after the fact.** On
+sentry-ruby 7.x (this project is on 7.0.0 as of 2026-09-05) the initializer
+sets `config.data_collection.*` and there is no `before_send` hook. Three
+things about that block are worth knowing before editing it:
+
+- **Never add `send_default_pii` back.** It is deprecated in 7.0 and removed in
+  8.0, and its writer is not a flag — it rebuilds the whole `data_collection`
+  object (`configuration.rb:633-636`), so assigning it after any
+  `data_collection` line silently discards every one of them. Nothing warns.
+- **The starting point is restrictive, so the block lists what the app adds
+  back.** `Configuration#initialize` runs `self.send_default_pii = false`,
+  which applies `DataCollection.backfill`'s restrictive branch: cookies off,
+  bodies empty, query params off, `database_query_data` off, headers on a deny
+  list, and `user_info` off. Deleting a line from the initializer makes Sentry
+  collect less, never more. The corollary is that a project upgrading from 6.x
+  where `send_default_pii = true` was doing the work loses user context on
+  upgrade with no signal, and has to turn `user_info` back on deliberately.
+- **Keys are filtered whatever the mode.**
+  `DataCollection::KeyValueCollection::SENSITIVE_DENY_LIST` — `token`,
+  `secret`, `key`, `password`, `jwt`, `bearer`, `cookie` and more — is applied
+  above the mode setting, which is what keeps `Authorization` and `Cookie`
+  headers out of events without a hand-written hook.
+
+**Request bodies stay off even though 7.0 filters them.** Key filtering is not
+a reason to collect a body: a filtered body still carries every key *not* on
+the deny list, which on a signup form is the email address and the name, and
+none of that helps diagnose an exception.
+
+**A note on the old 6.x warning.** Earlier versions of this file said that
+without the scrubbing hook "a failed sign-in posts the plaintext password to
+Sentry". On 6.x the value did cross the network, but that sentence predicted a
+readable password in the dashboard, which is not what a reader would find:
+Sentry projects ship with Data Scrubber and Use Default Scrubbers on, and
+`password` is on the default list, so it arrived and was stored as
+`[Filtered]` (checked against a live project 2026-09-04; the Sentry dashboard
+is authoritative and this default can change). On 7.0 the field no longer
+crosses the wire at all. Server-side scrubbing is still only a backstop —
+it is a third-party toggle applied after the data has left, matching on field
+*name* only — which is why the collection settings above are the layer to get
+right.
+
+**Structured logging is a decision, and 7.0 changed the default.**
+`config.rails.structured_logging.enabled` defaults to `true`
+(`sentry-rails/configuration.rb:227`), and the railtie then attaches
+subscribers for `sql.active_record` and controller actions — so **every query
+the app runs becomes an outbound structured log**, on a version bump that reads
+as routine. There is no `enable_logs` flag any more. This project sets it to
+`false` because logs already go to BetterStack; a project with no other log
+pipeline may well want them on. Either way, decide rather than inherit — the
+first signal otherwise is the ingest bill.
+
+**Turning structured logging off does not blind Sentry to Action Cable.** The
+two are separate mechanisms, and it is easy to assume otherwise. The railtie
+wires an Action Cable extension unconditionally, with no flag in front of it
+(`sentry-rails/lib/sentry/rails/railtie.rb:34`, `before: :eager_load!`), so on
+this project Sentry still wraps every connect, disconnect, subscribe,
+unsubscribe and channel action in a transaction named `Channel#action` with the
+operation `websocket.server`, and captures exceptions raised inside them at full
+rate. What `structured_logging.enabled = false` switches off is the separate
+per-action *log line*, which is what the event-name map in
+`configuration.rb:112-117` feeds.
+
+Two limits on what that buys you. The transactions are sampled at
+`traces_sample_rate`, so on a low-traffic app they are a shape over time rather
+than a per-event record. And the whole extension short-circuits when Sentry is
+not initialized — which here means the test suite and any development machine
+without a `SENTRY_DSN`, per the guards at the top of the initializer. Sentry
+also sees only duration and errors: whether broadcasts are actually being
+delivered, how late, and to how many clients are not visible to it. For those,
+see the `rails-turbo` skill's `references/cable-monitoring.md`.
+
+Do not read the 7.0 changelog's pairing of logs and metrics as symmetrical.
+`Sentry::Metrics.count` / `.gauge` are explicit calls with no automatic
+instrumentation, so removing `enable_metrics` made the capability always
+available, not always emitting. An app that calls none sends none.
 
 ### rails_semantic_logger
 
@@ -287,6 +481,84 @@ Delete before regenerating:
 rm -f .database_consistency.todo.yml && bundle exec database_consistency -g
 ```
 
+**Satisfying `MissingUniqueIndexChecker` when the validator is conditional.**
+The sections above cover silencing a finding. This one is about fixing it, in
+the shape that any app with a state machine eventually hits:
+
+```ruby
+validates :name, uniqueness: { scope: :campaign_id, case_sensitive: false }, if: :drafted?
+```
+
+The obvious answer — a partial unique index whose `WHERE` mirrors `drafted?` —
+does not satisfy the checker, and the reason is not guessable. Three things
+have to line up, and getting two of three leaves the finding in place with no
+clue why. Verified against database_consistency 3.0.11 on Postgres 18.
+
+1. **An `if:` guard produces no SQL, so add an explicit `conditions:`.**
+   `Helper#uniqueness_validator_guard_sql` (`helper.rb:320`) derives SQL from
+   `allow_nil` and `allow_blank` only. An `if:` yields nothing, so
+   `validator_where` is `nil`, and `conditions_match_index?` then hits
+   `return false if validator_where.nil? || index_where.blank?`
+   (`helper.rb:184`) for any index that has a `WHERE`.
+
+   ```ruby
+   validates :name,
+     uniqueness: {
+       scope:          :campaign_id,
+       case_sensitive: false,
+       conditions:     -> { where(state: DRAFTED_STATES) }
+     },
+     if: :drafted?
+   ```
+
+   This is worth doing on its own merits. Without `conditions:`, Rails'
+   uniqueness query scans **all** rows — including the states the partial index
+   excludes — so the validator and the index disagree about what uniqueness
+   means. Adding it makes them agree.
+
+   Do **not** "fix" it instead by dropping the index's `WHERE`. If the excluded
+   rows are allowed to collide — pending records built from user-supplied
+   names, say — a full unique index turns that into a 500.
+
+2. **Spell the index predicate with `::text` casts.** `Helper#normalize_sql`
+   strips casts with `/::\w+/` (`helper.rb:207`) — one word — so
+   `::character varying` leaves a stray ` varying` behind and the
+   `= ANY (ARRAY[...])` → `IN (...)` rewrite downstream never matches. Measured,
+   same predicate written two ways:
+
+   ```
+   WHERE state IN ('draft','canon')
+     stored:      ((state)::text = ANY ((ARRAY['draft'::character varying, ...])::text[]))
+     normalized:  ((state) = ANY ((ARRAY['draft' varying, 'canon' varying])[]))   # broken
+
+   WHERE state::text = ANY (ARRAY['draft'::text,'canon'::text])
+     stored:      ((state)::text = ANY (ARRAY['draft'::text, 'canon'::text]))
+     normalized:  ((state) = ANY (ARRAY['draft', 'canon']))                       # matches
+   ```
+
+   So write the migration's `where:` in the second form.
+
+3. **`lower()` expression indexes are fine — that is not the problem.** Worth
+   stating because it is the natural wrong guess.
+   `Helper#wrapped_attribute_name` emits `lower(name)` for
+   `case_sensitive: false` (`helper.rb:339`), and `extract_index_columns`
+   strips casts off expression indexes (`helper.rb:91`), so a
+   `(scope, lower(name))` unique index matches. citext is not the answer
+   either: `CaseSensitiveUniqueValidationChecker` only fires on citext columns
+   at all, and switching costs a table rewrite while leaving the mismatch above
+   untouched.
+
+**A gem that rewrites SQL in the test environment breaks this checker.** The
+comparison renders `conditions:` with `.to_sql` and string-matches the
+predicate, and `conditions_where_sql` (`helper.rb:149`) splits on `WHERE` and
+keeps everything after it — so anything appended to the query lands inside the
+captured predicate. A gem that randomizes ordering by adding
+`ORDER BY RANDOM()` to unordered relations is the case to watch for. The
+symptom is distinctive and worth recognizing: the `schema_consistency` job
+fails in CI while passing locally, naming models whose index demonstrably
+exists. rails-base ships no such gem; this is a caveat for a fork that adds
+one.
+
 A `.database_consistency.todo1.yml` turning up in `git status` is the sign that
 a regeneration went somewhere nothing reads.
 
@@ -366,12 +638,15 @@ Replace `bin/dev`:
 
 ```sh
 #!/usr/bin/env sh
-exec bundle exec foreman start -f Procfile.dev -p 3000 "$@"
+exec bundle exec foreman start -f Procfile.dev -p 3064 "$@"
 ```
 
-The `-p 3000` is **load-bearing** — foreman defaults to port 5000, which
-macOS AirPlay Receiver squats on. Without it, `bin/dev` fails with
-EADDRINUSE on Apple hardware.
+Use the project's own web port (3000 here — the `PORT` fallback in
+`config/puma.rb`). The `-p` is **load-bearing** twice over:
+foreman sets `PORT` for the web process from it, which overrides the
+fallback in `config/puma.rb`, so the two must agree; and without it
+foreman defaults to port 5000, which macOS's AirPlay Receiver holds, so
+`bin/dev` fails with EADDRINUSE on Apple hardware.
 
 ### Transactional email — Resend or Brevo + letter_opener
 
@@ -380,8 +655,8 @@ to an existing inbox, no gem and no mailbox to run — see `configuration.md`
 § "Receiving mail with Cloudflare Email Routing", which also covers the SPF
 record the two halves share.
 
-Which provider this project uses (or that it sends no email at all) is recorded
-in CLAUDE.md's `## Project environment` section. Dev always uses letter_opener
+This project uses Brevo over SMTP — recorded in CLAUDE.md § Third-Party Services
+and § Authentication. Dev always uses letter_opener
 regardless of provider:
 
 ```ruby
@@ -408,6 +683,43 @@ Resend.api_key = ENV["RESEND_API_KEY"]
 - Delete `config/initializers/resend.rb` if present.
 - No replacement gem needed — Action Mailer talks SMTP natively
   through the `mail` gem, which is already a Rails dependency.
+
+**On Brevo, a From address needs its domain authenticated, and nothing per
+address.** Domain authentication — SPF / DKIM / DMARC, once per sending
+domain — is on Brevo's Domains page (`app.brevo.com/senders/domain/list`).
+For mail through the SMTP relay, which is how this app sends, that is enough.
+As of 2026-10-03, on an account shared by several projects, a message from an
+address at a newly authenticated subdomain, with no entry on the Senders page
+(`app.brevo.com/senders/list`), was accepted by `smtp-relay.brevo.com` and
+delivered to Gmail with SPF, DKIM and DMARC all passing. Two other addresses
+had done the same since 2026-08. That test covers relay mail only: Brevo may
+want a Senders entry for campaigns or its REST API, and it could change the
+rule.
+
+A second sending identity — a bulk-mail address kept apart from transactional
+mail, say — usually means a new subdomain, and that is the part that gets
+missed: nothing fails until its mailer runs in production. Authenticate the new
+subdomain at the same time as its DNS records, then send a test from every From
+address the app uses, in production:
+
+```ruby
+# kamal console. Rails 8.1 has no class-level ActionMailer::Base.mail, so build
+# the message with the mail gem and hand it the app's SMTP settings.
+m = Mail.new(from: "App <no-reply@mail.example.com>", to: "you@example.com",
+             subject: "SMTP test", body: "test")
+m.delivery_method(:smtp, ActionMailer::Base.smtp_settings)
+m.deliver
+```
+
+A `535 5.7.8 Authentication failed` means the SMTP login or key is wrong (next
+paragraph); it says nothing about the From address.
+
+**Brevo's SMTP key and API key are not interchangeable.** The SMTP key is the
+password for `smtp-relay.brevo.com` (`smtp_settings[:password]`, held as
+`BREVO_SMTP_KEY`); the API key is for Brevo's REST API and dashboard tooling.
+Confirming one works is no evidence about the other. A `535` from
+`Net::SMTP` means regenerate the **SMTP key** specifically — SMTP & API
+settings, SMTP tab — not an API key.
 
 **If the project sends no transactional email at all**:
 

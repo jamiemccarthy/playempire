@@ -1,9 +1,11 @@
 # Monitoring Action Cable in production
 
-Once a WebSocket is established, ordinary request monitoring stops seeing it.
-Sentry catches exceptions and the HTTP logs record the upgrade handshake, but
-nothing afterwards: not how long channel actions take, not whether broadcasts
-are still being delivered, not how many clients are connected.
+Once a WebSocket is established, ordinary request monitoring mostly stops
+seeing it. The HTTP logs record the upgrade handshake and nothing after it.
+Sentry does a little better than that — it captures exceptions raised inside
+channel code, and times each channel action at whatever `traces_sample_rate` is
+set to — but three things stay invisible: whether broadcasts are still being
+delivered, how late they are, and how many clients are connected.
 
 This is **opt-in copy-in code**, not part of the template. Add it to a project
 once it has WebSocket traffic worth watching. Nothing here needs a new gem or
@@ -66,6 +68,12 @@ end
 **Log the action name, not the payload.** The notification's payload also
 carries `data:`, the raw message the client sent. Logging it ships user content
 to Better Stack.
+
+Sentry is already timing these actions — it wraps every channel action in a
+transaction whether or not this piece is installed (see `rails-stack`'s
+`references/gems.md` § sentry-rails). What this adds is a log line per action,
+at full rate, in the place the alerts live: Sentry's copy is sampled, and lands
+in an error tracker rather than somewhere you can threshold on duration.
 
 ## Piece 2: delivery lag and connection count
 
@@ -147,7 +155,48 @@ Then, in rough order of usefulness:
   milliseconds" would fire constantly. Read the configured value first.
 - `connections` dropping sharply, or collapsing onto one process.
 - `duration_ms` on `cable.action` climbing — a slow channel action blocks the
-  thread handling it.
+  thread handling it, and past a few seconds that costs you connections. See
+  below.
+
+### A stalled process disconnects every browser, silently
+
+This is the failure with no error attached, and it is worth knowing the two
+numbers that produce it. Both are Action Cable defaults, read from the gem
+(8.1.3.1):
+
+- The server pings every open connection every **3 seconds**
+  (`BEAT_INTERVAL`, `lib/action_cable/server/connections.rb:14`).
+- The browser declares the connection stale and reconnects after **6 seconds**
+  without a ping (`ConnectionMonitor.staleThreshold`,
+  `app/assets/javascripts/action_cable.js:110`).
+
+So a process that stalls for more than about six seconds drops every client
+attached to it. Nothing raises, nothing returns 5xx, and nothing is logged —
+the browsers simply reconnect, and the only trace is `connections` dipping and
+recovering. If users report being "randomly disconnected" and no error tracker
+shows anything, this is the mechanism to suspect.
+
+The beat is posted to the **event loop**, not to the worker pool
+(`connections.rb:33-36`). So saturating the worker pool — 4 threads by default,
+`server/configuration.rb:26` — does not block the timer directly; it delays
+beats by competing for Ruby's global lock with the single event-loop thread
+that performs every socket write. (That last step is read from the source, not
+measured.)
+
+**A slow database does not cause this.** It is worth separating the two,
+because they look similar from the outside and want different fixes. If
+Postgres is slow, the Solid Cable listener falls behind, broadcasts arrive late
+and the page goes stale — but connections hold, because the heartbeat never
+touches Postgres. Stale UI with a steady `connections` count is a delivery
+problem; browsers dropping and reconnecting is a stalled process.
+
+One consequence for anyone tempted to raise `BEAT_INTERVAL`: besides walking
+into that 6-second browser threshold, it also walks toward the idle-connection
+timeout applied by whatever proxies the WebSocket. Cloudflare's is around 100
+seconds on its Free and Pro plans, so the 3-second default is nowhere near it
+(read from a summary of Cloudflare's WebSockets documentation on 2026-09-12,
+not the page itself — check there, it is authoritative). There is no reason to
+raise it.
 
 ### Lag is a setting before it is a symptom
 
@@ -203,3 +252,12 @@ on a throwaway database that was dropped afterwards:
 - With `polling_interval` set to a Float, the listener thread dies on its first
   loop, broadcasts continue to be written to `solid_cable_messages`, and
   nothing is ever delivered.
+
+Read out of actioncable 8.1.3.1 on 2026-09-12, for § "A stalled process
+disconnects every browser": `BEAT_INTERVAL = 3` and the heartbeat posted to the
+event loop (`lib/action_cable/server/connections.rb:14` and `:33-36`),
+`ConnectionMonitor.staleThreshold = 6`
+(`app/assets/javascripts/action_cable.js:110`), and `@worker_pool_size = 4`
+(`lib/action_cable/server/configuration.rb:26`). The account of *how* a busy
+worker pool delays the beat is reasoning from that source rather than a
+measurement, and is marked as such in the text.

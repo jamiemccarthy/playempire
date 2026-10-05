@@ -1,6 +1,6 @@
 ---
 name: rails-turbo
-description: Build and test Turbo (Hotwire) flows in this Rails 8 + RSpec + Capybara/Selenium app. Load when writing or debugging Turbo views (`button_to`, `turbo_method`, `turbo_confirm`, `turbo_frame`, `turbo_stream`) or system specs driving Turbo (`click_button`, `accept_confirm`, sign-in flakes, `have_no_field` timeouts). Use even when the user just says "the delete button isn't working in the test" or "sign in is flaky" — those are Turbo-system-spec problems in disguise.
+description: Build and test Turbo (Hotwire) flows in this Rails 8 + RSpec + Capybara/Selenium app. Load when writing or debugging Turbo views (`button_to`, `turbo_method`, `turbo_confirm`, `turbo_frame`, `turbo_stream`) or system specs driving Turbo (`click_button`, `fill_in`, `accept_confirm`, sign-in flakes, `have_no_field` timeouts, clicks or keypresses that silently do nothing, the Capybara Chrome driver setup). Use even when the user just says "the delete button isn't working in the test" or "sign in is flaky" — those are Turbo-system-spec problems in disguise.
 ---
 
 # Turbo in this app
@@ -13,10 +13,10 @@ This skill is a router. The depth lives in `references/`, organised by what you'
 
 | You're doing... | Read |
 |---|---|
-| Writing or modifying an ERB view, form, or `button_to` — confirms, redirects, `turbo_frame_request?`, `<dialog>` CSS, batch-form hidden-input gotchas | `references/views-and-forms.md` |
+| Writing or modifying an ERB view, form, or `button_to` — confirms, redirects, `turbo_frame_request?`, `<dialog>` CSS and `method="dialog"` buttons, the `hidden` attribute losing to CSS, batch-form hidden-input gotchas | `references/views-and-forms.md` |
 | Server-to-browser DOM mutation: `turbo_stream.*`, `broadcast_*_to`, model callbacks that broadcast, debugging "broadcast not arriving in browser" | `references/broadcasts-and-streams.md` |
-| Client-side JS: Stimulus controller scope, popovers inside `<dialog>`, focus management around close, View Transition / FLIP morph animations | `references/stimulus-and-popovers.md` |
-| Writing or debugging a system spec: `js_click_button`, `robust_fill_in`, `click_button_accepting_confirm`, sign-in flakes, sync points, broadcast assertions, `<dialog>` ESC | `references/system-specs.md` |
+| Client-side JS: Stimulus controller scope, popovers inside `<dialog>`, focus management around close, View Transition / FLIP morph animations, listening for Turbo frame events (`turbo:before-fetch-request`, `turbo:frame-load`), browsing pages inside a modal's frame with its own Back button | `references/stimulus-and-popovers.md` |
+| Writing or debugging a system spec: the Chrome driver setup, clicks or typing silently ignored, real input for awkward controls (hidden radios, backdrops, sliders), `accept_confirm` with Turbo confirms, sign-in flakes, sync points, broadcast assertions, checking a broadcast actually changes an open page (two-browser specs, `Capybara.using_session`), `<dialog>` Escape | `references/system-specs.md` |
 | Watching Action Cable in production: are broadcasts still being delivered, how late, how many clients connected | `references/cable-monitoring.md` |
 
 ## Wiring (only when starting fresh)
@@ -41,9 +41,10 @@ import "controllers"
 | Symptom | Likely cause | Look in |
 |---|---|---|
 | `data-turbo-method` link does nothing; Sign out silently fails | Turbo not loaded (importmap pin missing `to:`) | This file (wiring section) |
-| `click_button` / `click_link` returns but no POST / navigation | Selenium WebDriver click flake (Problem A) | `system-specs.md` |
-| `fill_in` returns but field is empty; form posts blank | Autofocus + Selenium keystroke drop | `system-specs.md` |
-| `accept_confirm` times out with "Unable to find modal dialog" | Turbo's synchronous `window.confirm` races Capybara's handler (Problem E) | `system-specs.md` |
+| `click_button` / `click_link` / `fill_in` / `send_keys` returns but nothing happens; one example per run, moving with the seed | Chrome's invisible breached-password dialog after a sign-in (possibly the previous example's); the driver must turn off `password_manager_leak_detection` | `system-specs.md` |
+| `accept_confirm` times out with "Unable to find modal dialog" | The click never arrived (the row above), was made from JavaScript, or nothing asks for confirmation any more | `system-specs.md` |
+| `UnknownError: ... Node with given id does not belong to the document` while waiting for something to disappear | Turbo replaced the page between two chromedriver calls; Capybara doesn't retry this error. Wait for something that appears instead | `system-specs.md` § `sign_in_as` |
+| A wait after a click passes, then the next step races the response | The waited-for element was on the page before the click too | `system-specs.md` § Sync points |
 | `find_by!` / `reload` / `count` fails right after a click in CI | DB queried before request finished | `system-specs.md` |
 | `have_current_path` passes but assertion sees stale data | Redirect to same URL; page not re-rendered yet | `system-specs.md` |
 | Sign-in form re-renders empty in test | Recaptcha leaked into test (truthy vs `== true`) | `system-specs.md` |
@@ -51,6 +52,10 @@ import "controllers"
 | After Delete on show page, URL stays on show page | `turbo_stream.remove` finds no matching DOM element | `views-and-forms.md` |
 | `<dialog>` visible in normal flow before `showModal()` | `display: flex` overrides implicit `display: none` | `views-and-forms.md` |
 | `<dialog>` body scrolls the page, not itself | Flex chain broken at `<form>`; missing `min-height: 0` | `views-and-forms.md` |
+| An extra button in a dialog's action bar (Back, Copy) also closes the dialog | A `<button>` in `<form method="dialog">` defaults to submit; add `type="button"` | `views-and-forms.md` |
+| `element.hidden = true` has no visible effect | A class sets `display`, which beats the browser's `[hidden]` rule | `views-and-forms.md` |
+| A `turbo:before-fetch-request` listener runs when the user only hovers a link | Turbo 8 prefetches on hover with the same event, targeted at the link | `stimulus-and-popovers.md` |
+| A spec acts on new frame content, then a `turbo:frame-load` handler undoes it | `frame-load` fires two repaints after the content appears; use `turbo:before-frame-render` | `stimulus-and-popovers.md` |
 | `NoMethodError: undefined method 'dom_id'` in a controller | Pass the model directly to `turbo_stream.*` | `broadcasts-and-streams.md` |
 | `NoMethodError: undefined method 'dom_id'` in a model | `include ActionView::RecordIdentifier` | `broadcasts-and-streams.md` |
 | Stimulus `data-action` button does nothing (controller loads fine) | `data-controller` on a sibling/descendant of the trigger | `stimulus-and-popovers.md` |
@@ -64,4 +69,4 @@ import "controllers"
 
 ## Helper code
 
-`spec/support/system_click_helpers.rb` and `spec/support/system_authentication_helpers.rb` are the source of truth for `js_click_button`, `robust_fill_in`, `click_button_accepting_confirm`, and `sign_in_as`. Don't re-invent. See `references/system-specs.md` for when each is required.
+System specs use Capybara's own `click_button`, `click_link` and `fill_in`. rails-base ships the driver as `spec/support/capybara.rb`; `sign_in_as` goes in `spec/support/system_authentication_helpers.rb` once the project has sign-in. `references/system-specs.md` shows both.

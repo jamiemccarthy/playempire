@@ -1,6 +1,6 @@
 ---
 name: strong-migrations-pg18
-description: Writing or fixing a Rails migration in this Postgres 18 + `strong_migrations` codebase. Load whenever creating a migration (`rails g migration`, hand-writing one under `db/migrate/`), debugging a `StrongMigrations::UnsafeMigration` error, adding an index or a NOT NULL column, batch-changing schema with `change_table`, or troubleshooting `assets:precompile` failures during `docker build`. Use for blocked migrations or when strong_migrations complains.
+description: Writing or fixing a Rails migration in this Postgres 18 + `strong_migrations` codebase. Load whenever creating a migration (`rails g migration`, hand-writing one under `db/migrate/`), debugging a `StrongMigrations::UnsafeMigration` error, adding an index or a NOT NULL column, batch-changing schema with `change_table`, recovering from a migration that failed partway and now hits `PG::DuplicateColumn` on re-run, or troubleshooting `assets:precompile` failures during `docker build`. Use for blocked migrations or when strong_migrations complains.
 ---
 
 # strong_migrations on Postgres 18
@@ -69,13 +69,42 @@ Two requirements, both needed:
 - `disable_ddl_transaction!` at the migration class level. Postgres does not allow `CREATE INDEX CONCURRENTLY` inside a transaction, and Rails wraps each migration in one by default.
 - `algorithm: :concurrently` on the `add_index` call. This tells Postgres to build the index without blocking writes (it scans the table in two passes and merges).
 
-If you're adding the same index across multiple tables, each migration must use this pattern. Don't try to combine them into one — `disable_ddl_transaction!` is per-migration, and you'd lose atomicity.
+**Put nothing else in a migration that uses `disable_ddl_transaction!`.** The
+flag removes the transaction from the whole migration, not only from the index.
+Every other step in it — a backfill `execute`, `change_column_null`,
+`remove_column` — commits as soon as it runs. If a later step raises (and
+strong_migrations refusing a step counts), everything before it stays applied,
+and the migration is **not** recorded in `schema_migrations`. Re-running then
+fails on the first step with `PG::DuplicateColumn` or similar, and
+`db:rollback` can't help, because Rails doesn't consider the migration to have
+run.
+
+So split it: the concurrent index goes in a migration of its own, and the other
+steps go in an ordinary migration that keeps its transaction. A column and its
+index created in one call (`add_reference ..., index: { algorithm:
+:concurrently }`) split the same way — `index: false` in the first migration,
+then `add_index ..., algorithm: :concurrently` in the second. The same index on
+several tables is one migration per table.
+
+If a transaction-less migration has already failed partway, check what actually
+exists rather than assuming: `ActiveRecord::Base.connection.columns(:widgets).map(&:name)`,
+`ActiveRecord::Base.connection.indexes(:widgets)`, and whether the version is in
+`schema_migrations`. Remove the partial additions by hand, split the migration
+as above, and run it again.
 
 **Gotcha:** `CREATE INDEX CONCURRENTLY` can fail partway and leave an invalid index in place. If a concurrent migration fails, drop the partial index manually before retrying:
 
 ```sql
 DROP INDEX CONCURRENTLY IF EXISTS index_widgets_on_metadata;
 ```
+
+**Adding a *partial unique* index to back a conditional validator? Spell the
+`where:` carefully.** A bare `IN` list and an explicit `::text` form are the
+same predicate to Postgres but not to `database_consistency`, which compares
+normalized strings — so the wrong spelling leaves the `schema_consistency` job
+still reporting a missing index for an index that exists. The `rails-stack`
+skill's `references/gems.md` § database_consistency has the measured
+comparison and the matching validator change.
 
 ## Rejection #3: adding a NOT NULL column to a populated table
 
@@ -267,6 +296,7 @@ deployed and the model file exists in the deployed codebase.
 |---|---|
 | Add a JSONB column with a default | `add_column :table, :col, :jsonb, default: {}, null: false` (PG 18 safe) |
 | Add a GIN index | `disable_ddl_transaction!` + `add_index ..., algorithm: :concurrently` |
+| Add a concurrent index alongside other schema changes | Two migrations: the index alone with `disable_ddl_transaction!`, the rest in an ordinary one |
 | Add the same column to multiple tables | One top-level `add_column` per table, no `change_table` block |
 | Add NOT NULL to a populated table | `add_column ..., default: X, null: false` (PG 18 safe) |
 | Rename a column on a running app | Multi-deploy: add → dual-write → switch reads → drop |

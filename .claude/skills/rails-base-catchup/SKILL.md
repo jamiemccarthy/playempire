@@ -44,8 +44,12 @@ were already applied, or it may be behind the true sync point.
 Look for previous catch-up notes:
 
 ```bash
-ls -t working/rails-base-catchup-*.md 2>/dev/null | head
+ls -t working/catchup-rails-base-*.md working/rails-base-catchup-*.md 2>/dev/null | head
 ```
+
+Notes from rounds before 2026-09-27 are named `rails-base-catchup-*.md`.
+Rename any you find to `catchup-rails-base-*.md` (keep the date part), so
+`working/rails-base-*.md` lists only upstream handoffs.
 
 If one exists, read it first. Its top section should name the sync-point commit.
 If it does not, inspect the file for the last upstream commit it mentions.
@@ -108,10 +112,14 @@ checkout .` and remove any stray `.rej` files.
 
 The skill writes two kinds of notes:
 
-- `working/rails-base-catchup-<YYYYMM>.md` — what this round applied, rejected,
+- `working/catchup-rails-base-<YYYYMM>.md` — what this round applied, rejected,
   and asked the user, with the user's answers.
 - `working/rails-base-<topic>.md` — one per bug or learning that belongs
-  upstream in rails-base, per CLAUDE.md § "Capturing learnings".
+  upstream in rails-base, per § "Do not edit rails-base directly" below.
+
+The round log starts with `catchup-` and the handoffs with `rails-base-`, so
+that rails-base can collect every pending handoff across its forks with
+`ls ../*/working/rails-base-*.md` without picking up the logs.
 
 The default location is `working/`, because it is gitignored and because this
 skill is meant to be run repeatedly over months. If `working/` does not exist,
@@ -135,11 +143,11 @@ Delete them once resolved, so the next round's sweep stays meaningful.
 **Then read the previous rounds' notes:**
 
 ```bash
-ls -t working/rails-base-*.md | head
+ls -t working/catchup-rails-base-*.md working/rails-base-*.md 2>/dev/null | head
 ```
 
-`working/rails-base-catchup-<YYYYMM>.md` says what the last round applied,
-rejected, and left open, and what the user decided when asked. The other
+`working/catchup-rails-base-<YYYYMM>.md` says what the last round applied,
+rejected, and left open, and what the user decided when asked. The
 `rails-base-<topic>.md` files are bugs handed upstream; each one still present
 is either still pending or was never handed over, and each one **absent** since
 last time is one rails-base has absorbed — so its subject may well be in the
@@ -156,6 +164,13 @@ To check, run the Step 1 classification against the *gap* range
 classifies MISSED may have sections that were never applied — read its diff
 section-by-section, searching the existing skills and code for similar content
 before adding (see "Before adding a section" below).
+
+**On a first catch-up, expect this to find things, and budget for it.** A round
+run months after the fork routinely turns up whole sections the project never
+absorbed — and worse, pointers *into* that missing material, where a skill
+promises an answer the reader will not find. Do not read a DRIFTED
+classification as "this file is ahead of upstream"; on a first round it more
+often means nobody has reconciled it yet.
 
 ## Step 1 — classify every changed file before touching anything
 
@@ -254,6 +269,11 @@ The two banner shapes in § "Hunks that are template-only by definition" are the
 highest-value hits here — a project past launch should never keep either, and a
 byte-for-byte copy re-imports them silently.
 
+**A whole `SKILL.md` arriving this way also needs the two checks in Step 3,
+items 2 and 4** — what its description claims the project has, and what its body
+claims its own reference files cover. Neither shows up in a grep for template
+language, and a copy leaves no diff to read.
+
 That grep is a prompt to look, not a verdict. Most hits are already
 conditional — "on a project that has not got the initializer yet, … while that
 skill is still present" is correct as written and should stay, because it tells
@@ -286,16 +306,39 @@ git log --oneline --diff-filter=D --all -- <path>
 
 **Reinstating a deleted skill is not just copying it back.** rails-base's
 build skills are written for a project that has not built the thing. Arriving
-here they need three changes before they are useful, all in `SKILL.md`:
+here they need four changes before they are useful, all in `SKILL.md`:
 
-1. **The description.** A trigger like "load when starting auth on a new Rails
-   8 project" describes the one situation that will never occur here, so the
-   skill sits unloaded through every real question. Retrigger it on the files
-   it covers and the questions people actually ask.
-2. **The build checklist.** Phases of `rails generate` and "add these gems"
-   become a table of where each phase's output lives, plus the checks that
-   matter when *changing* it.
-3. **The stack assumptions.** Turn the list into this project's answers.
+1. **What the description triggers on.** A trigger like "load when starting
+   auth on a new Rails 8 project" describes the one situation that will never
+   occur here, so the skill sits unloaded through every real question.
+   Retrigger it on the files it covers and the questions people actually ask.
+2. **What the description claims the project has.** Descriptions often
+   enumerate gems, jobs, or gates as things that already exist — "configuring a
+   gem that is already here (pagy, flipper, …)", "the four CI gates". Check
+   each name against `Gemfile` and `.github/workflows/ci.yml` before keeping
+   it. Because the description decides whether the skill loads at all, a wrong
+   list both mis-triggers the skill and misinforms whoever it does load for.
+3. **The build checklist and the stack assumptions.** Phases of `rails
+   generate` and "add these gems" become a table of where each phase's output
+   lives, plus the checks that matter when *changing* it; the assumption list
+   becomes this project's answers.
+4. **The body's claims about its own reference files.** Where a `SKILL.md`
+   enumerates what a reference covers, verify each item against that file's
+   headings:
+
+   ```bash
+   grep -n '^#\{1,4\} ' .claude/skills/<skill>/references/<ref>.md
+   ```
+
+   This is worse than a plain missing section. A reader who hits the error,
+   consults the index, and opens the reference finds nothing — having been told
+   an answer was there. Nothing else catches it: both files classify DRIFTED,
+   both look edited, and no pointer is syntactically broken because the *file*
+   exists.
+
+Items 2 and 4 are not limited to reinstated skills. A byte-for-byte IDENTICAL
+copy in Step 2 imports a wrong description just as silently, and with no diff to
+read — so run both checks on any `SKILL.md` that arrives whole.
 
 Leave the reference files alone apart from the ones upstream touched — they
 carry code and reasoning that is still accurate, and rewriting them makes every
@@ -305,6 +348,12 @@ the references stand.
 **Check every claim against the code before writing it down.** Adapting from
 memory of what the template said is exactly how a flat-but-wrong statement gets
 in.
+
+**"Nothing reads this" needs a grep with no `--include`.** Demoting an upstream
+check, dropping a name, or calling a setting unused all rest on that claim, and
+the scripts most likely to read an operational name — everything in `bin/` —
+have no extension, so an `--include='*.rb' --include='*.yml'` grep cannot see
+them. Search the whole tree and filter afterwards.
 
 ## Step 4 — DRIFTED files: patch, then read every hunk it applied
 
@@ -350,9 +399,37 @@ because an earlier session already rewrote that passage — the hunk's *content*
 can still be wanted even though its context is gone. Decide whether what it adds
 applies here, and add it by hand if so.
 
+**Ask what a rejected hunk is an edit *to*.** There is a second cause, at least
+as common on a first catch-up, and it points somewhere completely different: a
+hunk *in range* can be an edit to content added *below* the sync point that this
+fork never absorbed. The context it expects has never existed here, so it
+rejects — and hand-applying it would produce edits to a section that is not
+there. The thing to go find is the missing material, not a home for the hunk.
+
+The tell is in the hunk header. `@@ -151,12 +308,81 @@` says upstream's file had
+grown to 308 lines at that point; if this project's copy is nowhere near that,
+the hunk is editing material the fork does not have. Before deciding what to
+apply, run the gap check from Step 0 — the Step 1 classification over
+`<fork-point>..<sync-point>` — for that one file.
+
 Then `git diff` the applied files and read them. `patch` places text by
 context, and upstream context is not this project's context — a hunk can land
 cleanly in a section where its claims are false here.
+
+**Diff the heading structure too, not just the content.** When the section
+upstream anchored to does not exist here — trimmed long ago, or never forked in
+— `patch` matches on the nearest surrounding context and drops the new text into
+whatever section *does* exist. Every line applies correctly and `git diff` shows
+a clean addition; only the position is wrong, and the meaning changes because
+the heading above it is different. A standing caveat filed under a
+post-deploy-checklist heading reads as a step to perform after every deploy.
+
+```bash
+grep -n '^#\{1,4\} ' <file>   # before and after
+```
+
+Ask of each new section whether the heading above it is the one upstream put it
+under.
 
 `CLAUDE.md` is the exception: it has usually diverged past any mechanical
 merge. Read the upstream diff and decide hunk by hunk. Skip a hunk that adds a
@@ -404,6 +481,38 @@ Reject these without agonising. They are all rails-base being a template:
 - **`README.md`.** A real project's README is a ground-up rewrite about the app.
   Upstream hunks edit sections this repo no longer has. Read them for facts
   worth stealing, apply nothing.
+
+**`.opencode/` is not on this list — take it.** It is easy to mistake for
+template-only, because a project that never opens opencode sees no effect from
+it. Take it anyway. `.opencode/plugins/deny-secret-reads.ts` is the second copy
+of the command guard that keeps secret values out of the transcript, and its
+whole point is that the protection does not depend on which editor someone
+opens the repo in. A fork carrying only `.claude/hooks/deny-secret-reads.py`
+has no guard at all the first time anyone tries opencode, and nothing announces
+that. The same goes for `.opencode/opencode.json`'s `permission` block, which
+is the counterpart to `.claude/settings.json`'s Read denials.
+
+Two rules when a change lands in either copy:
+
+- **Apply it to both.** They are hand-ported and share no source, so an
+  upstream hunk touching the path pattern, the safe-verb list, or the segment
+  splitting has a counterpart in the other language. Applying one and not the
+  other leaves the repo protected in one editor and open in the other.
+- **Run both suites afterwards**, and check they report the same count:
+
+  ```bash
+  .claude/hooks/test_deny_secret_reads.py    # Claude Code
+  bun .opencode/test/deny-secret-reads.ts    # opencode
+  ```
+
+  Differing counts mean a case landed in one suite only. Adapt
+  `.opencode/opencode.json` the way you would any config file — a fork may add
+  its own `references` or `mcp` block, and its `lsp` command has to match how
+  this project runs `ruby-lsp` — but leave the `permission` denials alone
+  unless the set of secret paths itself changed, and never widen
+  `*.kamal/secrets` / `*.kamal/secrets.*` into a single `*.kamal/secrets*`,
+  which would block the committed `secrets-common` and break ordinary setup
+  work.
 
 ## Not every section applies to a forked project
 
@@ -502,11 +611,15 @@ this" and not "this is probably overkill."
 ### The quiet kind is the one to watch for
 
 The dangerous shape is a missing credential that makes a tool do *less* rather
-than fail. `bin/check-origin-firewall` without `HCLOUD_TOKEN` still runs, still
-prints mostly green, and still exits 0 — it just skips the check the token
-exists for. A tool that errors will get fixed the first time someone runs it. A
-tool that silently narrows its own scope will not, and the gap it was supposed
-to close stays open indefinitely.
+than fail: it still runs, still prints mostly green, still exits 0, and quietly
+skips the check the credential exists for. A tool that errors will get fixed the
+first time someone runs it. A tool that silently narrows its own scope will not,
+and the gap it was supposed to close stays open indefinitely.
+
+`bin/check-origin-firewall` is worth reading as the shape to copy. Without
+`HCLOUD_TOKEN` it cannot read the firewall rules, so it says so in a line
+`--quiet` does not suppress and exits 2 — could-not-determine, not a pass. If a
+fork's copy of a tool reports success for work it skipped, that is the bug.
 
 So when a new tool has an optional input, find out what it stops doing without
 it, and put *that* in the ask rather than "optional."
@@ -595,11 +708,12 @@ segment on its own, so an `echo "### lint .env"` ahead of an otherwise allowed
 
 Two files:
 
-- `working/rails-base-catchup-<YYYYMM>.md` — what was applied, what was
+- `working/catchup-rails-base-<YYYYMM>.md` — what was applied, what was
   rejected and why, and every decision that went to the user **with the user's
   answer**, including the noes. The previous round's file is the fastest way to
   see what has already been argued out, and it is the only thing standing
   between the next round and re-asking a settled question.
 - `working/rails-base-<topic>.md` — one per bug that belongs **upstream**.
-  Per CLAUDE.md, never edit rails-base directly: name the file to change, the
-  fix, and why. Mention it to the user at the next pause point.
+  Never edit rails-base directly (§ "Do not edit rails-base directly"): name
+  the file to change, the fix, and why. Mention it to the user at the next
+  pause point.

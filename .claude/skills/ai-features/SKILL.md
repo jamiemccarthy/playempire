@@ -146,7 +146,7 @@ current docs. Useful queries:
 | 401, body says `x-api-key header is required` | Cloudflare didn't substitute the BYOK key — wrong gateway token, missing `cf-aig-authorization`, or gateway not authenticated | § "Anthropic says x-api-key required" |
 | 401, body says `invalid x-api-key` | The client's own auth header reached the provider; it must be suppressed | § "Anthropic says invalid x-api-key" |
 | Cloudflare shows "No logs exist for this gateway" | The request never reached Cloudflare — the client is going direct | § "No CF logs after request" |
-| Client is `nil` in the console | An env var is missing under `bundle exec rails c` | § "Client nil in console" |
+| Client is `nil` in the console | An env var is missing under `bundle exec rails c` | § "Gateway config absent in console" |
 
 ## Rate-limit handling in background jobs
 

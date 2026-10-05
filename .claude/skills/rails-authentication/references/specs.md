@@ -96,7 +96,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 
   ```ruby
   it "signup_session_id cookie does not authorize other controllers" do
-    ss = FactoryBot.create(:signup_session, password: "password123")
+    ss = FactoryBot.create(:signup_session, password: "passwordnjR5ywKTD9IX")
     cookies.signed[:signup_session_id] = ss.id
     get widgets_path                  # any auth-required endpoint
     expect(response).to redirect_to(new_session_path)
@@ -131,6 +131,10 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 - `PATCH /password_reset` with valid token + valid password → password changed, **all existing sessions destroyed**, token consumed, new session created
 - `PATCH /password_reset` with bad password → re-renders, token NOT consumed
 - `PATCH /password_reset` with expired/consumed token → renders error
+
+### Request spec — `/.well-known/change-password`
+
+- `GET /.well-known/change-password` → redirects to `/password_reset/new` with status **302**, not Rails' `redirect` default of 301. A password manager treats a 301 as "cache this forever," so a wrong status here is a regression that never surfaces in the browser you're testing with.
 
 ### Rate limiting (tagged `:rack_attack` — see `references/rate_limiting.md` § Specs)
 
@@ -263,7 +267,7 @@ Why three layers:
 - `verify_email`: from / to / subject correct; HTML body contains the URL with the raw `secret_token` query param
 - `reset_password`: same shape
 - Subjects don't leak account state (no "Welcome back" vs "Welcome" branching)
-- ApplicationMailer rescues `Resend::Error::InvalidRequestError` (logs warn, doesn't re-raise)
+- On Resend: ApplicationMailer rescues `Resend::Error::InvalidRequestError` (logs warn, doesn't re-raise). On Brevo there is no rescue to spec until one is added — see `references/mailer_and_views.md` § "On Brevo: no rescue to start with"
 - ApplicationMailer does NOT rescue other StandardErrors (so real failures still reach Sentry)
 
 ### Cloudflare middleware
@@ -274,6 +278,23 @@ Why three layers:
 - Stack order assertion: `CloudflareRealIp` is before `ActionDispatch::RemoteIp` in the middleware list
 
 (Full code in `references/configuration.md` § Cloudflare.)
+
+---
+
+## System specs that sign in or sign up
+
+Once auth exists, system specs type credentials into real forms in headless Chrome. Chrome checks each submitted pair against Google's breach list, and common test pairs (`user2@example.com` / `password`) are on it. After one is submitted, Chrome opens an invisible "Change your password" dialog that makes the tab ignore all input, in that example or, if it ends quickly, the next one. Two settings keep this away, and a project should have both:
+
+- The driver turns off the check. rails-base ships this in `spec/support/capybara.rb`:
+
+  ```ruby
+  options.add_preference("profile.password_manager_leak_detection", false)
+  ```
+
+  This covers every spec, including one that types a weak password on purpose, such as a signup spec checking the "too short" error.
+- The user factory and `sign_in_as` use credentials in no breach list: `userajqvxmcroxvu#{n}@example.com` / `passwordnjR5ywKTD9IX` (`rails-testing` skill, `references/factories.md`). This covers a browser started without the driver's preference.
+
+The symptoms, the full driver block and `sign_in_as` are in the `rails-turbo` skill's `references/system-specs.md`.
 
 ---
 

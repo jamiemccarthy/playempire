@@ -9,18 +9,30 @@ The shorthand (`build(:user)` without the prefix) requires either including `Fac
 ```ruby
 # spec/factories/users.rb
 FactoryBot.define do
-  sequence(:email_address) { |n| "user#{n}@example.com" }
+  # Random strings, so no email/password pair is in a breach list.
+  sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
 
   factory :user do
     email_address { generate(:email_address) }
-    password { "password" }
+    password { "passwordnjR5ywKTD9IX" }
   end
 end
 ```
 
+**Why the odd credentials.** Headless Chrome checks every sign-in a system spec submits against Google's breach list, and common test pairs like `user2@example.com` / `password` are on it. A flagged sign-in makes the browser silently ignore input (`rails-turbo` skill, `references/system-specs.md` § "Clicks and keystrokes silently ignored"). The driver turns that check off, and these strings keep the factories clear of the list even where it doesn't. Chrome checks the part of the email before the `@` together with the password, so keep both random parts; the `user` and `password` prefixes are there only to make the values recognisable in logs. Use the same strings in any spec that types a password, such as the default in `sign_in_as`.
+
 Static `email_address { "user@example.com" }` collides whenever a single example creates more than one user (the second one fails the uniqueness validation). Use one shared sequence for any field referenced by multiple factories — declare the `sequence` at file top level, then reference it via `generate(:email_address)` inside the factory block.
 
-A common shorthand is `email_address { |n| "user#{n}@example.com" }` directly in the factory — that works for sequences that don't need to be shared across factories. Once two factories use the same column name, lift it to a `sequence` block.
+A common shorthand is `email_address { |n| "userajqvxmcroxvu#{n}@example.com" }` directly in the factory — that works for sequences that don't need to be shared across factories. Once two factories use the same column name, lift it to a `sequence` block.
+
+**Hand-written fixture helpers need the same treatment, and they are the ones that get missed.** A helper in a spec file that persists several rows with one literal name works right up until a unique index lands on that column — and `save!(validate: false)`, the usual way such helpers get past a cross-state validator, skips the *validation*, not the index. The failure arrives as a batch of `ActiveRecord::RecordNotUnique` errors in one spec file, on a change that touched neither the file nor the model. Sequence the name in the helper the way a factory would:
+
+```ruby
+# instead of a literal reused on every call
+def make_draft(campaign, name: "Draft #{SecureRandom.hex(4)}")
+  campaign.drafts.new(name: name).tap { |d| d.save!(validate: false) }
+end
+```
 
 ## `traits` over per-state factories
 

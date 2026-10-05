@@ -37,6 +37,18 @@ Brakeman auto-loads `config/brakeman.ignore` from the default path — re-run `b
 
 `--bisect` doesn't work through the rake task. The task holds a flock lock for the duration of its rspec run (see `spec_helper.rb`); bisect's child processes each try to acquire the same lock and abort. For bisecting, run `bundle exec rspec --seed XXXXX --bisect` directly.
 
-## A failing system spec and the screenshot
+## A failing system spec and its screenshot
 
-A failed system spec's log ends with `[Screenshot Image]: /tmp/capybara/.../failure.png`. Do not Read that PNG to diagnose **unless** you are sure you, the AI reading this, are a model that can process images. If you are an Anthropic model such as Sonnet or Opus, you may read the image. But many non-Anthropic models cannot see it, and a Read on an image can poison the session so nothing further is accepted. In that case, diagnose from the log text and the page's rendered HTML instead: dump `page.html`, or grep the DOM for the selector the assertion was looking for.
+When a system spec fails, Rails saves a screenshot and the log prints its path
+as `[Screenshot Image]: <path>.png`.
+
+**Only an Anthropic model that accepts images (Sonnet, Opus, Fable) may Read
+that file.** Many other providers reject image input, and a rejected image can
+leave the session unable to accept any further commands, so the whole session
+is lost. If you are not certain you are such a model, don't read it. Diagnose
+from the failure text and the page's HTML instead: add
+`File.write("tmp/failure.html", page.html)` just before the failing line, or
+use `puts page.html`, and grep for the selector the assertion wanted.
+
+The same rule applies to screenshots taken of the running dev app (the
+`view-dev-app` skill).

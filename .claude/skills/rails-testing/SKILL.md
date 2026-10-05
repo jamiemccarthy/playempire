@@ -1,6 +1,6 @@
 ---
 name: rails-testing
-description: Run, write, and debug the four CI gates in this Rails 8 + FactoryBot + Capybara/Selenium app — RSpec (`rake rspec:claude`), RuboCop (`bin/rubocop`), Brakeman (`bin/brakeman`), and database_consistency (schema vs. models). Load when running any of those, writing model/request/system specs, debugging ordering-dependent failures, checking that a passing spec could actually have failed, using factories, hitting RSpec gotchas (`skip:` vs `skip`, `dom_id` in specs, transactional fixtures, `update_column` for test setup), hitting brakeman's `--ensure-latest` / "not the latest version" error, or when CI's `schema_consistency` job fails. For Turbo/Capybara-specific patterns (`js_click_button`, `robust_fill_in`, broadcast assertions, popover geometry), see also the `rails-turbo` skill.
+description: Run, write, and debug the four CI gates in this Rails 8 + FactoryBot + Capybara/Selenium app — RSpec (`rake rspec:claude`), RuboCop (`bin/rubocop`), Brakeman (`bin/brakeman`), and database_consistency (schema vs. models). Load when running any of those, writing model/request/system specs, debugging ordering-dependent failures, checking that a passing spec could actually have failed, using factories, hitting RSpec gotchas (`skip:` vs `skip`, `pending` for known-broken specs, a `let` named `post`, `dom_id` in specs, transactional fixtures, `update_column` for test setup), hitting brakeman's `--ensure-latest` / "not the latest version" error, or when CI's `schema_consistency` job fails. For Turbo/Capybara-specific patterns (the Chrome driver setup, clicks or typing silently ignored, broadcast assertions, popover geometry), see also the `rails-turbo` skill.
 ---
 
 # Rails testing
@@ -38,7 +38,9 @@ bundle exec database_consistency          # report; exits non-zero on findings
 **Run it after a batch of migrations or model changes, not on every commit.**
 It has nothing new to say otherwise, and unlike the other three it needs a
 migrated database to introspect — locally that's development, so run your
-migrations first. CI runs it against the test database after `db:test:prepare`.
+migrations first. CI runs it against the test database after `db:test:prepare`,
+and so does `bin/ci` (`config/ci.rb`), after the RSpec and seeds steps have
+prepared that database.
 
 Findings are configured, not just fixed. `.database_consistency.yml` silences
 the schemas this project doesn't own and four checkers that are opinionated
@@ -46,6 +48,33 @@ rather than defect-finding; a real finding you aren't fixing today goes in
 `.database_consistency.todo.yml` via `-g` instead, which keeps the check live
 for new code. The `rails-stack` skill's `references/gems.md` covers which
 mechanism to use when.
+
+### Every gate runs in `RAILS_ENV=test`, and that is not negotiable
+
+When a check fails in test and passes in development, moving the CI job to
+development looks like the tidy fix. It is not: it trades a visible failure for
+an invisible one, because the job then goes green while testing a configuration
+the app never runs in.
+
+Development differs in ways that change what a check sees:
+
+- **Eager loading is off**, so anything walking `Rails.application.eager_load!`
+  or reasoning about the full model set sees a different world.
+- **`dotenv` loads `.env`**, which CI does not have — so a laptop run reads
+  credentials and settings the CI run cannot.
+- **Caching, `letter_opener`, Bullet and `better_errors`** are in the
+  development middleware stack and not the test one.
+- **The database holds your working data**, not a schema-loaded fixture. A
+  check that introspects rows rather than schema gets a different answer per
+  machine.
+
+So a green development run is not evidence about CI. **If a check passes only
+in development, that difference is the finding — chase it rather than adopting
+it.**
+
+This is about the environment a *CI job* runs in, not about where you may point
+a tool by hand. Running `bundle exec database_consistency` against the
+development database while iterating on migrations is normal and fine.
 
 ### Not gates
 
@@ -132,27 +161,72 @@ The general practice is called mutation testing. This is the hand-run version,
 worth doing for the few specs whose failure mode is silence. Checked against
 RSpec 3.13 in 2026-08.
 
+## Don't drive the test environment with `bin/rails runner`
+
+To try out application code that is meant to run under test, write or edit a
+spec and run it the normal way. `bin/rails runner` and `rails console` are
+development and production tools, and exercising app code through one under
+`RAILS_ENV=test` misleads you quietly.
+
+Two reasons, either one enough:
+
+- **Writes escape the rollback.** A row created by a runner lands outside any
+  example's transaction, so `use_transactional_fixtures` never removes it. It
+  stays in the test database, and the next count or uniqueness assertion that
+  touches that table fails — against data no spec created. That reads like a
+  regression in whatever you just wrote, and the search starts in the wrong
+  place.
+- **You are not observing what a spec observes.** The runner boots the app
+  without any of RSpec's configuration: no `rails_helper`, no `before` hooks,
+  no stubs, no factory setup, none of the per-example state a spec relies on.
+  Code that behaves one way there can behave another way in an example, so
+  what you learn does not transfer.
+
+A spec file costs about the same to write, runs under the real conditions, and
+you can keep it or throw it away afterwards.
+
+If rows are already in the test database, rebuild it from schema:
+
+```bash
+bin/rails db:test:prepare
+```
+
+Asking the test environment about its own configuration is a different thing,
+and a reasonable use of the runner — `RAILS_ENV=test bin/rails runner 'p
+SemanticLogger.appenders.size'` answers a question no spec can, because a spec
+runs inside RSpec's setup rather than a plain boot. Neither reason above
+applies: it writes nothing, and what it observes *is* the boot. The advice is
+about exercising application code, not about inspecting how the environment
+starts up.
+
 ## Load when
 
 | You're doing... | Read |
 |---|---|
 | Diagnosing a flaky / ordering-dependent failure (`--seed`, `--bisect`, isolation) | `references/ordering-and-flakes.md` |
 | Writing FactoryBot factories or hitting collision/uniqueness errors | `references/factories.md` |
-| Writing model or request specs and hit RSpec hooks/`skip:`/`dom_id` quirks | `references/rspec-patterns.md` |
+| Writing model or request specs and hit RSpec hooks/`skip:`/`pending`/`let`/`dom_id` quirks | `references/rspec-patterns.md` |
 | Testing code that calls an external API — VCR setup, deterministic ordering for `ORDER BY RANDOM()`, when to stub vs cassette | `references/external-apis.md` |
-| Anything Capybara/Selenium/Turbo-related (`js_click_button`, `robust_fill_in`, broadcast assertions, geometry, dialog ESC) | `rails-turbo` skill, especially `references/system-specs.md` |
-| Brakeman "not the latest version" error, or wanting to bisect through `rake rspec:claude` | `references/troubleshooting.md` |
+| Anything Capybara/Selenium/Turbo-related (the Chrome driver setup, clicks or typing silently ignored, broadcast assertions, geometry, dialog Escape) | `rails-turbo` skill, especially `references/system-specs.md` |
+| Brakeman "not the latest version" error, wanting to bisect through `rake rspec:claude`, or a failing system spec's screenshot | `references/troubleshooting.md` |
 
 ## Quick-reference: when something doesn't work
 
 | Symptom | Likely cause | Look in |
 |---|---|---|
 | Spec passes in isolation, fails in full suite | Test pollution (state leak) | `ordering-and-flakes.md` |
+| Fails only after the full set of earlier specs; every half or slice of them passes; bisect doesn't converge | Something that grows with every spec run (a FactoryBot sequence, ids, the clock), not one spec affecting another | `ordering-and-flakes.md` step 3 |
+| A system spec's click, `fill_in` or keypress silently does nothing, in one example per run | Chrome's breached-password dialog after signing in with common credentials; the driver must turn off `password_manager_leak_detection` | `rails-turbo/system-specs.md` |
+| After interrupting a run with system specs, your own Chrome won't open (macOS) | A headless test Chrome survived the interrupt | `rails-stack` skill, `local-dev-troubleshooting.md` |
 | `warning: already initialized constant NAME` in a run log, and a spec reads another file's data | Two spec files assign the same bare constant inside a `describe` block, so both land on `Object` | `ordering-and-flakes.md` |
 | Same seed fails sometimes, passes others | Non-deterministic browser flake (not ordering) | `rails-turbo/system-specs.md` |
 | `NameError: undefined local variable 'dom_id'` in a spec | `dom_id` is a view helper, not in RSpec example context | `rspec-patterns.md` |
 | `skip "..."` inside `it` body runs `before` hooks first; hook fails | Use `it "...", skip: "reason"` parameter form | `rspec-patterns.md` |
-| A spec fails because a feature isn't finished here; keep the suite green but be alerted when it's fixed | `pending` as the first body line (or `it "...", pending: "reason"` if a `before` hook can fail) | `rspec-patterns.md` |
+| A spec fails for a known outside reason; keep the suite green but find out when it's fixed | `pending "reason"` as the first line (or `it "...", pending:` if a `before` hook is what fails). Confirm the cause first | `rspec-patterns.md` § `pending` |
+| A spec fails with `FIXED` / `Expected pending '...' to fail` | The pending reason has gone away; delete the `pending` line | `rspec-patterns.md` § `pending` |
+| `ArgumentError: wrong number of arguments (given 2, expected 0)` on a `post` / `get` line in a request spec | A `let` of the same name replaces the request helper | `rspec-patterns.md` § HTTP verb |
+| `Unable to find visible css "h4" with text "Foo"`, but the element is plainly in `page.html` | CSS `text-transform`; Capybara matches rendered text. Use `text: /foo/i` | `rails-turbo/system-specs.md` |
+| A system spec failed and the log names a `[Screenshot Image]` PNG | Read it only as an image-capable Anthropic model; otherwise dump `page.html` | `troubleshooting.md` |
 | Can't `update!(state: :archived)` because state machine blocks it | Use `update_column` to bypass validations for test setup | `rspec-patterns.md` |
 | Cross-state validator blocks a record you need in a specific state | `record.save!(validate: false)` | `rspec-patterns.md` |
 | `email_address` factory collides when one example creates two users | Static value instead of `sequence(:email_address)` | `factories.md` |
@@ -160,9 +234,12 @@ RSpec 3.13 in 2026-08.
 | `Notifications.subscribe` listener never fires in a spec | Used `publish` (skips timed block subscribers); use `instrument` | `rspec-patterns.md` |
 | System spec 500s on an external call despite `rescue StandardError` | `WebMock::NetConnectNotAllowedError` inherits `Exception`; stub the service at its boundary | `external-apis.md` |
 | Error-case `stub_request` ignored; happy-path `before` stub wins | Override stub less specific than the `before` stub; match the `with` constraint | `external-apis.md` |
+| A count or uniqueness assertion fails against rows no spec created | Something wrote to the test database outside an example — usually `bin/rails runner` or a console pointed at it. `bin/rails db:test:prepare` | § "Don't drive the test environment with `bin/rails runner`" above |
 | `bin/brakeman` errors "is not the latest version" | Latest brakeman released >7 days ago; cooldown gate has expired | `troubleshooting.md` |
 | CI's `schema_consistency` job fails after a migration | Schema and model disagree — or a checker needs silencing | `rails-stack/gems.md` § database_consistency |
 | `database_consistency` writes a crash report and exits 1 | Usually no database, or migrations behind | `rails-stack/gems.md` § database_consistency |
+| `schema_consistency` fails in CI but passes locally, naming models whose index exists | A gem rewriting SQL in the test env (e.g. appending `ORDER BY RANDOM()`) lands inside the captured predicate | `rails-stack/gems.md` § database_consistency |
+| `schema_consistency` still reports a missing unique index after you added one | Conditional validator: needs an explicit `conditions:`, and the index `where:` spelled with `::text` casts | `rails-stack/gems.md` § database_consistency |
 
 ## Configuration baselines
 
@@ -174,6 +251,6 @@ RSpec 3.13 in 2026-08.
 
 - **Unit / model specs** (`spec/models/`, `spec/lib/`) — no browser, no Capybara. Bare `fill_in`/`click_button` aren't relevant here. Use FactoryBot, transactional fixtures.
 - **Request specs** (`spec/requests/`) — exercise controllers via `get`/`post`. No browser. Use these in preference to system specs when the assertion is "did the request do the right thing on the server" (returns 422, updates the DB, redirects).
-- **System specs** (`spec/system/`) — full browser, Capybara → Selenium → headless Chrome. Required for assertions that depend on JS, Stimulus, Turbo Stream broadcasts, View Transitions. **Use `js_click_button`, `robust_fill_in`, `click_button_accepting_confirm` from `spec/support/system_click_helpers.rb` — never bare `click_button`/`fill_in`/`accept_confirm`.** See `rails-turbo/references/system-specs.md` for the full taxonomy.
+- **System specs** (`spec/system/`) — full browser, Capybara → Selenium → headless Chrome. Required for assertions that depend on JS, Stimulus, Turbo Stream broadcasts, View Transitions. Use Capybara's own `click_button`, `click_link` and `fill_in`; the Chrome driver must turn off `password_manager_leak_detection`, or input silently drops after a sign-in. Turbo confirms work with Capybara's `accept_confirm` / `dismiss_confirm` around a real click. See `rails-turbo/references/system-specs.md`.
 
 Pick the lowest-level spec type that covers the assertion. A controller-side change with no JS dependency belongs in a request spec; reserve system specs for genuinely browser-driven behavior.

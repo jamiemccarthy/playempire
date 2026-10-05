@@ -10,7 +10,7 @@ Everything outside `app/` and `db/`: where secrets live, how third-party account
 - Boot-time validation initializer
 - Log filter initializer
 - reCAPTCHA v3 setup
-- Resend + DNS setup on `mail.<root-domain>`
+- Mail provider (Resend or Brevo) + DNS setup on `mail.<root-domain>`
 - Cloudflare in front: DNS, firewall, real-IP middleware (the most easily missed item in the build)
 - Logging (rails_semantic_logger)
 - Sentry recommendations
@@ -29,7 +29,7 @@ The skill needs the following, regardless of where you store them:
 | `email_hmac_key` | Key for `EmailIdentity.hmac` — the lookup digest for the `EmailAddress` table. `SecureRandom.hex(32)`. **Must not change once rows exist** — rotating it orphans every existing lookup. Credential, not a public env var. See `references/email_addresses.md`. |
 | `RECAPTCHA_SITE_KEY` | Public-ish (it ships to the browser). Can live in `env.clear` or credentials. |
 | `RECAPTCHA_SECRET_KEY` | Server-side only. |
-| `RESEND_API_KEY` | Server-side. |
+| `RESEND_API_KEY` or `BREVO_SMTP_KEY` | Server-side; whichever provider the project uses. Brevo also needs `BREVO_SMTP_LOGIN`, the SMTP user name, which is not a secret. |
 | App host (`APP_HOST` or similar) | The production hostname for mailer URL options, e.g. `app.example.com`. |
 | Mail-from address | e.g. `"App Name <noreply@mail.example.com>"`. |
 | `RAILS_MASTER_KEY` | Required at deploy/build time so the running container can decrypt `credentials.yml.enc`. |
@@ -40,7 +40,7 @@ The skill needs the following, regardless of where you store them:
 Rule of thumb:
 
 - **Build/deploy-time values → GitHub Actions secrets + `.kamal/secrets-common`.** These are needed by the Dockerfile (for `assets:precompile`), by the GHA workflow itself, by Kamal proxy config, or for registry login. They include the registry password, the SSH key, and `RAILS_MASTER_KEY`. Rails encrypted credentials are NOT readable in those contexts.
-- **App-runtime secrets → either credentials OR env vars.** The skill takes no strong position. reCAPTCHA secret, signup shared secret, Resend API key, Sentry DSN. Pick one accessor pattern and stay consistent within the project.
+- **App-runtime secrets → either credentials OR env vars.** The skill takes no strong position. reCAPTCHA secret, signup shared secret, the mail provider's key, Sentry DSN. Pick one accessor pattern and stay consistent within the project.
 - **Public-ish runtime values** (`APP_HOST`, mail FQDN, etc.) are fine in `env.clear:` in `config/deploy.yml` or in credentials — author's choice.
 
 The single point everyone gets wrong: **boot-time guards that read `Rails.application.credentials` must wrap with `ENV["SECRET_KEY_BASE_DUMMY"].blank?`**. During the Docker `assets:precompile` step the master key isn't a build ARG, so credential reads return `nil` and any boot-time `raise` crashes the build.
@@ -84,10 +84,10 @@ recaptcha:
   secret_key: "..."
 signup:
   shared_secret: "..."
-resend:
+resend:            # on Brevo instead: brevo: { smtp_login: "...", smtp_key: "..." }
   api_key: "..."
 app:
-  host: "localhost:3000"
+  host: "localhost:3064"   # this project's web port (config/puma.rb)
 mail:
   from: "App Name <noreply@mail.example.com>"
 ```
@@ -113,7 +113,7 @@ required = {
   "RECAPTCHA site key"   => Rails.application.credentials.dig(:recaptcha, :site_key),
   "RECAPTCHA secret"     => Rails.application.credentials.dig(:recaptcha, :secret_key),
   "Signup shared secret" => Rails.application.credentials.dig(:signup, :shared_secret),
-  "Resend API key"       => Rails.application.credentials.dig(:resend, :api_key),
+  "Mail provider key"    => Rails.application.credentials.dig(:resend, :api_key),   # Brevo: dig(:brevo, :smtp_key)
   "Email HMAC key"       => Rails.application.credentials.dig(:email_hmac_key),
   "Encryption primary key" => Rails.application.credentials.dig(:active_record_encryption, :primary_key),
 }
@@ -244,7 +244,11 @@ The wrapper service (see `references/controllers.md` § reCAPTCHA wrapper) fails
 
 ---
 
-## Resend + DNS setup on `mail.<root-domain>`
+## Mail provider + DNS setup on `mail.<root-domain>`
+
+Resend or Brevo. This project uses Brevo — see CLAUDE.md § Authentication.
+The subdomain reasoning and the Cloudflare rule apply to both; the records,
+dashboard, and delivery method differ.
 
 ### Why a separate `mail.` subdomain
 
@@ -252,7 +256,7 @@ The wrapper service (see `references/controllers.md` § reCAPTCHA wrapper) fails
 - DMARC alignment is cleaner with a dedicated mail subdomain
 - Cookies don't bleed: app cookies on `app.example.com` are not shared with `mail.example.com`
 
-### DNS records
+### DNS records — Resend
 
 Add at the registrar / Cloudflare:
 
@@ -263,7 +267,7 @@ Add at the registrar / Cloudflare:
 | TXT (DMARC) | `_dmarc.example.com` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com` | OFF |
 | MX | `mail.example.com` | Optional — only if you want bounces routed back to you | OFF |
 
-**Cloudflare specifics:** the proxy ("orange cloud") MUST be off for these records. They are DNS only. Proxying breaks SPF/DKIM lookup and Resend's deliverability.
+**Cloudflare specifics, either provider:** the proxy ("orange cloud") MUST be off for these records. They are DNS only. Proxying breaks SPF/DKIM lookup and the provider's deliverability.
 
 ### Resend dashboard
 
@@ -272,11 +276,42 @@ Add at the registrar / Cloudflare:
 3. Verify the domain (Resend will check the DNS records exist).
 4. Generate an API key. Store as `RESEND_API_KEY`.
 
+### Brevo: DNS records and dashboard
+
+Brevo generates the records itself, so copy exactly what it shows rather than
+anything written here.
+
+1. Add `mail.example.com` on the Domains page (`app.brevo.com/senders/domain/list`),
+   not the apex. Add every record Brevo lists, proxy OFF.
+2. Every From address the app uses must be at an authenticated domain. For SMTP
+   relay mail that is all Brevo needs; no Senders-page entry per address
+   (observed 2026-10-03; see `rails-stack`'s `references/gems.md`).
+3. Generate an **SMTP key** (SMTP & API → SMTP), not an API key. The page also
+   shows the SMTP login, a synthetic `<id>@smtp-brevo.com` address that is not
+   the signup email. Store them as `BREVO_SMTP_KEY` and `BREVO_SMTP_LOGIN`.
+
+The `rails-stack` skill's `references/gems.md` § "Transactional email" has the
+rest of Brevo's rules, including what a `535` from `Net::SMTP` means.
+
 ### Action Mailer config
 
 ```ruby
-# config/environments/production.rb
+# config/environments/production.rb — Resend
 config.action_mailer.delivery_method = :resend     # via the resend gem
+config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
+```
+
+```ruby
+# config/environments/production.rb — Brevo (Action Mailer's own SMTP; no gem)
+config.action_mailer.delivery_method = :smtp
+config.action_mailer.smtp_settings = {
+  address:              "smtp-relay.brevo.com",
+  port:                 587,
+  authentication:       :login,
+  enable_starttls_auto: true,
+  user_name:            ENV["BREVO_SMTP_LOGIN"],
+  password:             ENV["BREVO_SMTP_KEY"],
+}
 config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
 ```
 
@@ -451,28 +486,33 @@ sentry-rails applies the Rails filter only in its log subscribers, so adding a
 new sensitive field to `filter_parameters` gives it no protection on the Sentry
 path at all.
 
-Sentry is covered instead by the `before_send` / `before_send_transaction` hook
-in `config/initializers/sentry.rb` — the app's own initializer is the lasting
-copy. That hook drops the whole request
-body, the cookie jar, and the `Authorization` header from every event, so it
-covers `secret_token`, `password`, and anything added later without needing a
-name list.
+Sentry is covered instead by the `data_collection` block in
+`config/initializers/sentry.rb` — the app's own initializer is the lasting
+copy. On sentry-ruby 7.x that block sets `http_bodies = []`, which drops the
+request body outright, and the restrictive defaults keep the cookie jar off;
+`Authorization` and `Cookie` headers are filtered by
+`DataCollection::KeyValueCollection::SENSITIVE_DENY_LIST` whatever the mode. So
+`secret_token`, `password`, and anything added later are covered without a name
+list of your own.
 
 Two consequences worth keeping in mind:
 
 - **Adding a sensitive param needs no Sentry change**, only a `filter_parameters`
   entry for the log.
-- **Removing or weakening that hook needs one**, because the body is sent whole
-  or not at all — there is no per-field filtering on that path.
+- **Setting `http_bodies` to anything but `[]` needs one**, because the body is
+  sent whole or not at all on that path — the per-key deny list narrows what a
+  collected body contains, but it is not a substitute for not collecting it.
 
-Confirm the hook is present before relying on this. Without it, a failed sign-in
-posts the plaintext password to Sentry.
+Confirm the block is present before relying on this. See the `rails-stack`
+skill's `references/gems.md` § sentry-rails for the trap that makes it
+disappear silently: assigning `send_default_pii` anywhere in the initializer
+rebuilds the whole `data_collection` object and discards it.
 
 ### 2. Suppress garbage-in errors at the rescue site, not via Sentry filters
 
 Public-internet noise (bad email format hitting the mailer, bot probes hitting controllers) should be `rescue`'d where it's raised, with a warn log and a comment explaining why. Don't let it propagate to Sentry just to filter it later.
 
-The skill ships one such rescue out of the gate — `Resend::Error::InvalidRequestError` in `ApplicationMailer` (see `references/mailer_and_views.md`). Document the rescue in your project's `CLAUDE.md` (or equivalent) so the rationale doesn't get lost. Don't broaden any existing rescue to swallow more than its specific cause; that hides real bugs.
+On Resend the skill ships one such rescue out of the gate — `Resend::Error::InvalidRequestError` in `ApplicationMailer`. On Brevo it ships none until the real error is known (see `references/mailer_and_views.md` for both); this project has since added one for `Net::SMTPFatalError` / `Net::SMTPSyntaxError`. Document the rescue in your project's `CLAUDE.md` (or equivalent) so the rationale doesn't get lost. Don't broaden any existing rescue to swallow more than its specific cause; that hides real bugs.
 
 ---
 

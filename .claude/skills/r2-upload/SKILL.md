@@ -15,7 +15,10 @@ This project uses two R2 buckets, one per environment.
 
 Both buckets sit behind one S3-compatible endpoint,
 `https://<account id>.r2.cloudflarestorage.com`, built from
-`CLOUDFLARE_ACCOUNT_ID`.
+`CLOUDFLARE_ACCOUNT_ID`. These buckets were created without a data-residency
+jurisdiction; a bucket that has one is reachable only at
+`https://<account id>.<jurisdiction>.r2.cloudflarestorage.com`, and answers
+`AccessDenied` at the endpoint above.
 
 Assets are served via a custom domain (typically `assets.playempire.net`). Static images live under the `/images/` prefix in the bucket.
 

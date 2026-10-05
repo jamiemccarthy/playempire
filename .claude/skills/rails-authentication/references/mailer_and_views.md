@@ -2,7 +2,7 @@
 
 ## Table of contents
 
-- `ApplicationMailer` (with the Resend rescue)
+- `ApplicationMailer` (with the Resend rescue, and why Brevo starts without one)
 - `UserMailer`
 - View templates list
 - Stimulus: reCAPTCHA controller
@@ -13,6 +13,8 @@
 ---
 
 ## `ApplicationMailer`
+
+On Resend (for Brevo, see § "On Brevo: no rescue to start with" below):
 
 ```ruby
 class ApplicationMailer < ActionMailer::Base
@@ -54,6 +56,25 @@ end
 
 The "lets unrelated errors propagate" branch is the load-bearing one — it stops a future refactor from broadening the rescue and silently hiding real bugs.
 
+### On Brevo: no rescue to start with
+
+A Brevo project sends through Action Mailer's own SMTP delivery, so there is no
+`Resend::Error` class, and the code above does not apply. Drop the
+`rescue_from` and its spec, and start with no rescue at all.
+
+The obvious substitute is wrong. SMTP rejections arrive as `Net::SMTPFatalError`
+or `Net::SMTPSyntaxError`, but the same `Net::SMTPFatalError` is what a
+misconfiguration raises too — a From address Brevo has not verified is
+rejected at the recipient stage with the same class. Rescuing it would turn
+"no signup email is being sent at all" into a warn line nobody reads.
+
+Also, which of these Brevo raises for a garbage address, and whether it
+raises at all rather than accepting the message and bouncing it later, had not
+been observed when this was written (2026-09-23). So let the first ones reach
+Sentry. If they turn out to be noise, add a `rescue_from` narrowed to that
+class **and** a check on the message text, keep the "lets unrelated errors
+propagate" spec, and add a spec that a sender-rejection message still raises.
+
 ---
 
 ## `UserMailer`
@@ -78,7 +99,7 @@ end
 
 Subjects must NOT leak account state. "Welcome back" vs. "Welcome" is enumeration-adjacent — keep them neutral.
 
-URLs depend on `default_url_options` per environment (dev: `localhost:3000`, prod: `APP_HOST`, test: Rails default `www.example.com`). See `references/configuration.md` § Action Mailer config.
+URLs depend on `default_url_options` per environment (dev: `localhost` on the project's web port, prod: `APP_HOST`, test: Rails default `www.example.com`). See `references/configuration.md` § Action Mailer config.
 
 The raw token is passed via `params:` and used to build the URL — it's never persisted (only the SHA-256 digest lives in the database).
 
@@ -175,7 +196,7 @@ This must match the `action:` keyword passed to `RecaptchaVerifier.verify` in th
 
 ## Stimulus: email validator controller (client-side gate)
 
-`URI::MailTo::EMAIL_REGEXP` is permissive — it accepts addresses like `a@b.c` that Resend will then reject with a 422. The rescue in `ApplicationMailer` is a backstop; this controller is the front line.
+`URI::MailTo::EMAIL_REGEXP` is permissive — it accepts addresses like `a@b.c` that the mail provider may then reject (Resend with a 422). The rescue in `ApplicationMailer`, where there is one, is a backstop; this controller is the front line.
 
 Apply this **only on the signup form**. Signin doesn't email; password-reset only emails known users (so bad input is a no-op).
 

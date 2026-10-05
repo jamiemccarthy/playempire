@@ -1,273 +1,273 @@
 # Testing Turbo flows in system specs
 
-System specs run Capybara → Selenium → headless Chrome (`--headless=new`). The interaction between WebDriver, Turbo, and Action Cable produces a small zoo of flakes that all look like the same vague "click didn't work" symptom but have distinct causes and fixes. Two helper files do the heavy lifting:
+System specs run Capybara → Selenium → headless Chrome (`--headless=new`). Write them with Capybara's own `click_button`, `click_link`, `fill_in`, `choose` and `send_keys`. Real clicks and real typing do what a user does — a click scrolls its target into view and waits for anything covering it to go away, typing fires one `input` event per character and respects `maxlength` — so they catch bugs that JavaScript stand-ins hide (§ "What real input catches").
 
-- `spec/support/system_click_helpers.rb` — `js_click_button`, `js_click_link`, `robust_fill_in`, `click_button_accepting_confirm`
-- `spec/support/system_authentication_helpers.rb` — `sign_in_as`
+As of 2026-10-04, four projects removed every JavaScript click and typing workaround from their system specs, kept Chrome's breached-password check turned off (next two sections), and saw no dropped input in any run since: between them, more than 100 runs, whole-suite and system-specs-only. All four ran Chrome 154 on macOS (arm64); none of those runs was on Linux or in CI.
 
-**Use these, not bare `click_button` / `fill_in` / `accept_confirm`.** The reasons follow.
+One helper file is worth having besides the driver:
 
-## The three helpers — purpose and when each is required
+- `spec/support/system_authentication_helpers.rb` — `sign_in_as` (see § "`sign_in_as` helper")
 
-- **`js_click_button text`** — for any form-submitting button or navigating link click. Fires a synthetic DOM `click()` via `execute_script` to bypass Selenium's WebDriver coordinate-dispatch layer, which sometimes silently drops the resulting `submit` event (see Problem A below). `js_click_link` is the link-click equivalent and accepts `find_link`'s options (e.g. `match: :first`). Use these for **every** form-submitting button or navigating link in system specs — the flake is intermittent in dev and often *deterministic* in CI (same example fails every run because timing is stable), so "reproducible, not flaky" doesn't rule it out.
+## Driver setup
 
-- **`robust_fill_in locator, with:, **options`** — for **all text input in system specs**. Tries `fill_in` first (so input/change events fire naturally for Stimulus controllers), then verifies the value stuck; if not, sets via JS and dispatches `input`+`change`. Accepts the same extra options as `fill_in` / `find_field` (e.g. `match: :first` for repeated field names like `sections[][name]`). The `autofocus: true` case is the most common trigger, but the identical drop can hit any field once the Chrome session has accumulated enough prior interactions. **Rule: use `robust_fill_in` for every `fill_in` call in system specs, without exception.** Bare `fill_in` is only safe in request specs (no browser) and unit tests.
-
-- **`click_button_accepting_confirm text`** — replaces `accept_confirm { click_button "..." }`. Stubs `window.confirm = () => true` in the same `execute_script` as the click, atomically — Capybara's `accept_confirm` registers its dialog handler asynchronously and races Turbo's synchronous `window.confirm` call inside the click handler.
-
-## Problem taxonomy
-
-Five distinct problems hide behind the "click didn't work" symptom. Knowing which one you're hitting determines the fix.
-
-### Problem A — Selenium WebDriver native click silently doesn't fire `submit`
-
-The well-documented "click flake." Selenium's WebDriver protocol sends a synthetic PointerEvent to the element's center coordinates. Under headless Chrome, when the browser session has accumulated state from prior interactions (e.g. many form submissions in the same session), the Nth form-submitting click arrives at the browser but Chrome's internal focus or event-dispatch machinery drops the `submit` propagation. No exception is raised; `click_button` returns immediately; the form never posts; the server never sees the request.
-
-Symptoms:
-- `click_button "Sign in"` returns immediately, no exception.
-- The form's `submit` event never fires.
-- The server's `SessionsController#create` is never hit (no request log line, no DB writes).
-- 5 seconds later, `expect(page).to have_no_field("Password")` times out — the page is exactly as it was before the click.
-
-It's intermittent: typically the *Nth* form-submitting click within a single browser session fails, where N depends on prior test order, render timing, and Chrome build. We chased this for hours — it is **not** recaptcha, not Turbo, not a stale Stimulus handler, not viewport, not a disabled button. It's a Chrome-native-click quirk under WebDriver.
-
-**Fix:** `js_click_button` — synthetic DOM-level click via `execute_script`. The DOM's `HTMLElement.click()` fires a synthetic click that propagates exactly like a user click — including triggering `submit` on the surrounding form, with the button as the submitter (so `data-turbo-confirm` is read normally).
+This app's `spec/support/capybara.rb`, loaded by a `require_relative` line in `spec/rails_helper.rb`, is the lasting copy — read it rather than this. It is the block below plus two additions: `Capybara.server_host = "127.0.0.1"`, and a `before` hook that points the router's and Action Mailer's `default_url_options` at the server Capybara started, so a link in a mailed verify or reset email reaches the test server instead of the real example.com.
 
 ```ruby
-# spec/support/system_click_helpers.rb
-module SystemClickHelpers
-  def js_click_button(text)
-    el = find_button(text)
-    page.execute_script("arguments[0].click()", el)
-  end
+# spec/support/capybara.rb
+require "capybara/rspec"
+require "selenium-webdriver"
 
-  def click_button_accepting_confirm(text)
-    el = find_button(text)
-    page.execute_script(<<~JS, el)
-      window.confirm = () => true;
-      arguments[0].click();
-    JS
+Capybara.register_driver :headless_chrome do |app|
+  options = Selenium::WebDriver::Chrome::Options.new
+  options.add_argument("--headless=new")
+  options.add_argument("--no-sandbox")
+  options.add_argument("--disable-dev-shm-usage")
+  options.add_argument("--window-size=1400,1400")
+  # When a sign-in form submits a username/password pair that is in Google's
+  # breach list, Chrome opens a "Change your password" dialog over the tab.
+  # Headless, the dialog is invisible, but the tab ignores all keyboard and
+  # mouse input until the next navigation to a different site. Common test
+  # credentials ("user2@example.com" / "password") are on that list. See the
+  # rails-turbo skill, references/system-specs.md.
+  options.add_preference("profile.password_manager_leak_detection", false)
+
+  Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
+end
+
+Capybara.javascript_driver = :headless_chrome
+Capybara.default_driver = :rack_test
+Capybara.default_max_wait_time = 5
+
+RSpec.configure do |config|
+  config.before(:each, type: :system) do
+    driven_by :headless_chrome
   end
 end
 ```
 
-**Status: fully mitigated** via `js_click_button`. The same flake hits link clicks that navigate — `js_click_link` is the equivalent fix.
+`--no-sandbox` and `--disable-dev-shm-usage` are standard headless-Chrome stability options: less shared-memory pressure, fewer crashes. `--disable-gpu`, often recommended alongside them, is redundant under `--headless=new`. The window size is set explicitly, so don't assume the 800×600 often quoted as headless Chrome's default.
 
-The same flake also hits **any element whose click triggers a JS event handler the test depends on**, including:
-
-- A `<label class="starter-card">` wrapping a hidden radio input — the Stimulus controller listens for the radio's `change` event and populates downstream form fields; native `.click()` on the label registers to WebDriver but the inner radio's `change` event sometimes doesn't fire. Symptom: form submission unexpectedly stays on the new-post page; screenshot shows the card selected but downstream description fields empty.
-
-- A `<article class="*-card__body" data-action="click->*-modal#open">` (or similar card-body opener for Stimulus modals) — native WebDriver click doesn't fire the `click` Stimulus action; the modal never opens. Symptom: `expect(page).to have_css("dialog.*-modal[open]")` times out. In the full-suite random-order run this only surfaced after ~500+ examples because that's how much browser state it takes to make the card-body click unreliable.
-
-**Fix:** generalize the same pattern — `js_click(selector, **options)` for arbitrary elements, or `page.execute_script("arguments[0].click()", el)` when you already have a Capybara element reference:
+A project that picks its driver with Rails' own `driven_by :selenium` has no `register_driver` block. The preference goes in the block `driven_by` passes the Chrome options to:
 
 ```ruby
-def js_click(selector, **options)
-  el = find(selector, **options)
-  page.execute_script("arguments[0].click()", el)
+driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ] do |options|
+  options.add_preference("profile.password_manager_leak_detection", false)
 end
 ```
 
-After the `js_click`, **add a sync assertion that verifies the JS handler actually ran**. The synthetic click is reliable, but Capybara still moves on before the resulting DOM mutation completes. Example for a card that populates downstream fields via Stimulus:
+When trying out different options, give each variant its own driver name (`driven_by ..., options: { name: :variant_a }`). Capybara otherwise reuses the Chrome it already started and silently ignores the new options.
+
+## Clicks and keystrokes silently ignored: Chrome's breached-password dialog
+
+**Symptoms** — any of these, with no exception raised:
+
+- `click_button "Sign in"` (or any submit) returns, but the form never posts. The server log shows no request.
+- `fill_in` returns, but the field is empty, or holds only the first one or two characters.
+- `click_link`, `hover` or `send_keys` does nothing, and the next assertion times out.
+- `sign_in_as` times out still on the sign-in page: `expected not to find visible field "Password" that is not disabled, found 1 match: ""`. The `""` is the field's text, which is always empty for an `<input>` — it does not mean the password was blank.
+- Exactly one example fails per run, and which one moves with the seed. The same spec run alone may fail or pass.
+
+**Cause.** When a sign-in form is submitted with a username/password pair that is in Google's breach list, Chrome opens a "Change your password" dialog over the tab. Headless, the dialog is invisible, but the tab ignores all keyboard and mouse input until a navigation to a *different site* closes it; a same-site navigation leaves it open. Nothing in the page reports it: `document.hasFocus()` stays `true`, `visibilityState` stays `"visible"`, `requestAnimationFrame` keeps firing, and changes made from a script still go through. Only input from outside the page is lost.
+
+What decides whether, and where, it fails (observed 2026-10-04, Chrome 154, in several projects):
+
+- **Chrome checks the part of the email before the `@`, lowercased, together with the password.** The domain and letter case don't matter: `user2@example.com` / `password` stayed flagged with a different domain and in capitals. Changing either half cleared it.
+- **Which pairs are flagged can't be listed.** With `password123`, projects disagreed about `user1` and agreed on `user2`; with `password`, at least `user2`, `user121` and `user125` were flagged. Google's breach data decides, and it can change with no change to the project.
+- **The dialog opens about 0.25–1 s after the submit**, so it may block the sign-in's own redirect, the first click after it, or a later one.
+- **It can land on the next example.** Capybara's reset between examples navigates to `about:blank`, a different site, which closes a dialog that is already open. But if the example that signed in finishes before the dialog opens, the dialog opens on the next example's page and swallows *that* example's input — even when that example signs in as a user Chrome doesn't flag.
+- **Chrome opens it at most once per browser process.** After one has opened, even harmlessly on the blank page between examples, later flagged sign-ins in the same Chrome don't open another. So a run loses one example at most. Restarting Chrome per example (`after { page.driver.quit }`) makes the dialog possible in every example.
+- **Which example gets a flagged pair follows test order.** The email comes from a FactoryBot sequence, so how many users the earlier specs created decides the number a spec gets.
+
+**Fix:** two layers, each covering what the other misses.
+
+1. `options.add_preference("profile.password_manager_leak_detection", false)` in the driver, as in § "Driver setup". This covers every spec, including one that types a weak password on purpose.
+2. Factory credentials that are in no breach list: `userajqvxmcroxvu#{n}@example.com` / `passwordnjR5ywKTD9IX` (§ "FactoryBot: sequences on every unique field"). This covers a driver that lacks the preference, such as a one-off script. As of 2026-10-04 (Chrome 154), none of `n` = 1, 2, 3 or 121 was flagged, checked with a standalone sign-in script. The `user` and `password` prefixes are there so the values read as what they are in logs; the random part is what keeps them off the list.
+
+**Diagnostic.** To tell "the input never reached the page" from "the page received it and ignored it", record key events in the capture phase before the input and read them afterwards:
 
 ```ruby
-js_click(".starter-card", text: "Demo Post")
+page.execute_script(<<~JS)
+  window.__keys = [];
+  window.addEventListener("keydown", (e) => window.__keys.push(e.key), true);
+JS
+find_field("command_line").send_keys(:enter)
+page.evaluate_script("window.__keys")  # [] means the key never reached the page
+```
+
+An empty list means input is not arriving: check that the system spec is actually using the driver that sets the preference. A list containing `"Enter"` means the page got the key, and the bug is in the app or the spec. For a `fill_in` that didn't stick, read the value straight back with `page.evaluate_script("document.querySelector('input[name=\"...\"]').value")`.
+
+To tie a failure to the credentials it used, log the email of every sign-in. A file loaded with `--require` keeps this out of the repo:
+
+```ruby
+# tmp/sign_in_tracer.rb — run with:
+#   SIGNIN_TRACE=tmp/trace.txt bundle exec rake rspec:claude ARGS="--require ./tmp/sign_in_tracer.rb spec/system"
+module SignInTracer
+  def sign_in_as(user, **options)
+    File.open(ENV.fetch("SIGNIN_TRACE", File::NULL), "a") do |file|
+      file.puts "#{RSpec.current_example.location} #{user.email_address}"
+    end
+    super
+  end
+end
+
+RSpec.configure do |config|
+  config.before(:suite) { SystemAuthenticationHelpers.prepend(SignInTracer) }
+end
+```
+
+Run the system specs on their own to reproduce. The sequence then starts at 1, rather than wherever the model and request specs left it.
+
+Clicks and keystrokes that silently drop have also been put down to Chrome "accumulating state" over a long run, with JavaScript clicks, browser restarts and `reset_session!` hooks prescribed for every example. Those symptoms match this cause. Likewise, a `skip` whose reason blames browser state leaking between examples deserves a second look: in one project such a skip hid a race in the spec itself (it scrolled before the controller's `requestAnimationFrame` callback had attached its scroll listener; waiting two frames fixed it).
+
+Changes on the page side can't help with this dialog — waiting for `turbo:load`, a longer `default_max_wait_time`, focusing or clicking the field first, a taller window, turning off animations — because the dialog is in Chrome's own interface, outside the page.
+
+## Real input for controls that look awkward
+
+Most controls that once got a JavaScript stand-in have a Capybara call that does what a person does:
+
+- **A radio or checkbox hidden by CSS, with its label styled as the visible control:** `choose "Mon", allow_label_click: true` (or `check ...`) clicks the label.
+- **A click with a modifier key:** `find(".card").click(:shift)`.
+- **Escape:** `find("dialog[open]").send_keys(:escape)`, or send it to the focused field inside. See § "Escape on a `<dialog>`".
+- **The backdrop of a modal `<dialog>`:** click outside the dialog box. Capybara measures click offsets from the element's center (`Capybara.w3c_click_offset`, `true` by default in 3.40), and the browser reports a backdrop click with the dialog itself as `event.target`:
+
+  ```ruby
+  # A real click 20px to the left of the dialog box, on its ::backdrop.
+  def click_backdrop_of(dialog)
+    width = dialog.evaluate_script("this.getBoundingClientRect().width")
+    dialog.click(x: -(width / 2) - 20, y: 0)
+  end
+  ```
+
+- **A range slider:** `find("input[type=range]").set(2)`. This is JavaScript either way: in Capybara 3.40, `set` on a range input sets `value`, then dispatches an `input` event that does **not** bubble and a `change` event that does (`update_value_js` in `capybara/selenium/node.rb`). That suits a listener on the input itself, such as `data-action="input->slider#scrub"` on the `<input>`. A listener for `input` on a parent element needs a hand-written dispatch with `bubbles: true`.
+
+Gestures Capybara can't reproduce, such as dropping a pin on a map or picking from a custom drawn widget, can still be set from JavaScript. That isn't a workaround for dropped input; it's setup a spec can't do any other way.
+
+## If input still drops with the preference set
+
+Confirm with the diagnostic above that the input really isn't arriving. Then the stand-ins below fire, from JavaScript, the event the input would have caused, bypassing Selenium's input path. Each tests less than real input does (§ "What real input catches"), so use one for the interaction that needs it rather than across a suite.
+
+- **A click:** `page.execute_script("arguments[0].click()", find_button("Save"))`. `HTMLElement.click()` is a complete synthetic click: it handles focus and activation and submits the surrounding form with the button as the submitter. The same works for links, labels wrapping hidden radios, and Stimulus `click->` targets.
+- **Text:** set `el.value` and dispatch `input` and `change` (both with `bubbles: true`), so Stimulus controllers listening for either still run.
+- **Enter that submits a form:** call `requestSubmit()` on the form:
+
+  ```ruby
+  # Submits as Enter would, through the form's submit event, without a
+  # Selenium keypress.
+  page.execute_script("arguments[0].form.requestSubmit()", find_field("command_line"))
+  ```
+
+  Unlike `form.submit()`, `requestSubmit()` fires the `submit` event and runs constraint validation, so Stimulus `submit->` actions and Turbo's form handling run as they do after a real Enter. It skips `keydown`, so a `keydown.enter->` listener isn't exercised. And it skips the submit button: pass it, `form.requestSubmit(button)`, when the code reads `event.submitter`.
+- **A key the app listens for itself:** dispatch it to the element, `el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`. A dispatched key event has no default action: it types nothing, moves no focus, closes no dialog and submits no form. So it tests the listener, but never whether the listener's `preventDefault()` call is there.
+
+After a JavaScript stand-in, add a sync assertion that the handler actually ran. The click itself is reliable, but Capybara moves on before the resulting DOM change:
+
+```ruby
+page.execute_script("arguments[0].click()", find(".starter-card", text: "Demo Post"))
 expect(find_field("post_summary").value).not_to be_blank  # Stimulus fired
-robust_fill_in "post_title", with: "My Post"
-js_click_button "Create Post"
 ```
 
-Without the sync, the next interaction can race the Stimulus handler — the field fill might overwrite a value Stimulus is about to write, or the submit can fire before the radio reports `:checked` to the form's validity check.
+## What real input catches
 
-### Problem B — Accumulated browser state within a spec file causes `sign_in_as` to fail
+Each of these passes with a JavaScript stand-in and fails, correctly, with real input. They are the reason to switch a spec back to real input, and what to expect when you do:
 
-Capybara reuses the same Chrome subprocess across all examples in a file. When a test scrolls the window, injects DOM nodes, and opens a component with `capture:true` window event listeners (e.g. the BTP popover), Chrome's internal event-dispatch state accumulates. The *next* example's `before { sign_in_as(user) }` runs in that contaminated browser: `js_click_button "Sign in"` fires the synthetic click but Chrome drops the form's submit event (Problem A triggered by accumulated state). The test body never runs; the failure surfaces in `before(:each)` at the `have_no_field("Password")` assertion.
+- **A real click scrolls its target into view first; a JavaScript click doesn't.** A spec that sets a scroll position and then clicks an off-screen element sees the position change under a real click. Scroll the element into view first, the way a person would.
+- **A real click waits until nothing covers its target.** chromedriver holds back a click on an element behind an open modal `<dialog>` until the dialog closes, and raises `ElementClickInterceptedError` (which Capybara retries) if it never does. A JavaScript click lands at once, on something no person could reach, and can race the response that was about to close the dialog.
+- **Real typing fires an `input` event per character; a stand-in fires one.** Code that starts a request on every keystroke without discarding stale replies passes with the stand-in and can fail with real typing. That is a real bug in the app, not test flakiness.
+- **Real typing stops at `maxlength`; setting `value` from JavaScript doesn't.** A spec that types 61 characters into a `maxlength: 60` field to reach the server's length validation submits a valid 60 characters under real typing. Test the browser's limit in one example, and in another remove the attribute explicitly (`page.execute_script("arguments[0].removeAttribute('maxlength')", field)`, with a comment) before typing past it.
+- **A real key has a default action; a dispatched one doesn't.** A spec checking that `/` isn't typed into a field, or that Escape in a popover doesn't also close the `<dialog>` around it, passes with a dispatched `keydown` even when the controller's `preventDefault()` is missing. In one project, deleting that call left the dispatched-key spec green and made the real-key spec fail, as it should.
 
-Scroll position alone is a milder form of the same problem: `window.scrollTo(0, docTop)` leaves `window.scrollY` non-zero, which changes the coordinates Chrome uses for element hit-testing and can nudge the browser toward the Problem A failure mode without the full accumulation of DOM mutation + listener registration.
-
-**Fix at the describe level:** add an `after` hook. The right tool depends on how much state the test accumulates:
-
-```ruby
-# Sufficient when the test only scrolls (resets position, not Chrome's event state):
-after { page.execute_script("window.scrollTo(0, 0)") rescue nil }
-
-# When the test also injects DOM or opens event-listener-heavy components,
-# Capybara.reset_session! clears cookies and navigates to about:blank but does
-# NOT restart Chrome — Chrome's internal accumulated event-dispatch state persists,
-# and Problem A can still fire on the next example's sign_in_as. Partial improvement
-# only.
-
-# Full fix when accumulated Chrome state causes sign_in_as failures: quit the
-# driver. This terminates the Chrome subprocess; Capybara starts a fresh one on
-# next access. Capybara 3.35+ ignores InvalidSessionIdError on quit automatically.
-after { page.driver.quit }
-```
-
-`page.driver.quit` costs a Chrome startup per example (~1–2s), but is the only thing that fully clears the accumulated event-dispatch state that causes Problem A. Use it only for files that do heavy DOM mutation + scroll + popover-with-window-listeners. `Capybara.reset_session!` remains appropriate for cross-file scroll-state cleanup (Problem C), where the goal is only clearing cookies and scroll position.
-
-**Status: mitigated for intra-file leakage.** Cross-file leakage is Problem C.
-
-### Problem C — Cross-file accumulated browser state causes `sign_in_as` to fail
-
-Even with Problem A's fix in place and Problem B mitigated within the file, the full-suite run can still fail on a scroll-heavy spec late in the suite. After ~970 examples worth of browser interactions, the browser accumulates entropy that makes `sign_in_as` unreliable *specifically when that test runs late in the suite*. The exact mechanism isn't pinned: non-zero `scrollY` carrying across files, session history growth, or interaction with the RecaptchaVerifier stub.
-
-The failure is always at the same assertion:
-```
-Failure/Error: expect(page).to have_no_field("Password", wait: Capybara.default_max_wait_time)
-  expected not to find visible field "Password" that is not disabled, found 1 match: ""
-```
-
-**Workaround:** `Capybara.reset_session!` in both `before(:all)` and `after(:all)` on scroll-heavy spec files. `before(:all)` clears accumulated state from *preceding* files (directly addressing the sign_in_as failure symptom). `after(:all)` prevents *this* file's scroll manipulation from contaminating files that follow.
-
-```ruby
-before(:all) { Capybara.reset_session! rescue nil }
-after(:all)  { Capybara.reset_session! rescue nil }
-```
-
-`rescue nil` guards against `Capybara.reset_session!` raising a WebDriver error when Chrome has crashed or the session driver is in a bad state. It does **not** catch SIGINT (`Interrupt` is `Exception`, not `StandardError`) and does not guarantee these hooks run after a `^C` — that depends on where in RSpec's abort sequence the signal lands.
-
-For specs that are still unreliable after `reset_session!` (because the problem is Chrome's process-level event state, not just cookies/scroll position), use `page.driver.quit` in `after(:each)` — see Problem B. Status: mitigated on all currently affected files. Remaining skips are geometry-only (Problem D), not sign_in_as flakes.
-
-**Relationship to `^C` mid-run:** A single failure on the first run *after* a `^C`-interrupted run is almost always Problem C coincidence, not causation. Chrome starts fresh on every `bundle exec rspec` invocation (new subprocess, in-memory profile, no cookie persistence). `^C` cannot leave the browser in a state that persists to the next run. The DB is also unaffected — Postgres rolls back any open transaction automatically when the AR connection closes on process exit, so transactional-fixture cleanup is guaranteed. If only one run fails and subsequent runs pass, the `^C` was irrelevant.
-
-### Problem D — Viewport height is not controllable per-example in Capybara
+## Viewport height is not controllable per-example in Capybara
 
 Not a flake — a fundamental limitation. Some geometry assertions require a specific relationship between popover height, trigger position, and viewport height. For example, the "prefers below when both clip" branch of the flip-above logic requires a viewport shorter than the popover, which can't be arranged by injecting DOM spacers. `driven_by` sets viewport size once for the session; there's no per-example viewport resize API that's reliable across headless Chrome versions.
 
-**Status: not fixable in Capybara.** These tests must remain skipped; verify by eye or via JS unit tests.
+**Status: not fixable in Capybara.** These tests must remain skipped (with `skip:` and a reason, not an empty `it`, which passes without testing anything); verify by eye or via JS unit tests.
 
-### Problem E — `accept_confirm` / `dismiss_confirm` cannot intercept Turbo's `window.confirm` call
-
-Capybara's `accept_confirm { ... }` and `dismiss_confirm { ... }` work by registering a Selenium WebDriver alert-handler before the block yields, then waiting for the browser to surface a native confirm dialog after the click. Turbo's `data-turbo-confirm` mechanism breaks this: Turbo calls `window.confirm` **synchronously inside the click event handler**, which itself runs synchronously inside `execute_script`. The entire confirm — call and resolution — completes within that JS execution context, before `execute_script` returns to Ruby. No WebDriver-visible native dialog is ever shown, so Selenium times out with `Capybara::ModalNotFound`. Native WebDriver click without `execute_script` has the same problem: Turbo's listener fires synchronously on the same tick.
-
-**Fix:** stub `window.confirm` in JavaScript *before* firing the click:
+## Turbo confirm dialogs: `accept_confirm` / `dismiss_confirm` around a real click
 
 ```ruby
-# Accept (confirm): use the existing helper
-click_button_accepting_confirm "Delete"
+accept_confirm { click_button "Delete" }
+expect(page).to have_text("Post deleted.")
 
-# Dismiss (cancel): same pattern, return false
-el = find_button("Delete")
-page.execute_script(<<~JS, el)
-  window.confirm = () => false;
-  arguments[0].click();
-JS
-expect(record.reload.status).to eq(original_state)
+dismiss_confirm { click_button "Delete" }
+# Dismissing sends no request, so there is nothing to wait for.
+expect(Post.exists?(post.id)).to be(true)
 ```
 
-The stub persists on `window` for the lifetime of the page, but navigation on the next example resets it. It does not affect other examples.
+`data-turbo-confirm` makes Turbo call the browser's own `window.confirm`, which blocks the page until someone answers it. In Capybara 3.40, `accept_confirm` runs the block first, then polls for the open dialog and answers it (`accept_modal` in `capybara/selenium/driver.rb`); Capybara's own test suite covers a confirm opened synchronously inside a click handler, which is what Turbo does. One project confirmed both helpers with Turbo confirms and real clicks on 2026-10-04 (Chrome 154).
 
-**Status: fully mitigated.**
-
-## `fill_in` silently drops keystrokes
-
-Same family of bug as the click flake, different victim. Symptoms:
-
-- `fill_in "Name", with: "My Post"` returns successfully, no exception.
-- Immediately after, `find_field("Name").value` is `""`.
-- The form posts with an empty name → server-side `validates :name, presence: true` fails → controller re-renders `:new`.
-- If the form view doesn't render `@model.errors`, the re-rendered page looks identical to the fresh one. The test then times out on a confusing downstream `have_text` — same URL, same visible content, no clue what went wrong.
-
-**Trigger: any text field in a long-lived Chrome session.** The most common and easily-diagnosed case is `autofocus: true` — the browser auto-focuses the field on parse; Capybara's `Element#set` does `click → clear → send_keys(value)`; clicking an *already-focused* element occasionally produces a degenerate CDP event sequence where the click is acknowledged but `send_keys` characters are not delivered. But the drop also happens on *non-autofocus* fields once the session has accumulated enough prior interactions (many form submissions, DOM mutations, pointer events). The full-suite ordering failures surfaced this: `sign_in_as` was filling email and password without `robust_fill_in`, and both fields drop silently after ~500+ examples worth of browser state accumulation — even though neither field has `autofocus`.
-
-**Fix: `robust_fill_in` everywhere.** Replace every bare `fill_in` in system specs — not just autofocus fields. This includes:
-- Login forms (`sign_in_as`)
-- Modal edit forms (`fill_in "Body"`, etc.)
-- Batch-create dialogs (`fill_in "sections[][name]", match: :first`)
-- Any other text input in a spec of type `:system`
-
-**Diagnostic shortcut for "fill_in didn't stick" mysteries:** immediately after the `fill_in`, run `page.evaluate_script("document.querySelector('input[name=\\"...\\"]').value")` and compare to the value you tried to set. If empty, this is your flake.
-
-**Don't waste time on these — they look plausible but don't fix it:**
-- Waiting for `document.readyState === 'complete'`
-- Waiting for `turbo:load`
-- Bumping `Capybara.default_max_wait_time` (auto-wait is for *finding* elements, not retrying interactions that silently no-op'd)
-- Disabling Turbo cache previews
-- Clicking the field first to "ensure focus" before `fill_in`
+If it times out with `Capybara::ModalNotFound: Unable to find modal dialog`, either the click never arrived (§ "Clicks and keystrokes silently ignored"), or it was made from JavaScript — a confirm that opens while chromedriver is still running an `execute_script` is not known to reach Capybara — or nothing on the page asks for confirmation any more.
 
 ## `sign_in_as` helper
 
 ```ruby
 # spec/support/system_authentication_helpers.rb
-def sign_in_as(user, password: "password")
-  allow(RecaptchaVerifier).to receive(:verify).and_return(true)
-  visit new_session_path
-  robust_fill_in "Email address", with: user.email_address  # fill_in drops keystrokes in long sessions
-  robust_fill_in "Password", with: password                 # same — never use bare fill_in here
-  js_click_button "Sign in"
-  # Selenium's click returns before the post-login redirect lands; without
-  # this wait, a follow-on `visit` races the Set-Cookie response and
-  # arrives unauthenticated.
-  expect(page).to have_no_field("Password", wait: Capybara.default_max_wait_time)
+module SystemAuthenticationHelpers
+  def sign_in_as(user, password: "passwordnjR5ywKTD9IX")
+    allow(RecaptchaVerifier).to receive(:verify).and_return(true)
+    visit new_session_path
+    fill_in "Email address", with: user.email_address
+    fill_in "Password", with: password
+    click_button "Sign in"
+    # The click returns before the redirect lands. Wait for something only a
+    # signed-in page shows (use whatever your layout has), so a `visit` straight
+    # after this can't race the response that sets the session cookie.
+    expect(page).to have_button("Sign out", wait: Capybara.default_max_wait_time)
+  end
+end
+
+RSpec.configure do |config|
+  config.include SystemAuthenticationHelpers, type: :system
 end
 ```
+
+Load it from `spec/rails_helper.rb` with `require_relative "support/system_authentication_helpers"`, next to the line that loads `support/capybara`.
+
+Wait for something that appears, not for the sign-in form to disappear. `expect(page).to have_no_field("Password")` keeps finding the old field and asking chromedriver about it; when Turbo replaces the page between those two calls, chromedriver 154 can answer `Selenium::WebDriver::Error::UnknownError: ... Node with given id does not belong to the document`. Capybara 3.40 retries a stale-element error but not `UnknownError` (`invalid_element_errors` in `capybara/selenium/driver.rb`), so the example fails. One project saw this in about 5% of sign-ins with real clicks; others never did. A query for something on the signed-in page finds nothing on the old page, so it never holds a node Turbo is about to remove.
+
+This is the step that types credentials into a real browser, so it depends on the driver preference in § "Driver setup".
 
 The `RecaptchaVerifier.verify` stub is on the class itself — both the test thread and the Puma server thread see it (same Ruby class object, shared across threads in the process).
 
-### Sign-in + navigation is a single synchronous sequence
-
-`sign_in_as(user)` ends when `have_no_field("Password")` passes — the server has set the auth cookie and the Turbo redirect has *started*, but the destination page may still be loading. Calling `visit some_path` immediately afterwards can race that redirect, putting the browser into an ambiguous state. Symptoms are intermittent failures at the `have_no_field("Password")` assertion in the **next** example's `before` hook:
-
-```
-Failure/Error: expect(page).to have_no_field("Password", wait: ...)
-  expected not to find visible field "Password" that is not disabled, found 1 match: ""
-```
-
-This looks like the *current* example's sign-in failed, but it actually means the *previous* example left the browser mid-redirect, and the current sign-in walked into that state.
-
-**Fix:** consolidate sign-in + navigation + arrival assertion into one `before` block. The arrival assertion gives Capybara something to wait on that only resolves when the full page is loaded.
-
-```ruby
-before do
-  sign_in_as(user)
-  visit new_post_path           # navigate while auth cookie is fresh
-  expect(page).to have_css(".starter-card")  # sync: confirms full page load
-end
-```
-
-The test body then starts from a fully-loaded, known page state and can omit its own `visit` call.
-
-**Anti-pattern (racy):**
-```ruby
-# Flaky: the visit inside the test body races the sign_in_as Turbo redirect.
-before { sign_in_as(user) }
-
-it "shows starter cards" do
-  visit new_post_path  # ← can arrive before sign_in_as redirect completes
-  expect(page).to have_css(".starter-card")
-end
-```
-
-This is especially prone to fail when the previous example caused significant browser state churn (scroll, DOM mutation, open popovers) — the same conditions that predispose Chrome to Problem A/B. The visit-in-body pattern is fine when the sign-in redirect goes to a "neutral" page that your test doesn't immediately navigate away from; it becomes fragile when tests share a `before { sign_in_as }` and then each independently visit a different page.
-
 ## Sync points and timing
+
+### Wait for something only the action produces
+
+An assertion after a click is a sync point only if it can't pass before the click's effect arrives. An element that is on the page before the action as well as after it satisfies the assertion at once, and the next step then races the response:
+
+```ruby
+click_button "Save"
+expect(page).to have_link("Next step")      # also there before the save: passes at once
+expect(page).to have_text("Saved: Monday")  # only the save's response renders this
+```
+
+In one project the racing step was a click that opened a modal, and the save's Turbo Stream response, arriving just after, emptied the modal's frame again. With a JavaScript click the race fired in 2 runs of 5; a real click happened to wait long enough. The fix was the wait, not the kind of click. The same applies to waiting for something to *disappear*: prefer a positive sign of the new state (§ "`sign_in_as` helper").
 
 ### Querying the DB right after a click races the request
 
 Capybara's auto-wait is only attached to *page* matchers (`have_text`, `have_current_path`, `have_button`, etc.). Raw ActiveRecord calls have no waiting at all. So this is a race:
 
 ```ruby
-js_click_button "Create Post"
+click_button "Create Post"
 post = user.posts.find_by!(name: "My Post")  # RecordNotFound in CI
 ```
 
-`js_click_button` returns as soon as Chrome dispatches the synthetic click — Turbo's `fetch`, the server handler, and the DB commit haven't necessarily happened yet. On a fast laptop the request finishes within microseconds and the next line just works; CI is slower and the row isn't there yet. Classic "passes locally, flakes in CI."
+`click_button` returns as soon as Chrome has dispatched the click — Turbo's `fetch`, the server handler, and the DB commit haven't necessarily happened yet. On a fast laptop the request finishes within microseconds and the next line just works; CI is slower and the row isn't there yet. Classic "passes locally, flakes in CI."
 
 This is **not** a transaction-visibility or threading issue. Rails 5.1+ system tests share a single AR connection across the test thread and Puma's request thread, so once the request commits the test thread sees the write on the next query. The problem is purely "did the request finish yet."
 
 **Fix:** put a page assertion between the click and the DB query.
 
 ```ruby
-js_click_button "Create Post"
+click_button "Create Post"
 expect(page).to have_text("My Post")        # blocks until destination page renders
 post = user.posts.find_by!(name: "My Post")
 expect(page).to have_current_path(post_path(post))
 ```
 
-This applies equally to form submits that redirect — `js_click_button` after a submit needs a path/DOM anchor before `record.reload`:
+This applies equally to form submits that redirect — a submit needs a path/DOM anchor before `record.reload`:
 
 ```ruby
-js_click_button "Update Section"
+click_button "Update Section"
 expect(page).to have_current_path(post_section_path(post, section))  # gate
 expect(section.reload.primary_category).to eq(category2)
 ```
@@ -277,12 +277,12 @@ expect(section.reload.primary_category).to eq(category2)
 *New-comment dialog, category_id persistence:*
 ```ruby
 # BEFORE (flaky ~1/30 runs): ActiveRecord::RecordNotFound: Couldn't find Comment...
-js_click_button "Create"
+click_button "Create"
 comment = post.comments.find_by!(name: "Alice Smith")
 
 # AFTER (stable): sync on the broadcast row, which only appears after the
 # create transaction commits and the index re-renders via Turbo redirect.
-js_click_button "Create"
+click_button "Create"
 expect(page).to have_text("Alice Smith")  # broadcast row visible
 comment = post.comments.find_by!(name: "Alice Smith")
 ```
@@ -290,11 +290,11 @@ comment = post.comments.find_by!(name: "Alice Smith")
 *Post create with flash:*
 ```ruby
 # BEFORE (flaky): ActiveRecord::RecordNotFound: Couldn't find Post...
-js_click_button "Create Post"
+click_button "Create Post"
 post = user.posts.find_by!(name: "My Custom Post")
 
 # AFTER (stable): flash only renders after the redirect response arrives.
-js_click_button "Create Post"
+click_button "Create Post"
 expect(page).to have_text("Post created.")
 post = user.posts.find_by!(name: "My Custom Post")
 ```
@@ -308,7 +308,7 @@ Clicking "Publish" on `/posts/slug` and getting redirected back to `/posts/slug`
 **Synchronize on a visual change** that only appears in the live response:
 
 ```ruby
-js_click_button "Publish"
+click_button "Publish"
 expect(page).to have_button("Unpublish")  # blocks until live response renders
 expect(post.reload.published?).to be true
 ```
@@ -352,17 +352,18 @@ end
    ```
    `block: 'start'` ensures maximum viewport space below the trigger for the popover.
 
-2. Use a JS click instead of WebDriver click to avoid coordinate-intercept errors:
+2. Then click it for real:
    ```ruby
-   page.execute_script("arguments[0].click()", trigger_el)
+   trigger_el.click
    ```
 
-3. Find candidates by their `data-param` attribute with `visible: :all`, then JS-click:
+3. Find candidates by their `data-param` attribute with `visible: :all`, then click:
    ```ruby
-   el = find(".btp-popover[data-open] .btp-candidate[data-belongs-to-picker-label-param='Alpha']",
-             visible: :all)
-   page.execute_script("arguments[0].click()", el)
+   find(".btp-popover[data-open] .btp-candidate[data-belongs-to-picker-label-param='Alpha']",
+        visible: :all).click
    ```
+
+   With the scroll in step 1 in place, real clicks on the trigger and on the candidates passed every run in one project (2026-10-04, Chrome 154).
 
 4. For filter assertions, check the `[hidden]` attribute (set by Stimulus filter), not visual text:
    ```ruby
@@ -381,24 +382,33 @@ Even with `visible: :all`, Capybara's `el.text` calls Selenium's `getText()` whi
 find("[data-belongs-to-picker-label-param='Alpha']", visible: :all)
 ```
 
+### CSS `text-transform` changes the text Capybara matches
+
+For the same reason (`getText()` returns the text as rendered), an `<h4>Messages</h4>` styled `text-transform: uppercase` is `MESSAGES` to Capybara. `find("h4", text: "Messages")` then fails with `Unable to find visible css "h4" with text "Messages"`, which reads as though the element isn't on the page at all, while `page.html` plainly contains it. Match case-insensitively:
+
+```ruby
+find("h4", text: /messages/i)
+```
+
 ### `within` works for scoping — but text assertions inside still need `visible: :all`
 
 `within ".btp-popover[data-open]"` correctly scopes to the open popover's DOM subtree. However, if the popover's child elements are off-viewport, normal `have_css(..., text:)` assertions inside `within` still fail (same root cause as above). Use `visible: :all` plus data-attribute selectors inside `within` blocks when dealing with position:fixed popovers.
 
-## `<dialog>` ESC key is unreliable across sequential examples
+## Escape on a `<dialog>`
 
-**Symptom:** `find_field("Body").send_keys(:escape)` passes in isolation but fails when run after other examples in the same file. The native `cancel` event isn't fired because headless Chrome requires real keyboard focus inside the dialog, and prior examples can leave focus in an unexpected state.
-
-**Fix:** dispatch the `cancel` event directly via JS:
+Send a real Escape to the dialog, or to the focused field inside it:
 
 ```ruby
-page.execute_script(
-  "document.querySelector('dialog.comment-modal').dispatchEvent(" \
-  "new Event('cancel', {bubbles: false, cancelable: true}))"
-)
+find("dialog[open]").send_keys(:escape)
+expect(page).to have_no_css("#modal dialog", visible: :all)  # the controller emptied the frame
 ```
 
-This tests the same code path (the Stimulus `cancel` listener) without the keyboard-focus dependency.
+Two things to get right:
+
+- **Assert on something only the app's code does.** The browser closes a modal `<dialog>` on Escape by itself, with no app code. An assertion that the dialog is no longer open passes even if the Stimulus `cancel->modal#cancel` wiring is broken. Assert on the controller's own work instead, such as emptying the Turbo frame the dialog lives in. In one project, removing the `data-action` made the assertion above fail, as it should.
+- **Don't dispatch the event from JavaScript.** A dispatched `cancel` event or `keydown` tests the listener, but not that Escape reaches it, and not the listener's `preventDefault()` (§ "What real input catches").
+
+If Escape seems to do nothing, rule out § "Clicks and keystrokes silently ignored" first.
 
 ## Testing broadcasts
 
@@ -420,53 +430,77 @@ Passing the raw string skips the `broadcasting_for` prefix logic entirely and ma
 
 ### `have_broadcasted_to` captures intent server-side; system specs don't see the resulting DOM mutation
 
-The Rails `test` ActionCable adapter (set in `config/cable.yml` for the `test` env) buffers broadcast payloads so that `have_broadcasted_to` can match against them, but it **does not** deliver those payloads to any subscriber over a WebSocket. There is no real WS connection in headless Chrome during system specs. So you can assert at the model/controller level that a broadcast was *sent* with the right payload, but you cannot drive an in-browser DOM mutation from a broadcast in a system spec.
+The Rails `test` ActionCable adapter (set in `config/cable.yml` for the `test` env) buffers broadcast payloads so that `have_broadcasted_to` can match against them, but it **does not** deliver those payloads to any subscriber over a WebSocket. Under that adapter, a broadcast never reaches the headless Chrome a system spec drives. So you can assert at the model/controller level that a broadcast was *sent* with the right payload, but not that it changed the page.
 
-Practical consequence: when a save triggers a `broadcast_remove_to` + `broadcast_prepend_to` to move a row across DOM sections, the system spec can verify (a) the modal closes, (b) the database persists the change, and (c) `have_broadcasted_to` saw the broadcast — but it cannot verify (d) the user-visible row movement. That last gap can only be tested manually in a real browser.
+Practical consequence: when a save triggers a `broadcast_remove_to` + `broadcast_prepend_to` to move a row across DOM sections, a system spec running on the `test` adapter can verify (a) the modal closes, (b) the database persists the change, and (c) `have_broadcasted_to` saw the broadcast — but not (d) the user-visible row movement.
 
-The one way a system spec *can* observe a broadcast's DOM mutation is a two-browser spec, where a second session is actually subscribed to the channel — see the next subsection.
+To test (d), switch system specs to the `async` adapter and use a two-browser spec — see the next subsection.
 
 ### Verifying a broadcast's DOM mutation lands: two-browser specs
 
-The gap above — `have_broadcasted_to` proves a broadcast was *sent*, not that an open page's DOM changed — is closed by a **two-browser spec**: hold one browser on the page that should receive the broadcast, make the change from a second Capybara session, and assert the first page mutates on its own, having never reloaded. `spec/system/messages_spec.rb` is the working example (a telegram sent from a second browser lands in the recipient's open play page's transcript and unread count).
+Hold one browser on the page that should receive the broadcast, make the change from a second browser, and assert that the first page changes without reloading. Two pieces make this work.
 
-Why it works:
+In this app, `spec/system/messages_spec.rb` is the working example: a telegram sent from a second browser lands in the recipient's open play page, and its `wait_for_subscription` helper is the subscribe-first wait described below.
 
-- `spec/support/action_cable.rb` swaps the Action Cable adapter to `async` for `type: :system` specs. The Capybara server runs in this process, so `async` actually pushes the broadcast over the real WebSocket to the subscribed headless Chrome — unlike the `test` buffer that backs `have_broadcasted_to`. This is what lets a system spec observe the mutation.
-- `Capybara.using_session(:name) { ... }` opens an independent Selenium session with its own cookie jar, so two different players can be signed in concurrently against the same test server.
-
-The shape:
+**1. System specs use the `async` adapter.** It runs in-process, and so does the Capybara server, so a broadcast made during the spec is delivered over the WebSocket to the browser that subscribed:
 
 ```ruby
-Capybara.using_session(:recipient) do
-  sign_in_as(recipient_user)
-  visit game_play_path(game)
-  wait_for_subscription            # never send before the browser is subscribed
-  expect(page).to have_css("#messages-unread-count", text: "0")
-end
+# spec/support/action_cable.rb
+#
+# The test adapter records broadcasts for have_broadcasted_to but never
+# delivers them. System specs drive a real browser that subscribes over a
+# WebSocket, so they need the in-process async adapter instead.
+RSpec.configure do |config|
+  config.around(:each, type: :system) do |example|
+    original = ActionCable.server.config.cable
+    ActionCable.server.config.cable = { "adapter" => "async" }
+    ActionCable.server.restart
 
-Capybara.using_session(:sender) do
-  sign_in_as(sender_user)          # own cookie jar, a different signed-in user
-  visit game_messages_path(game)
-  within(".pe-messages__compose") do
-    robust_fill_in "Body", with: "fall back"
-    js_click_button "Send"
+    example.run
+
+    ActionCable.server.restart
+    ActionCable.server.config.cable = original
   end
 end
+```
 
-Capybara.using_session(:recipient) do
-  expect(page).to have_css("#messages-unread-count", text: "1")
+`restart` drops the memoized adapter, so the next broadcast builds one from the swapped config. Request and model specs keep the `test` adapter and `have_broadcasted_to`.
+
+**2. `Capybara.using_session(:name) { ... }` opens a second, independent browser** with its own cookie jar, so two different users can be signed in at once against the same test server:
+
+```ruby
+it "shows a reply in the other user's open conversation" do
+  Capybara.using_session(:recipient) do
+    sign_in_as(recipient)
+    visit conversation_path(conversation)
+    # Turbo sets `connected` once the subscription is live.
+    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+    expect(page).to have_css("#unread-count", text: "0")
+  end
+
+  Capybara.using_session(:sender) do
+    sign_in_as(sender)
+    visit conversation_path(conversation)
+    fill_in "Body", with: "hello"
+    click_button "Send"
+  end
+
+  # Back on the recipient's page, which has not reloaded.
+  Capybara.using_session(:recipient) do
+    expect(page).to have_css("#unread-count", text: "1")
+  end
 end
 ```
 
 Rules and gotchas:
 
-- **Subscribe before broadcasting.** The `wait_for_subscription` pattern (from `play_spec.rb`) waits for `turbo-cable-stream-source[connected]` on the receiving page before the sender acts; a broadcast that lands before the subscription is live is simply dropped. Open the recipient session first, wait, then send.
-- **Don't share the sign-in.** Each `using_session` carries its own cookies; call `sign_in_as` per session with that session's user.
-- **A session keeps its page.** Returning to `:recipient` resumes that browser's page untouched — which is exactly how you assert "no refresh happened."
-- **Assert on the DOM, not `have_broadcasted_to`, for the arrival.** The whole point is the page changed by itself; if the DOM doesn't move, the broadcast effectively did not arrive.
-- **The author is often excluded from their own broadcast.** A service like `MessageBroadcast` skips the sender, so only a *different* user's page reflects the message — pick the recipient accordingly or the assert fails because nothing was sent.
-- **Two-browser specs are the slow end.** Each scenario spins up additional Chrome contexts. Reserve them for the genuinely real-time behaviors — a message or a flash arriving live — and use the request + service specs for everything else.
+- **Subscribe before broadcasting.** A broadcast sent before the receiving page's subscription is live is dropped. Open the recipient's session first and wait for `turbo-cable-stream-source[connected]` before the sender acts.
+- **Sign in once per session.** Each `using_session` has its own cookies, so call `sign_in_as` in each one with that session's user.
+- **A session keeps its page.** Switching back to `:recipient` resumes that browser exactly where it was, which is what lets the spec show the page changed without a reload.
+- **Assert on the DOM.** `have_broadcasted_to` raises in these specs ("To use ActionCable matchers set `adapter: test`"), because the adapter is no longer `test`. The DOM change is the assertion anyway.
+- **Senders are often excluded from their own broadcast.** If the app skips the author when broadcasting, only a *different* user's page changes. Make sure the recipient is someone the app actually sends to.
+- **`_later` broadcasts need their job to run.** `broadcast_*_later_to`, and the model callbacks `broadcasts_to` / `broadcasts_refreshes` set up, send from a background job. The test environment's job adapter is `ActiveJob::QueueAdapters::TestAdapter`, which records jobs without running them, so those broadcasts never go out. Two-browser specs have been confirmed working with the synchronous `broadcast_*_to` calls; making the `_later` path deliver in a system spec has not been tried here.
+- **These are the slowest specs.** Each one runs an extra Chrome session. Keep them for behavior that is really about live delivery, and cover the rest with request and model specs.
 
 ## Test configuration
 
@@ -514,57 +548,29 @@ end
 ```ruby
 # spec/factories/users.rb
 FactoryBot.define do
-  sequence(:email_address) { |n| "user#{n}@example.com" }
+  # Random strings, so no email/password pair is in a breach list
+  # (see "Clicks and keystrokes silently ignored").
+  sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
 
   factory :user do
     email_address { generate(:email_address) }
-    password { "password" }
+    password { "passwordnjR5ywKTD9IX" }
   end
 end
 ```
 
 Static `email_address { "user@example.com" }` collides whenever a single example creates more than one user. Use one shared sequence for any field referenced by multiple factories.
 
+A sequence also means the email a spec gets depends on how many users earlier specs created. With common credentials such as `user#{n}@example.com` / `password`, some numbers are in Google's breach list, which is what makes § "Clicks and keystrokes silently ignored" follow test order. The same two strings work in every project; there's no need to generate new ones.
+
 ## `skip:` parameter vs `skip` inside body — the `before`-hook gotcha
 
-`it("...", skip: "reason") { ... }` skips the example before any `before` hook runs — so no `before` hook side effects are left behind. `it("...") { skip "reason"; ... }` runs the example's `before` hooks first, then aborts in the body. If a `before` hook itself is unreliable (e.g. a scroll-leakage-affected `sign_in_as` from a sibling spec), use `skip:` as a parameter so the hook doesn't even run. Use the in-body `skip` only when the skip condition is example-local (e.g. depends on a runtime check).
+`it("...", skip: "reason") { ... }` skips the example before any `before` hook runs — so no `before` hook side effects are left behind. `it("...") { skip "reason"; ... }` runs the example's `before` hooks first, then aborts in the body. If a `before` hook itself is unreliable (e.g. a `sign_in_as` that fails intermittently), use `skip:` as a parameter so the hook doesn't even run. Use the in-body `skip` only when the skip condition is example-local (e.g. depends on a runtime check).
 
-## Mitigation ladder for long-session Chrome degradation
+## Interrupting a run
 
-The "native WebDriver events stop working" family of flakes has a well-known escalation path. Here's where each strategy sits and what this project already does.
-
-**Already in place:**
-
-- `--no-sandbox` and `--disable-dev-shm-usage` in `spec/support/capybara.rb` — standard headless-Chrome stability options; reduces memory pressure and shared-memory-related crashes. `--disable-gpu` is sometimes recommended alongside these but is redundant with `--headless=new`, which doesn't use GPU rendering.
-
-- `js_click_button` / `js_click` / `page.execute_script("arguments[0].click()", el)` — bypasses WebDriver's native PointerEvent dispatch (the "bypass native events" advice). We use `HTMLElement.click()` rather than `dispatchEvent(new MouseEvent(...))` because the former is a complete synthetic user gesture that handles focus and activation state, which matters for form submits and Stimulus `click` actions.
-
-- `robust_fill_in` — same bypass for text input; `fill_in` → Selenium `send_keys` degrades in long sessions; `robust_fill_in` falls back to `el.value = x; dispatchEvent(input); dispatchEvent(change)` if the value didn't stick.
-
-- `page.driver.quit` in `after(:each)` on heavy scroll+DOM-mutation files — the "periodic session restart" advice, targeted at files that accumulate the most internal Chrome event-dispatch state. See Problem B.
-
-**Not currently done — escalation option if flakes return:**
-
-The `--expose-gc` / `window.gc()` pattern (advice item 3 from the Chromium long-session guide): add `--js-flags=--expose-gc` to Chrome options and call `window.gc()` before each example to force Chrome to collect abandoned DOM nodes and dangling event listeners from SPAs. This is genuinely useful for suites that do a lot of Turbo navigation (leaving behind orphaned Turbo frames and controllers) but adds complexity:
-
-```ruby
-# spec/support/capybara.rb — only worth adding if flakes return after robust_fill_in + js_click fixes
-options.add_argument("--js-flags=--expose-gc")
-
-# spec/rails_helper.rb (or capybara.rb)
-config.before(:each, type: :system) do
-  page.execute_script("if (typeof window.gc === 'function') window.gc()") rescue nil
-end
-```
-
-The guard (`typeof window.gc === 'function'`) makes it a no-op if the flag isn't set. Don't add this preemptively — only reach for it if the known-failing seeds start reappearing after the `robust_fill_in` + JS click fixes.
-
-## `Capybara.reset_session!` vs `page.driver.quit` — what each actually clears
-
-`Capybara.reset_session!` navigates to `about:blank` and deletes cookies. It does **not** restart Chrome — the subprocess keeps running with its accumulated internal event-dispatch state. Use it in `before(:all)`/`after(:all)` for cross-file protection (Problem C): clearing cookies and scroll position from preceding files is enough because most tests don't accumulate Chrome process-level state.
-
-`page.driver.quit` terminates the Chrome subprocess. Capybara starts a fresh one on next access (Capybara 3.35+ handles `InvalidSessionIdError` on quit automatically). Use it in `after(:each)` for files whose tests do scroll + DOM injection + open components with `capture:true` window listeners (Problem B). Cost: one Chrome startup per example (~1–2s); worth it only for files that demonstrably need it.
+Chrome starts fresh on every `rspec` invocation (new process, throwaway profile), and Postgres rolls back an open transaction when the connection closes, so an interrupted run can't make the *next* run fail. It can leave a headless Chrome running, though, and on macOS that leftover stops your own Chrome from opening. After interrupting a run that includes system specs, check for one — see the `rails-stack` skill's `references/local-dev-troubleshooting.md` § "Your own Chrome won't open after a test run was interrupted".
 
 ## Debugging a new system-spec flake
 
-If you hit a Capybara/Selenium symptom that's not in the taxonomy above, the technique that broke open the click flake was: write a `Dbg.log(tag, **kv)` helper that appends to `/tmp/dbg.log` (timestamped, per-thread, per-example) and instrument both the spec helpers and any controller actions on the path. Then run the suite a few times and grep for the failing example. The killer signal was that *no `SC#create entered` line ever appeared* for the failing click — i.e. the request never hit the server, which immediately ruled out everything server-side and forced the diagnosis to the JS-or-WebDriver layer.
+If you hit a Capybara/Selenium symptom that's not covered above, find the last point on the input's path that saw it. To save what the page showed, dump `page.html` from inside the failing call, for example by wrapping Capybara's DSL methods in a module prepended to `Capybara::Session` that writes the HTML before re-raising. An `after` hook registered in `RSpec.configure` (a support file) is too late: rspec-rails' own system-spec `after` hook runs first and resets the page to `about:blank`. An `after` written inside the spec file's `describe` runs before that reset. Write a `Dbg.log(tag, **kv)` helper that appends to `/tmp/dbg.log` (timestamped, per-thread, per-example), and instrument both the spec helpers and any controller actions on the path. Then run the suite a few times and grep for the failing example. If no line from the controller action ever appears for the failing click, the request never reached the server, which rules out everything server-side and puts the problem in the browser or WebDriver. The `rails-testing` skill's `references/ordering-and-flakes.md` § "Finding where something goes missing" covers carrying this into the browser itself with Chrome's own tracing.

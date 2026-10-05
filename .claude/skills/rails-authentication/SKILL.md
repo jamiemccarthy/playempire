@@ -1,6 +1,6 @@
 ---
 name: rails-authentication
-description: Scaffold opinionated authentication on a fresh Rails 8 app — 3-stage signup (gate then email verify then password set), signin, password reset, rate limiting via rack-attack, anti-enumeration uniformity, secret_token log filtering. Load this whenever the user is starting auth on a new Rails 8 project, mentions `rails generate authentication`, asks for signup / signin / forgot-password / email-verification flows, requests a private-beta gated signup, or needs a Rails 8 SignupSession / verify-link / reset-link pattern. Assumed stack — PostgreSQL, Hotwire/Stimulus, RSpec + FactoryBot, Solid Queue + Solid Cache, Resend on a `mail.<domain>` subdomain, Cloudflare in front, GitHub Actions + Kamal for deploy. Skip if Devise / Sorcery / Clearance is already installed, the project is Rails < 8, or only OAuth / passwordless auth is wanted.
+description: The design behind this app's authentication — 3-stage signup (shared-secret gate, then email verify, then password set), signin, password reset, rack-attack throttling, anti-enumeration uniformity, the encrypted `EmailAddress` table with HMAC lookup, and secret_token log filtering. Load before changing anything under the signup / signin / password-reset controllers, `SignupSession`, `Session`, `PasswordReset`, `EmailAddress`, `config/initializers/rack_attack.rb`, or the auth mailers and their specs; when looking up a user by email; when debugging a verify or reset link, a throttled request, or a mail that never arrived; or when asked why the flow is built the way it is. Originally written to scaffold auth on a fresh Rails 8 app, so its build phases read as history here.
 ---
 
 # Rails 8 Authentication
@@ -16,7 +16,7 @@ If any of these don't match the project, stop and confirm before proceeding:
 - Rails 8.x, PostgreSQL, Hotwire (Turbo + Stimulus), RSpec + FactoryBot, WebMock
 - Solid Queue (jobs) and Solid Cache (cache + rack-attack store), single-DB setup
 - `rails_semantic_logger` for logging — JSON to stdout in production (BetterStack, Datadog, and most log aggregators ingest JSON natively), color to stdout in development
-- Resend for transactional email, on a separate `mail.<root-domain>` subdomain
+- Resend or Brevo for transactional email (this project uses Brevo over SMTP — see CLAUDE.md § Authentication), on a separate `mail.<root-domain>` subdomain. Where the two differ, the reference files give both
 - letter_opener for development email
 - Cloudflare in front of the app (proxy ON for the app subdomain, OFF for `mail.*`)
 - Sentry for error tracking (optional — the skill works without it)
@@ -59,6 +59,7 @@ write it for.
 - Three-stage signup: shared-secret gate + reCAPTCHA → email verification link → password set
 - Email + password signin with reCAPTCHA, 1-month cookie session
 - Forgot/reset password with single-use link, all sessions revoked on reset
+- `/.well-known/change-password` redirect to the reset flow, so password managers can find it
 - Logout with friendly confirmation page
 - Rate limiting + auto-banning via rack-attack, persisted in Solid Cache
 - Anti-enumeration uniformity across signup / signin / password reset
@@ -98,13 +99,13 @@ Read these on demand. SKILL.md gives the shape and the build order; references h
 
 | File | Covers |
 |---|---|
-| `references/configuration.md` | Env vars vs. credentials, `.env`, GitHub Actions secrets, reCAPTCHA registration, Resend + DNS (SPF/DKIM/DMARC) on `mail.<domain>`, Cloudflare DNS + firewall, the Cloudflare real-IP middleware, log filter initializer, Sentry recommendations |
+| `references/configuration.md` | Env vars vs. credentials, `.env`, GitHub Actions secrets, reCAPTCHA registration, the mail provider (Resend or Brevo) + DNS (SPF/DKIM/DMARC) on `mail.<domain>`, Cloudflare DNS + firewall, the Cloudflare real-IP middleware, log filter initializer, Sentry recommendations |
 | `references/migrations.md` | Generator output adjustments + the new migrations (`email_addresses`, `signup_sessions`, `password_resets`) |
 | `references/email_addresses.md` | Centralized encrypted `EmailAddress` identity table: `EmailIdentity` HMAC module, `.for` vs `.lookup` anti-enumeration rule, association-shadowing gotcha, greenfield vs retrofit build order |
 | `references/models.md` | `EmailAddress`, `User`, `Session`, `SignupSession`, `PasswordReset`, `Current` — full code |
 | `references/controllers.md` | Routes, Authentication concern, the auth-required/optional/forbidden matrix, every controller's full code, reCAPTCHA wrapper service, optional debug endpoint |
 | `references/rate_limiting.md` | Full `config/initializers/rack_attack.rb`, Solid Cache wiring, Cloudflare interaction, auto-ban tuning |
-| `references/mailer_and_views.md` | `ApplicationMailer` (with the Resend rescue), `UserMailer`, view templates list, Stimulus controllers (reCAPTCHA + email validator with validator.js), client-side email gate on the signup form |
+| `references/mailer_and_views.md` | `ApplicationMailer` (with the Resend rescue, and why Brevo starts without one), `UserMailer`, view templates list, Stimulus controllers (reCAPTCHA + email validator with validator.js), client-side email gate on the signup form |
 | `references/specs.md` | Spec inventory by area, the shared `RecaptchaVerifier` stub footgun, log-filter spec recipe, what each critical spec must assert |
 | `references/webhooks.md` | Optional follow-up: *receiving* server-to-server webhooks (authenticating the caller — header token vs. signature verification, unguessable path segment, per-key throttling, defensive consumer jobs), with a Brevo appendix |
 
@@ -114,7 +115,7 @@ Execute in this order. Run the pre-commit gates between phases — see `rails-te
 
 ### Phase A — Generators and infra
 
-1. Add gems to `Gemfile`: `recaptcha`, `resend` (or `resend-rails`), `dotenv-rails` (for `:development, :test`), `rack-attack`. `bcrypt` is already enabled by Rails 8 default.
+1. Add gems to `Gemfile`: `recaptcha`, `resend` (or `resend-rails`) if the mail provider is Resend — Brevo needs no gem, since Action Mailer sends over SMTP itself — `dotenv-rails` (for `:development, :test`), `rack-attack`. `bcrypt` is already enabled by Rails 8 default.
 2. Set up `.env` (or per-environment credentials) from a committed `.env.example`. Populate dev values; reCAPTCHA credentials can be left blank — the verifier is gated on `config.x.enable_recaptcha`, not on credential presence.
 3. Add GitHub Actions secrets per `references/configuration.md` § GitHub Actions secrets.
 4. Set `config.x.enable_recaptcha = true` in `config/environments/production.rb`. Leave it unset in dev and test; the wrapper short-circuits to `true` and never hits Google.
@@ -131,7 +132,7 @@ Implement `EmailAddress` + the `EmailIdentity` module (`references/email_address
 
 ### Phase C — Authentication concern + ApplicationController
 
-Replace the generator's `Authentication` concern per `references/controllers.md` § Authentication concern. Includes `redirect_if_authenticated` (the symmetric counterpart to `allow_unauthenticated_access`), throttled `last_used_at` updates, `request.get? || request.head?` for `return_to_after_authenticating`, and the 1-month signed cookie. Confirm the mailer host options for dev/prod/test per `references/configuration.md` § Resend + DNS.
+Replace the generator's `Authentication` concern per `references/controllers.md` § Authentication concern. Includes `redirect_if_authenticated` (the symmetric counterpart to `allow_unauthenticated_access`), throttled `last_used_at` updates, `request.get? || request.head?` for `return_to_after_authenticating`, and the 1-month signed cookie. Confirm the mailer host options for dev/prod/test per `references/configuration.md` § Mail provider + DNS.
 
 ### Phase D — Signup
 
@@ -146,6 +147,8 @@ Replace the generator's `SessionsController` per `references/controllers.md`. Ad
 ### Phase F — Forgot / reset password
 
 `PasswordResetsController`, the reset-password mailer + views, the four password-reset templates. Confirm GET `/password_reset/edit` is side-effect-free. Confirm PATCH destroys ALL of the user's existing sessions before creating a new one. Add the 3-day per-email cooldown via `last_password_reset_sent_at`. Log-filter spec for `/password_reset/edit?secret_token=...` mirroring Phase D.
+
+Add the `/.well-known/change-password` route per `references/controllers.md` § "/.well-known/change-password" — a one-line redirect to `/password_reset/new`, no controller needed. Spec asserts a 302 (not Rails' default 301) to `/password_reset/new`.
 
 ### Phase G — Rate limiting + 429 page
 
@@ -174,7 +177,7 @@ Add `Debug::SessionsController` per `references/controllers.md` § Debug endpoin
 ### Phase K — Production readiness
 
 - Every required value present in GitHub Actions secrets.
-- Resend domain verified (SPF, DKIM, DMARC TXT records live, Cloudflare proxy OFF for `mail.*`).
+- Mail provider's domain verified (SPF, DKIM, DMARC records live, Cloudflare proxy OFF for `mail.*`). Every From address the app uses must be at a domain authenticated with the provider.
 - Cloudflare DNS: app subdomain proxied (orange cloud), firewall on the app server restricting ports 80 + 443 to Cloudflare's published ranges.
 - Deploy via Kamal (GHA-driven). After deploy, hit a verify URL on production and confirm the bearer token is filtered in production logs (different log path than local Rails logger).
 - Real signup email to your own address, full flow on the production URL.
@@ -196,7 +199,7 @@ grouping, because the three groups need three different actions:
 | Kind | Values | What the human does |
 |---|---|---|
 | They pick it | `SIGNUP_SHARED_SECRET` | Choose a word memorable to them, paste it in. |
-| A vendor issues it | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, the mail provider's API key | Register and copy — see § "reCAPTCHA v3 setup" and § "Resend + DNS setup". |
+| A vendor issues it | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, the mail provider's key (`RESEND_API_KEY` or `BREVO_SMTP_KEY`) | Register and copy — see § "reCAPTCHA v3 setup" and § "Mail provider + DNS setup". |
 | It is generated | `email_hmac_key`, the three `active_record_encryption` keys | Run `bin/rails db:encryption:init`, and `SecureRandom.hex(32)` for the HMAC key. |
 
 Say explicitly that generating takes seconds, needs no database and no
@@ -222,7 +225,7 @@ gh secret list --env production     # what the deploy job actually reads
 
 A production value also has to be wired through `.github/workflows/ci.yml` and
 `config/deploy.yml` before it reaches the container; the four places are listed
-in `deploy-and-verify` § "Adding a new prod env var or secret". For the local
+in `deploy-and-verify`'s `references/secrets-in-production.md` § "Adding a new prod env var or secret". For the local
 copy, `bin/secrets check NAME` distinguishes absent from present-but-empty,
 which `ENV.fetch` does not.
 
@@ -280,7 +283,7 @@ When all phases are green, you have:
 - A green `bundle exec rspec` (target ≥ 90% line coverage on auth code), `bin/rubocop`, `bin/brakeman`.
 - Bearer tokens filtered out of logs (verified by spec, then verified live in prod).
 - A friendly 429 page when rate-limited.
-- Real signup email delivered through Resend on a real domain in prod.
+- Real signup email delivered through the mail provider on a real domain in prod.
 - The `mail.<domain>` subdomain has SPF/DKIM/DMARC, Cloudflare proxy off.
 - The app server's port 443 is firewalled to Cloudflare's IP ranges, and `CloudflareRealIp` is the first middleware so rack-attack sees the real client IP. `bin/check-origin-firewall` confirms both halves; without them the throttles below still run but stop protecting anything.
 - A written handoff (Phase L) naming every secret the build introduced, which of them are still placeholders, and what only the project owner can finish.

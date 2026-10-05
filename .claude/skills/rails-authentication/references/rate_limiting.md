@@ -14,7 +14,7 @@ Two specific gotchas worth verifying before this phase:
 If you're unsure either is right, run:
 
 ```sh
-kamal console
+bundle exec kamal console
 > Rails.cache.class            # should be SolidCache::Store
 > SolidQueue::Process.count    # should be > 0 in production
 ```

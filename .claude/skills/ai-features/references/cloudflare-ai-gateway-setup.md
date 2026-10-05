@@ -97,7 +97,7 @@ Runner shell environment (the deploy job's container)
 committed .kamal/secrets-common holds `FOO=$FOO` (an indirection, no value)
                               │
                               ▼
-kamal deploy
+bundle exec kamal deploy
   ├─ reads .kamal/secrets-common, resolving each name from the job's env
   ├─ builds the Docker image (image does NOT contain these values — they're injected at run time, not bake time)
   ├─ pushes the image to the registry
