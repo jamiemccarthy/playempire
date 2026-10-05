@@ -18,6 +18,10 @@ servers:
       # to it for the few seconds a deploy overlaps them, which is fine: they
       # are the same code and the endpoint is idempotent.
       network-alias: playempire-internal
+      # No core dumps — a dump is all of process memory (master key, database
+      # URL, session tokens) in a file on disk. See the rails-stack skill,
+      # references/configuration.md § Core dumps.
+      ulimit: core=0
 
   # The Empire gateway: one long-lived connection per playing country, an HTTP
   # face on each side. Same image as web, so it deploys atomically with the
@@ -30,6 +34,9 @@ servers:
     proxy: false
     options:
       network-alias: playempire-gateway
+      # No core dumps: the gateway holds Empire passwords in memory, the
+      # deity password among them. Same reasoning as the web role above.
+      ulimit: core=0
       # The game's data directory, read-only, for exactly one file:
       # newcap_script, which is the only record of where each country's
       # capital belongs before setup stores the coordinates in Postgres.

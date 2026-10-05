@@ -584,6 +584,7 @@ DEPENDENCIES
   image_processing (~> 2.0)
   importmap-rails
   jbuilder
+  json (~> 2.3)
   kamal
   letter_opener
   mission_control-jobs

@@ -18,14 +18,17 @@
 # shape a role takes once it carries options) and `proxy.host` in
 # config/deploy.yml.
 #
-# HCLOUD_TOKEN (a read-only Hetzner API token is enough) additionally reads the
-# firewall rules directly, which is the only check that catches a firewall that
-# exists but is attached to no server. This script reads the process
-# environment and does not load .env, so with the token in .env, run it as:
+# HCLOUD_TOKEN (a read-only Hetzner API token is enough) reads the firewall
+# rules directly. That is the only check that catches a firewall which exists
+# but is attached to no server, so without it the script cannot reach a verdict
+# and exits 2. This script reads the process environment and does not load
+# .env, so with the token in .env, run it as:
 #
 #   dotenv bin/check-origin-firewall
 #
-# Exit: 0 all checks passed, 1 origin is exposed, 2 could not determine.
+# Exit: 0 every check ran and passed, 1 origin is exposed, 2 could not
+# determine -- which includes a missing or rejected HCLOUD_TOKEN. Only 0 means
+# the firewall rules were actually read and were correct.
 
 set -uo pipefail
 
@@ -35,7 +38,7 @@ while [ $# -gt 0 ]; do
     --ip)     IP="${2:-}"; shift 2 ;;
     --domain) DOMAIN="${2:-}"; shift 2 ;;
     --quiet)  QUIET=1; shift ;;
-    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -208,16 +211,18 @@ elif [ -n "$DOMAIN" ]; then
   echo
 fi
 
-# --- authoritative: read the rules, if a token is available ------------------
+# --- authoritative: read the rules themselves --------------------------------
 
 echo "Hetzner firewall rules"
 if [ -z "${HCLOUD_TOKEN:-}" ]; then
-  note "HCLOUD_TOKEN is not in this process's environment, so the rules themselves"
-  note "were not read. The reachability check above covers the common case; a"
-  note "read-only token additionally catches a firewall attached to no server."
+  warn "HCLOUD_TOKEN is not in this process's environment, so the rules themselves"
+  note "were not read. Without them a firewall attached to no server cannot be"
+  note "ruled out, so this run cannot confirm the origin is closed."
   note "If the token is in .env:  dotenv bin/check-origin-firewall"
+  UNKNOWN=1
 elif [ -z "$CF4" ]; then
-  note "skipped -- Cloudflare's published ranges were not available."
+  note "skipped -- Cloudflare's published ranges were not available (already"
+  note "reported above, and already counted as could-not-determine)."
 else
   API=$(curl -sS -m 20 -H "Authorization: Bearer $HCLOUD_TOKEN" \
         https://api.hetzner.cloud/v1/firewalls 2>/dev/null)

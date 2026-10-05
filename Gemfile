@@ -2,6 +2,16 @@ source "https://rubygems.org", cooldown: 3
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1.3"
+# Rails needs json 2.x but does not say so in its gemspec, so bundler will
+# happily resolve json 3 and break the app. Two call sites pass parse options
+# the way json 2 accepted and json 3 rejects: `ActiveSupport::JSON.decode`
+# passes them positionally, and `ActiveRecord::Coders::JSON#load` passes an
+# `escape:` option that only applies to generating. Every signed cookie and
+# every jsonb column read goes through the first one, so the app fails on
+# essentially every request. Both are fixed on rails' 8-1-stable branch and
+# ship in 8.1.4 (unreleased as of 2026-09-13; check the rails 8-1-stable
+# CHANGELOGs). Drop this pin once the rails pin above is >= 8.1.4.
+gem "json", "~> 2.3"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use postgresql as the database for Active Record
