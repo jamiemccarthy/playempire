@@ -1,0 +1,9 @@
+# Installed only for editor typechecking of the `import type { Plugin }` line in
+# plugins/deny-secret-reads.ts. Neither the plugin at runtime nor the test suite
+# needs it -- opencode supplies the plugin API, and `import type` is erased, so
+# `bun .opencode/test/deny-secret-reads.ts` passes on a clean checkout.
+# To get the types in your editor:  cd .opencode && bun install
+node_modules
+package.json
+package-lock.json
+bun.lock

@@ -1,5 +1,5 @@
 {
-  "_comment": "Project-scoped MCP servers. Copy to .mcp.json (gitignored) and fill in your org/project. Used by the rails-setup and deploy-and-verify skills.",
+  "_comment": "Project-scoped MCP servers for Claude Code. Copy to .mcp.json (gitignored) and fill in your org/project. Used by the deploy-and-verify skill. opencode does NOT read this file -- to get the same servers there, add an `mcp` block to .opencode/opencode.json, where each entry is {\"type\": \"remote\", \"url\": ...} rather than {\"type\": \"http\", ...}. See CLAUDE.md \u00a7 Two editors.",
   "mcpServers": {
     "sentry": {
       "type": "http",

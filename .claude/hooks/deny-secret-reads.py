@@ -16,7 +16,20 @@ line even though the command it labels is allowlisted. Write the path so it
 isn't spelled -- `grep -rn "cat [.]env"` -- or drop it from the label, rather
 than loosening the rule.
 
-Run .claude/hooks/test_deny_secret_reads.py after editing.
+This is one of two copies of the same matcher, one per editor:
+
+  .claude/hooks/deny-secret-reads.py        Claude Code (this file)
+  .opencode/plugins/deny-secret-reads.ts    opencode
+
+They are hand-ported to each other and share no source, so a change to either
+has to be made in both, along with the matching case in both test suites. Let
+them drift and the guard's behavior depends on which editor is open, with
+nothing announcing the difference.
+
+After editing, run both:
+
+  .claude/hooks/test_deny_secret_reads.py
+  bun .opencode/test/deny-secret-reads.ts
 """
 
 import json

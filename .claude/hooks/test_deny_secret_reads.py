@@ -7,6 +7,11 @@ The allow list matters as much as the block list. A hook that blocks
 `cp .env.example .env`, `git check-ignore -v .kamal/secrets`, or writing a doc
 that merely mentions those paths gets switched off within a day, and then it
 protects nothing.
+
+`.opencode/test/deny-secret-reads.ts` holds the same cases for the opencode
+copy of the matcher. A case added here needs adding there too:
+
+  bun .opencode/test/deny-secret-reads.ts
 """
 
 import importlib.util
