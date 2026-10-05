@@ -64,6 +64,7 @@ bundle exec rake rspec:claude ARGS="--seed 1234"     # Replay a specific seed
 bin/rubocop                                          # Lint
 bin/rubocop -a                                       # Lint with autocorrect
 bin/brakeman                                         # Security scan
+bin/ci                                               # Run the CI steps locally (config/ci.rb) — skips system specs
 ```
 
 For the full testing workflow (ordering-dependent failure methodology, factories, RSpec gotchas), load the `rails-testing` skill. For Turbo/Capybara/system-spec patterns, also load `rails-turbo`.
@@ -123,10 +124,10 @@ are present:
 
 - **flipper** / **flipper-active_record** / **flipper-ui** — feature flags
 - **mission_control-jobs** — web UI for inspecting and retrying Solid Queue
-  jobs. **Not mounted.** Mounting it needs a controller carrying *admin*
-  authentication — regular signed-in-user auth now exists (see Authentication
-  below), but an admin-role concept is explicitly out of scope for the
-  `rails-authentication` skill. Unmounted is the safe state.
+  jobs, mounted at `/admin/jobs`. Its base controller is
+  `Admin::BaseController` (set in `config/initializers/mission_control_jobs.rb`),
+  so it needs a signed-in admin and answers 404 to everyone else; its own HTTP
+  basic auth is turned off.
 - **ahoy_matey** — analytics and visit tracking
 - **pagy** — pagination
 - **rails-pg-extras** — Postgres diagnostics (`rails pg_extras:diagnose`)
@@ -147,12 +148,14 @@ are present:
 
 - **Sentry** — error tracking; org `mccarthy-consulting`, project `playempire`.
   `Sentry.capture_exception(e)` / `Sentry.capture_message(msg)`. Configured in
-  `config/initializers/sentry.rb`, which reports only from production and, in a
-  `before_send` hook, drops the request body, cookies, and the `Authorization`
-  header. `send_default_pii` stays on, so client IP and user identity still
-  reach Sentry. Anything sensitive added later needs scrubbing **there** —
-  `config.filter_parameters` does not apply to the request body Sentry reads
-  straight off Rack.
+  `config/initializers/sentry.rb`, which reports only from production and, on
+  sentry-ruby 7.x, declares what Sentry may collect in a `data_collection`
+  block: client IP and user identity yes, query strings filtered by key,
+  request bodies and cookies no. It also turns off Sentry's Rails structured
+  logging, which on 7.x otherwise sends every SQL statement as a log — logs
+  belong to BetterStack. Never set `send_default_pii` there: on 7.x it silently
+  replaces the whole `data_collection` block. `config.filter_parameters` does
+  not apply to the request body Sentry reads straight off Rack.
 - **BetterStack** — log aggregation. `rails_semantic_logger` writes structured
   JSON to stdout, Vector on the VM collects the container logs and ships them.
   Production only; development logs to stdout and stays there. Logs only, no
@@ -275,9 +278,6 @@ the site actually launches.
 
 Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
 
-- **`mission_control-jobs` is not mounted** — see Notable Gems above. Now that
-  auth exists, mounting it still needs an admin-role concept (not just
-  "signed in"), which is explicitly out of scope for `rails-authentication`.
 - **`SimpleCov.minimum_coverage` is 0** in `spec/rails_helper.rb`. Raise it to
   about 40 once there are a handful of models and controllers, and 80-90 when
   the app is real.
@@ -306,7 +306,7 @@ A database transaction is not a logical transaction — anything outside Postgre
 
 ## Agent teams
 
-If experimental agent teams are enabled in this session (see your global settings), proactively suggest spinning one up when work is genuinely parallelizable across model/controller/view/spec layers. Don't wait to be asked. For the role split, skill loading per role, dispatch lifecycle, and behavioral patterns to watch for, load the `agent-team` skill before spawning.
+If experimental agent teams are enabled in this session (the environment variable `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, usually set in `~/.claude/settings.json` under `env`), proactively suggest spinning one up when work is genuinely parallelizable across model/controller/view/spec layers. Don't wait to be asked. For the role split, skill loading per role, dispatch lifecycle, and behavioral patterns to watch for, load the `agent-team` skill before spawning.
 
 ## Git Commits
 
@@ -320,7 +320,18 @@ Deploys happen via GitHub Actions on push to `main`. For the full deploy + post-
 
 A secret printed to a terminal is in the session transcript permanently, and the only remedy afterwards is rotating it. Two enforcement layers ship in this repo:
 
-- A `PreToolUse` hook, `.claude/hooks/deny-secret-reads.py`, blocks any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. Each `;`-separated segment is judged on its own, so an `echo` label that spells one of those paths blocks the whole line even when the command it labels is allowed — run `bin/secrets` without a label in front. The committed `.kamal/secrets-common` is exempt — every line in it is `NAME=$NAME`, so it holds nothing to disclose. `.claude/settings.json` registers the hook and also denies the Read tool on those paths. After changing either, run `.claude/hooks/test_deny_secret_reads.py` — its allow cases are as important as its block cases, since a hook that blocks ordinary setup work gets switched off and then protects nothing.
+- **A command guard, in two copies — one per editor.** Both refuse any Bash command that names `.env`, `.kamal/secrets`, `config/master.key`, or `config/credentials/*.key` in a way that could print it. They match the command's text, so they catch accidents, not someone set on getting past them: `cat .e""nv`, a shell glob like `cat .e*`, or copying the file and reading the copy all go through.
+
+  | Editor | Guard | Path denials | Test suite |
+  |---|---|---|---|
+  | Claude Code | `.claude/hooks/deny-secret-reads.py` (a `PreToolUse` hook) | `.claude/settings.json` denies the Read tool on those paths | `.claude/hooks/test_deny_secret_reads.py` |
+  | opencode | `.opencode/plugins/deny-secret-reads.ts` (a `tool.execute.before` plugin) | `.opencode/opencode.json` denies read and edit on the same paths; the plugin also blocks a grep tool call aimed at them | `bun .opencode/test/deny-secret-reads.ts` |
+
+  **Keep the two in sync.** They are hand-ported to each other and share no source, so a change to the path pattern, the safe-verb list, or the segment splitting has to land in both, with the matching case added to both suites. Let them drift and the guard's behavior depends on which editor is open, with nothing announcing the difference. Run both suites after editing either — the allow cases matter as much as the block cases, since a guard that blocks ordinary setup work gets switched off and then protects nothing.
+
+  Two behaviors worth knowing, both shared by the copies. Each `;`-separated segment is judged on its own, so an `echo` label that spells one of those paths blocks the whole line even when the command it labels is allowed — run `bin/secrets` without a label in front. And the committed `.kamal/secrets-common` is exempt, because every line in it is `NAME=$NAME` and it holds nothing to disclose. In `opencode.json` that exemption is what the two narrow globs `*.kamal/secrets` and `*.kamal/secrets.*` are for; a single `*.kamal/secrets*` would block the committed file and break ordinary setup work.
+
+  One check exists only in the opencode copy. opencode's `grep` permission matches the search regex rather than a path, and a grep with an `include` glob searches gitignored files too (even `include: "*"` reaches `.env`), so the plugin rejects a grep whose `path` or `include` reaches a secret file (checked against opencode 1.18.32 and its ripgrep flags on 2026-10-04). Claude Code needs no equivalent, because it applies the Read denials in `.claude/settings.json` to its own Grep tool.
 - `bin/secrets` is the safe outlet:
 
   ```bash
@@ -354,8 +365,8 @@ values and wins over it, so `kamal console` works with nothing else set up.
 The authoritative list of what the running app receives is
 `config/deploy.yml` itself, under `env: clear:` and `env: secret:` — that
 file is in the repo and stays current, so read it rather than any prose
-list. To add one, see the `deploy-and-verify` skill § "Adding a new prod env
-var or secret", which covers all five places a new var has to be wired
+list. To add one, see the `deploy-and-verify` skill's
+`references/secrets-in-production.md`, which covers all five places a new var has to be wired
 through. For why the environment tier rather than the repository tier, and
 how CI avoids holding the production master key at all, see the
 `rails-stack` skill's `references/configuration.md` § Secrets.
@@ -388,6 +399,51 @@ Good candidates: complex domains (payments, image processing), well-maintained, 
 
 When the answer is "yes, we need one," load the `rails-stack` skill — `references/gem-shortlist.md` lists vetted candidates by problem, starting with the cases Rails 8 already handles without a gem.
 
+## Two editors: Claude Code and opencode
+
+This repo is set up to be opened in either, and most configuration is shared
+rather than duplicated. Checked against opencode 1.18.32 on 2026-10-04;
+`opencode debug config` and `opencode debug skill` show what it actually
+resolves, and are the way to re-check after an opencode upgrade — what it reads
+out of `.claude/` is its choice, not something this repo controls.
+
+**Shared. Do not write a second copy.**
+
+- **This file.** opencode loads `AGENTS.md`, then `CLAUDE.md`, then
+  `CONTEXT.md`, so there is no `AGENTS.md` here and there should not be. The
+  `OPENCODE_DISABLE_CLAUDE_CODE` environment variable turns that off; leave it
+  unset.
+- **`.claude/skills/**/SKILL.md`.** opencode scans `.claude/skills` as well as
+  its own `.opencode/skills`, so every skill in the table below works in both.
+
+**Per-editor, and has to be kept in step by hand.**
+
+| | Claude Code | opencode |
+|---|---|---|
+| Secret command guard | `.claude/hooks/deny-secret-reads.py` | `.opencode/plugins/deny-secret-reads.ts` |
+| Secret path denials | `.claude/settings.json` | `.opencode/opencode.json` |
+| MCP servers | `.mcp.json` | `mcp` block in `.opencode/opencode.json` |
+
+The guard is the one that matters — see § Secrets above for the two copies and
+the rule about changing them together. opencode reads neither
+`.claude/settings.json` nor `.mcp.json`, so a server added to `.mcp.json` is
+invisible there until it is also written into `.opencode/opencode.json` (the
+shape differs: `mcpServers` with `"type": "http"` becomes `mcp` with
+`"type": "remote"`).
+
+**The two editors ask before running commands differently, on purpose.**
+`.opencode/opencode.json` has `"bash": {"*": "allow"}`, so opencode runs any
+command without asking; `.claude/settings.json` carries only Read denials and
+no Bash allowlist, so Claude Code asks. That setting governs destructive
+commands, not secret disclosure: the opencode guard runs from
+`tool.execute.before`, which fires ahead of the tool body whatever the
+permission says, so the allow-all does not weaken the secret protection.
+
+**Ruby language support in opencode depends on the `lsp` block in
+`.opencode/opencode.json`** — see the `rails-stack` skill's
+`references/configuration.md` § "opencode's Ruby language server" before
+changing it.
+
 ## Gotchas — where to look
 
 Each cluster of gotchas has a home in a skill (which loads on demand
@@ -409,8 +465,9 @@ when the relevant work is happening), rather than living here.
 | Designing or building the bot that plays Empire | `empire-bot-design` skill |
 | Auth (signup / signin / password reset / rack-attack) | `rails-authentication` skill |
 | Handling any credential, token, or connection string; deciding where a secret belongs; auditing what CI or a pull request can read | `rails-secrets` skill (and § Secrets above for `bin/secrets`) |
-| Deploys / Sentry / BetterStack post-deploy verification | `deploy-and-verify` skill |
+| Deploys / Sentry / BetterStack post-deploy verification; moving the live app to a new domain | `deploy-and-verify` skill |
 | Building HTML in a helper or view — anything that tempts you toward `html_safe` or `raw` | `rails-html-safety` skill |
+| Looking at the running dev app, signed in as a real user: screenshots, checking a UI change against real dev data | `view-dev-app` skill |
 
 `agent-team` is deliberately absent from the table because § Agent teams above
 routes to it.
@@ -426,6 +483,7 @@ The few items that don't fit any of the above:
 - Dev DB connects via TCP (`host: localhost`), not Unix socket — Docker Postgres has no socket at `/tmp`.
 - `.env` file required: `cp .env.example .env` (gitignored; see `.env.example` for vars).
 - `.mcp.json` is project-scoped and gitignored. Copy `.mcp.json.example` if MCP servers aren't configured.
+- Every CI gate runs in `RAILS_ENV=test`. A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "Every gate runs in `RAILS_ENV=test`".
 - The app trusts `CF-Connecting-IP` without verifying it, which is only safe while the Hetzner firewall keeps ports 80 and 443 closed to everything but Cloudflare. `dotenv bin/check-origin-firewall` checks that, exiting 1 if the origin is directly reachable and 2 if it could not tell — 2 is not a pass. Run it after touching DNS, the firewall, or Cloudflare's proxy settings; the failure is invisible from inside the app, because every rate limit keyed on `request.remote_ip` simply stops protecting anything.
 
 ### Supervising a backgrounded `rails runner` job
@@ -458,7 +516,7 @@ live process and `pkill -f "bin/dev"` matches nothing. Find it by port and signa
 whole process group, which catches the css watcher and Solid Queue worker too:
 
 ```bash
-PGID=$(ps -o pgid= -p "$(lsof -ti :3000)" | tr -d ' ')
+PGID=$(ps -o pgid= -p "$(lsof -ti :3000 -sTCP:LISTEN)" | tr -d ' ')
 kill -TERM -"$PGID"
 ```
 
