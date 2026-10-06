@@ -36,9 +36,7 @@ RSpec.describe "Playing a game", type: :system do
     page.execute_script("document.activeElement.blur()")
     expect(page.evaluate_script("document.activeElement === document.body")).to be(true)
 
-    page.execute_script(
-      "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))"
-    )
+    page.send_keys(:tab)
 
     expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
   end
@@ -49,9 +47,7 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_field("command_line")
     page.execute_script("document.activeElement.blur()")
 
-    page.execute_script(
-      "document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))"
-    )
+    page.send_keys("/")
 
     expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
     expect(page).to have_field("command_line", with: "")
@@ -307,11 +303,10 @@ RSpec.describe "Playing a game", type: :system do
                                    broke_sanctuary_at: Time.current)
     end
 
+    # A Tab never leaves the field, whether or not it completes anything.
     def tab_in_command_field
-      page.execute_script(
-        "document.getElementById('command_line').dispatchEvent(" \
-        "new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))"
-      )
+      find_field("command_line").send_keys(:tab)
+      expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
     end
 
     it "completes a unique command prefix on Tab" do
