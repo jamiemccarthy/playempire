@@ -29,6 +29,23 @@ Use the escape hatch *only* after vetting the patch release notes /
 diff — the cooldown exists for a reason and routinely bypassing it
 defeats the protection.
 
+## After a gem's major version changes
+
+Some major versions change defaults without failing a spec or a deploy, so an
+old initializer keeps working while doing something different. Do these checks
+before committing a bump, whether it came from `bundle update`, a Dependabot
+PR, or a hand edit of `Gemfile.lock`.
+
+- **sentry-ruby moving from 6.x to 7.x.** Run
+  `grep -nE 'send_default_pii|before_send|structured_logging' config/initializers/sentry.rb`.
+  A `send_default_pii` line, or no `structured_logging.enabled = false`, means
+  the initializer is still the 6.x shape: specs pass and the deploy is healthy,
+  but 7.x then sends every SQL statement and controller action to Sentry as a
+  log (376,008 entries in a week at zero traffic on one fork, as of
+  2026-10-04), and `send_default_pii = true` switches on request bodies,
+  cookies, and query params. Replace the initializer with the 7.x shape in
+  § sentry-rails before committing.
+
 ## Security updates from Dependabot
 
 The GitHub repo has Dependabot alerts and security updates turned on
@@ -50,7 +67,9 @@ package at once.
 2. Read the diff: `gh pr diff <number>`. A gem PR should change only
    `Gemfile.lock`; an Actions PR only files under `.github/workflows/`.
    Anything else is a reason to stop and look.
-3. Merge it. Merging to `main` deploys, so the user merges, not Claude.
+3. If the PR moves a gem across a major version, do the matching check in
+   § "After a gem's major version changes" above.
+4. Merge it. Merging to `main` deploys, so the user merges, not Claude.
    Claude can check the diff and CI results and report back.
 
 GitHub closes the PR by itself if the same update lands another way (for

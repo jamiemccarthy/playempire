@@ -15,6 +15,8 @@ const MUST_BLOCK: string[] = [
   `cat .kamal/secrets`,
   `cat .kamal/secrets.staging`,
   `cat .kamal/secrets-commonplace`,
+  // macOS's filesystem ignores case.
+  `cat .ENV`,
   `head -5 .env`,
   `cat config/master.key`,
   `python3 -c "print(open('.kamal/secrets').read())"`,
@@ -33,8 +35,6 @@ const MUST_BLOCK: string[] = [
   // An echo used as a label blocks the whole compound command: each
   // semicolon-separated segment is judged alone, and echo is not allowlisted.
   `echo "### lint .env"; bin/secrets lint .env`,
-  // macOS's filesystem ignores case.
-  `cat .ENV`,
   // A quick script fed on stdin reads the file itself.
   `python3 <<'EOF'\nprint(open('.env').read())\nEOF`,
   `bin/rails runner - <<'EOF'\nputs File.read('.env')\nEOF`,
