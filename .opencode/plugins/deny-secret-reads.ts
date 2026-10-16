@@ -20,7 +20,15 @@
 // the Read denials in .claude/settings.json to its own Grep tool. opencode's
 // `grep` permission matches only the search regex, so opencode.json cannot
 // express a path rule for it.
-import type { Plugin } from "@opencode-ai/plugin"
+//
+// V2 loads a default export shaped `{ id, setup }`; V1 loads `{ server() }`.
+// This file exports both, so the same guard runs in either editor. Both types
+// stay behind `import type` (erased), which keeps
+// `bun .opencode/test/deny-secret-reads.ts` runnable on a clean checkout with
+// no .opencode/node_modules; opencode supplies the modules at load time. We
+// therefore annotate the export instead of using the runtime `Plugin.define`.
+import type { Plugin } from "@opencode/plugin"
+import type { PluginModule as PluginModuleV1 } from "@opencode-ai/plugin"
 
 // Files whose contents must never reach the transcript. Matched ignoring case,
 // because macOS's default filesystem does: `cat .ENV` reads `.env`.
@@ -137,19 +145,44 @@ export function grepReadsSecret(args: { path?: unknown, include?: unknown }): bo
   return false
 }
 
-const denySecretReads: Plugin = async () => {
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool === "bash" && typeof output.args.command === "string") {
-        if (disclosesSecret(output.args.command)) {
-          throw new Error(MESSAGE)
-        }
-      }
-      if (input.tool === "grep" && grepReadsSecret(output.args)) {
-        throw new Error(GREP_MESSAGE)
-      }
-    },
+// The two editors disagree on the hook API and on one tool's name:
+//
+//   V1  default export `{ server() }`          tool named `bash`
+//   V2  default export `{ id, setup() }`       tool renamed `shell`
+//
+// `grep` is `grep` in both. The decision is shared; only the plumbing differs.
+type ToolArgs = { command?: unknown, path?: unknown, include?: unknown }
+
+const SHELL_TOOLS = ["shell", "bash"]
+
+function blockedMessage(tool: string, args: ToolArgs | undefined): string | undefined {
+  if (SHELL_TOOLS.includes(tool)) {
+    const command = args?.command
+    if (typeof command === "string" && disclosesSecret(command)) return MESSAGE
   }
+  if (tool === "grep" && grepReadsSecret(args ?? {})) return GREP_MESSAGE
+  return undefined
+}
+
+const denySecretReads: Plugin.Plugin & PluginModuleV1 = {
+  id: "deny-secret-reads",
+  // V2: hooks are registered on the domain. The tool hook also runs for a
+  // call the model makes through Code Mode's `execute`.
+  async setup(ctx) {
+    await ctx.tool.hook("execute.before", (event) => {
+      const message = blockedMessage(event.tool, event.input as ToolArgs | undefined)
+      if (message !== undefined) throw new Error(message)
+    })
+  },
+  // V1: the old hook map. V2 ignores `server`; V1 ignores `id` and `setup`.
+  async server() {
+    return {
+      "tool.execute.before": async (input, output) => {
+        const message = blockedMessage(input.tool, output.args as ToolArgs | undefined)
+        if (message !== undefined) throw new Error(message)
+      },
+    }
+  },
 }
 
 export default denySecretReads
