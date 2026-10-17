@@ -221,4 +221,18 @@ RSpec.describe EmpireCommands::PrefixResolver do
       expect(visible.map(&:name)).to include(resolved.name)
     end
   end
+
+  describe ".minimum_abbreviation" do
+    it "is the length of the shortest prefix that resolves to the command" do
+      # "i" is ambiguous between improve and info; "in" reaches info.
+      expect(described_class.minimum_abbreviation("info")).to eq(2)
+      expect(described_class.minimum_abbreviation("xdump")).to eq(1)
+    end
+
+    it "counts only the commands the player can see" do
+      # For a deity "e" is ambiguous between echo and edit; a player can't see edit.
+      expect(described_class.minimum_abbreviation("edit", deity: true)).to eq(2)
+      expect(described_class.minimum_abbreviation("edit")).to be_nil
+    end
+  end
 end

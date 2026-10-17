@@ -210,6 +210,10 @@ C source (`~/Projects/empserver-docker`).
 ### D-48 The route check and mobility estimate reproduce the server's rules, as warnings only — *Decided*
 - **Why:** seeing that a move will be refused, or roughly what it costs, before sending helps a newcomer (G-5). The figures come from the last map refresh, so they're "about", and the server's answer still decides.
 
+### D-53 One prefix rule: `PrefixResolver`; the gateway's copy is checked against it — *Decided*
+- **Alternatives:** three hand-written copies; a plain-Ruby file shared by `lib/` and `gateway/`; generating the gateway's table from `PrefixResolver`.
+- **Why:** a minimum abbreviation corrected in one copy stays wrong in the others. `EmpireCommandLimit` computes its numbers from `PrefixResolver.minimum_abbreviation`. The gateway can't load `lib/`, so `Empire::Interceptions` keeps literal numbers and a spec fails when one differs from what `PrefixResolver` computes; that is less machinery than a shared file or a generator for a table of a dozen entries.
+
 ## Site
 
 ### D-49 One admin flag; non-admins get 404 — *Decided*
@@ -234,7 +238,6 @@ C source (`~/Projects/empserver-docker`).
 - **Q-2 Should a pending game hold a container from creation?** Today it does. The alternative creates the world at the start time, sized to the reservations. *Recommend leaving it* until a real game runs: holding a container costs little, and creating at start time moves setup failures to the moment players are waiting.
 - **Q-3 Forum posting rate.** Only the generic per-address throttle (300 requests in 5 minutes) applies to posts. *Recommend* a posting throttle in rack-attack before launch. #55.
 - **Q-4 The `name` command's question form isn't moderated.** `name` typed alone asks "Name?", and the answer can't be told apart from any other answer. *Recommend* checking answers while `running_command` is `name`. #56.
-- **Q-5 Prefix matching is written three times** (`Empire::Interceptions`, `EmpireCommandLimit`, `EmpireCommands::PrefixResolver`). *Recommend* one shared rule; the gateway can't load `lib/`, so it would need a copy or a shared file outside both. #57.
 - **Q-6 Snapshot and journal retention.** Neither has been measured on a real game (`rake game:snapshots`, `rake game:journal` exist). Decide from the first real game's numbers.
 
 ## Deliberately left out

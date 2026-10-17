@@ -12,12 +12,10 @@ module EmpireCommands
   # A player sees a command when they hold everything its permit_bits ask for.
   # What a player holds depends on their standing (.held).
   #
-  # Relationship to EmpireCommandLimit (app/services/empire_command_limit.rb):
-  # both implement prefix matching against the same command table, but for
-  # different purposes. EmpireCommandLimit rate-limits seven free commands;
-  # PrefixResolver drives the help pane. EmpireCommandLimit could later
-  # delegate to PrefixResolver for the matching itself, but for now they
-  # coexist. Do not change EmpireCommandLimit without updating both.
+  # This is the one prefix rule (D-53). EmpireCommandLimit takes its minimum
+  # abbreviations from .minimum_abbreviation. The gateway can't load lib/, so
+  # Empire::Interceptions writes its own, and spec/gateway/interceptions_spec.rb
+  # checks each one against this class.
   class PrefixResolver
     class AmbiguousError < StandardError; end
 
@@ -34,6 +32,19 @@ module EmpireCommands
                            commands: CommandTable::ALL)
         bits = held(deity:, sanctuary:, active:, testing:, has_capital:, not_broke:)
         commands.select { |command| (command.permit_bits - bits).empty? }
+      end
+
+      # The length of the shortest prefix of `name` that resolves to that
+      # command for a player in this context; anything shorter is ambiguous
+      # or reaches a different command. Nil for a command the player can't
+      # see.
+      def minimum_abbreviation(name, **context)
+        resolver = new
+        (1..name.length).find do |length|
+          resolver.resolve(name[0, length], **context)&.name == name
+        rescue AmbiguousError
+          false
+        end
       end
 
       private

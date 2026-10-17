@@ -449,7 +449,8 @@ send line
 ```
 
 **rate-limit free commands** — *Serves: G-6.* `EmpireCommandLimit::ALL`
-names each command, its shortest unambiguous abbreviation, and a tier:
+names each command and a tier, and takes each command's shortest unambiguous
+abbreviation from `PrefixResolver.minimum_abbreviation` (D-53). Tiers:
 strict (`apropos`, `announce`, `name`) or relaxed (`telegram`, `flash`,
 `wall`, `declare`, `xdump`). Applied only at a command prompt.
 

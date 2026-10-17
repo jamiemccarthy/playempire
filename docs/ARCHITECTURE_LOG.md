@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Prefix matching has one source
+
+`EmpireCommandLimit` takes its minimum abbreviations from the new
+`PrefixResolver.minimum_abbreviation`, and a spec checks each
+`Empire::Interceptions` entry against it. Settles Q-5 as D-53. The check
+found `info` and `help` one character short: `i` and `he` are ambiguous on
+the server (`improve`, `headlines`), so they are now forwarded and the server
+says so, as R-5 requires. Closes #57.
+
 ### 2026-10-17 — A game's maximum BTUs reaches its econfig
 
 `GameOptions#container_env` carries `EMPIRE_MAX_BTUS` and

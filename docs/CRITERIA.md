@@ -31,7 +31,7 @@ table disagree.
 | R-2 | raw server lines | base-36 IDs read; unknown IDs treated as output; shift-out/shift-in decoded into highlighted runs; tabs expanded to 8 columns; other control characters dropped; command-prompt text parsed into minutes and BTUs | automated |
 | R-3 | output then a prompt; a flash or inform mid-command | output is posted once, at the prompt, with the prompt described; flash and inform are posted immediately | automated |
 | R-4 | input lines; `C_REDIR`, `C_PIPE`, `C_EXECUTE` from the server | a newline or control character is refused; `>` or `\|` is refused at a command prompt and allowed at a question; redirect and pipe requests are refused with an interrupt; execute is refused for any unregistered path | automated |
-| R-5 | a line whose first word is an intercepted command, at or above its minimum abbreviation | answered locally with a sentence saying where the feature went; nothing sent to Empire; the session stays at the command prompt; shorter prefixes are forwarded | automated |
+| R-5 | a line whose first word is an intercepted command, at or above its minimum abbreviation | answered locally with a sentence saying where the feature went; nothing sent to Empire; the session stays at the command prompt; shorter prefixes are forwarded; each minimum abbreviation is the one `PrefixResolver` computes | automated |
 | R-6 | a password-bearing deity `edit c …` | none of its output reaches the handler or a synchronous caller, before or after any question it asks | automated |
 | R-7 | trace on | `pass`, `add` and `edit c … r` lines show `<password>`; answers to a silenced command's questions are withheld and marked | automated |
 | R-8 | two callers on one session | one line in flight; a second caller waits up to `wait_timeout`; **run** waits for a command prompt and gets 423 at once if a question is open; a reply never reaches a caller it doesn't belong to | automated |
@@ -75,7 +75,7 @@ table disagree.
 | R-36 | a batch with the sanctuary-break line | `broke_sanctuary_at` stamped once; other output ignored | automated |
 | R-37 | commands sent on a player's live session | each forwarded or intercepted command journaled once with a password-free line and its output; silenced commands, keepalives and answers to questions are not; a repeated key is a no-op; `turn` stamped from the game | automated |
 | R-38 | play input | empty line ignored unless a question is open; `name` with a masked word refused; command echoed, or an answer shown on its question's line; strict and relaxed limits per country, only at a command prompt | automated |
-| R-39 | typed command words | `EmpireCommandLimit.for` matches each limited command by prefix from its minimum abbreviation, and nothing shorter | automated |
+| R-39 | typed command words | `EmpireCommandLimit.for` matches each limited command by prefix from the minimum abbreviation `PrefixResolver` computes, and nothing shorter | automated |
 | R-40 | snapshots across turns | first and every `FULL_INTERVAL`th are full, the rest deltas; reconstruct(turn) equals the captured world at that turn; no `passwd` stored; one per (game, turn); the capture job runs once per update | automated |
 | R-41 | snapshots and journal | **read world at a time** returns the last snapshot at or before the time and the commands after it; at a turn, that turn's commands | automated |
 | R-42 | a viewer and a game | snapshots, timeline, slices and forum embeds are visible when finished or to an admin; otherwise 404 or literal text | automated |

@@ -7,7 +7,10 @@ module Empire
   #
   # Empire matches commands by prefix, so each entry carries the shortest form
   # a 4.4.1 server resolves to that command. Anything shorter the server itself
-  # calls ambiguous, so nothing slips past by being abbreviated. If a future
+  # calls ambiguous, so nothing slips past by being abbreviated. The gateway
+  # can't load lib/, so the numbers are written here, and
+  # spec/gateway/interceptions_spec.rb checks each one against
+  # EmpireCommands::PrefixResolver, the one prefix rule (D-53). If a future
   # server made one of these prefixes ambiguous this would intercept a command
   # the player could not have run, which is the safe direction to be wrong in.
   module Interceptions
@@ -48,7 +51,7 @@ module Empire
     # answer is what the transcript shows when they press Enter.
     INFO = [
       Session::Interception.new(
-        command: "info", minimum_abbreviation: 1,
+        command: "info", minimum_abbreviation: 2,
         respond: lambda { |line|
           topic = line.split(/\s+/, 2)[1]&.strip
           if topic.to_s.empty?
@@ -59,7 +62,7 @@ module Empire
         }
       ),
       Session::Interception.new(
-        command: "help", minimum_abbreviation: 2,
+        command: "help", minimum_abbreviation: 3,
         respond: lambda { |line|
           topic = line.split(/\s+/, 2)[1]&.strip
           if topic.to_s.empty?

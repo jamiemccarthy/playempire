@@ -1,5 +1,6 @@
 require_relative "../../gateway/lib/empire"
 require_relative "support/scripted_connection"
+require_relative "../../lib/empire_commands/prefix_resolver"
 
 RSpec.describe Empire::Interceptions do
   let(:handler) { RecordingHandler.new }
@@ -54,14 +55,14 @@ RSpec.describe Empire::Interceptions do
     end
 
     it "catches every abbreviation of info the server would accept" do
-      %w[i inf info INFO].each do |line|
+      %w[in inf info INFO].each do |line|
         expect(reaches_server?(line)).to be(false), "#{line} reached the server"
       end
       expect(reaches_server?("info move")).to be(false)
     end
 
     it "catches every abbreviation of help the server would accept" do
-      %w[he hel help].each do |line|
+      %w[hel help].each do |line|
         expect(reaches_server?(line)).to be(false), "#{line} reached the server"
       end
       expect(reaches_server?("help move")).to be(false)
@@ -138,6 +139,19 @@ RSpec.describe Empire::Interceptions do
       # The server answers "Command "c" is ambiguous" itself.
       expect(reaches_server?("c")).to be(true)
       expect(reaches_server?("pla")).to be(true)
+      expect(reaches_server?("i")).to be(true)
+      expect(reaches_server?("he")).to be(true)
+    end
+
+    it "uses the shortest abbreviation Empire resolves to each command, and no shorter" do
+      intercepted = described_class::DEFAULT
+      expect(intercepted).not_to be_empty
+
+      intercepted.each do |interception|
+        expect(interception.minimum_abbreviation)
+          .to eq(EmpireCommands::PrefixResolver.minimum_abbreviation(interception.command)),
+              interception.command
+      end
     end
 
     it "forwards other commands that merely start the same way" do
