@@ -28,8 +28,22 @@ RSpec.describe BackupFreshnessJob, type: :job do
     described_class.perform_now
   end
 
-  it "skips games without a container_name" do
-    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil)
+  it "checks a game on a Kamal accessory through the container named by empire_host" do
+    due = 10.minutes.ago
+    FactoryBot.create(:game, name: "alpha", status: "running", container_name: nil,
+                             empire_host: "playempire-empire-alpha", set_up_at: Time.current,
+                             next_update_at: due)
+    allow(manager).to receive(:logs)
+      .with(container_name: "playempire-empire-alpha", since: (due - 1.minute).strftime("%Y-%m-%dT%H:%M:%S"))
+      .and_return("empire-backup ok 20260913T040000Z\n")
+
+    expect(Rails.logger).not_to receive(:warn)
+    described_class.perform_now
+    expect(manager).to have_received(:logs)
+  end
+
+  it "skips games with neither a container_name nor an empire_host" do
+    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: nil)
     expect(manager).not_to receive(:logs)
 
     described_class.perform_now

@@ -13,7 +13,9 @@ class BackupUploadJob < ApplicationJob
     manager = ContainerManager.new
     return unless manager.available?
 
-    Game.where(status: "running").where.not(container_name: nil).find_each do |game|
+    Game.where(status: "running").find_each do |game|
+      next unless game.backup_container_name
+
       R2BackupUploader.new(game, manager: manager).call
     end
   end

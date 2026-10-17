@@ -24,9 +24,10 @@ class R2BackupUploader
   end
 
   def call
-    return false unless game.container_name
+    container = game.backup_container_name
+    return false unless container
 
-    archive = manager.read_newest_archive(container_name: game.container_name)
+    archive = manager.read_newest_archive(container_name: container)
     return false if archive.nil?
 
     # R2 (S3) has no directories — the key prefix is just a string delimiter.

@@ -666,14 +666,17 @@ keep the newest `EMPIRE_BACKUP_KEEP`, print `empire-backup ok` or
 skip the update).
 
 **upload to R2** — *Serves: G-8.* `BackupUploadJob`, every 10 minutes: for
-each running game with a `container_name`, read the newest archive through a
+each running game with a `Game#backup_container_name` (its `container_name`,
+or for a Kamal accessory its `empire_host`, which names the accessory's
+container), read the newest archive from that container's `-backup` volume
+through a
 one-shot container (EXEC is denied by the proxy), upload to
 `backups/<game.id>/<archive>` unless present, prune to the same count.
 
-**check freshness** — *Serves: G-8.* `BackupFreshnessJob`, every 10 minutes:
-take the later of `last_update_at` (the update that ran) and a past
+**check freshness** — *Serves: G-8.* `BackupFreshnessJob`, every 10 minutes,
+for the same games as **upload to R2**: take the later of `last_update_at` (the update that ran) and a past
 `next_update_at` (one that never ran) among those more than
-`BackupFreshnessJob::GRACE_PERIOD` old; read the container's log since just
+`BackupFreshnessJob::GRACE_PERIOD` old; read that container's log since just
 before it; no `empire-backup` line, or a `failed` one → warn and report to
 Sentry.
 

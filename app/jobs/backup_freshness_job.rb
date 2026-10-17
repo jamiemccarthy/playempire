@@ -26,7 +26,9 @@ class BackupFreshnessJob < ApplicationJob
     manager = ContainerManager.new
     return unless manager.available?
 
-    Game.where(status: "running").where.not(container_name: nil).find_each do |game|
+    Game.where(status: "running").find_each do |game|
+      next unless game.backup_container_name
+
       check_game(manager, game)
     end
   end
@@ -40,7 +42,7 @@ class BackupFreshnessJob < ApplicationJob
     # Look back to just before the update was due, so we catch the backup
     # message for that update even if it ran a little early.
     since = (due_at - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")
-    logs = manager.logs(container_name: game.container_name, since: since)
+    logs = manager.logs(container_name: game.backup_container_name, since: since)
     backup_lines = logs.lines.select { |l| l.include?("empire-backup") }
 
     if backup_lines.empty?

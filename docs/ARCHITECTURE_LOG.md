@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Backups reach R2 for a game on a Kamal accessory
+
+`BackupUploadJob` and `BackupFreshnessJob` selected only games with a
+`container_name`, which a Kamal accessory doesn't have, so production's
+`alpha` archives were never copied to R2 and never checked (confirmed in
+production: `container_name` nil, the R2 prefix empty). Both now use
+`Game#backup_container_name`: the `container_name`, or else the `empire_host`,
+which for an accessory is its container's name; Kamal names its `-backup`
+volume to match (D-38, R-52, R-53). Closes #64.
+
 ### 2026-10-17 — An admin can declare a game finished
 
 The admin game page has a Finish form for a running game. `GameEnder#declare`
