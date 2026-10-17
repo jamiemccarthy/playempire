@@ -205,4 +205,37 @@ RSpec.describe "CommandHelp", type: :request do
       expect(body["message"]).to be_present
     end
   end
+
+  describe "never contacting Empire" do
+    before { sign_in }
+
+    # Every public gateway method is replaced by one that fails the example if
+    # called, and no HTTP connection may be opened at all.
+    def forbid_gateway_calls
+      EmpireGateway.singleton_class.public_instance_methods(false).each do |name|
+        allow(EmpireGateway).to receive(name) { raise "EmpireGateway.#{name} was called" }
+      end
+      allow(Net::HTTP).to receive(:new) { raise "an HTTP connection was opened" }
+    end
+
+    # R-60
+    it "makes no gateway call for an ordinary command line" do
+      forbid_gateway_calls
+
+      get "/games/alpha/command_help", params: { input: "move c 2,2 " }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["command"]).to eq("move")
+    end
+
+    # R-60
+    it "makes no gateway call for an info line" do
+      forbid_gateway_calls
+
+      get "/games/alpha/command_help", params: { input: "info move" }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["manual_page"]["name"]).to eq("move")
+    end
+  end
 end

@@ -342,6 +342,27 @@ RSpec.describe "Playing a game", type: :system do
 
       expect(page).to have_field("command_line", with: "move c")
     end
+
+    # "ed" starts only a deity command (edit), so a player has no candidate.
+    it "does not complete the start of a deity-only command" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      fill_in "Send", with: "ed"
+      tab_in_command_field
+
+      expect(page).to have_field("command_line", with: "ed")
+    end
+
+    # "rel" begins the deity command reload and the player command relations;
+    # only the visible one can be completed to.
+    it "completes to the visible command when a deity command shares the prefix" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      fill_in "Send", with: "rel"
+      tab_in_command_field
+
+      expect(page).to have_field("command_line", with: "relations")
+    end
   end
 
   describe "pane modals" do

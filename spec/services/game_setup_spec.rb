@@ -101,6 +101,34 @@ RSpec.describe GameSetup, type: :service do
       expect(game.status).to eq("running")
     end
 
+    describe "a game whose start is in the future" do
+      include ActiveJob::TestHelper
+
+      let(:starts_at) { 3.days.from_now.change(usec: 0) }
+      let(:game) do
+        FactoryBot.create(:game, status: "pending", starts_at: starts_at, reminder_offset_minutes: 1440)
+      end
+
+      it "stays pending and schedules the start job for starts_at" do
+        expect { described_class.new(game).call }
+          .to have_enqueued_job(GameStartJob).with(game).at(starts_at)
+
+        expect(game.reload.status).to eq("pending")
+        expect(game).to be_set_up
+      end
+
+      it "schedules the reminder job reminder_offset_minutes before starts_at" do
+        expect { described_class.new(game).call }
+          .to have_enqueued_job(GameReminderJob).with(game).at(starts_at - 1440.minutes)
+      end
+
+      it "schedules no reminder when its time has already passed" do
+        game.update!(reminder_offset_minutes: 5 * 24 * 60)
+
+        expect { described_class.new(game).call }.not_to have_enqueued_job(GameReminderJob)
+      end
+    end
+
     it "closes the deity session afterwards" do
       described_class.new(game).call
 

@@ -12,4 +12,38 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
 
     expect(response).to redirect_to("/rate_limited")
   end
+
+  describe "the gateway's internal endpoints" do
+    let(:secret) { "shared-gateway-secret" }
+    let(:path) { "/internal/games/alpha/countries/Freedonia/output" }
+
+    # One more request than the generic per-IP limit (300 per 5 minutes).
+    let(:over_limit) { 301 }
+
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("EMPIRE_GATEWAY_SECRET").and_return(secret)
+    end
+
+    # R-13
+    it "does not throttle requests carrying the shared secret" do
+      over_limit.times { post path, params: {}, as: :json, headers: { "Authorization" => "Bearer #{secret}" } }
+
+      expect(response).not_to redirect_to("/rate_limited")
+    end
+
+    # R-13
+    it "throttles requests without the shared secret" do
+      over_limit.times { post path, params: {}, as: :json }
+
+      expect(response).to redirect_to("/rate_limited")
+    end
+
+    # R-13
+    it "throttles requests carrying a wrong secret" do
+      over_limit.times { post path, params: {}, as: :json, headers: { "Authorization" => "Bearer wrong" } }
+
+      expect(response).to redirect_to("/rate_limited")
+    end
+  end
 end

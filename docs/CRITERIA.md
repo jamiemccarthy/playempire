@@ -179,17 +179,6 @@ R-69 has not been assigned.
 column:
 
 - **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
-- **R-13**: the rack-attack exemption for `/internal/` with the secret isn't specced, #54.
-- **R-14**: nothing checks that `-1` decodes to nil, #54.
-- **R-17**: the per-minute limit on map and nation requests isn't specced, #54.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
-- **R-23**: nothing checks that a game still pending after setup gets its start and reminder jobs, #54.
-- **R-35**: only some payload kinds are checked for their plain text, #54.
-- **R-38**: nothing checks that the strict and relaxed limits apply only at a command prompt, #54.
 - **R-40**: "once per update" isn't tested. The capture waits for `next_update_at` to be in the past, which the status refresh moves forward within a minute of each update. Suspected bug; check production's snapshot count against the turn, #45.
-- **R-45**: "global across games" isn't specced, #54.
 - **R-52**: the same timing doubt as R-40 applies to freshness alerts, #45.
-- **R-60**: nothing asserts that the help endpoint never contacts Empire, #54.
-- **R-64**: only the Ruby walk is specced; nothing compares the JavaScript walk with it, #54.
-- **R-67**: the browser spec doesn't check that commands the country can't see are left out of completion (the Ruby resolver's spec does), #54.
-- **R-79**: specs check that the map, nation and play pages open the country's own session; nothing checks the rule across every player controller, #54.

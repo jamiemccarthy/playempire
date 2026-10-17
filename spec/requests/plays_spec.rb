@@ -364,6 +364,12 @@ RSpec.describe "Plays", type: :request do
 
         expect(EmpireGateway).to have_received(:send_line).exactly(6).times
       end
+
+      it "does not count answers against the relaxed allowance either" do
+        25.times { send_command("x more telegram text") }
+
+        expect(EmpireGateway).to have_received(:send_line).exactly(25).times
+      end
     end
   end
 end

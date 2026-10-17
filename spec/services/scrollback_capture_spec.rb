@@ -41,6 +41,27 @@ RSpec.describe ScrollbackCapture do
       expect(recent_for(country)).to eq("war declared\n")
     end
 
+    it "records an inform's text" do
+      ScrollbackCapture.append(game: "alpha", country: "Freedonia",
+                                payload: { kind: "inform", text: "You have a new telegram" })
+
+      expect(recent_for(country)).to eq("You have a new telegram\n")
+    end
+
+    it "records the text of an exit" do
+      ScrollbackCapture.append(game: "alpha", country: "Freedonia",
+                                payload: { kind: "exit", text: "Bye" })
+
+      expect(recent_for(country)).to eq("Bye\n")
+    end
+
+    it "records the text of a refusal" do
+      ScrollbackCapture.append(game: "alpha", country: "Freedonia",
+                                payload: { kind: "refused", reason: "busy", text: "Try again later" })
+
+      expect(recent_for(country)).to eq("Try again later\n")
+    end
+
     it "falls back to detail when a message has no text" do
       ScrollbackCapture.append(game: "alpha", country: "Freedonia",
                                 payload: { kind: "exit", detail: "connection closed" })

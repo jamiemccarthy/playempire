@@ -51,6 +51,17 @@ RSpec.describe Empire::Xdump::Decoder do
     expect(plains[:mnem]).to eq("~")
   end
 
+  # R-14
+  it "decodes a symbol-table reference whose raw value is -1 to nil" do
+    text = fixture("nat.txt").sub(/^2 3 0 /, "2 -1 0 ")
+    dump = Empire::Xdump::Parser.parse(text)
+
+    records = decoder.decode("nat", dump)
+
+    expect(records.find { |r| r[:cnum] == 2 }[:stat]).to be_nil
+    expect(records.find { |r| r[:cnum] == 1 }[:stat]).to eq("active")
+  end
+
   # R-78
   it "strips the passwd field from decoded nat records" do
     dump = Empire::Xdump::Parser.parse(fixture("nat.txt"))

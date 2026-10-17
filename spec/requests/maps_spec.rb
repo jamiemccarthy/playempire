@@ -129,6 +129,21 @@ RSpec.describe "Maps", type: :request do
       end
     end
 
+    # R-17
+    it "refuses the 13th request within a minute for the same country" do
+      allow(EmpireGateway).to receive(:sector_map).and_return([])
+      sign_in
+
+      12.times do
+        get game_map_path(game)
+        expect(response).to have_http_status(:ok)
+      end
+      get game_map_path(game)
+
+      expect(response).to redirect_to(game_play_path(game))
+      expect(flash[:alert]).to include("map was just refreshed")
+    end
+
     it "404s for a game that does not exist" do
       sign_in
 

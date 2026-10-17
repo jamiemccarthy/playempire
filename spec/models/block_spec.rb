@@ -48,6 +48,21 @@ RSpec.describe Block, type: :model do
     end
   end
 
+  it "applies in every game, not just the one the block was placed from" do
+    first_game = FactoryBot.create(:game)
+    second_game = FactoryBot.create(:game)
+    FactoryBot.create(:country, game: first_game, user: me)
+    FactoryBot.create(:country, game: first_game, user: other)
+    my_country = FactoryBot.create(:country, game: second_game, user: me)
+    other_country = FactoryBot.create(:country, game: second_game, user: other)
+
+    described_class.place(me, other)
+
+    message = MessageDealer.deliver(game: second_game, sender: my_country, kind: :direct,
+                                    body: "hello", to: [ other_country ])
+    expect(message).to be_nil
+  end
+
   it "refuses a block between a user and themselves" do
     block = Block.new(blocker: me, blocked: me)
 
