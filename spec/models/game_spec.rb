@@ -116,6 +116,7 @@ RSpec.describe Game, type: :model do
     end
   end
 
+  # R-32
   describe "#finish!" do
     it "sets the status, finished_at, reason, and standings" do
       game = FactoryBot.create(:game, status: "running")

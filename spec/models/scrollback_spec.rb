@@ -38,6 +38,7 @@ RSpec.describe Scrollback, type: :model do
     end
   end
 
+  # R-35
   describe "#due_for_sweep?" do
     it "is false under the threshold" do
       row = Scrollback.create!(country: country, recent: "x" * 10)
@@ -52,6 +53,7 @@ RSpec.describe Scrollback, type: :model do
     end
   end
 
+  # R-35
   describe "#sweep!" do
     it "moves recent into the gzipped archive and empties recent" do
       row = Scrollback.create!(country: country, archive: Scrollback.gzip("old\n"), recent: "new\n")

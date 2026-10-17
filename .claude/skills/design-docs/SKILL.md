@@ -69,10 +69,11 @@ or method name in `docs/ONTOLOGY.md`) and read its RATIONALE entry.
 Specs stay in the ordinary Rails layout (`spec/models/`, `spec/requests/`,
 `spec/gateway/` and so on); there are no per-criterion directories (D-52).
 
-- A spec that checks a rule carries `# R-n` on its `describe` or `it`.
-- One spec checks one rule. A walkthrough that touches several is an integration spec and names none.
+- A spec that checks a rule carries `# R-n` (or `# U-n`) alone on its own line, directly above the `describe`, `context` or `it` it labels. Label the narrowest block that wholly checks the rule.
+- One labeled block checks one rule; a block inside it carries no different ID. A walkthrough that touches several rules is an integration spec and names none. Several specs may name the same row.
 - Don't list spec files in CRITERIA. The comment is the link.
-- An Instrument cell is exactly one of `automated`, `manual — <what a person checks>`, `not yet covered`, `retired`.
+- An Instrument cell is exactly one of `automated`, `manual — <what a person checks>`, `not yet covered`, `retired`. Notes go in the Status section, not the cell.
+- `spec/docs/criteria_coverage_spec.rb` enforces all of this: it fails when an `automated` row has no labeled spec, when a label names a row that is missing or not `automated`, when a label line carries extra text or isn't directly above a block, or when an Instrument cell isn't one of the four forms. So marking a row `automated` and adding its label happen in the same change, and so do retiring a row and removing its labels.
 
 ## GitHub issues
 

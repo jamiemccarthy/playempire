@@ -2,6 +2,7 @@ require "rails_helper"
 
 # The game-reference tag syntax in a forum post: recognition and parse of
 # the three kinds (sector window, unit, command), including an optional turn.
+# R-50
 RSpec.describe GameReference, type: :service do
   it "parses a sector reference with a turn" do
     ref = described_class.extract("see [[game:alpha|sector:2,5@27]] here").first

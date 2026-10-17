@@ -25,6 +25,7 @@ RSpec.describe Empire::Interceptions do
 
   # These are the shortest forms a 4.4.1 server resolves to each command,
   # checked against a running one. Anything shorter it calls ambiguous.
+  # R-5
   describe "the commands it catches" do
     it "catches every abbreviation of players the server would accept" do
       %w[play playe player players PLAYERS].each do |line|
@@ -131,6 +132,7 @@ RSpec.describe Empire::Interceptions do
     end
   end
 
+  # R-5
   describe "what it lets through" do
     it "forwards an abbreviation too short to reach any of them" do
       # The server answers "Command "c" is ambiguous" itself.
@@ -154,6 +156,7 @@ RSpec.describe Empire::Interceptions do
   # A deity `edit` on a country can print an Empire password: with no key it
   # dumps the whole nation record, whose "Representative <r>" field is the
   # password, and with the `r` key it names both the old value and the new one.
+  # R-6
   describe "the output it throws away" do
     def silenced?(line) = described_class::SILENCES.any? { |s| s.matches.call(line) }
 
@@ -188,6 +191,7 @@ RSpec.describe Empire::Interceptions do
     end
   end
 
+  # R-7
   describe "what a trace may show of a line" do
     it "keeps the login password out" do
       expect(described_class.redact("pass hunter2")).to eq("pass <password>")

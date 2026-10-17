@@ -48,6 +48,7 @@ RSpec.describe Empire::Registry do
     # Evicting the other one is possible — the `kill` login command exists for
     # it — but that has to be a deliberate act by the player, never something
     # that happens because two browser tabs were open.
+    # R-9
     it "returns the session already held rather than opening a second one" do
       registry = build_registry
       first = registry.open(game: "alpha", country: "1", password: "secret")
@@ -57,6 +58,7 @@ RSpec.describe Empire::Registry do
       expect(registry.entries.size).to eq(1)
     end
 
+    # R-9
     it "treats the same country in a different game as a different session" do
       registry = build_registry
       first = registry.open(game: "alpha", country: "1", password: "secret")
@@ -107,6 +109,7 @@ RSpec.describe Empire::Registry do
       expect(registry.find(beta.id)).to eq(beta)
     end
 
+    # R-12
     it "drops the endpoint cache when a connection fails" do
       failures = []
       registry = described_class.new(
@@ -142,6 +145,7 @@ RSpec.describe Empire::Registry do
   end
 
   describe "#close" do
+    # R-9
     it "forgets the session" do
       registry = build_registry
       entry = registry.open(game: "alpha", country: "1", password: "secret")
@@ -162,6 +166,7 @@ RSpec.describe Empire::Registry do
   end
 
   describe "the reading thread" do
+    # R-9
     it "forgets a session whose server hangs up" do
       registry = build_registry(block_at_end: false)
       registry.open(game: "alpha", country: "1", password: "secret")
@@ -170,6 +175,7 @@ RSpec.describe Empire::Registry do
     end
   end
 
+  # R-10
   describe "the keepalive" do
     # max_idle would otherwise close a session nobody is typing into, which for
     # a parked session means losing the push that is the whole point of it.

@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-30
 RSpec.describe GameStatusRefresher, type: :model do
   let(:game) { FactoryBot.create(:game, name: "test-game", status: "running", set_up_at: Time.current) }
 

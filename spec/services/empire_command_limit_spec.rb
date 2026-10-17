@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe EmpireCommandLimit, type: :service do
+  # R-39
   describe ".for" do
     it "finds the limit for a command written out in full" do
       expect(EmpireCommandLimit.for("announce").command).to eq("announce")

@@ -38,6 +38,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     allow(ENV).to receive(:[]).with("EMPIRE_GATEWAY_SECRET").and_return(value)
   end
 
+  # R-13
   describe "authentication" do
     it "accepts a request carrying the shared secret" do
       with_secret(secret)
@@ -93,6 +94,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
         .to have_broadcasted_to(stream).exactly(3).times
     end
 
+    # R-34
     it "renders each line into the transcript" do
       post path, params: batch, as: :json, headers: headers
 
@@ -101,6 +103,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
 
     # The prompt is what the input needs to know: whether the server wants a
     # command or the answer to a question, and what is left to spend.
+    # R-34
     it "replaces the prompt with what the server is waiting for" do
       post path, params: batch, as: :json, headers: headers
 
@@ -115,6 +118,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(prompt_html).to include("Move in progress")
     end
 
+    # R-34
     it "ends the transcript with the open question while it waits for an answer" do
       question = { output: { kind: "batch", lines: [],
                              prompt: { type: "argument", text: "<127.0: c 0,0> ", command: "move" } } }
@@ -123,6 +127,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(sent_html.last).to include('id="empire-open-question"', "&lt;127.0: c 0,0&gt;", "waiting for your answer")
     end
 
+    # R-34
     it "clears any open question when the command prompt comes back" do
       post path, params: batch, as: :json, headers: headers
 
@@ -180,6 +185,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
       expect(transcript_html).not_to include("newcap_script")
     end
 
+    # R-34
     it "rejects a kind it does not know" do
       post path, params: { output: { kind: "nonsense" } }, as: :json, headers: headers
 
@@ -189,6 +195,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     # The full wiring SanctuaryBreakCapture relies on: this output endpoint is
     # the only place a batch a player triggered by typing `break` themselves
     # ever passes through.
+    # R-36
     it "stamps the country's broke_sanctuary_at when the server confirms break" do
       record = FactoryBot.create(:country, game: FactoryBot.create(:game, name: "alpha"), name: "Freedonia")
       break_confirmed = batch.deep_dup
@@ -202,6 +209,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     end
   end
 
+  # R-37
   describe "the command journal" do
     before { with_secret(secret) }
 
@@ -268,6 +276,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     end
   end
 
+  # R-34
   describe "muting notifications" do
     before { with_secret(secret) }
 

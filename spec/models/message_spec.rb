@@ -33,6 +33,7 @@ RSpec.describe Message, type: :model do
     expect(Message.new(game: game, sender: sender, kind: :direct, body: "")).not_to be_valid
   end
 
+  # R-47
   describe "serious-list hits" do
     before { Word.create!(kind: :serious, word: "bastard") }
 

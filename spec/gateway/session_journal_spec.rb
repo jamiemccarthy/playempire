@@ -6,6 +6,7 @@ require_relative "support/scripted_connection"
 # to the handler paired with the output batch that command produced. Process-
 # internal `run` reads, keepalives, password-bearing edits, and answers to a
 # running command's questions are all kept out.
+# R-37
 RSpec.describe "command journal recording" do
   let(:handler) { RecordingHandler.new }
   let(:response) { ->(line) { [ "1 #{line} replied", "6 0 640" ] } }

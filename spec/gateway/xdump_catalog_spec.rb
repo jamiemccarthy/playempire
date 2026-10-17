@@ -4,6 +4,7 @@ require_relative "support/fixture_xdump_runner"
 RSpec.describe Empire::Xdump::Catalog do
   subject(:catalog) { described_class.new { |command| FixtureXdumpRunner.new.call(command) } }
 
+  # R-14
   describe "#tables" do
     it "maps this server's table IDs to names, fetched live rather than hard-coded" do
       expect(catalog.tables[8]).to eq("nat")
@@ -12,6 +13,7 @@ RSpec.describe Empire::Xdump::Catalog do
     end
   end
 
+  # R-14
   describe "#meta" do
     it "decodes each field's type and its referenced table by name" do
       fields = catalog.meta("sect")
@@ -44,6 +46,7 @@ RSpec.describe Empire::Xdump::Catalog do
     end
   end
 
+  # R-14
   describe "#symbol_table?" do
     it "is true for a plain value/name lookup table" do
       expect(catalog.symbol_table?("nation-status")).to be(true)
@@ -56,6 +59,7 @@ RSpec.describe Empire::Xdump::Catalog do
     end
   end
 
+  # R-14
   describe "#symbols" do
     it "maps value to name" do
       expect(catalog.symbols("nation-status")).to include(3 => "sanctuary", 4 => "active")

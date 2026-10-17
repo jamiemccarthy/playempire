@@ -30,6 +30,7 @@ RSpec.describe "Map and command line wiring", type: :system do
     allow(EmpireGateway).to receive(:sector_map).and_return(cells)
   end
 
+  # R-65
   describe "coordinate highlighting" do
     it "highlights the cell matching a typed x,y coordinate" do
       stub_map([
@@ -64,6 +65,7 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
+  # R-65
   describe "direction route drawing" do
     it "draws an SVG path when direction letters follow a coordinate" do
       stub_map([
@@ -312,6 +314,7 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
+  # R-65
   describe "click-to-fill" do
     it "inserts a coordinate into the command input when the current argument is a sector" do
       stub_map([

@@ -1,6 +1,7 @@
 require_relative "../../gateway/lib/empire"
 
 RSpec.describe Empire::Protocol do
+  # R-2
   describe ".parse_line" do
     it "reads the output ID as a base-36 integer" do
       expect(described_class.parse_line("6 0 640").id).to eq(6)
@@ -48,6 +49,7 @@ RSpec.describe Empire::Protocol do
     end
   end
 
+  # R-2
   describe ".parse_prompt" do
     it "reads minutes used and BTUs left" do
       prompt = described_class.parse_prompt("3 512")
@@ -69,6 +71,7 @@ RSpec.describe Empire::Protocol do
     end
   end
 
+  # R-2
   describe ".decode_text" do
     it "returns a single unhighlighted run for plain text" do
       expect(described_class.decode_text("Wolfpack Empire 4.4.1"))
@@ -110,6 +113,7 @@ RSpec.describe Empire::Protocol do
     end
   end
 
+  # R-2
   describe "decoding real server output" do
     # A map window dumped by a player with the highlight flag set. The player's
     # own sectors arrive between shift-out and shift-in, so "mine" and "merely

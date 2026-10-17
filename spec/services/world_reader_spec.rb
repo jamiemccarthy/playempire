@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-41
 RSpec.describe WorldReader, type: :service do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia") }

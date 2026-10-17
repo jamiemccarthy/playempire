@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-25
 RSpec.describe CountryClaim, type: :service do
   let(:game) { FactoryBot.create(:game, name: "alpha", set_up_at: Time.current) }
   let(:user) { FactoryBot.create(:user) }

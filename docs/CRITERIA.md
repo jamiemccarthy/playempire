@@ -16,7 +16,8 @@ never reused).
 checks a rule carries a comment naming the row, `# R-24`, on its `describe` or
 `it`. A spec checks exactly one rule; a walkthrough that touches several is an
 integration spec and names none. The individual cases live in the specs, not
-in this table. (The `R-n` comments aren't in the specs yet; see Status.)
+in this table. `spec/docs/criteria_coverage_spec.rb` fails when the comments and this
+table disagree.
 
 ---
 
@@ -113,7 +114,7 @@ in this table. (The `R-n` comments aren't in the specs yet; see Status.)
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-57 | the command table | 183 commands with form, cost and permit bits, generated from the pinned source | automated |
+| R-57 | the command table | 183 commands with form, cost and permit bits, generated from the pinned source | not yet covered |
 | R-58 | a typed prefix and a country's state | resolves as `comtch` does against only the commands that country can see; `x` → `xdump`; deity commands invisible to players | automated |
 | R-59 | every command form | parses into ordered arguments with optional and repeatable flags; every placeholder has a glossary entry | automated |
 | R-60 | the help endpoint | never contacts Empire; `info`/`help <topic>` returns that manual page; otherwise arguments with the next one marked | automated |
@@ -164,17 +165,13 @@ R-69 has not been assigned.
 |---|---|---|---|
 | X-1 | A first-time player gets through the `how-to-play-empire` first-session commands using only the page. Fails if they have to leave it in most of five tries | G-5, D-44, D-45 | not yet covered |
 | X-2 | During play, output and arriving messages show up without a refresh. Fails if any of ten sampled commands needs a reload | G-4, D-4 | manual — play ten commands in the dev game |
-| X-3 | Someone who wasn't in a finished game can follow what happened from its page and timeline | G-7, D-36 | not yet covered (no game has finished) |
+| X-3 | Someone who wasn't in a finished game can follow what happened from its page and timeline | G-7, D-36 | not yet covered |
 
 ---
 
 ## Status (2026-10-17)
 
-**The `R-n` comments aren't in the specs yet.** Rows marked `automated` were
-judged from the spec files that exist. Adding the comments, and a spec that
-fails when an `automated` row has no spec naming it, is #58.
-
-**Not yet covered**: R-56 (#43, #54), R-70 (#48), R-71 (#46), R-72 (#42), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3.
+**Not yet covered**: R-56 (#43, #54), R-57 (#54), R-70 (#48), R-71 (#46), R-72 (#42), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
@@ -184,12 +181,20 @@ column:
 - **R-6**: output a silenced `edit c <n>` prints *before* its first question is delivered. The spec covers only output after the answer. Bug, #41.
 - **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
 - **R-13**: the rack-attack exemption for `/internal/` with the secret isn't specced, #54.
+- **R-14**: nothing checks that `-1` decodes to nil, #54.
+- **R-17**: the per-minute limit on map and nation requests isn't specced, #54.
 - **R-19**: `max_btus` isn't written into econfig, and no spec checks it. Bug, #44.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
+- **R-23**: nothing checks that a game still pending after setup gets its start and reminder jobs, #54.
 - **R-31**: the spec stubs the methods that read Empire, so the real reading is untested. It sends raw `xdump nat *` (carrying passwords to Rails), its parser never reads a data line, and `last_standing` raises before deciding anything. Bug, #40.
 - **R-33**: the reconciler is tested; nothing runs it (not in `config/recurring.yml`), #42.
+- **R-35**: only some payload kinds are checked for their plain text, #54.
+- **R-38**: nothing checks that the strict and relaxed limits apply only at a command prompt, #54.
 - **R-40**: "once per update" isn't tested. The capture waits for `next_update_at` to be in the past, which the status refresh moves forward within a minute of each update. Suspected bug; check production's snapshot count against the turn, #45.
+- **R-45**: "global across games" isn't specced, #54.
 - **R-52**: the same timing doubt as R-40 applies to freshness alerts, #45.
-- **R-57**: nothing checks that regenerating the table produces no diff, #54.
+- **R-60**: nothing asserts that the help endpoint never contacts Empire, #54.
+- **R-64**: only the Ruby walk is specced; nothing compares the JavaScript walk with it, #54.
+- **R-67**: the browser spec doesn't check that commands the country can't see are left out of completion (the Ruby resolver's spec does), #54.
 - **R-78**: two known holes, the ones in R-6 and R-31.
-- **R-79**: the caller rule (player controllers use the player's session) is structural, not specced, #54.
+- **R-79**: specs check that the map, nation and play pages open the country's own session; nothing checks the rule across every player controller, #54.

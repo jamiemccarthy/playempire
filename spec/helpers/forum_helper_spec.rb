@@ -4,6 +4,7 @@ require "rails_helper"
 # post CommonMark will render as code, so game-reference tags there stay as the
 # poster's literal text rather than becoming an embed.
 RSpec.describe ForumHelper, type: :helper do
+  # R-50
   describe ".markdown_code_ranges" do
     # Whether the first occurrence of `needle` in `text` sits in a code range.
     # The ranges are byte offsets, so the needle is located by byte too.

@@ -81,6 +81,7 @@ RSpec.describe "Renames", type: :request do
       expect(country.reload.name).to eq("Country1")
     end
 
+    # R-26
     it "refuses a second rename" do
       country.update!(renamed_at: 1.day.ago)
       sign_in
@@ -99,6 +100,7 @@ RSpec.describe "Renames", type: :request do
     end
   end
 
+  # R-26
   describe "when the :f202608_country_rename flag is off" do
     before { Flipper.disable(:f202608_country_rename) }
 

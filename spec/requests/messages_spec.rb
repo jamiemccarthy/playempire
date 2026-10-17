@@ -150,6 +150,7 @@ RSpec.describe "Messages", type: :request do
     end
   end
 
+  # R-47
   describe "the reader's word-list mask" do
     it "toggles the replaceable list on and off" do
       sign_in

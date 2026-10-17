@@ -47,6 +47,7 @@ RSpec.describe Empire::Trace do
   end
 
   describe "the login handshake" do
+    # R-7
     it "shows the lines it sends without the password" do
       session, reader = playing
 
@@ -87,6 +88,7 @@ RSpec.describe Empire::Trace do
     end
   end
 
+  # R-7
   describe "a command whose output carries a password" do
     let(:silences) { Empire::Interceptions::SILENCES }
 
@@ -138,6 +140,7 @@ RSpec.describe Empire::Trace do
     end
   end
 
+  # R-7
   describe "creating a country" do
     it "redacts the password out of the add line" do
       session, reader = playing("6 0 639")

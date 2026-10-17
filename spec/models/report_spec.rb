@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-46
 RSpec.describe Report, type: :model do
   let(:game) { FactoryBot.create(:game) }
   let(:sender) { FactoryBot.create(:country, game: game) }

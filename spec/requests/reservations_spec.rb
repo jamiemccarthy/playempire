@@ -50,6 +50,7 @@ RSpec.describe "Reservations", type: :request do
       expect(flash[:alert]).to be_present
     end
 
+    # R-27
     it "rejects a reservation when the game is full" do
       # One country, one seat — fill it
       FactoryBot.create(:game_reservation, game: game, user: FactoryBot.create(:user), country_name: "Freedonia")
@@ -61,6 +62,7 @@ RSpec.describe "Reservations", type: :request do
       expect(flash[:alert]).to be_present
     end
 
+    # R-27
     it "rejects a reservation on a game that is not pending" do
       game.update!(status: "running")
       sign_in
@@ -88,6 +90,7 @@ RSpec.describe "Reservations", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
+    # R-27
     it "cancels the player's reservation" do
       reservation = FactoryBot.create(:game_reservation, game: game, user: user, country_name: "Freedonia")
       sign_in

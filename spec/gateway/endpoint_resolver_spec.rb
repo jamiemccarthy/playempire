@@ -9,6 +9,7 @@ RSpec.describe Empire::EndpointResolver do
   subject(:resolver) { described_class.new(rails_client: rails_client, logger: logger) }
 
   describe "#resolve" do
+    # R-12
     it "asks Rails for the connection details" do
       allow(rails_client).to receive(:fetch_connection)
         .with(game: "alpha")
@@ -21,6 +22,7 @@ RSpec.describe Empire::EndpointResolver do
       expect(details.deity_password).to eq("secret")
     end
 
+    # R-12
     it "caches the result so it does not ask Rails twice" do
       allow(rails_client).to receive(:fetch_connection)
         .with(game: "alpha")
@@ -32,6 +34,7 @@ RSpec.describe Empire::EndpointResolver do
       expect(rails_client).to have_received(:fetch_connection).once
     end
 
+    # R-12
     it "caches different games separately" do
       allow(rails_client).to receive(:fetch_connection).with(game: "alpha")
         .and_return({ "host" => "alpha-host", "port" => 6665, "deity_password" => "a" })
@@ -58,6 +61,7 @@ RSpec.describe Empire::EndpointResolver do
     end
   end
 
+  # R-12
   describe "#drop" do
     it "drops the cached entry so the next resolve re-fetches" do
       allow(rails_client).to receive(:fetch_connection)

@@ -95,6 +95,7 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include(admin_root_path)
     end
 
+    # R-68
     it "shows finished games with their ending reason" do
       finished = FactoryBot.create(:game, name: "finished-game", status: "finished",
                                            finished_at: Time.current,
@@ -120,6 +121,7 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("href=\"#{game_timeline_path(finished)}\"")
     end
 
+    # R-68
     it "shows a pending game with a reserve form" do
       pending = FactoryBot.create(:game, name: "pending-game", status: "pending",
                                           set_up_at: Time.current,
@@ -260,6 +262,7 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("Ruritania")
     end
 
+    # R-68
     it "lets a signed-out visitor read a finished game" do
       finished = FactoryBot.create(:game, name: "old-game", status: "finished",
                                            finished_at: Time.current)
@@ -269,6 +272,7 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("old-game")
     end
 
+    # R-68
     it "still redirects a signed-out visitor away from a running game" do
       get game_path(game)
 

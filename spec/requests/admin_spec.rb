@@ -8,6 +8,7 @@ RSpec.describe "Admin", type: :request do
     post session_path, params: { email_address: user.email_address, password: "password123" }
   end
 
+  # R-55
   describe "access control" do
     it "lets an admin reach /admin" do
       sign_in_as(admin)
@@ -128,6 +129,7 @@ RSpec.describe "Admin", type: :request do
     end
   end
 
+  # R-55
   describe "mission_control-jobs" do
     it "is reachable for an admin" do
       sign_in_as(admin)

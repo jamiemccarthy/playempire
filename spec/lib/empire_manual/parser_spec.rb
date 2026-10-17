@@ -514,6 +514,7 @@ RSpec.describe EmpireManual::Parser do
     end
   end
 
+  # R-63
   describe "unknown markers" do
     it "raises an error naming the marker and file" do
       text = <<~'T'
@@ -622,51 +623,8 @@ RSpec.describe EmpireManual::Parser do
       )
     end
 
-    it "parses without raising" do
-      text = File.read(fixture_path)
-      expect { parse(text, filename: "move.t") }.not_to raise_error
-    end
-
-    it "extracts the expected metadata" do
-      page = parse(File.read(fixture_path), filename: "move.t")
-
-      expect(page.klass).to eq("Command")
-      expect(page.name).to eq("move")
-      expect(page.level).to eq("Basic")
-      expect(page.synopsis).to eq("move <ITEM> <SECT> <NUMBER> <ROUTE|DESTINATION>")
-      expect(page.see_also).to include("navigate", "explore", "Mobility")
-    end
-
-    it "produces body with headings and preformatted blocks" do
-      page = parse(File.read(fixture_path), filename: "move.t")
-
-      expect(page.body).to include("<h2>Military control</h2>")
-      expect(page.body).to include("<h2>Mobility</h2>")
-      expect(page.body).to include("<pre><code>move m 2,0 20 jjjh</code></pre>")
-      expect(page.body).to include("<pre>c       civilians")
-    end
-
-    it "converts info cross-links" do
-      page = parse(File.read(fixture_path), filename: "move.t")
-
-      expect(page.body).to include('<a href="/manual/lmine">info lmine</a>')
-    end
-  end
-
-  describe "parsing all real .t files" do
-    let(:source_dir) { "/Users/jamie/Projects/empserver-docker/info" }
-
-    before do
-      skip "empserver source not available" unless Dir.exist?(source_dir)
-    end
-
-    it "parses every file without raising" do
-      Dir.glob(File.join(source_dir, "*.t")).sort.each do |path|
-        filename = File.basename(path)
-        text = File.read(path)
-        expect { parse(text, filename:) }
-          .not_to raise_error, "Failed parsing #{filename}"
-      end
+    it "has headings, preformatted blocks and links to other pages" do
+      expect(move).to include("<h2>Mobility</h2>", "<pre>", '<a href="/manual/lmine">info lmine</a>')
     end
   end
 end

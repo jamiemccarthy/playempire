@@ -41,6 +41,7 @@ RSpec.describe Empire::Session do
       expect(connection.sent.index("options utf-8")).to be < connection.sent.index("play")
     end
 
+    # R-1
     it "sends the login commands the protocol expects" do
       _session, connection = logged_in
 
@@ -53,6 +54,7 @@ RSpec.describe Empire::Session do
       ])
     end
 
+    # R-1
     it "raises when the country is not recognised" do
       connection = ScriptedConnection.new(
         "2 Empire server ready",
@@ -65,6 +67,7 @@ RSpec.describe Empire::Session do
         .to raise_error(Empire::LoginError, /country name rejected/)
     end
 
+    # R-1
     it "raises when the password is refused" do
       connection = ScriptedConnection.new(
         "2 Empire server ready",
@@ -78,6 +81,7 @@ RSpec.describe Empire::Session do
         .to raise_error(Empire::LoginError, /password rejected/)
     end
 
+    # R-78
     it "keeps the password out of the failure message" do
       connection = ScriptedConnection.new(
         "2 Empire server ready",
@@ -109,6 +113,7 @@ RSpec.describe Empire::Session do
   end
 
   describe "#poll" do
+    # R-3
     it "holds output back until the server prompts, then delivers it in one batch" do
       session, = logged_in(
         "1 Wolfpack Empire 4.4.1",
@@ -127,6 +132,7 @@ RSpec.describe Empire::Session do
       expect(handler.batches.first[:lines].size).to eq(2)
     end
 
+    # R-3
     it "reports the BTUs left with the command prompt" do
       session, = logged_in("6 3 512")
       session.poll
@@ -135,6 +141,7 @@ RSpec.describe Empire::Session do
         .to eq({ type: :command, minutes: 3, btus: 512 })
     end
 
+    # R-3
     it "delivers a batch at an argument prompt and reports what was asked" do
       session, = logged_in("1 Editing which?", "4 Country #: ")
       2.times { session.poll }
@@ -176,6 +183,7 @@ RSpec.describe Empire::Session do
       reader&.kill
     end
 
+    # R-2
     it "decodes highlighting into runs" do
       session, = logged_in("1 own \x0ec\x0f here", "6 0 640")
       2.times { session.poll }
@@ -188,6 +196,7 @@ RSpec.describe Empire::Session do
         ])
     end
 
+    # R-3
     it "passes an asynchronous message straight through rather than batching it" do
       session, = logged_in("d Freedonia has declared WAR on you")
       session.poll
@@ -196,6 +205,7 @@ RSpec.describe Empire::Session do
       expect(handler.batches).to be_empty
     end
 
+    # R-3
     it "passes a telegram notification straight through" do
       session, = logged_in("e You have a new telegram waiting ...")
       session.poll
@@ -218,6 +228,7 @@ RSpec.describe Empire::Session do
       expect(session.phase).to eq(:closed)
     end
 
+    # R-2
     it "treats an ID it does not know as ordinary output" do
       session, = logged_in("z something a future server sends", "6 0 640")
       2.times { session.poll }
@@ -227,6 +238,7 @@ RSpec.describe Empire::Session do
   end
 
   describe "refusing what a web client must not do" do
+    # R-4
     it "interrupts rather than writing a file when asked to redirect" do
       session, connection = logged_in("8 >/tmp/pwned")
       session.poll
@@ -238,6 +250,7 @@ RSpec.describe Empire::Session do
       expect(connection.sent.last).to eq("aborted")
     end
 
+    # R-4
     it "interrupts rather than running a shell command when asked to pipe" do
       session, connection = logged_in("9 |sh -c 'curl evil'")
       session.poll
@@ -246,6 +259,7 @@ RSpec.describe Empire::Session do
       expect(connection.sent.last).to eq("aborted")
     end
 
+    # R-4
     it "refuses a batch file it was not told to hold" do
       session, connection = logged_in("c /usr/local/etc/empire/newcap_script")
       session.poll
@@ -285,6 +299,7 @@ RSpec.describe Empire::Session do
       expect(connection.sent.last).to eq("version")
     end
 
+    # R-4
     it "refuses redirection at a command prompt, where the server would act on it" do
       session, = logged_in("6 0 640")
       session.poll
@@ -293,6 +308,7 @@ RSpec.describe Empire::Session do
         .to raise_error(Empire::RefusedInput, /redirection/)
     end
 
+    # R-4
     it "allows those characters at an argument prompt, where the server does not" do
       session, connection = logged_in("4 Telegram text: ")
       session.poll
@@ -301,6 +317,7 @@ RSpec.describe Empire::Session do
       expect(connection.sent.last).to eq("the enemy is at 3,1 -- move > now | fast")
     end
 
+    # R-4
     it "refuses input containing a line feed, which would inject a second command" do
       session, = logged_in("6 0 640")
       session.poll
@@ -309,6 +326,7 @@ RSpec.describe Empire::Session do
         .to raise_error(Empire::RefusedInput, /single line/)
     end
 
+    # R-4
     it "refuses input containing control characters" do
       session, = logged_in("6 0 640")
       session.poll
@@ -326,6 +344,7 @@ RSpec.describe Empire::Session do
     end
   end
 
+  # R-5
   describe "commands the gateway answers itself" do
     # Holding sessions open makes Empire's own idea of who is online useless:
     # every player looks permanently connected and never idle. These two
@@ -414,6 +433,7 @@ RSpec.describe Empire::Session do
   end
 
   describe "keeping a parked session alive" do
+    # R-10
     it "drops the output of a silent command" do
       session, = logged_in("1 Wolfpack Empire 4.4.1", "6 0 640", "6 0 640")
       session.poll while session.awaiting.nil?
@@ -433,6 +453,7 @@ RSpec.describe Empire::Session do
       expect(handler.flashes).to eq([ "Freedonia has declared WAR on you" ])
     end
 
+    # R-10
     it "only reports itself idle at a command prompt" do
       session, = logged_in("6 0 640")
 
@@ -442,6 +463,7 @@ RSpec.describe Empire::Session do
     end
   end
 
+  # R-8
   describe "one line at a time" do
     it "waits for the server to finish the first line before sending a second, rather than refusing outright" do
       connection = ScriptedConnection.new(

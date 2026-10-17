@@ -60,12 +60,14 @@ RSpec.describe Empire::NationView do
 
     # A fresh country owns nothing, so .fetch should not spend a round trip
     # asking for a chr table it has no use for.
+    # R-18
     it "does not ask for a unit type's chr table when the country owns none of that kind" do
       described_class.fetch(session)
 
       expect(session).not_to have_received(:run).with("xdump ship-chr *")
     end
 
+    # R-18
     it "resolves a unit's type to its chr name, the same join SectorMap does for a sector's des" do
       ship_dump = <<~SHIP
         XDUMP ship 1787568068
@@ -82,6 +84,7 @@ RSpec.describe Empire::NationView do
     end
   end
 
+  # R-17
   describe "a country that has not broken sanctuary" do
     it "raises SanctuaryBlocked before ever asking about units" do
       allow(session).to receive(:run).with("xdump country *")

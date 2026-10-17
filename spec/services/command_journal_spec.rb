@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-37
 RSpec.describe CommandJournal, type: :service do
   let(:game) { FactoryBot.create(:game, name: "alpha", turn: 5) }
   let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia") }

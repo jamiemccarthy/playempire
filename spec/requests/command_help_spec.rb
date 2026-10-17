@@ -12,6 +12,7 @@ RSpec.describe "CommandHelp", type: :request do
   describe "GET /games/:game_name/command_help" do
     before { sign_in }
 
+    # R-60
     it "returns the command and its arguments for a typed prefix" do
       get "/games/alpha/command_help", params: { input: "mov" }
 
@@ -22,6 +23,7 @@ RSpec.describe "CommandHelp", type: :request do
       expect(body["arguments"].first["name"]).to eq("COMM")
     end
 
+    # R-60
     it "marks the next argument as current once the last word is finished" do
       get "/games/alpha/command_help", params: { input: "move c 2,2 18 " }
 
@@ -41,6 +43,7 @@ RSpec.describe "CommandHelp", type: :request do
       expect(body["arguments"].none? { |a| a["invalid"] }).to be(true)
     end
 
+    # R-61
     describe "checking typed words against their arguments" do
       def arguments_for(input)
         get "/games/alpha/command_help", params: { input: input }
@@ -115,6 +118,7 @@ RSpec.describe "CommandHelp", type: :request do
       expect(body["error"]).to eq("no match")
     end
 
+    # R-58
     it "resolves x to xdump" do
       get "/games/alpha/command_help", params: { input: "x" }
 
@@ -122,6 +126,7 @@ RSpec.describe "CommandHelp", type: :request do
       expect(body["command"]).to eq("xdump")
     end
 
+    # R-58
     it "does not suggest deity commands to players" do
       get "/games/alpha/command_help", params: { input: "add" }
 
@@ -156,6 +161,7 @@ RSpec.describe "CommandHelp", type: :request do
     end
   end
 
+  # R-60
   describe "info/help manual lookup" do
     before { sign_in }
 

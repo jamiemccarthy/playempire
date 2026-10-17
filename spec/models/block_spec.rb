@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-45
 RSpec.describe Block, type: :model do
   let(:me) { FactoryBot.create(:user) }
   let(:other) { FactoryBot.create(:user) }

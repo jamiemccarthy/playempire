@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-42
 RSpec.describe "Snapshots", type: :request do
   let(:game) { FactoryBot.create(:game, status: "running") }
   let(:admin) { FactoryBot.create(:user, :admin) }

@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-33
 RSpec.describe GameReconciler, type: :service do
   let(:containers) { [] }
 

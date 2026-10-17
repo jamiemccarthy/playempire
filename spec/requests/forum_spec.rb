@@ -16,6 +16,7 @@ RSpec.describe "Forum", type: :request do
     post session_path, params: { email_address: user.email_address, password: "password123" }
   end
 
+  # R-49
   describe "reading, signed out" do
     it "lists the categories" do
       get forum_categories_path
@@ -33,6 +34,7 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
+  # R-49
   describe "starting a thread" do
     it "sends a signed-out visitor to sign in" do
       get new_forum_category_thread_path(category)
@@ -62,6 +64,7 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
+  # R-49
   describe "replying" do
     it "posts an answer for a signed-in player" do
       sign_in_as(author)
@@ -84,6 +87,7 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
+  # R-49
   describe "the shared moderation" do
     it "records a serious word in a forum post for the admin queue" do
       Word.create!(kind: :serious, word: "bastard")
@@ -145,6 +149,7 @@ RSpec.describe "Forum", type: :request do
       )
     end
 
+    # R-42
     it "renders a sector-window embed for a finished game, signed out" do
       post_body = "the pivot was [[game:epic|sector:2,2@5]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
@@ -156,6 +161,7 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to include("pe-map__cell--own")
     end
 
+    # R-50
     it "leaves a reference to an unknown game as literal text, not an error" do
       post_body = "see [[game:nope|sector:1,1]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
@@ -166,6 +172,7 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to_not include("pe-embed", "around")
     end
 
+    # R-50
     it "keeps a reference inside a code span as literal text, not an embed" do
       post_body = "write it like `[[game:epic|sector:2,2@5]]` to embed"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
@@ -178,6 +185,7 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to_not include("pe-embed")
     end
 
+    # R-50
     it "keeps a reference inside a fenced code block as literal text" do
       post_body = "```\n[[game:epic|sector:2,2@5]]\n```"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
@@ -188,6 +196,7 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to_not include("pe-embed")
     end
 
+    # R-42
     it "keeps a running game's embed hidden from a signed-in player" do
       running = FactoryBot.create(:game, name: "live", status: "running")
       WorldSnapshot.capture!(
@@ -493,6 +502,7 @@ RSpec.describe "Forum", type: :request do
   # Posts are Markdown. Raw HTML is never rendered: a block of it is dropped
   # whole, a tag inside a paragraph is dropped while the words around it stay,
   # and anything that is not a well-formed tag is shown as literal text.
+  # R-49
   describe "raw HTML in a post" do
     # The rendered body of the post just made, the last one on the thread page.
     def rendered_post(body)

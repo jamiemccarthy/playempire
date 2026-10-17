@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Specs name the criteria they check; coverage enforced
+
+Specs that check a CRITERIA row now carry `# R-n` (or `# U-n`) above the
+block (D-52). `spec/docs/criteria_coverage_spec.rb` fails when an `automated`
+row has no labeled spec, a label names a row that is missing or not
+`automated`, a label is malformed or nested inside a block labeled with a
+different row, or an Instrument cell isn't one of the four forms. Labeling
+showed nothing checks the generated command table itself, so R-57 moved from
+`automated` to `not yet covered`; eleven other rows' gaps were added to the
+Status section and #54. Closes #58.
+
 ### 2026-10-17 — Old planning documents retired; references swept
 
 Comments, spec descriptions and config comments in about 95 files cited

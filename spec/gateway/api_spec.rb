@@ -45,6 +45,7 @@ RSpec.describe Empire::API do
     yield
   end
 
+  # R-11
   describe "authentication" do
     it "lets the health check through without a secret, so a proxy can use it" do
       status, = call("GET", "/up", token: nil)
@@ -84,6 +85,7 @@ RSpec.describe Empire::API do
       expect(body["session"]["phase"]).to eq("playing")
     end
 
+    # R-78
     it "never echoes the password back" do
       _status, body = call("POST", "/games/alpha/sessions",
                            body: { country: "1", password: "hunter2" })
@@ -98,6 +100,7 @@ RSpec.describe Empire::API do
       expect(body["error"]).to match(/country and password/)
     end
 
+    # R-11
     it "reports a rejected password as a bad gateway rather than a bad request" do
       failing = described_class.new(
         registry: Empire::Registry.new(
@@ -127,6 +130,7 @@ RSpec.describe Empire::API do
       expect(connections.last.sent).to include("version")
     end
 
+    # R-11
     it "reports input the session will not send" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
@@ -137,6 +141,7 @@ RSpec.describe Empire::API do
       expect(body["error"]).to match(/redirection/)
     end
 
+    # R-11
     it "reports a session this process does not hold" do
       status, = call("POST", "/games/alpha/sessions/nope/input", body: { line: "version" })
 
@@ -177,6 +182,7 @@ RSpec.describe Empire::API do
       expect(status).to eq(404)
     end
 
+    # R-11
     it "reports a body that is not JSON" do
       env = Rack::MockRequest.env_for("/games/alpha/sessions", method: "POST", input: "{not json")
       env["HTTP_AUTHORIZATION"] = "Bearer #{secret}"
@@ -229,6 +235,7 @@ RSpec.describe Empire::API do
       expect(status).to eq(404)
     end
 
+    # R-11
     it "answers 504 when the server says nothing back in time" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
@@ -268,6 +275,7 @@ RSpec.describe Empire::API do
       expect(status).to eq(404)
     end
 
+    # R-17
     it "answers 409 when the country has not broken sanctuary" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
@@ -282,6 +290,7 @@ RSpec.describe Empire::API do
 
     # Distinct from the 504 a busy session gets: nothing timed out, and the
     # caller should stop asking until the player has answered.
+    # R-11
     it "answers 423 while the session is waiting on the player's answer" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
@@ -321,6 +330,7 @@ RSpec.describe Empire::API do
       expect(status).to eq(404)
     end
 
+    # R-17
     it "answers 409 when the country has not broken sanctuary" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
@@ -349,6 +359,7 @@ RSpec.describe Empire::API do
       expect(body).to eq("relations" => [ { "uid" => 1, "relations" => [ "allied", "neutral" ] } ])
     end
 
+    # R-79
     it "answers 403 for a non-deity session" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }
@@ -373,6 +384,7 @@ RSpec.describe Empire::API do
       body.fetch("session")
     end
 
+    # R-79
     it "answers 403 for a non-deity session" do
       session = open_session
       wait_until { registry.find(session["id"]).session.idle? }

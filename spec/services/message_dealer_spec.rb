@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-43
 RSpec.describe MessageDealer, type: :service do
   let(:game) { FactoryBot.create(:game) }
   let(:sender) { FactoryBot.create(:country, game: game) }

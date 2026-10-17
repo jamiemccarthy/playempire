@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-22
 RSpec.describe ContainerManager, type: :service do
   let(:manager) { described_class.new(image: "empserver:test") }
 

@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-28
 RSpec.describe GameReminderJob, type: :job do
   let(:game) do
     FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current,

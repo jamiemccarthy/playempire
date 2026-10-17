@@ -10,6 +10,7 @@ RSpec.describe Empire::Xdump::Decoder do
     File.read(File.expand_path("../fixtures/empire/xdump/#{name}", __dir__))
   end
 
+  # R-14
   it "decodes scalars, a bitset, and a foreign key left as a raw value, from a real captured dump" do
     dump = Empire::Xdump::Parser.parse(fixture("country.txt"))
 
@@ -25,6 +26,7 @@ RSpec.describe Empire::Xdump::Decoder do
     expect(record[:btu]).to eq(640)
   end
 
+  # R-14
   it "decodes a real sector dump, leaving its designation as sect-chr's raw key" do
     dump = Empire::Xdump::Parser.parse(fixture("player_sect_window.txt"))
 
@@ -37,6 +39,7 @@ RSpec.describe Empire::Xdump::Decoder do
     expect(capital[:civil]).to eq(1000)
   end
 
+  # R-14
   it "decodes a bitset field whose symbol table has only one bit defined" do
     dump = Empire::Xdump::Parser.parse(fixture("sect_chr.txt"))
 
@@ -48,6 +51,7 @@ RSpec.describe Empire::Xdump::Decoder do
     expect(plains[:mnem]).to eq("~")
   end
 
+  # R-78
   it "strips the passwd field from decoded nat records" do
     dump = Empire::Xdump::Parser.parse(fixture("nat.txt"))
 

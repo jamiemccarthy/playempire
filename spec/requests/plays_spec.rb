@@ -22,6 +22,7 @@ RSpec.describe "Plays", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
+    # R-79
     it "opens a session with the country's own password and renders the transcript" do
       sign_in
       expect(EmpireGateway).to receive(:open_session)
@@ -71,6 +72,7 @@ RSpec.describe "Plays", type: :request do
         expect(response.body).to include('data-prompt-type="argument"')
       end
 
+      # U-2
       it "shows the open question and the command that asked it, from the gateway" do
         allow(EmpireGateway).to receive(:open_session)
           .and_return(session.merge("question" => "<127.0: c 0,0> ", "command" => "mov"))
@@ -161,6 +163,7 @@ RSpec.describe "Plays", type: :request do
 
     # Empire never sends a command back, so without this the transcript would
     # show answers with no questions.
+    # R-38
     it "echoes the command into the transcript before sending it" do
       allow(EmpireGateway).to receive(:send_line)
 
@@ -170,6 +173,7 @@ RSpec.describe "Plays", type: :request do
       expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("census")
     end
 
+    # R-38
     it "ignores an empty line at a command prompt, where Empire would do nothing with it" do
       expect(EmpireGateway).not_to receive(:send_line)
 
@@ -181,6 +185,7 @@ RSpec.describe "Plays", type: :request do
     context "when Empire is waiting for an answer" do
       let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" } }
 
+      # R-38
       it "sends an empty line as the answer, and notes it in the transcript" do
         expect(EmpireGateway).to receive(:send_line)
           .with(game: "alpha", session_id: "sess-1", line: "")
@@ -197,6 +202,7 @@ RSpec.describe "Plays", type: :request do
             "question" => "<127.0: c 0,0> ", "command" => "move" }
         end
 
+        # R-38
         it "puts the answer on the question's line in place of the open question" do
           allow(EmpireGateway).to receive(:send_line)
 
@@ -211,6 +217,7 @@ RSpec.describe "Plays", type: :request do
 
     # A ship name is stored in Empire and shown to everyone, so a `name` that
     # would store a masked word is refused before it is forwarded.
+    # R-38
     it "refuses a name command that would store a masked word, without forwarding it" do
       Word.create!(kind: :replaceable, word: "damn")
       expect(EmpireGateway).not_to receive(:send_line)
@@ -242,6 +249,7 @@ RSpec.describe "Plays", type: :request do
     end
   end
 
+  # R-38
   describe "how often a command may be repeated" do
     # Counts live in the controller's cache store, which is a memory store in
     # this environment and lasts the whole run. Without this, one example's

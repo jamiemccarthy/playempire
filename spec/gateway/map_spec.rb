@@ -6,6 +6,7 @@ RSpec.describe Empire::Map do
     File.read(File.expand_path("../fixtures/empire/#{name}", __dir__))
   end
 
+  # R-15
   describe ".parse" do
     it "reads a windowed player map, including the two highlighted capitals" do
       cells = described_class.parse(fixture("player-map-window.txt"))
@@ -58,6 +59,7 @@ RSpec.describe Empire::Map do
     end
   end
 
+  # R-15
   describe ".column_x_values" do
     def column_x_values(tens, units) = described_class.send(:column_x_values, tens, units, 0, tens.length)
 

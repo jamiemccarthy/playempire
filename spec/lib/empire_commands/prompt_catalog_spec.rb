@@ -5,6 +5,7 @@ require "rails_helper"
 # Every question a player can be asked mid-command is either translated or
 # says why not. The samples are the questions exactly as the server prints
 # them, so each one checks its rule against real server text.
+# R-62
 RSpec.describe EmpireCommands::PromptCatalog do
   catalog = described_class.load
 

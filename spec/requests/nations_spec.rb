@@ -34,6 +34,7 @@ RSpec.describe "Nations", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
+    # R-79
     it "opens the country's own session and renders the summary and roster" do
       expect(EmpireGateway).to receive(:nation)
         .with(game: "alpha", session_id: "sess-1")
@@ -48,6 +49,7 @@ RSpec.describe "Nations", type: :request do
       expect(response.body).to include("No planes built yet")
     end
 
+    # R-17
     it "sends the player back to play with guidance when sanctuary blocks the nation page" do
       allow(EmpireGateway).to receive(:nation)
         .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")

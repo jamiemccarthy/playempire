@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-35
 RSpec.describe ScrollbackCapture do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia") }

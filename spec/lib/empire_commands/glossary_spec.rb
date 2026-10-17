@@ -59,6 +59,7 @@ RSpec.describe EmpireCommands::Glossary do
     end
   end
 
+  # R-59
   describe "coverage: every placeholder in the command table has a glossary entry" do
     it "does not miss any extracted placeholder" do
       missing = described_class.all_placeholders.reject { |name| described_class.has?(name) }

@@ -38,6 +38,7 @@ RSpec.describe "Timelines", type: :request do
 
   before { Flipper.enable(:f202608_launched) }
 
+  # R-42
   describe "visibility" do
     it "returns 404 for a non-admin when the game is running" do
       sign_in_as(player)

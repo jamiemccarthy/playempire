@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-29
 RSpec.describe GameStartJob, type: :job do
   let(:game) do
     FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current,

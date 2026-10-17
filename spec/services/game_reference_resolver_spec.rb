@@ -31,6 +31,7 @@ RSpec.describe GameReferenceResolver, type: :service do
     GameReference.extract("[[game:#{game_name}|#{tag}]]").first
   end
 
+  # R-50
   describe "visibility (shared with GameHistoryAccess)" do
     it "keeps a running game's reference as text for a player in it" do
       capture_sect([ sect(0, 0) ], target_game: running)
@@ -50,6 +51,7 @@ RSpec.describe GameReferenceResolver, type: :service do
     end
   end
 
+  # R-50
   describe "sector window" do
     it "returns the centre, owner map and a bounded grid around the sector" do
       capture_sect([
@@ -89,6 +91,7 @@ RSpec.describe GameReferenceResolver, type: :service do
     end
   end
 
+  # R-50
   describe "unit" do
     it "returns the unit's record and its owner's name at the turn" do
       WorldSnapshot.capture!(
@@ -111,6 +114,7 @@ RSpec.describe GameReferenceResolver, type: :service do
     end
   end
 
+  # R-50
   describe "command" do
     let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia") }
 
@@ -141,6 +145,7 @@ RSpec.describe GameReferenceResolver, type: :service do
     end
   end
 
+  # R-51
   describe "slice" do
     it "finds or creates the cached Slice and enqueues its render job" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)

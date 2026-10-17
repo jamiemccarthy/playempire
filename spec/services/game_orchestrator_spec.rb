@@ -13,6 +13,7 @@ RSpec.describe GameOrchestrator, type: :service do
     allow(GameSetupJob).to receive(:perform_later)
   end
 
+  # R-21
   describe "#call" do
     it "creates a Game row from the options" do
       orchestrator.call

@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-31
 RSpec.describe GameEnder, type: :service do
   let(:game) { FactoryBot.create(:game, name: "alpha", status: "running") }
 

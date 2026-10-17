@@ -4,6 +4,7 @@ require "rails_helper"
 # reader's own inbox renders, never the stored message. Only a real browser
 # shows that the toggle changes the page while the database keeps the original
 # word.
+# R-47
 RSpec.describe "Words are masked for each reader", type: :system do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let(:sender_user) { FactoryBot.create(:user) }

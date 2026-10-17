@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Homepage", type: :request do
+  # R-55
   describe "while the launch flag is off" do
     before { Flipper.disable(:f202608_launched) }
 

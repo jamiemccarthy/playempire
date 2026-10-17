@@ -118,6 +118,7 @@ RSpec.describe "Playing a game", type: :system do
       )
     end
 
+    # U-2
     it "says which command is waiting, shows Empire's question and its meaning, and switches Send to Answer" do
       sign_in_as(user)
       visit game_play_path(game)
@@ -214,6 +215,7 @@ RSpec.describe "Playing a game", type: :system do
       fill_in "command_line", with: text
     end
 
+    # R-60
     it "shows command arguments as the player types" do
       sign_in_as(user)
       visit game_play_path(game)
@@ -224,6 +226,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_css(".pe-cmdhelp__args")
     end
 
+    # R-61
     it "boxes an argument typed in the wrong form and hatches the ones after it" do
       sign_in_as(user)
       visit game_play_path(game)
@@ -264,6 +267,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_no_css(".pe-cmdhelp__command")
     end
 
+    # R-60
     it "shows the manual page when the player types 'help move'" do
       sign_in_as(user)
       visit game_play_path(game)
@@ -274,6 +278,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_content("move")
     end
 
+    # R-60
     it "shows the manual page when the player types 'info move'" do
       sign_in_as(user)
       visit game_play_path(game)
@@ -284,6 +289,7 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_content("move")
     end
 
+    # R-60
     it "shows a not-found message for an unknown topic" do
       sign_in_as(user)
       visit game_play_path(game)
@@ -294,6 +300,7 @@ RSpec.describe "Playing a game", type: :system do
     end
   end
 
+  # R-67
   describe "command autocomplete" do
     # A country that broke sanctuary is an active player, so the full NORM set
     # is visible and "move" is a candidate. The base country in this file is a

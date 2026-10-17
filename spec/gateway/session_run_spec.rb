@@ -59,6 +59,7 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
+  # R-5
   it "answers an intercepted command itself, without reaching the server" do
     interception = Empire::Session::Interception.new(
       command: "players", minimum_abbreviation: 4, respond: ->(_line) { [ "not here" ] }
@@ -74,6 +75,7 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
+  # R-8
   it "waits for the first command's slot to free, rather than refusing a second outright" do
     # ReactiveConnection, not ScriptedConnection: it replies to a line only
     # once that line is actually sent, so "census"'s reply can't be drained
@@ -117,6 +119,7 @@ RSpec.describe Empire::Session, "#run" do
   # parks the session at an argument prompt until they answer, which no amount
   # of waiting shortens, so #run says so at once instead of burning its
   # wait_timeout on it.
+  # R-8
   it "refuses at once, rather than waiting, while the server holds a question" do
     session, _connection, reader = playing("4 Are you sure? ")
     session.run("add 1 Freedonia secret p")
@@ -129,6 +132,7 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
+  # R-8
   it "gives up after wait_timeout if the previous command never frees its slot" do
     session, _connection, reader = playing
     waiting = Thread.new { session.run("version", timeout: 2) rescue nil }
@@ -141,6 +145,7 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
+  # R-8
   it "never lets a reply meant for an already in-flight async command land in #run's queue" do
     # A plain #send_line (an ordinary player command) is already in flight
     # when #run tries to start. #run must wait for that command's own reply
@@ -183,6 +188,7 @@ RSpec.describe Empire::Session, "#run" do
     session&.close
   end
 
+  # R-8
   it "does not treat someone else's argument prompt as its own turn" do
     # A live command (the player's own, sent via #send_line) has an argument
     # prompt open and unanswered -- "desig? ", not yet "sea". #run must not
@@ -228,6 +234,7 @@ RSpec.describe Empire::Session, "#run" do
     stop(session, reader)
   end
 
+  # R-6
   describe "a silenced command" do
     let(:silence) do
       Empire::Session::Silence.new(

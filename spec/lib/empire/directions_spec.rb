@@ -16,6 +16,7 @@ RSpec.describe Empire::Directions, type: :model do
     end
   end
 
+  # R-64
   describe ".walk" do
     it "returns the origin as the first point" do
       points = described_class.walk(0, 0, "")

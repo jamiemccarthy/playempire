@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-44
 RSpec.describe MessageBroadcast, type: :service do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let(:sender) { FactoryBot.create(:country, game: game, number: 1, name: "Freedonia") }

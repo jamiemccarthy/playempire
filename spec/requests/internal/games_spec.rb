@@ -96,6 +96,7 @@ RSpec.describe "Internal::GamesController", type: :request do
       end
     end
 
+    # R-13
     describe "authentication" do
       it "refuses a request with no Authorization header" do
         with_secret(secret)
@@ -167,6 +168,7 @@ RSpec.describe "Internal::GamesController", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    # R-13
     it "requires the shared secret" do
       with_secret(secret)
 

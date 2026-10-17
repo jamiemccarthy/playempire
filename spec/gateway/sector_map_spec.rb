@@ -10,6 +10,7 @@ RSpec.describe Empire::SectorMap do
     File.read(File.expand_path("../fixtures/empire/#{name}", __dir__))
   end
 
+  # R-16
   describe ".composite" do
     it "layers a real player's owned sectors over what they can see and remember" do
       catalog = Empire::Xdump::Catalog.new { |command| FixtureXdumpRunner.new.call(command) }

@@ -64,6 +64,7 @@ RSpec.describe Empire::SectorMapView do
     end
   end
 
+  # R-17
   describe "a country that has not broken sanctuary" do
     # The server denies `xdump sect` outright rather than answering with an
     # XDUMP header, so this has to be recognised before Parser.parse ever

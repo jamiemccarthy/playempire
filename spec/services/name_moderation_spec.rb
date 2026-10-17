@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-48
 RSpec.describe NameModeration, type: :service do
   before do
     Word.create!(kind: :replaceable, word: "damn")

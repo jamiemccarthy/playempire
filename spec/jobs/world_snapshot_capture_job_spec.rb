@@ -11,6 +11,7 @@ RSpec.describe WorldSnapshotCaptureJob, type: :job do
     }
   end
 
+  # R-40
   describe "#perform" do
     it "captures a snapshot for a running game with a new turn" do
       session = { "id" => "s1" }

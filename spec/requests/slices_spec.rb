@@ -2,6 +2,7 @@ require "rails_helper"
 
 # Serving a cached animated slice through the shared history-visibility
 # gate: finished games public, running games admin-only.
+# R-51
 RSpec.describe "Slices", type: :request do
   let(:game) { FactoryBot.create(:game, name: "slices", status: "finished", finished_at: Time.current) }
   let(:running) { FactoryBot.create(:game, name: "live", status: "running") }

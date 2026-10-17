@@ -3,6 +3,7 @@ require "rails_helper"
 # The animated slice renderer: a window of a finished game over a turn
 # range, written as an animated GIF via libvips. The upshot worth pinning is
 # the frame count — a single-frame GIF means the animation step silently broke.
+# R-51
 RSpec.describe SliceRenderer, type: :service do
   let(:game) { FactoryBot.create(:game, status: "finished", finished_at: Time.current) }
 

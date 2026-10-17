@@ -59,6 +59,7 @@ RSpec.describe "Claims", type: :request do
     end
   end
 
+  # R-25
   describe "POST a claim" do
     it "hands over a country and sends the player into the game" do
       sign_in

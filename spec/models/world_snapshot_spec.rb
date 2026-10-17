@@ -15,6 +15,7 @@ RSpec.describe WorldSnapshot, type: :model do
     { "sect" => sect, "nat" => nat, "ship" => ship, "plane" => plane, "land" => land, "nuke" => nuke }
   end
 
+  # R-40
   describe ".capture!" do
     it "stores the first snapshot as a full" do
       snapshot = described_class.capture!(
@@ -64,6 +65,7 @@ RSpec.describe WorldSnapshot, type: :model do
     end
   end
 
+  # R-40
   describe ".reconstruct" do
     it "returns nil when no full snapshot exists" do
       expect(described_class.reconstruct(game: game, turn: 1)).to be_nil
@@ -189,6 +191,7 @@ RSpec.describe WorldSnapshot, type: :model do
     end
   end
 
+  # R-78
   describe "password safety" do
     it "does not store the passwd field in nat records" do
       # The gateway decoder strips passwd before it reaches Rails. Simulate

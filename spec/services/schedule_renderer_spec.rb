@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-20
 RSpec.describe ScheduleRenderer, type: :service do
   describe "#render" do
     context "when no starts_at is set (blitz shape)" do

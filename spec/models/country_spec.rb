@@ -2,6 +2,7 @@ require "rails_helper"
 
 RSpec.describe Country, type: :model do
   describe "the Empire password" do
+    # R-24
     it "is generated on create, so nothing has to remember to set one" do
       country = FactoryBot.create(:country)
 
@@ -46,6 +47,7 @@ RSpec.describe Country, type: :model do
     end
   end
 
+  # R-24
   describe "the country number" do
     it "has to be unique within a game" do
       game = FactoryBot.create(:game)
@@ -67,6 +69,7 @@ RSpec.describe Country, type: :model do
     end
   end
 
+  # R-24
   describe "one country per player per game" do
     it "refuses a second country for the same user in the same game" do
       game = FactoryBot.create(:game)
@@ -86,6 +89,7 @@ RSpec.describe Country, type: :model do
     end
   end
 
+  # R-24
   describe "the country name" do
     it "has to fit the field Empire stores it in" do
       expect(FactoryBot.build(:country, name: "a" * 19)).to be_valid

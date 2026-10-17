@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-19
 RSpec.describe GameOptions, type: :service do
   describe "validation" do
     it "accepts default options with only a name" do

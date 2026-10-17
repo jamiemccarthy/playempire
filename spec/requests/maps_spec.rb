@@ -22,6 +22,7 @@ RSpec.describe "Maps", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
+    # R-79
     it "opens the country's own session and renders the composited cells" do
       cells = [
         { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => { "civil" => 1000 } },
@@ -47,6 +48,7 @@ RSpec.describe "Maps", type: :request do
       expect(response.body).to include("Nothing sighted or remembered yet")
     end
 
+    # R-17
     it "sends the player back to play with guidance when sanctuary blocks the map" do
       allow(EmpireGateway).to receive(:sector_map)
         .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")

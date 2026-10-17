@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# R-23
 RSpec.describe GameSetup, type: :service do
   let(:game) { FactoryBot.create(:game, status: "pending") }
 

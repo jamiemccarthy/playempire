@@ -4,6 +4,7 @@ RSpec.describe GameReservation, type: :model do
   let(:game) { FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current) }
   let(:user) { FactoryBot.create(:user) }
 
+  # R-27
   describe "validations" do
     it "is valid with a game, user, and a well-formed country name" do
       reservation = GameReservation.new(game: game, user: user, country_name: "Freedonia")
@@ -49,6 +50,7 @@ RSpec.describe GameReservation, type: :model do
     end
   end
 
+  # R-27
   describe "uniqueness" do
     it "prevents a user from reserving twice in the same game" do
       FactoryBot.create(:game_reservation, game: game, user: user, country_name: "Freedonia")
@@ -93,6 +95,7 @@ RSpec.describe GameReservation, type: :model do
     end
   end
 
+  # R-27
   describe "#cancel!" do
     it "sets cancelled_at" do
       reservation = FactoryBot.create(:game_reservation, game: game, user: user, country_name: "Freedonia")
