@@ -37,6 +37,10 @@ class Rack::Attack
   # single user.
   throttle("password_reset/ip/hour", limit: 10, period: 1.hour) { |r| r.ip if password_reset_post?(r) }
 
+  # Forum writes: per address, across accounts. Forum::ThreadsController and
+  # Forum::PostsController also limit each player (D-54).
+  throttle("forum/ip", limit: 30, period: 10.minutes) { |r| r.ip if forum_write?(r) }
+
   # Auto-ban IPs that rack up 429s. Once an IP exceeds the threshold, ban for
   # ~forever. Solid Cache (Postgres-backed) persists this across app restarts.
   blocklist("auto-ban") do |req|
@@ -63,6 +67,7 @@ class Rack::Attack
   def self.signin_post?(r)         = r.path == "/session" && r.post?
   def self.signup_post?(r)         = r.path == "/signup"  && r.post?
   def self.password_reset_post?(r) = r.path == "/password_reset" && r.post?
+  def self.forum_write?(r)         = r.post? && r.path.start_with?("/forum/")
   def self.email_param(r)          = r.params["email_address"].to_s.downcase.presence
 end
 

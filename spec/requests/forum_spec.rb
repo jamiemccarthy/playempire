@@ -64,6 +64,43 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
+  # R-80
+  describe "posting limits" do
+    before { ActionController::Base.cache_store.clear }
+
+    it "refuses a player's replies past the limit, and still takes another player's" do
+      sign_in_as(author)
+      Forum::PostsController::POST_LIMIT.times do |n|
+        post forum_category_thread_posts_path(category, thread), params: { forum_post: { body: "reply #{n}" } }
+      end
+
+      expect {
+        post forum_category_thread_posts_path(category, thread), params: { forum_post: { body: "one more" } }
+      }.not_to change(ForumPost, :count)
+      expect(flash[:alert]).to include("too fast")
+
+      delete session_path
+      sign_in_as(FactoryBot.create(:user))
+      expect {
+        post forum_category_thread_posts_path(category, thread), params: { forum_post: { body: "my turn" } }
+      }.to change(ForumPost, :count).by(1)
+    end
+
+    it "refuses a player's new threads past the limit" do
+      sign_in_as(author)
+      Forum::ThreadsController::THREAD_LIMIT.times do |n|
+        post forum_category_threads_path(category),
+             params: { forum_thread: { title: "Thread #{n}", body: "opening #{n}" } }
+      end
+
+      expect {
+        post forum_category_threads_path(category),
+             params: { forum_thread: { title: "One more", body: "opening" } }
+      }.not_to change(ForumThread, :count)
+      expect(response).to redirect_to(forum_category_path(category))
+    end
+  end
+
   # R-49
   describe "replying" do
     it "posts an answer for a signed-in player" do

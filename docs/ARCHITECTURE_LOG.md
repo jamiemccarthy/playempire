@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Forum posting is rate-limited
+
+Each player may start 3 threads an hour and post 10 replies in 10 minutes
+(`rate_limit` in the two forum controllers), and rack-attack's `forum/ip`
+throttle caps forum writes from one address at 30 in 10 minutes. Settles Q-3
+as D-54; new criterion R-80. Closes #55.
+
 ### 2026-10-17 — A ship name typed at the `Name?` question is moderated
 
 `NameModeration` also checks the answer to `name`'s `Name?` question, using

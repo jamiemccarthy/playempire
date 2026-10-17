@@ -6,6 +6,12 @@ module Forum
     before_action :set_category
     before_action :set_thread
 
+    # Per player; rack-attack adds a per-address limit across accounts (D-54).
+    POST_LIMIT = 10
+    rate_limit to: POST_LIMIT, within: 10.minutes, name: "forum-post", only: :create,
+               by: -> { current_user.id },
+               with: -> { redirect_to forum_category_thread_path(@category, @thread), alert: "You're posting too fast. Try again in a few minutes." }
+
     def create
       body = params.expect(forum_post: [ :body ])[:body].to_s.strip
       @post = @thread.posts.new(body: body, author: current_user)

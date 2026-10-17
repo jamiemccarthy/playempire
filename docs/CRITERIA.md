@@ -91,6 +91,7 @@ table disagree.
 | R-47 | text and word lists | replaceable words masked only when the reader's switch is on; serious always; masks keep length; stored text unchanged; serious words recorded once per distinct word | automated |
 | R-48 | a `name` command, or the answer to its `Name?` question | refused when the name would be masked; `~` allowed; other commands and other questions untouched | automated |
 | R-49 | the forum | read signed out, post signed in; Markdown sanitized; blocks, masking and serious matches apply as for messages | automated |
+| R-80 | forum writes | a player past the thread or reply limit is refused and nothing is stored, while other players can still post; one address past the `forum/ip` throttle is refused across accounts | automated |
 | R-50 | game reference tokens | well-formed tokens parsed; unresolvable or invisible ones left as literal text, never an error | automated |
 | R-51 | a slice request | one row per key; rendered once in a job; a missing turn draws a blank frame; served only under R-42 | automated |
 

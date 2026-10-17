@@ -637,7 +637,10 @@ a report or serious match. Nothing is deleted.
 **post to the forum** — *Serves: G-6, G-7.* Reading is open to anyone;
 posting needs a session. Markdown through `commonmarker`, then `sanitize`;
 game references are taken out before sanitizing and their embeds put back
-after.
+after. Each player may start `Forum::ThreadsController::THREAD_LIMIT` threads
+an hour and post `Forum::PostsController::POST_LIMIT` replies in 10 minutes;
+past that the post is refused with a note. Rack-attack's `forum/ip` throttle
+limits all forum writes from one address, across accounts (D-54).
 
 **render slice** — *Serves: G-7.* `Slice.for` finds or creates the row for
 the key; `SliceRenderJob` renders once from snapshots and attaches the GIF.
@@ -760,6 +763,9 @@ The code constant is the source. Refer to these by name.
 | `EmpireGateway::SETUP_READ_TIMEOUT` / `SNAPSHOT_READ_TIMEOUT` | 60 / 60 | s | setup commands, world capture |
 | `PlaysController` strict / relaxed limits | 3 / 20 per 10 min | per country per command | free commands |
 | `MapsController` / `NationsController` limits | 12 per min | per country | map and nation reads |
+| `Forum::ThreadsController::THREAD_LIMIT` | 3 per hour | per player | new forum threads |
+| `Forum::PostsController::POST_LIMIT` | 10 per 10 min | per player | forum replies |
+| rack-attack `forum/ip` | 30 per 10 min | per address | all forum writes |
 | `command_controller.js` `paneReloadInterval` | 6000 | ms | pane refresh throttle |
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |

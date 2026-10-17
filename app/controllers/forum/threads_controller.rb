@@ -10,6 +10,13 @@ module Forum
 
     before_action :set_category
 
+    # Forum pages are public, so spam there reaches signed-out readers too.
+    # Per player; rack-attack adds a per-address limit across accounts (D-54).
+    THREAD_LIMIT = 3
+    rate_limit to: THREAD_LIMIT, within: 1.hour, name: "forum-thread", only: :create,
+               by: -> { current_user.id },
+               with: -> { redirect_to forum_category_path(@category), alert: "You're starting threads too fast. Try again later." }
+
     def new
       @thread = @category.threads.new
     end

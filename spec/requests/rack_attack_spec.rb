@@ -13,6 +13,16 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
     expect(response).to redirect_to("/rate_limited")
   end
 
+  # R-80
+  it "throttles forum writes from one address past 30 in 10 minutes, across accounts" do
+    category = FactoryBot.create(:forum_category)
+    path = "/forum/categories/#{category.id}/threads"
+
+    31.times { post path, params: { forum_thread: { title: "t", body: "b" } } }
+
+    expect(response).to redirect_to("/rate_limited")
+  end
+
   describe "the gateway's internal endpoints" do
     let(:secret) { "shared-gateway-secret" }
     let(:path) { "/internal/games/alpha/countries/Freedonia/output" }
