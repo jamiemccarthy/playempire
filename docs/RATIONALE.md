@@ -237,7 +237,6 @@ C source (`~/Projects/empserver-docker`).
 - **Q-1 Should a game's deity session stay open for the game's life?** Options: (a) open per use under the D-9 lock; (b) one session kept open, all callers queuing on it. *Recommend (a)*: same shape as today, nothing to keep alive or recover after a gateway restart. (b) saves a login per job, about four lines each.
 - **Q-2 Should a pending game hold a container from creation?** Today it does. The alternative creates the world at the start time, sized to the reservations. *Recommend leaving it* until a real game runs: holding a container costs little, and creating at start time moves setup failures to the moment players are waiting.
 - **Q-3 Forum posting rate.** Only the generic per-address throttle (300 requests in 5 minutes) applies to posts. *Recommend* a posting throttle in rack-attack before launch. #55.
-- **Q-4 The `name` command's question form isn't moderated.** `name` typed alone asks "Name?", and the answer can't be told apart from any other answer. *Recommend* checking answers while `running_command` is `name`. #56.
 - **Q-6 Snapshot and journal retention.** Neither has been measured on a real game (`rake game:snapshots`, `rake game:journal` exist). Decide from the first real game's numbers.
 
 ## Deliberately left out
@@ -273,7 +272,7 @@ finishes, and its history becomes public.
 | Flooding announcements, flashes, telegrams or `xdump` | strict / relaxed limits per country | R-38, R-39 |
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
-| Offensive ship or unit names | `name` refused when masked | R-48 *(gap: Q-4)* |
+| Offensive ship or unit names | `name` refused when masked | R-48 |
 | Forum spam | generic per-address throttle only | — *(Q-3)* |
 | Calling internal endpoints without the secret | 401; the rack-attack exemption requires the secret | R-13 |
 | Bypassing Cloudflare to forge client addresses | origin firewall, checked by `bin/check-origin-firewall` (CLAUDE.md) | manual |

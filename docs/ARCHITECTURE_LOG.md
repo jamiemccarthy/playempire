@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A ship name typed at the `Name?` question is moderated
+
+`NameModeration` also checks the answer to `name`'s `Name?` question, using
+the session's question and `running_command`, and takes `name`'s minimum
+abbreviation from `PrefixResolver` (D-53). Settles Q-4 under D-41, with no
+new decision (R-48). Closes #56.
+
 ### 2026-10-17 — Snapshot capture and backup checks key on updates that ran
 
 The status refresh moves `next_update_at` to the following update within a

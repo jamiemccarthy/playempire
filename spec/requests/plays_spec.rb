@@ -229,6 +229,25 @@ RSpec.describe "Plays", type: :request do
       expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("not allowed")
     end
 
+    context "when name is asking for the name" do
+      let(:session) do
+        { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument",
+          "question" => "Name? ", "command" => "name" }
+      end
+
+      # R-48
+      it "refuses an answer that would store a masked word, without forwarding it" do
+        Word.create!(kind: :replaceable, word: "damn")
+        expect(EmpireGateway).not_to receive(:send_line)
+
+        expect { post game_play_input_path(game), params: { command: { line: "damn boat" } } }
+          .to have_broadcasted_to(stream)
+
+        expect(response).to have_http_status(:no_content)
+        expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("not allowed")
+      end
+    end
+
     it "forwards a clean name command" do
       expect(EmpireGateway).to receive(:send_line)
         .with(game: "alpha", session_id: "sess-1", line: "name 12 Victory")

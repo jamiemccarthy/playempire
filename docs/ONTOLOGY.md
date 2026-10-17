@@ -456,8 +456,9 @@ strict (`apropos`, `announce`, `name`) or relaxed (`telegram`, `flash`,
 `wall`, `declare`, `xdump`). Applied only at a command prompt.
 
 **moderate name** — *Serves: G-6.* `name <SHIP> <NAME>` is refused if masking
-`<NAME>` would change it. `~` (clear) is allowed. The `Name?` question form
-isn't checked.
+`<NAME>` would change it, and so is the whole answer to the `Name?` question
+`name` asks when the line has no name (`running_command` resolves to `name`).
+`~` (clear) is allowed.
 
 ### 4.4 Games
 

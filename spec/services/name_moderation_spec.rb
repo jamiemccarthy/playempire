@@ -9,6 +9,45 @@ RSpec.describe NameModeration, type: :service do
 
   def refusal(line) = described_class.refusal(line)
 
+  def at_question(question, command: "name")
+    EmpireSession.from_gateway(
+      "id" => "s1", "phase" => "playing", "awaiting" => "argument",
+      "question" => question, "command" => command
+    )
+  end
+
+  describe "an answer to a question" do
+    it "refuses a masked answer to name's Name? question" do
+      expect(described_class.refusal("damn fine boat", session: at_question("Name? "))).to be_present
+    end
+
+    it "takes the whole answer as the name, as Empire does" do
+      expect(described_class.refusal("Fine bastard", session: at_question("Name? "))).to be_present
+      expect(described_class.refusal("Fine Victory", session: at_question("Name? "))).to be_nil
+    end
+
+    it "recognises name however it was abbreviated" do
+      expect(described_class.refusal("damn", session: at_question("Name? ", command: "nam"))).to be_present
+    end
+
+    it "leaves the answer to name's ship question alone" do
+      expect(described_class.refusal("damn", session: at_question("Ship(s)? "))).to be_nil
+    end
+
+    it "leaves answers to other commands' questions alone" do
+      expect(described_class.refusal("damn", session: at_question("Name? ", command: "move"))).to be_nil
+    end
+
+    it "doesn't read an answer that looks like a name command as one" do
+      expect(described_class.refusal("name 12 damn", session: at_question("<127.0: c 0,0> ", command: "move")))
+        .to be_nil
+    end
+
+    it "leaves a name-clearing '~' alone" do
+      expect(described_class.refusal("~", session: at_question("Name? "))).to be_nil
+    end
+  end
+
   it "refuses a name carrying a replaceable word" do
     expect(refusal("name 12 damn")).to be_present
   end

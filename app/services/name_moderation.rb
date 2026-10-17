@@ -4,40 +4,46 @@
 # reaches the server. This runs at the play-input choke point, where Rails (and
 # only Rails) can read the `words` table.
 #
-# Only the one-line form `name <SHIP> <NAME>` is moderated. Naming through the
-# server's "Name? " prompt (typing `name` with no name) answers at an argument
-# prompt, which this path cannot tell apart from any other command's question;
-# that remains an unmoderated corner.
+# A name arrives one of two ways: on the command line (`name <SHIP> <NAME>`),
+# or as the answer to the server's "Name? " question, which `name` asks for
+# each ship when the line carries no name (src/lib/commands/name.c). At the
+# question the whole answer is the name, spaces and all (getstarg).
 class NameModeration
   # `name <SHIP> <NAME>`: the name is the third token.
   NAME_TOKEN = 2
 
-  # The refusal sentence for a `name` command that would store a masked word,
-  # or nil when the line is not such a command (or carries no name to refuse).
-  def self.refusal(line)
-    new(line).refusal
+  # The question `name` asks for the name itself, as opposed to "Ship(s)? ".
+  NAME_QUESTION = "Name?"
+
+  # The refusal sentence for input that would store a masked word as a ship
+  # name, or nil. `session` is the EmpireSession the input is going to; when
+  # it is waiting on a question, the line is that question's answer.
+  def self.refusal(line, session: nil)
+    if session&.awaiting_argument?
+      return nil unless name_command?(session.running_command)
+      return nil unless session.question.to_s.strip.start_with?(NAME_QUESTION)
+
+      refusal_for(line.to_s.strip)
+    else
+      tokens = line.to_s.strip.split(/\s+/)
+      return nil unless name_command?(tokens.first)
+
+      refusal_for(tokens[NAME_TOKEN])
+    end
   end
 
-  def initialize(line)
-    @tokens = line.to_s.strip.split(/\s+/)
-  end
-
-  def refusal
-    return nil unless name_command?
-
-    name = @tokens[NAME_TOKEN]
+  def self.refusal_for(name)
     return nil if name.blank? || name == "~" # "~" clears a name rather than setting one
 
-    masked = Masking.mask(name)
-    masked == name ? nil : "That name is not allowed. Choose a different one."
+    Masking.mask(name) == name ? nil : "That name is not allowed. Choose a different one."
   end
 
-  private
-
-  # Empire resolves `name` from its first three characters ("nam" is enough),
-  # so anything from a three-letter prefix up is this command.
-  def name_command?
-    word = @tokens.first.to_s.downcase
-    word.length >= 3 && "name".start_with?(word)
+  # Empire resolves `name` from a prefix, so anything from the shortest prefix
+  # that reaches it up is this command (D-53).
+  def self.name_command?(word)
+    word = word.to_s.downcase
+    word.length >= EmpireCommands::PrefixResolver.minimum_abbreviation("name") && "name".start_with?(word)
   end
+
+  private_class_method :refusal_for, :name_command?
 end
