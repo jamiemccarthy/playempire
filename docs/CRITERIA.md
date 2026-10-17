@@ -119,7 +119,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-57 | the command table | 183 commands with form, cost and permit bits, generated from the pinned source | not yet covered |
+| R-57 | the command table | 183 commands with form, cost and permit bits, generated from the pinned source | automated |
 | R-58 | a typed prefix and a country's state | resolves as `comtch` does against only the commands that country can see; `x` → `xdump`; deity commands invisible to players | automated |
 | R-59 | every command form | parses into ordered arguments with optional and repeatable flags; every placeholder has a glossary entry | automated |
 | R-60 | the help endpoint | never contacts Empire; `info`/`help <topic>` returns that manual page; otherwise arguments with the next one marked | automated |
@@ -173,7 +173,7 @@ R-69 has not been assigned.
 
 ## Status (2026-10-17)
 
-**Not yet covered**: R-57 (#54), R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), X-1, X-3 (no game has finished yet).
+**Not yet covered**: R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
