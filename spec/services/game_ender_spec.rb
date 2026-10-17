@@ -1,9 +1,39 @@
 require "rails_helper"
+require_relative "../../gateway/lib/empire"
+require_relative "../gateway/support/fixture_xdump_runner"
 
-# R-31
 RSpec.describe GameEnder, type: :service do
   let(:game) { FactoryBot.create(:game, name: "alpha", status: "running") }
 
+  # The nat table as the gateway's /world endpoint sends it: real captured
+  # `xdump nat *` output (POGO, Freedonia active, Sylvania in sanctuary, each
+  # with a fake password) run through the gateway's decoder, then through
+  # JSON the way it crosses to Rails.
+  let(:decoded_nat) do
+    catalog = Empire::Xdump::Catalog.new { |command| FixtureXdumpRunner.new.call(command) }
+    dump = Empire::Xdump::Parser.parse(FixtureXdumpRunner.new.call("xdump nat *"))
+    JSON.parse(JSON.generate(Empire::Xdump::Decoder.new(catalog).decode("nat", dump)))
+  end
+
+  # The world tables with one sector per entry in `owners`, owned by that
+  # country number (0 is unowned).
+  def world(owners)
+    sect = owners.each_with_index.map { |owner, i| { "xloc" => i * 2, "yloc" => 0, "owner" => owner } }
+    { "sect" => sect, "nat" => decoded_nat, "ship" => [], "plane" => [], "land" => [], "nuke" => [] }
+  end
+
+  def stub_world(tables)
+    allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "deity-1" })
+    allow(EmpireGateway).to receive(:close_session).and_return(true)
+    allow(EmpireGateway).to receive(:capture_world).and_return(tables)
+    allow(EmpireGateway).to receive(:run_command)
+  end
+
+  def stub_unreadable_world
+    allow(EmpireGateway).to receive(:open_session).and_raise(EmpireGateway::Unavailable, "gateway down")
+  end
+
+  # R-31
   describe "#call with no ending_rule" do
     it "does nothing" do
       game.update!(ending_rule: nil)
@@ -13,6 +43,7 @@ RSpec.describe GameEnder, type: :service do
     end
   end
 
+  # R-31
   describe "#call with admin_declared rule" do
     it "does not evaluate automatically — admin_declared is manual only" do
       game.update!(ending_rule: "admin_declared")
@@ -22,142 +53,105 @@ RSpec.describe GameEnder, type: :service do
     end
   end
 
+  # R-31
   describe "#call with scheduled rule" do
-    it "finishes the game when the scheduled end time has passed" do
-      game.update!(ending_rule: "scheduled")
+    it "finishes the game when the scheduled end time has passed, recording standings ranked by sectors" do
+      game.update!(ending_rule: "scheduled", ends_at: 1.hour.ago)
+      stub_world(world([ 2, 1, 1, 0, 1 ]))
 
-      # GameEnder checks game.respond_to?(:ends_at, true) and then
-      # game.ends_at; both are stubbed rather than setting the column.
-      allow(game).to receive(:respond_to?).and_call_original
-      allow(game).to receive(:respond_to?).with(:ends_at, true).and_return(true)
-      allow(game).to receive(:ends_at).and_return(1.hour.ago)
-      allow_any_instance_of(GameEnder).to receive(:capture_standings).and_return(
-        [ { number: 1, name: "Freedonia", status: "active" } ]
-      )
+      expect(GameEnder.new(game).call).to be(true)
 
-      result = GameEnder.new(game).call
-
-      expect(result).to be(true)
       expect(game.reload).to be_finished
       expect(game.ending_reason).to include("Scheduled end")
-      expect(game.standings).to be_present
+      expect(game.standings).to eq([
+        { "number" => 1, "name" => "Freedonia", "sectors" => 3 },
+        { "number" => 2, "name" => "Sylvania", "sectors" => 1 }
+      ])
     end
 
     it "does not finish before the scheduled end time" do
-      game.update!(ending_rule: "scheduled")
+      game.update!(ending_rule: "scheduled", ends_at: 1.hour.from_now)
+      stub_world(world([ 1, 2 ]))
 
-      allow(game).to receive(:respond_to?).and_call_original
-      allow(game).to receive(:respond_to?).with(:ends_at, true).and_return(true)
-      allow(game).to receive(:ends_at).and_return(1.hour.from_now)
-
-      result = GameEnder.new(game).call
-
-      expect(result).to be(false)
+      expect(GameEnder.new(game).call).to be(false)
       expect(game.reload).to be_running
+      expect(EmpireGateway).not_to have_received(:capture_world)
+    end
+
+    it "still finishes on time when the world can't be read, without standings" do
+      game.update!(ending_rule: "scheduled", ends_at: 1.hour.ago)
+      stub_unreadable_world
+
+      expect(GameEnder.new(game).call).to be(true)
+      expect(game.reload).to be_finished
+      expect(game.standings).to be_nil
     end
   end
 
+  # R-31
   describe "#call with last_standing rule" do
-    it "finishes the game when one country holds all remaining sectors" do
+    before do
       game.update!(ending_rule: "last_standing")
-
       FactoryBot.create(:country, game: game, number: 1)
       FactoryBot.create(:country, game: game, number: 2)
+    end
 
-      ender = GameEnder.new(game)
+    it "finishes the game when one country holds all remaining sectors" do
+      stub_world(world([ 1, 1, 0, 1 ]))
 
-      # Stub the gateway interactions
-      allow(ender).to receive(:open_deity_session).and_return({ "id" => "session-1" })
-      allow(ender).to receive(:close_deity_session).and_return(nil)
+      expect(GameEnder.new(game).call).to be(true)
 
-      # First call (read_nations): return two countries
-      allow(ender).to receive(:read_nations).and_return(
-        [
-          { number: 1, name: "Freedonia", stat: "active" },
-          { number: 2, name: "Sylvania", stat: "active" }
-        ]
-      )
-
-      # Second call (count_sectors): country 1 has sectors, country 2 has none
-      allow(ender).to receive(:count_sectors_per_country).and_return(
-        { 1 => 50, 2 => 0 }
-      )
-
-      allow(ender).to receive(:capture_standings).and_return(
-        [ { number: 1, name: "Freedonia", status: "active" } ]
-      )
-
-      result = ender.call
-
-      expect(result).to be(true)
       expect(game.reload).to be_finished
       expect(game.ending_reason).to include("Last country standing")
       expect(game.ending_reason).to include("country 1")
+      expect(game.standings.first).to eq({ "number" => 1, "name" => "Freedonia", "sectors" => 3 })
     end
 
     it "does not finish when more than one country holds sectors" do
-      game.update!(ending_rule: "last_standing")
+      stub_world(world([ 1, 2, 1 ]))
 
-      FactoryBot.create(:country, game: game, number: 1)
-      FactoryBot.create(:country, game: game, number: 2)
-
-      ender = GameEnder.new(game)
-
-      allow(ender).to receive(:open_deity_session).and_return({ "id" => "session-1" })
-      allow(ender).to receive(:close_deity_session).and_return(nil)
-      allow(ender).to receive(:read_nations).and_return(
-        [
-          { number: 1, name: "Freedonia", stat: "active" },
-          { number: 2, name: "Sylvania", stat: "active" }
-        ]
-      )
-      allow(ender).to receive(:count_sectors_per_country).and_return(
-        { 1 => 50, 2 => 30 }
-      )
-
-      result = ender.call
-
-      expect(result).to be(false)
+      expect(GameEnder.new(game).call).to be(false)
       expect(game.reload).to be_running
     end
 
     it "finishes when no countries hold any sectors" do
-      game.update!(ending_rule: "last_standing")
+      stub_world(world([ 0, 0 ]))
 
-      FactoryBot.create(:country, game: game, number: 1)
-      FactoryBot.create(:country, game: game, number: 2)
-
-      ender = GameEnder.new(game)
-
-      allow(ender).to receive(:open_deity_session).and_return({ "id" => "session-1" })
-      allow(ender).to receive(:close_deity_session).and_return(nil)
-      allow(ender).to receive(:read_nations).and_return(
-        [ { number: 1, name: "Freedonia", stat: "active" } ]
-      )
-      allow(ender).to receive(:count_sectors_per_country).and_return({ 1 => 0 })
-      allow(ender).to receive(:capture_standings).and_return([])
-
-      result = ender.call
-
-      expect(result).to be(true)
+      expect(GameEnder.new(game).call).to be(true)
       expect(game.reload).to be_finished
       expect(game.ending_reason).to include("No countries hold")
     end
 
-    it "does not fire on a game that started with only one country" do
-      game.update!(ending_rule: "last_standing")
+    it "does not finish when the world can't be read" do
+      stub_unreadable_world
 
-      FactoryBot.create(:country, game: game, number: 1)
-
-      ender = GameEnder.new(game)
-
-      result = ender.call
-
-      expect(result).to be(false)
+      expect(GameEnder.new(game).call).to be(false)
       expect(game.reload).to be_running
+    end
+
+    it "closes the deity session it opened" do
+      stub_world(world([ 1, 2 ]))
+
+      GameEnder.new(game).call
+
+      expect(EmpireGateway).to have_received(:close_session).with(game: "alpha", session_id: "deity-1")
     end
   end
 
+  # R-31
+  describe "#call with last_standing rule on a one-country game" do
+    it "does not fire, and doesn't read the world" do
+      game.update!(ending_rule: "last_standing")
+      FactoryBot.create(:country, game: game, number: 1)
+      stub_world(world([ 1 ]))
+
+      expect(GameEnder.new(game).call).to be(false)
+      expect(game.reload).to be_running
+      expect(EmpireGateway).not_to have_received(:capture_world)
+    end
+  end
+
+  # R-31
   describe "a game that is not running" do
     it "does nothing for a pending game" do
       game.update!(status: "pending", ending_rule: "scheduled")
@@ -170,5 +164,19 @@ RSpec.describe GameEnder, type: :service do
 
       expect(GameEnder.new(game).call).to be(false)
     end
+  end
+
+  # R-78
+  it "reads Empire only through the decoded world read, so no password reaches the standings" do
+    game.update!(ending_rule: "scheduled", ends_at: 1.hour.ago)
+    stub_world(world([ 1, 2 ]))
+
+    GameEnder.new(game).call
+
+    expect(EmpireGateway).not_to have_received(:run_command)
+    stored = game.reload.standings.to_json
+    expect(stored).not_to include("passwd")
+    expect(stored).not_to include("fake-pass-1")
+    expect(stored).not_to include("fake-deity-pw")
   end
 end

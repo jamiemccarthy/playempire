@@ -62,7 +62,7 @@ table disagree.
 | R-28 | a pending game with reservations | **remind** mails each active, unreminded reservation once before `starts_at`, and none after | automated |
 | R-29 | `starts_at` reached | **start game** claims a country for each active reservation, skips failures, sets `running`; does nothing for a game that isn't pending or isn't due | automated |
 | R-30 | deity `xdump game` and `xdump updates` output | **refresh status** writes `turn` and `next_update_at`; skips games that aren't running | automated |
-| R-31 | a running game with an ending rule | `scheduled` finishes after `ends_at` and not before; `last_standing` finishes when at most one country holds sectors, never for a one-country game, reading the decoded tables; `admin_declared` is never finished by the evaluator | automated |
+| R-31 | a running game with an ending rule | `scheduled` finishes after `ends_at` and not before; `last_standing` finishes when at most one country holds sectors, never for a one-country game, reading the decoded tables; the standings recorded name each country in play with its sector count, most first, and carry no password; `admin_declared` is never finished by the evaluator | automated |
 | R-32 | `finish!` | sets status, time, reason and standings together; raises if already finished | automated |
 | R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing | automated |
 
@@ -186,7 +186,6 @@ column:
 - **R-19**: `max_btus` isn't written into econfig, and no spec checks it. Bug, #44.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
 - **R-23**: nothing checks that a game still pending after setup gets its start and reminder jobs, #54.
-- **R-31**: the spec stubs the methods that read Empire, so the real reading is untested. It sends raw `xdump nat *` (carrying passwords to Rails), its parser never reads a data line, and `last_standing` raises before deciding anything. Bug, #40.
 - **R-33**: the reconciler is tested; nothing runs it (not in `config/recurring.yml`), #42.
 - **R-35**: only some payload kinds are checked for their plain text, #54.
 - **R-38**: nothing checks that the strict and relaxed limits apply only at a command prompt, #54.
@@ -196,5 +195,5 @@ column:
 - **R-60**: nothing asserts that the help endpoint never contacts Empire, #54.
 - **R-64**: only the Ruby walk is specced; nothing compares the JavaScript walk with it, #54.
 - **R-67**: the browser spec doesn't check that commands the country can't see are left out of completion (the Ruby resolver's spec does), #54.
-- **R-78**: two known holes, the ones in R-6 and R-31.
+- **R-78**: one known hole, the one in R-6.
 - **R-79**: specs check that the map, nation and play pages open the country's own session; nothing checks the rule across every player controller, #54.

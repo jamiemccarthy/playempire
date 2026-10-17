@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Ending evaluation reads the decoded world
+
+`GameEnder` reads the `sect` and `nat` tables through the gateway's decoded
+`/world` read, replacing raw `xdump nat *` and `xdump sect *` through the
+command endpoint and its own parser, which never read a record. Passwords no
+longer reach Rails on this path, closing one of R-78's two known holes. The
+standings it records changed from each country's status to its sector count,
+ranked most first, matching the finished page's ranking (D-33). Closes #40.
+
 ### 2026-10-17 — Specs name the criteria they check; coverage enforced
 
 Specs that check a CRITERIA row now carry `# R-n` (or `# U-n`) above the

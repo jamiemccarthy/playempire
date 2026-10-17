@@ -70,7 +70,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-13 The password column is removed in the gateway's decoder — *Decided*
 - **Alternatives:** remove it in the view; trust callers.
-- **Why:** if it never reaches a Rails object, no view, log line or error report can print it. Deity tables reach Rails only through the decoded `/nations`, `/relations` and `/world` endpoints. *Known gap: `GameEnder` reads raw `xdump nat *` through the generic command endpoint, #40.*
+- **Why:** if it never reaches a Rails object, no view, log line or error report can print it. Deity tables reach Rails only through the decoded `/nations`, `/relations` and `/world` endpoints.
 
 ### D-14 Redirection, pipes and client-side file reads are refused — *Decided*
 - **Why:** `C_REDIR`, `C_PIPE` and `C_EXECUTE` ask the *client* to write a file, run a shell command, or read a file. On the gateway that would be a file write, a shell, or a read of the game volume and the shared secret. `>` and `|` are refused only at a command prompt, because Empire reads them only there and a telegram may contain them.
@@ -259,7 +259,7 @@ finishes, and its history becomes public.
 | Abuse | Prevention | Criteria |
 |---|---|---|
 | Learning who is online from Empire's `players` / `country` | both intercepted | R-5 |
-| Reading another country's password through deity output | output of password-bearing `edit` discarded; `passwd` removed in the decoder; journal and trace exclude or redact | R-6, R-7, R-14, R-37, R-78 *(gaps: R-6, R-31)* |
+| Reading another country's password through deity output | output of password-bearing `edit` discarded; `passwd` removed in the decoder; journal and trace exclude or redact | R-6, R-7, R-14, R-37, R-78 *(gap: R-6)* |
 | Making the gateway write files, run commands or read files | redirection refused at a command prompt; redirect, pipe and execute requests refused | R-4 |
 | Locking a country out by renaming it in Empire | `change` intercepted; renames only through Rails | R-5, R-25, R-26 |
 | Seeing opponents through history or embeds during a game | one history predicate, 404 otherwise | R-42 |

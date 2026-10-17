@@ -247,7 +247,7 @@ overlays.
 
 Each is checked by the CRITERIA row named.
 
-- **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. `R-78`. *Known gaps: `R-31`, `R-6`.*
+- **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. `R-78`. *Known gap: `R-6`.*
 - **A country's `name` in Postgres is the name Empire has** for that country number (G-3). Rename on the server first, confirm by logging in, then write the row. `R-25`, `R-26`.
 - **Player views come only from that player's own session** (G-2). Deity-only gateway endpoints refuse a non-deity session. `R-79`.
 - **History is visible only when finished or to an admin**, through one predicate, `Game#history_visible_to?` (G-2, G-7). `R-42`.
@@ -536,7 +536,11 @@ last_standing: more than one country, and at most one holds any sector → finis
 admin_declared: nothing here
 ```
 **[D, unbuilt]**: runs every update interval; `GameEvaluationJob` isn't
-scheduled (`R-72`). *Known gap: `last_standing` can't read the tables it needs (`R-31`).*
+scheduled (`R-72`). Both rules read the decoded `sect` and `nat` tables
+through the gateway's `/world` read. The standings they record are each
+country in play with its sector count, most first, the same ranking the
+finished page uses (D-33). `scheduled` finishes on time even when the world
+can't be read, with no standings.
 
 **finish game** — *Serves: G-7.* `Game#finish!(reason:, standings:)`: refuse if
 already finished; write `status = finished`, `finished_at`, `ending_reason`,
