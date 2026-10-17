@@ -335,6 +335,52 @@ RSpec.describe Empire::Session do
         .to raise_error(Empire::RefusedInput, /control characters/)
     end
 
+    # R-81
+    describe "with the prompt the caller checked the line against" do
+      it "sends a command checked at a command prompt" do
+        session, connection = logged_in("6 0 640")
+        session.poll
+        session.send_line("version", expect: { "awaiting" => "command" })
+
+        expect(connection.sent.last).to eq("version")
+      end
+
+      it "sends an answer checked against the question still open" do
+        session, connection = logged_in("4 Name? ")
+        session.poll
+        session.send_line("Victory", expect: { "awaiting" => "argument", "question" => "Name? " })
+
+        expect(connection.sent.last).to eq("Victory")
+      end
+
+      it "refuses, unsent, a line checked as a command when a question has arrived first" do
+        session, connection = logged_in("4 Name? ")
+        session.poll
+
+        expect { session.send_line("damn", expect: { "awaiting" => "command" }) }
+          .to raise_error(Empire::RefusedInput, /prompt changed/)
+        expect(connection.sent).not_to include("damn")
+      end
+
+      it "refuses, unsent, an answer checked against a different question" do
+        session, connection = logged_in("4 Ship(s)? ")
+        session.poll
+
+        expect { session.send_line("12", expect: { "awaiting" => "argument", "question" => "Name? " }) }
+          .to raise_error(Empire::RefusedInput, /prompt changed/)
+        expect(connection.sent).not_to include("12")
+      end
+
+      it "refuses, unsent, an answer when the server is back at a command prompt" do
+        session, connection = logged_in("6 0 640")
+        session.poll
+
+        expect { session.send_line("announce hi", expect: { "awaiting" => "argument", "question" => "Name? " }) }
+          .to raise_error(Empire::RefusedInput, /prompt changed/)
+        expect(connection.sent).not_to include("announce hi")
+      end
+    end
+
     it "refuses to send anything before the playing phase" do
       connection = ScriptedConnection.new
       session = build_session(connection)

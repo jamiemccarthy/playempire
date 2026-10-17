@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A play line is written only at the prompt it was checked against
+
+`PlaysController` moderates a line and applies the command limits by the
+prompt it last read from the gateway, and the prompt can change before the
+gateway writes the line (a question arriving first, another tab's line going
+ahead). It now sends that prompt with the line, and `Session#send_line`
+refuses the line unsent when the prompt it reaches differs. Without it, a
+masked ship name typed ahead of `name`'s `Name?` question, or a limited
+command sent as if it were an answer, went through unchecked. New criterion
+R-81.
+
 ### 2026-10-17 — Forum posting is rate-limited
 
 Each player may start 3 threads an hour and post 10 replies in 10 minutes

@@ -148,6 +148,26 @@ RSpec.describe Empire::API do
       expect(status).to eq(404)
     end
 
+    # R-81
+    it "passes the expected prompt to the session, which refuses a line when it differs" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+      status, body = call("POST", "/games/alpha/sessions/#{session['id']}/input",
+                          body: { line: "version", expect: { awaiting: "argument", question: "Name? " } })
+
+      expect(status).to eq(422)
+      expect(body["error"]).to match(/prompt changed/)
+      expect(connections.last.sent).not_to include("version")
+    end
+
+    it "rejects an expected prompt that isn't an object" do
+      session = open_session
+      status, = call("POST", "/games/alpha/sessions/#{session['id']}/input",
+                     body: { line: "version", expect: "command" })
+
+      expect(status).to eq(400)
+    end
+
     it "rejects a request with no line" do
       session = open_session
       status, = call("POST", "/games/alpha/sessions/#{session['id']}/input", body: {})

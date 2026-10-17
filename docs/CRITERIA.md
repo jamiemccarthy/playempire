@@ -45,6 +45,7 @@ table disagree.
 | R-16 | owned, sighted and remembered inputs for the same sector | the composite takes owned over sighted over remembered, and invents or drops no sector | automated |
 | R-17 | a sanctuary country asks for its map or nation | refused before `map` or `bmap` is sent; 409; Rails sends the player back to play with the instruction to `break`; more than the map/nation limit per minute is refused | automated |
 | R-18 | a country with no units of a kind | **nation view** skips that kind's `-chr` read; unit types are joined to names for the kinds it has | automated |
+| R-81 | a line sent with the prompt it was checked against | written only at that prompt (the same kind, and for a question the same question); refused unsent, with a note to send it again, when the server has moved on | automated |
 
 ### Games
 

@@ -113,7 +113,10 @@ module Empire
       line = params["line"]
       return json(400, error: "line is required") if line.nil?
 
-      @registry.send_line(id, line)
+      expect = params["expect"]
+      return json(400, error: "expect must be an object") unless expect.nil? || expect.is_a?(Hash)
+
+      @registry.send_line(id, line, expect: expect)
       json(202, accepted: true)
     end
 

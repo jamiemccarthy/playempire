@@ -356,6 +356,7 @@ any non-OK reply → LoginError naming the step, never the password
 ```
 refuse newline or control characters
 wait (≤ wait_timeout) until a prompt is outstanding
+if the caller passed the prompt it checked the line against and this one differs: refuse, send nothing
 if awaiting == :command:
   refuse if line contains > or |
   if an interception matches the first word by prefix (≥ its minimum abbreviation):
@@ -446,7 +447,7 @@ empty line and not at a question → do nothing
 at a command prompt: apply the strict / relaxed rate limit for the command, per country
 name moderation refuses → transcript says so; send nothing
 echo the line (or show it on the question's line when answering)
-send line
+send line, with the prompt it was checked against (a command prompt, or the open question)
 ```
 
 **rate-limit free commands** — *Serves: G-6.* `EmpireCommandLimit::ALL`

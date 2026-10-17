@@ -61,8 +61,13 @@ class EmpireGateway
       body.fetch("session")
     end
 
-    def send_line(game:, session_id:, line:)
-      post("/games/#{escape(game)}/sessions/#{escape(session_id)}/input", { line: line })
+    # `expect` names the prompt the line was checked against (see
+    # Empire::Session#send_line); the gateway refuses the line if the server
+    # has moved on to a different one.
+    def send_line(game:, session_id:, line:, expect: nil)
+      body = { line: line }
+      body[:expect] = expect if expect
+      post("/games/#{escape(game)}/sessions/#{escape(session_id)}/input", body)
       true
     end
 

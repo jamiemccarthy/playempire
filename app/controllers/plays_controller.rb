@@ -64,7 +64,8 @@ class PlaysController < ApplicationController
     else
       EmpireOutputBroadcast.echo(game: @game.name, country: @country.gateway_name, line: shown)
     end
-    EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line)
+    EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line,
+                            expect: checked_prompt)
 
     head :no_content
   end
@@ -75,6 +76,17 @@ class PlaysController < ApplicationController
   # the action runs.
   def command_line
     @command_line ||= params.expect(command: [ :line ]).fetch(:line).to_s.strip
+  end
+
+  # The prompt the line was moderated and rate-limited against. A line typed
+  # while a command runs with no question yet was checked as a command, so the
+  # gateway refuses it if a question arrives before it is written.
+  def checked_prompt
+    if @session.awaiting_argument?
+      { awaiting: "argument", question: @session.question.to_s }
+    else
+      { awaiting: "command" }
+    end
   end
 
   # Which limit covers the line about to be sent, or nil.

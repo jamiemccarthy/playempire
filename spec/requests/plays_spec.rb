@@ -154,7 +154,7 @@ RSpec.describe "Plays", type: :request do
 
     it "sends the line to the gateway" do
       expect(EmpireGateway).to receive(:send_line)
-        .with(game: "alpha", session_id: "sess-1", line: "version")
+        .with(game: "alpha", session_id: "sess-1", line: "version", expect: { awaiting: "command" })
 
       post game_play_input_path(game), params: { command: { line: "version" } }
 
@@ -188,7 +188,7 @@ RSpec.describe "Plays", type: :request do
       # R-38
       it "sends an empty line as the answer, and notes it in the transcript" do
         expect(EmpireGateway).to receive(:send_line)
-          .with(game: "alpha", session_id: "sess-1", line: "")
+          .with(game: "alpha", session_id: "sess-1", line: "", expect: { awaiting: "argument", question: "" })
 
         expect { post game_play_input_path(game), params: { command: { line: "" } } }
           .to have_broadcasted_to(stream)
@@ -250,7 +250,7 @@ RSpec.describe "Plays", type: :request do
 
     it "forwards a clean name command" do
       expect(EmpireGateway).to receive(:send_line)
-        .with(game: "alpha", session_id: "sess-1", line: "name 12 Victory")
+        .with(game: "alpha", session_id: "sess-1", line: "name 12 Victory", expect: { awaiting: "command" })
 
       post game_play_input_path(game), params: { command: { line: "name 12 Victory" } }
 

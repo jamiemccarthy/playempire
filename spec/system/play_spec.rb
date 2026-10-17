@@ -184,7 +184,8 @@ RSpec.describe "Playing a game", type: :system do
       find_field("command_line").send_keys(:enter)
 
       expect(page).to have_css(".pe-transcript__line--echo", text: "> (empty answer)")
-      expect(EmpireGateway).to have_received(:send_line).with(game: "alpha", session_id: "sess-1", line: "")
+      expect(EmpireGateway).to have_received(:send_line)
+        .with(game: "alpha", session_id: "sess-1", line: "", expect: { awaiting: "argument", question: "" })
     end
   end
 

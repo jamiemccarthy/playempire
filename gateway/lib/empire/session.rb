@@ -185,9 +185,17 @@ module Empire
     # "how long to wait for the connection to free up," not "how long the
     # command itself may take to run," which the caller finds out later,
     # through the handler or #run's own `timeout`.
-    def send_line(text, silent: false, wait_timeout: 5)
+    #
+    # `expect` is the prompt the caller judged the line against, as
+    # {"awaiting" => "command"} or {"awaiting" => "argument", "question" =>
+    # "Name? "}. Rails moderates and rate-limits a line by the prompt it last
+    # saw, and the prompt can change before the line is written here: a
+    # question can arrive first, or another tab's line can go ahead of it. If
+    # the prompt it is written at differs, the line is refused rather than
+    # sent as something it wasn't checked as.
+    def send_line(text, silent: false, wait_timeout: 5, expect: nil)
       line = validate_line(text)
-      @mutex.synchronize { send_when_ready(line, silent: silent, wait_timeout: wait_timeout) }
+      @mutex.synchronize { send_when_ready(line, silent: silent, wait_timeout: wait_timeout, expect: expect) }
     end
 
     # Send a line and wait for the batch it produces, handing that batch back
@@ -298,11 +306,22 @@ module Empire
     # next thing the player types is the answer to that, not a fresh
     # command. #send_line is the single live terminal for this session, so
     # there is never a question mid-flight that belongs to somebody else.
-    def send_when_ready(line, silent: false, wait_timeout:)
+    def send_when_ready(line, silent: false, wait_timeout:, expect: nil)
       raise RefusedInput, "not in the playing phase" unless @phase == :playing
 
       wait_for_prompt(wait_timeout)
+      refuse_unexpected_prompt(expect) if expect
       write_ready_line(line, silent: silent, journal: true)
+    end
+
+    # Must be called with @mutex held, after #wait_for_prompt.
+    def refuse_unexpected_prompt(expect)
+      awaiting = expect["awaiting"].to_s
+      matches = awaiting == @awaiting.to_s &&
+        (awaiting != "argument" || expect["question"].to_s == @question.to_s)
+      return if matches
+
+      raise RefusedInput, "The server's prompt changed before that line reached it. Send it again."
     end
 
     # Must be called with @mutex held, immediately after #wait_for_prompt

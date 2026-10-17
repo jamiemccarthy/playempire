@@ -106,8 +106,8 @@ module Empire
       raise
     end
 
-    def send_line(id, text)
-      find(id).session.send_line(text)
+    def send_line(id, text, expect: nil)
+      find(id).session.send_line(text, expect: expect)
     end
 
     # Send a line and wait for its reply, rather than letting the output go to
