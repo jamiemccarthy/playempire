@@ -52,7 +52,7 @@ table disagree.
 |---|---|---|---|
 | R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update and BLITZ; `max_btus` reaches all three | automated |
 | R-20 | options with and without `starts_at` / `ends_at` | **render schedule** produces the three shapes; times in `YYYY-MM-DD HH:MM` UTC | automated |
-| R-21 | create-game options | a `pending` row, the three config files, a labeled container with limits, a wait for "Listening on", setup enqueued; a duplicate name refused | automated |
+| R-21 | create-game options | a `pending` row, the three config files, a labeled container with limits, a wait for "Listening on", setup enqueued; a duplicate name refused with an error the form shows, including one created between the check and the insert | automated |
 | R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running` / `exited`; missing container → `NotFound` | automated |
 | R-23 | a booted world | **set up game** stores the deity password before sending it; creates each missing country with `add` and `newcap`; a question mid-command raises `Interrupted` with the password redacted; logs in as every country; goes `running`, or stays `pending` with start and reminder jobs scheduled; a second run refuses | automated |
 | R-24 | country attributes | name ≤ `Country::NAME_LENGTH`, allowed characters, unique in the game, not `POGO` in any case; number in `Country::NUMBERS`; one country per user per game; password generated on create | automated |

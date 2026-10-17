@@ -78,6 +78,20 @@ RSpec.describe GameOrchestrator, type: :service do
       expect { orchestrator.call }.to raise_error(GameOrchestrator::Error, /already exists/)
     end
 
+    it "refuses a name another admin created between the check and the insert" do
+      allow(Game).to receive(:exists?).and_return(false)
+      FactoryBot.create(:game, name: "beta")
+
+      expect { orchestrator.call }.to raise_error(GameOrchestrator::Error, "game 'beta' already exists")
+      expect(container_manager).not_to have_received(:create)
+    end
+
+    it "refuses a name the unique index rejects" do
+      allow(Game).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique)
+
+      expect { orchestrator.call }.to raise_error(GameOrchestrator::Error, "game 'beta' already exists")
+    end
+
     it "logs its progress" do
       orchestrator.call
 

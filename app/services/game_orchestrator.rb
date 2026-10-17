@@ -43,9 +43,16 @@ class GameOrchestrator
 
   attr_reader :options
 
+  # The exists? check in #call doesn't hold a lock, so a second admin
+  # creating the same name at the same moment gets past it and loses here,
+  # to the uniqueness validation or the unique index on games.name.
   def create_game_row
     @game = Game.create!(options.game_attributes)
     note "created Game row (id=#{@game.id}, status=#{@game.status})"
+  rescue ActiveRecord::RecordNotUnique
+    raise Error, "game '#{options.name}' already exists"
+  rescue ActiveRecord::RecordInvalid => e
+    raise Error, e.record.errors.of_kind?(:name, :taken) ? "game '#{options.name}' already exists" : e.message
   end
 
   def render_config_files

@@ -463,7 +463,7 @@ isn't checked.
 ```
 options = GameOptions.new(...)               # validates or raises
 refuse if a game with that name exists
-Game.create!(options.game_attributes)        # status pending
+Game.create!(options.game_attributes)        # status pending; a name taken meanwhile is refused the same way
 write econfig, schedule, pre_update_hook to the config directory
 container = ContainerManager.create(label, volumes, limits, env from options)
 game.container_name = empire_host = container name; start it
