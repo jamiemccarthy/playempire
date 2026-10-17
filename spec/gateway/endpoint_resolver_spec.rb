@@ -13,20 +13,20 @@ RSpec.describe Empire::EndpointResolver do
     it "asks Rails for the connection details" do
       allow(rails_client).to receive(:fetch_connection)
         .with(game: "alpha")
-        .and_return({ "host" => "empire-alpha", "port" => 6665, "deity_password" => "secret" })
+        .and_return({ "host" => "empire-alpha", "port" => 6665 })
 
       details = resolver.resolve("alpha")
 
       expect(details.host).to eq("empire-alpha")
       expect(details.port).to eq(6665)
-      expect(details.deity_password).to eq("secret")
+      expect(details.to_h.keys).to eq(%i[host port])
     end
 
     # R-12
     it "caches the result so it does not ask Rails twice" do
       allow(rails_client).to receive(:fetch_connection)
         .with(game: "alpha")
-        .and_return({ "host" => "empire-alpha", "port" => 6665, "deity_password" => "secret" })
+        .and_return({ "host" => "empire-alpha", "port" => 6665 })
 
       resolver.resolve("alpha")
       resolver.resolve("alpha")
@@ -37,9 +37,9 @@ RSpec.describe Empire::EndpointResolver do
     # R-12
     it "caches different games separately" do
       allow(rails_client).to receive(:fetch_connection).with(game: "alpha")
-        .and_return({ "host" => "alpha-host", "port" => 6665, "deity_password" => "a" })
+        .and_return({ "host" => "alpha-host", "port" => 6665 })
       allow(rails_client).to receive(:fetch_connection).with(game: "beta")
-        .and_return({ "host" => "beta-host", "port" => 6666, "deity_password" => "b" })
+        .and_return({ "host" => "beta-host", "port" => 6666 })
 
       alpha = resolver.resolve("alpha")
       beta = resolver.resolve("beta")
@@ -66,7 +66,7 @@ RSpec.describe Empire::EndpointResolver do
     it "drops the cached entry so the next resolve re-fetches" do
       allow(rails_client).to receive(:fetch_connection)
         .with(game: "alpha")
-        .and_return({ "host" => "alpha-host", "port" => 6665, "deity_password" => "s" })
+        .and_return({ "host" => "alpha-host", "port" => 6665 })
 
       resolver.resolve("alpha")
       resolver.drop("alpha")

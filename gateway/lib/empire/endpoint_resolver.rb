@@ -11,7 +11,9 @@ module Empire
   class EndpointResolver
     include MonitorMixin
 
-    Details = Struct.new(:host, :port, :deity_password, keyword_init: true)
+    # No password: Rails sends the deity password with each open-session
+    # request, so the gateway never holds one between sessions.
+    Details = Struct.new(:host, :port, keyword_init: true)
 
     def initialize(rails_client:, logger: nil)
       super()
@@ -46,11 +48,7 @@ module Empire
       data = @rails_client.fetch_connection(game:)
       return nil if data.nil?
 
-      Details.new(
-        host: data["host"],
-        port: data["port"],
-        deity_password: data["deity_password"]
-      )
+      Details.new(host: data["host"], port: data["port"])
     rescue => error
       @logger&.warn("endpoint resolver: failed to fetch #{game}: #{error.class}")
       nil

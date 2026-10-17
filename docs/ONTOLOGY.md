@@ -797,7 +797,7 @@ start, stop, nations (decoded, no `passwd`), schedule edit; forum categories;
 | Route | Does |
 |---|---|
 | `POST /internal/games/:name/countries/:country/output` | **receive output** → 204, or 422 for an unknown kind |
-| `GET /internal/games/:name/connection` | host, port, game options (and today `deity_password`, which the gateway doesn't use) |
+| `GET /internal/games/:name/connection` | host, port, game options; never a password |
 | `GET /internal/games/:name/capitals` | capitals from `countries`; 404 until the game is set up |
 
 ### 7.4 Gateway API (Rails → gateway, shared secret except `/up`)

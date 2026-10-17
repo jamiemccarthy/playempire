@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The gateway no longer receives the deity password with a game's address
+
+`GET /internal/games/:name/connection` stops returning `deity_password`, and
+the gateway's cached connection details hold only host and port. Rails still
+sends the deity password in each open-session request, the only place the
+gateway used it, so the gateway holds no password between sessions (D-10,
+R-78). Closes #47.
+
 ### 2026-10-17 — A silenced command's question arrives without its output
 
 While a password-bearing `edit` is silenced, the gateway drops its output at

@@ -29,7 +29,7 @@ module Empire
     end
 
     # Where the gateway finds this game's Empire server. Returns a hash with
-    # "host", "port", "deity_password", and the game's options, or nil when
+    # "host", "port" and the game's options, or nil when
     # Rails does not know the game. The gateway caches this per game name and
     # drops the cache when a connect fails.
     def fetch_connection(game:)
@@ -48,8 +48,6 @@ module Empire
     end
 
     private
-
-    ConnectionDetails = Struct.new(:host, :port, :deity_password, keyword_init: true)
 
     class NotFound < StandardError; end
 

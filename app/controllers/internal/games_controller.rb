@@ -41,7 +41,6 @@ module Internal
         name: game.name,
         host: host,
         port: game.empire_port_or_default,
-        deity_password: game.deity_login_password,
         blitz: game.blitz,
         world_x: game.world_x,
         world_y: game.world_y,

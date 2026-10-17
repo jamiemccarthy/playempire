@@ -27,7 +27,6 @@ RSpec.describe "Internal::GamesController", type: :request do
       expect(body["name"]).to eq("alpha")
       expect(body["host"]).to eq("playempire-empire-alpha")
       expect(body["port"]).to eq(6665)
-      expect(body["deity_password"]).to eq(Game::DEITY_STARTING_PASSWORD)
       expect(body["blitz"]).to be(false)
       expect(body["world_x"]).to eq(64)
       expect(body["world_y"]).to eq(32)
@@ -35,14 +34,16 @@ RSpec.describe "Internal::GamesController", type: :request do
       expect(body["max_btus"]).to eq(640)
     end
 
-    it "returns the rotated deity password once setup has run" do
+    # R-78
+    it "never includes the deity password" do
       with_secret(secret)
-      game = FactoryBot.create(:game, name: "alpha", deity_password: "rotated-secret")
+      FactoryBot.create(:game, name: "alpha", deity_password: "rotated-secret")
 
       get "/internal/games/alpha/connection", headers: headers
 
-      body = JSON.parse(response.body)
-      expect(body["deity_password"]).to eq("rotated-secret")
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)).not_to have_key("deity_password")
+      expect(response.body).not_to include("rotated-secret")
     end
 
     it "answers 404 for a game that does not exist" do
