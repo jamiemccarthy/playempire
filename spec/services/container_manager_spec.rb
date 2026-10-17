@@ -83,8 +83,8 @@ RSpec.describe ContainerManager, type: :service do
     end
 
     it "returns the newest archive's name and contents" do
-      allow(Open3).to receive(:capture2e).with("docker", "start", "--attach", "tmp1")
-        .and_return(docker_ok("20260913T142300Z.tar.gz\ngzip-bytes"))
+      allow(Open3).to receive(:capture3).with("docker", "start", "--attach", "tmp1", binmode: true)
+        .and_return([ "20260913T142300Z.tar.gz\ngzip-bytes", "", double(success?: true) ])
 
       expect(manager.read_newest_archive(container_name: "playempire-game-3"))
         .to eq(name: "20260913T142300Z.tar.gz", data: "gzip-bytes")
@@ -92,7 +92,8 @@ RSpec.describe ContainerManager, type: :service do
     end
 
     it "is nil when the volume holds no archives" do
-      allow(Open3).to receive(:capture2e).with("docker", "start", "--attach", "tmp1").and_return(docker_ok(""))
+      allow(Open3).to receive(:capture3).with("docker", "start", "--attach", "tmp1", binmode: true)
+        .and_return([ "", "", double(success?: true) ])
 
       expect(manager.read_newest_archive(container_name: "playempire-game-3")).to be_nil
     end
@@ -105,12 +106,15 @@ RSpec.describe ContainerManager, type: :service do
         .to raise_error(ContainerManager::Error, /playempire-game-3: Error response from daemon: denied/)
     end
 
-    it "raises without the archive's bytes when reading fails partway through" do
-      allow(Open3).to receive(:capture2e).with("docker", "start", "--attach", "tmp1")
-        .and_return(docker_failed("20260913T142300Z.tar.gz\nsecret-bytes"))
+    it "raises with Docker's error output but never the archive's bytes when reading fails" do
+      allow(Open3).to receive(:capture3).with("docker", "start", "--attach", "tmp1", binmode: true)
+        .and_return([ "an archive name with spaces.tar.gz\nsecret-bytes", "cat: read error", double(success?: false) ])
 
       expect { manager.read_newest_archive(container_name: "playempire-game-3") }
-        .to raise_error(ContainerManager::Error) { |error| expect(error.message).not_to include("secret-bytes") }
+        .to raise_error(ContainerManager::Error) { |error|
+          expect(error.message).to include("cat: read error")
+          expect(error.message).not_to include("secret-bytes")
+        }
       expect(Open3).to have_received(:capture2e).with("docker", "rm", "tmp1")
     end
   end

@@ -211,13 +211,9 @@ class ContainerManager
 
     container_id = output.strip
     begin
-      captured, status = run_docker("start", "--attach", container_id)
-      unless status.success?
-        # Docker's own errors come before any output; once an archive name
-        # has been printed, what follows is the archive, which isn't logged.
-        detail = captured.match?(/\A\S+\.tar\.gz\n/) ? "partway through the archive" : truncate(captured)
-        raise Error, "Reading #{container_name}'s archives failed: #{detail}"
-      end
+      # Stdout carries the archive, so only stderr ever goes into an error.
+      captured, errors, status = run_docker_separately("start", "--attach", container_id)
+      raise Error, "Reading #{container_name}'s archives failed: #{truncate(errors)}" unless status.success?
       return nil if captured.empty?
 
       # The first line of stdout is the archive's filename (e.g.
@@ -240,6 +236,13 @@ class ContainerManager
 
   def run_docker(*args)
     Open3.capture2e("docker", *args)
+  rescue Errno::ENOENT
+    raise Error, "docker command not found"
+  end
+
+  # Like run_docker, but returns stdout (binary) and stderr apart.
+  def run_docker_separately(*args)
+    Open3.capture3("docker", *args, binmode: true)
   rescue Errno::ENOENT
     raise Error, "docker command not found"
   end
