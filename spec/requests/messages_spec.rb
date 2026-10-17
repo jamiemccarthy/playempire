@@ -7,7 +7,7 @@ RSpec.describe "Messages", type: :request do
   let!(:other) { FactoryBot.create(:country, game: game, user: FactoryBot.create(:user), number: 2, name: "Sylvania") }
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   describe "GET the inbox" do
@@ -19,7 +19,7 @@ RSpec.describe "Messages", type: :request do
 
     it "sends a signed-in player without a country to claim one" do
       other_user = FactoryBot.create(:user)
-      post session_path, params: { email_address: other_user.email_address, password: "password123" }
+      post session_path, params: { email_address: other_user.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get game_messages_path(game)
 

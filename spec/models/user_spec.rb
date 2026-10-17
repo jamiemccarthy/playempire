@@ -57,12 +57,12 @@ RSpec.describe User, type: :model do
 
   describe "#authenticate" do
     it "returns the user on a matching password" do
-      user = FactoryBot.create(:user, password: "password123")
-      expect(user.authenticate("password123")).to eq(user)
+      user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")
+      expect(user.authenticate("passwordnjR5ywKTD9IX")).to eq(user)
     end
 
     it "returns false on a mismatched password" do
-      user = FactoryBot.create(:user, password: "password123")
+      user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")
       expect(user.authenticate("wrong")).to be false
     end
   end

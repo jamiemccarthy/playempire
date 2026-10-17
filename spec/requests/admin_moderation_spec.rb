@@ -7,7 +7,7 @@ RSpec.describe "Admin moderation queue", type: :request do
   let!(:reporter) { FactoryBot.create(:country, game: game).user }
 
   def sign_in_as(user)
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   def open_report

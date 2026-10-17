@@ -52,7 +52,7 @@ RSpec.describe SignupSession, type: :model do
 
   it "sets password_digest via password= without validating length/confirmation" do
     ss = FactoryBot.create(:signup_session)
-    ss.password = "password123"
+    ss.password = "passwordnjR5ywKTD9IX"
 
     expect(ss.password_digest).to be_present
     expect(ss).to be_valid

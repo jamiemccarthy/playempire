@@ -12,7 +12,7 @@ RSpec.describe "Reservations", type: :request do
   end
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   def reserve(name = "Freedonia")

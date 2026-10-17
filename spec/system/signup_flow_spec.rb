@@ -27,8 +27,8 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
     visit verify_url
     expect(page).to have_text("Set your password")
 
-    fill_in "Password", with: "password123"
-    fill_in "Confirm password", with: "password123"
+    fill_in "Password", with: "passwordnjR5ywKTD9IX"
+    fill_in "Confirm password", with: "passwordnjR5ywKTD9IX"
     click_button "Create account"
 
     expect(page).to have_no_field("Password")
@@ -36,7 +36,7 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
   end
 
   it "signs an existing user in and out" do
-    user = FactoryBot.create(:user, email_address: "signin-test@example.com", password: "password123")
+    user = FactoryBot.create(:user, email_address: "signin-test@example.com", password: "passwordnjR5ywKTD9IX")
 
     sign_in_as(user)
     expect(user.sessions.count).to eq(1)
@@ -66,11 +66,11 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
     visit reset_url
     expect(page).to have_text("Choose a new password")
 
-    fill_in "New password", with: "new_password123"
-    fill_in "Confirm new password", with: "new_password123"
+    fill_in "New password", with: "newpasswordnjR5ywKTD9IX"
+    fill_in "Confirm new password", with: "newpasswordnjR5ywKTD9IX"
     click_button "Reset password"
 
     expect(page).to have_no_field("New password")
-    expect(user.reload.authenticate("new_password123")).to eq(user)
+    expect(user.reload.authenticate("newpasswordnjR5ywKTD9IX")).to eq(user)
   end
 end

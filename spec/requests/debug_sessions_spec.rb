@@ -17,8 +17,8 @@ RSpec.describe "Debug::Sessions", type: :request do
     end
 
     it "404s for an authenticated user without the flag" do
-      user = FactoryBot.create(:user, password: "password123")
-      post session_path, params: { email_address: user.email_address, password: "password123" }
+      user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")
+      post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get debug_session_path
 
@@ -26,9 +26,9 @@ RSpec.describe "Debug::Sessions", type: :request do
     end
 
     it "responds for an authenticated user with the flag enabled" do
-      user = FactoryBot.create(:user, password: "password123")
+      user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")
       Flipper.enable(:debug_session, user)
-      post session_path, params: { email_address: user.email_address, password: "password123" }
+      post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get debug_session_path
 

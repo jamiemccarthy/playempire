@@ -1,5 +1,5 @@
 module SystemAuthenticationHelpers
-  def sign_in_as(user, password: "password123")
+  def sign_in_as(user, password: "passwordnjR5ywKTD9IX")
     allow(RecaptchaVerifier).to receive(:verify).and_return(true)
     visit new_session_path
     fill_in "Email address", with: user.email_address

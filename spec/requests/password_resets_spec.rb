@@ -81,7 +81,7 @@ RSpec.describe "PasswordResets", type: :request do
     end
 
     it "is side-effect-free: sessions, consumed_at, and password_digest are unchanged after a GET" do
-      user = FactoryBot.create(:user, password: "password123")
+      user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")
       session = user.sessions.create!
       reset = FactoryBot.create(:password_reset, user: user)
       original_digest = user.password_digest

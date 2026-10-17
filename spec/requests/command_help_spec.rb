@@ -6,7 +6,7 @@ RSpec.describe "CommandHelp", type: :request do
   let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia", broke_sanctuary_at: Time.current) }
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   describe "GET /games/:game_name/command_help" do

@@ -19,7 +19,7 @@ RSpec.describe "Nations", type: :request do
   end
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   before do
@@ -74,7 +74,7 @@ RSpec.describe "Nations", type: :request do
 
     it "sends a player with no country in that game to claim one" do
       other = FactoryBot.create(:user)
-      post session_path, params: { email_address: other.email_address, password: "password123" }
+      post session_path, params: { email_address: other.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get game_nation_path(game)
 

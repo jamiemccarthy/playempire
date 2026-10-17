@@ -6,7 +6,7 @@ RSpec.describe "Timelines", type: :request do
   let(:player) { FactoryBot.create(:user) }
 
   def sign_in_as(user)
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   # A finished game with two snapshots and one command on each turn.

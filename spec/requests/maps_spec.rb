@@ -7,7 +7,7 @@ RSpec.describe "Maps", type: :request do
   let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "command" } }
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   before do
@@ -73,7 +73,7 @@ RSpec.describe "Maps", type: :request do
 
     it "sends a player with no country in that game to claim one" do
       other = FactoryBot.create(:user)
-      post session_path, params: { email_address: other.email_address, password: "password123" }
+      post session_path, params: { email_address: other.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get game_map_path(game)
 

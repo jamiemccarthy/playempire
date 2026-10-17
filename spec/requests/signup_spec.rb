@@ -124,8 +124,8 @@ RSpec.describe "Signup", type: :request do
 
   describe "auth-forbidden: already signed in" do
     before do
-      user = FactoryBot.create(:user, password: "password123")
-      post session_path, params: { email_address: user.email_address, password: "password123" }
+      user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")
+      post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
     end
 
     it "redirects every signup action to root" do
@@ -142,7 +142,7 @@ RSpec.describe "Signup", type: :request do
       get signup_new_password_path
       expect(response).to redirect_to(root_path)
 
-      post signup_password_path, params: { password: "password123", password_confirmation: "password123" }
+      post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
       expect(response).to redirect_to(root_path)
     end
   end

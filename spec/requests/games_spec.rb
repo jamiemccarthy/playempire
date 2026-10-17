@@ -5,7 +5,7 @@ RSpec.describe "Games", type: :request do
   let(:game) { FactoryBot.create(:game, name: "alpha", set_up_at: Time.current) }
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   describe "GET the games list" do
@@ -88,7 +88,7 @@ RSpec.describe "Games", type: :request do
 
     it "adds Admin to the primary nav for an admin" do
       admin = FactoryBot.create(:user, admin: true)
-      post session_path, params: { email_address: admin.email_address, password: "password123" }
+      post session_path, params: { email_address: admin.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get games_path
 

@@ -12,7 +12,7 @@ RSpec.describe "Plays", type: :request do
   let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "command" } }
 
   def sign_in
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   describe "GET the play page" do
@@ -119,7 +119,7 @@ RSpec.describe "Plays", type: :request do
     # one is the thing they need, so send them there rather than to the root.
     it "sends a player with no country in that game to claim one" do
       other = FactoryBot.create(:user)
-      post session_path, params: { email_address: other.email_address, password: "password123" }
+      post session_path, params: { email_address: other.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get game_play_path(game)
 
@@ -332,7 +332,7 @@ RSpec.describe "Plays", type: :request do
       # Signing in is refused while already signed in, so the first player has
       # to leave before the second can arrive.
       delete session_path
-      post session_path, params: { email_address: other_user.email_address, password: "password123" }
+      post session_path, params: { email_address: other_user.email_address, password: "passwordnjR5ywKTD9IX" }
       post game_play_input_path(game), params: { command: { line: "announce" } }
 
       expect(EmpireGateway).to have_received(:send_line).exactly(4).times

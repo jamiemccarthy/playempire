@@ -27,7 +27,7 @@ RSpec.describe "Signup::Passwords", type: :request do
       cookie_for(ss)
 
       expect {
-        post signup_password_path, params: { password: "password123", password_confirmation: "different" }
+        post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "different" }
       }.not_to change(User, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -49,7 +49,7 @@ RSpec.describe "Signup::Passwords", type: :request do
       cookie_for(ss)
 
       expect {
-        post signup_password_path, params: { password: "password123", password_confirmation: "password123" }
+        post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
       }.to change(User, :count).by(1)
 
       expect(ss.reload.consumed_at).to be_present
@@ -62,10 +62,10 @@ RSpec.describe "Signup::Passwords", type: :request do
       ss = FactoryBot.create(:signup_session, email_address: "new@example.com")
       cookie_for(ss)
 
-      post signup_password_path, params: { password: "password123", password_confirmation: "password123" }
+      post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
 
       user = EmailAddress.lookup("new@example.com").users.first
-      expect(user.authenticate("password123")).to eq(user)
+      expect(user.authenticate("passwordnjR5ywKTD9IX")).to eq(user)
     end
 
     it "on a concurrent duplicate redirects to sign in with a friendly message" do
@@ -79,13 +79,13 @@ RSpec.describe "Signup::Passwords", type: :request do
       # rescue actually exists for.
       allow(User).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique)
 
-      post signup_password_path, params: { password: "password123", password_confirmation: "password123" }
+      post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
 
       expect(response).to redirect_to(new_session_path)
     end
 
     it "the signup_session_id cookie alone does not authorize other controllers" do
-      ss = FactoryBot.create(:signup_session, password: "password123")
+      ss = FactoryBot.create(:signup_session, password: "passwordnjR5ywKTD9IX")
       cookie_for(ss)
 
       # DELETE /session is auth-required (the default bucket — no

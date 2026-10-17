@@ -8,7 +8,7 @@ RSpec.describe "Admin forum categories", type: :request do
   let(:non_admin) { FactoryBot.create(:user) }
 
   def sign_in_as(user)
-    post session_path, params: { email_address: user.email_address, password: "password123" }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
   describe "access" do

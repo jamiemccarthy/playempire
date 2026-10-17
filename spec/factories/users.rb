@@ -1,7 +1,10 @@
 FactoryBot.define do
   factory :user do
-    sequence(:email_address) { |n| "user#{n}@example.com" }
-    password { "password123" }
+    # Random strings, so no email/password pair is in a breach list: Chrome
+    # checks the part before the @ together with the password, and a flagged
+    # pair swallows a system spec's input (see spec/support/capybara.rb).
+    sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
+    password { "passwordnjR5ywKTD9IX" }
 
     trait :admin do
       admin { true }
