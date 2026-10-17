@@ -144,5 +144,19 @@ RSpec.describe "Admin game actions", type: :request do
         [ :close_session ]
       ])
     end
+
+    it "says why, rather than failing, when the game has no config directory to write to" do
+      game = FactoryBot.create(:game, name: "alpha")
+      allow(File).to receive(:write).and_call_original
+      allow(File).to receive(:write).with(Rails.root.join("tmp/empire-configs/alpha/schedule"), anything)
+        .and_raise(Errno::ENOENT)
+      allow(EmpireGateway).to receive(:open_session)
+
+      patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 10 minutes\n" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Couldn&#39;t write the schedule")
+      expect(EmpireGateway).not_to have_received(:open_session)
+    end
   end
 end

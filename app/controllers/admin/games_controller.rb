@@ -76,6 +76,13 @@ module Admin
       flash.now[:alert] = "Schedule written, but reload failed: #{e.message}"
       @schedule_content = content
       render :edit_schedule, status: :unprocessable_content
+    # Only a container the app created has a config directory here; a Kamal
+    # accessory's schedule lives in config/deploy.yml.
+    rescue SystemCallError => e
+      flash.now[:alert] = "Couldn't write the schedule (#{e.class.name.demodulize}). " \
+                          "Only a game whose container the app created can be edited here."
+      @schedule_content = content
+      render :edit_schedule, status: :unprocessable_content
     end
 
     def start
