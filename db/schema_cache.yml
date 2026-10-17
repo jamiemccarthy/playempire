@@ -1435,6 +1435,18 @@ columns:
     serial:
     identity:
     generated: ''
+    name: last_update_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: max_btus
     cast_type: *16
     sql_type_metadata: *17
@@ -4425,4 +4437,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261017170000
+version: 20261017180000

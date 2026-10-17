@@ -61,7 +61,7 @@ table disagree.
 | R-27 | reservations | name rules as R-24 and unique against countries and active reservations; one active per user per game; only a pending game; refused when full; cancel stamps `cancelled_at` | automated |
 | R-28 | a pending game with reservations | **remind** mails each active, unreminded reservation once before `starts_at`, and none after | automated |
 | R-29 | `starts_at` reached | **start game** claims a country for each active reservation, skips failures, sets `running`; does nothing for a game that isn't pending or isn't due | automated |
-| R-30 | deity `xdump game` and `xdump updates` output | **refresh status** writes `turn` and `next_update_at`; skips games that aren't running | automated |
+| R-30 | deity `xdump game` and `xdump updates` output | **refresh status** writes `turn` and `next_update_at`, and `last_update_at` when the turn advances; skips games that aren't running | automated |
 | R-31 | a running game with an ending rule | `scheduled` finishes after `ends_at` and not before; `last_standing` finishes when at most one country holds sectors, never for a one-country game, reading the decoded tables; the standings recorded name each country in play with its sector count, most first, and carry no password; `admin_declared` is never finished by the evaluator | automated |
 | R-32 | `finish!` | sets status, time, reason and standings together; raises if already finished | automated |
 | R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing; it runs on a schedule | automated |
@@ -180,5 +180,3 @@ column:
 
 - **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
-- **R-40**: "once per update" isn't tested. The capture waits for `next_update_at` to be in the past, which the status refresh moves forward within a minute of each update. Suspected bug; check production's snapshot count against the turn, #45.
-- **R-52**: the same timing doubt as R-40 applies to freshness alerts, #45.

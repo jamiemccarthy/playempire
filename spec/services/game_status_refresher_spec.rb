@@ -24,6 +24,32 @@ RSpec.describe GameStatusRefresher, type: :model do
       expect(game.reload.next_update_at).to be_present
     end
 
+    def refresh(turn:)
+      refresher = described_class.new(game.reload)
+      allow(refresher).to receive_messages(
+        open_deity_session: { "id" => "session-1" }, close_deity_session: nil,
+        read_turn: turn, read_next_update: 8.minutes.from_now.utc
+      )
+      refresher.call
+    end
+
+    it "records when an update ran once the turn advances" do
+      scheduled = 2.minutes.ago.change(usec: 0)
+      game.update!(turn: 41, next_update_at: scheduled)
+
+      refresh(turn: 42)
+
+      expect(game.reload.last_update_at).to eq(scheduled)
+    end
+
+    it "leaves last_update_at alone when the turn is first seen, or hasn't moved" do
+      refresh(turn: 42)
+      refresh(turn: 42)
+
+      expect(game.reload.turn).to eq(42)
+      expect(game.last_update_at).to be_nil
+    end
+
     it "closes the session even when an error occurs" do
       refresher = described_class.new(game)
 

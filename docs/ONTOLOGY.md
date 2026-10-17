@@ -87,7 +87,8 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `ending_rule` | string, nullable | one of `Game::ENDING_RULES`: `scheduled`, `last_standing`, `admin_declared` |
 | `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule |
-| `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule |
+| `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
+| `last_update_at` | datetime, nullable | when the latest update ran, set by **refresh status** when the turn advances |
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
 | `deity_password` | encrypted text | the replacement for Empire's compiled-in `peter`; nil until setup |
 | `empire_host`, `empire_port` | string, integer | where the gateway connects; defaults from `config.x.empire_default_host` and 6665 |
@@ -529,6 +530,8 @@ server-first steps as claiming.
 **refresh status** — *Serves: G-4.* `GameStatusRefreshJob`, every minute in
 production: for each running, set-up game, read `xdump game` (turn) and
 `xdump updates` (next update) on a deity session and write them to the row.
+When the turn has advanced, also write `last_update_at`: the `next_update_at`
+it replaces, or now if that was unknown.
 
 **evaluate ending** — *Serves: G-7.* `GameEnder#call`.
 ```
@@ -582,8 +585,7 @@ session and one can close it under another.
 minute in production.
 ```
 for each running game with a turn:
-  skip unless next_update_at ≤ now − WorldSnapshotCaptureJob::GRACE_PERIOD
-  skip if a snapshot exists for game.turn
+  skip if a snapshot exists for game.turn     # an update holds the lock every command needs
   tables = gateway /world on a deity session      # passwd already removed
   kind = full if first, or FULL_INTERVAL − 1 snapshots since the last full; else delta
   delta = changed or removed records against the reconstructed previous turn
@@ -654,9 +656,11 @@ one-shot container (EXEC is denied by the proxy), upload to
 `backups/<game.id>/<archive>` unless present, prune to the same count.
 
 **check freshness** — *Serves: G-8.* `BackupFreshnessJob`, every 10 minutes:
-once `next_update_at` is more than `BackupFreshnessJob::GRACE_PERIOD` past,
-read the container's log since just before it; no `empire-backup` line, or a
-`failed` one → warn and report to Sentry.
+take the later of `last_update_at` (the update that ran) and a past
+`next_update_at` (one that never ran) among those more than
+`BackupFreshnessJob::GRACE_PERIOD` old; read the container's log since just
+before it; no `empire-backup` line, or a `failed` one → warn and report to
+Sentry.
 
 ### 4.8 Help
 
@@ -761,7 +765,6 @@ The code constant is the source. Refer to these by name.
 | `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
 | `WorldSnapshot::FULL_INTERVAL` | 10 | snapshots | full snapshot spacing |
-| `WorldSnapshotCaptureJob::GRACE_PERIOD` | 2 | min | after an update before capture |
 | `BackupFreshnessJob::GRACE_PERIOD` | 5 | min | after an update before alerting |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |

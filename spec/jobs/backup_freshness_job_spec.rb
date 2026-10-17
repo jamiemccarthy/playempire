@@ -90,6 +90,31 @@ RSpec.describe BackupFreshnessJob, type: :job do
     described_class.perform_now
   end
 
+  # Once an update runs, the status refresh moves next_update_at to the
+  # following one, so the check has to look back at last_update_at.
+  it "checks the update that last ran while next_update_at names the following one" do
+    ran = 10.minutes.ago
+    game = make_game(name: "eta", container_name: "playempire-game-7",
+                     next_update_at: 5.minutes.from_now)
+    game.update!(last_update_at: ran)
+    since = (ran - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")
+    allow(manager).to receive(:logs)
+      .with(container_name: "playempire-game-7", since: since)
+      .and_return("some unrelated log output\n")
+
+    expect(Rails.logger).to receive(:warn).with(/no backup message since update due/)
+    described_class.perform_now
+  end
+
+  it "does not check within the grace period after the last update ran" do
+    game = make_game(name: "theta", container_name: "playempire-game-8",
+                     next_update_at: 5.minutes.from_now)
+    game.update!(last_update_at: 2.minutes.ago)
+
+    expect(manager).not_to receive(:logs)
+    described_class.perform_now
+  end
+
   it "works for a long-term game with a daily update interval" do
     due = 2.hours.ago
     game = make_game(name: "zeta", container_name: "playempire-game-6",

@@ -1,6 +1,8 @@
 # Reads the current turn and next update time from a running game's deity
 # session and writes them onto the Game row, so the games list and game page
-# can show them without a round trip to Empire at render time.
+# can show them without a round trip to Empire at render time. When the turn
+# has advanced it also records when that update ran (last_update_at), because
+# next_update_at always names the following update.
 #
 # Called periodically by GameStatusRefreshJob. The turn number comes from
 # `xdump game` (field 3 for a deity: upd_disable down turn tick rt), and the
@@ -23,7 +25,14 @@ class GameStatusRefresher
       turn = read_turn(session)
       next_update = read_next_update(session)
 
-      game.update!(turn: turn, next_update_at: next_update)
+      attributes = { turn: turn, next_update_at: next_update }
+      # A turn that has advanced means an update ran: at the time it was
+      # scheduled for, if that was known, else just now (at most a refresh
+      # interval late).
+      if game.turn && turn && turn > game.turn
+        attributes[:last_update_at] = game.next_update_at || Time.current
+      end
+      game.update!(attributes)
       true
     rescue => e
       Rails.logger.error("[game-status-refresh] #{game.name}: #{e.class}: #{e.message}")

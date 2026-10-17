@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Snapshot capture and backup checks key on updates that ran
+
+The status refresh moves `next_update_at` to the following update within a
+minute of each one, so `WorldSnapshotCaptureJob` (which waited for it to be
+2 minutes past) and `BackupFreshnessJob` (5 minutes) almost never acted.
+Capture now runs for any turn with no snapshot; `WorldSnapshotCaptureJob::GRACE_PERIOD`
+is gone, since an update holds the lock every command needs. The refresh
+records `games.last_update_at` when the turn advances, and the freshness
+check looks back to it, or to a scheduled update that never ran (R-30, R-40,
+R-52). Not confirmed against production's snapshot count. Closes #45.
+
 ### 2026-10-17 — Prefix matching has one source
 
 `EmpireCommandLimit` takes its minimum abbreviations from the new

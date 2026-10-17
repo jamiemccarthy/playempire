@@ -34,12 +34,8 @@ class BackupFreshnessJob < ApplicationJob
   private
 
   def check_game(manager, game)
-    due_at = game.next_update_at
+    due_at = latest_due(game)
     return unless due_at
-
-    # Only alert after the update was due plus grace. Before that, the
-    # update may not have started yet.
-    return if due_at > GRACE_PERIOD.ago
 
     # Look back to just before the update was due, so we catch the backup
     # message for that update even if it ran a little early.
@@ -56,6 +52,14 @@ class BackupFreshnessJob < ApplicationJob
     return if failures.empty?
 
     alert(game, "backup failure in container logs: #{failures.map(&:strip).join('; ')}")
+  end
+
+  # The latest update, run or overdue, that is at least GRACE_PERIOD old: the
+  # last one that ran (last_update_at), or a scheduled one that never happened
+  # (next_update_at in the past, because the status refresh moves it forward
+  # once an update runs). Either way its backup line should be in the log.
+  def latest_due(game)
+    [ game.last_update_at, game.next_update_at ].compact.select { |time| time <= GRACE_PERIOD.ago }.max
   end
 
   def alert(game, message)

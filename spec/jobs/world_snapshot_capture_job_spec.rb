@@ -24,12 +24,17 @@ RSpec.describe WorldSnapshotCaptureJob, type: :job do
       expect(WorldSnapshot.where(game: game, turn: 5)).to exist
     end
 
-    it "skips a game whose update has not fired yet" do
-      game.update!(next_update_at: 1.minute.from_now)
+    # Within a minute of an update, the status refresh moves next_update_at to
+    # the following one, so it is almost always in the future.
+    it "captures a new turn while next_update_at names the following update" do
+      game.update!(next_update_at: 9.minutes.from_now)
+      allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "s1" })
+      allow(EmpireGateway).to receive(:capture_world).and_return(stub_tables)
+      allow(EmpireGateway).to receive(:close_session).and_return(true)
 
       described_class.perform_now
 
-      expect(WorldSnapshot.where(game: game)).not_to exist
+      expect(WorldSnapshot.where(game: game, turn: 5)).to exist
     end
 
     it "skips a game that already has a snapshot for the current turn" do
