@@ -145,8 +145,22 @@ RSpec.describe "Admin game actions", type: :request do
       ])
     end
 
+    it "keeps the game's update interval in step with the schedule it writes" do
+      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10)
+      allow(File).to receive(:write).and_call_original
+      allow(File).to receive(:write).with(Rails.root.join("tmp/empire-configs/alpha/schedule"), anything)
+      allow(EmpireGateway).to receive_messages(open_session: { "id" => "s1" }, run_command: { "lines" => [] },
+                                               close_session: nil)
+
+      patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 2 hours\n" } }
+      expect(game.reload.update_minutes).to eq(120)
+
+      patch schedule_admin_game_path(game), params: { game: { schedule_content: "2030-01-05 20:00\n" } }
+      expect(game.reload.update_minutes).to be_nil
+    end
+
     it "says why, rather than failing, when the game has no config directory to write to" do
-      game = FactoryBot.create(:game, name: "alpha")
+      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10)
       allow(File).to receive(:write).and_call_original
       allow(File).to receive(:write).with(Rails.root.join("tmp/empire-configs/alpha/schedule"), anything)
         .and_raise(Errno::ENOENT)
@@ -157,6 +171,7 @@ RSpec.describe "Admin game actions", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("Couldn&#39;t write the schedule")
       expect(EmpireGateway).not_to have_received(:open_session)
+      expect(game.reload.update_minutes).to eq(10)
     end
   end
 end

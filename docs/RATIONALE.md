@@ -94,7 +94,7 @@ C source (`~/Projects/empserver-docker`).
 ## Games
 
 ### D-19 One options object renders the container environment, the econfig and the `Game` row — *Decided*
-- **Why:** before it, nothing checked that a hand-written accessory and a hand-typed row agreed. *Known gap: `max_btus` isn't rendered into econfig, #44.*
+- **Why:** before it, nothing checked that a hand-written accessory and a hand-typed row agreed. The update interval is stored on the row too, so a page can say how often a game updates in real time without reading its schedule from the container.
 
 ### D-20 The app creates game containers itself, in production and development — *Decided; production unbuilt*
 - **Alternatives:** Kamal accessories, one per game, declared in `config/deploy.yml`; a static set of slots reused by wiping volumes; a separate orchestrator process.

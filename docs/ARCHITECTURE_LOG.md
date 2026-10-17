@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A game stores its update interval
+
+`games.update_minutes` is new, written from `GameOptions` at creation and
+reset by **edit schedule** from the schedule's first repeating line.
+`Game#update_frequency` says "every N minutes" when it is set and falls back
+to the ETUs per update otherwise, which is what a Kamal accessory game created
+before the column shows. The alternative, working the interval out from
+successive `next_update_at` values, needs no state but is wrong across a pause
+or a reschedule. R-19 and R-56 grew to cover it; D-19's reason names it. #63.
+
 ### 2026-10-17 — Backups reach R2 for a game on a Kamal accessory
 
 `BackupUploadJob` and `BackupFreshnessJob` selected only games with a

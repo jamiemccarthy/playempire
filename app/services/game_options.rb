@@ -86,6 +86,7 @@ class GameOptions
       world_y: world_y,
       etu_per_update: etu_per_update,
       max_btus: max_btus,
+      update_minutes: update_minutes,
       blitz: blitz,
       status: "pending",
       ending_rule: ending_rule,

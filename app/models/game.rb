@@ -34,6 +34,7 @@ class Game < ApplicationRecord
             numericality: { only_integer: true, greater_than: 0 }
   validates :empire_port, numericality: { only_integer: true, greater_than: 0, less_than: 65536 },
                           allow_nil: true
+  validates :update_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :ending_rule, inclusion: { in: ENDING_RULES }, allow_nil: true
   validates :reminder_offset_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
@@ -134,11 +135,21 @@ class Game < ApplicationRecord
     blitz? ? "#{shape} blitz" : shape
   end
 
-  # How often updates happen, derived from etu_per_update. Empire's update
-  # interval is configured in ETUs (elapsed time units) per update, and the
-  # schedule determines real time. This is a rough description for the list.
+  # How often updates happen in real time, from the schedule's repeating line.
+  # A game with no update_minutes (one whose schedule lives outside the app)
+  # falls back to the ETUs each update covers.
   def update_frequency
-    "every #{etu_per_update} ETUs"
+    update_minutes ? "every #{update_minutes} minutes" : "every #{etu_per_update} ETUs"
+  end
+
+  # The interval of a schedule file's first repeating line (`every N minutes`
+  # or `every N hours`, the two units Empire's parser reads), in minutes; nil
+  # when the schedule has no repeating line.
+  def self.update_minutes_in_schedule(content)
+    match = content.to_s.match(/^\s*every\s+(\d+)\s+(minutes|hours)\b/)
+    return nil unless match
+
+    match[2] == "hours" ? match[1].to_i * 60 : match[1].to_i
   end
 
   # Record that this game has finished, capturing when, why, and the standings

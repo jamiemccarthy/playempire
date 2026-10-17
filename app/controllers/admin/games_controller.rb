@@ -68,6 +68,7 @@ module Admin
       content = params.expect(game: [ :schedule_content ]).fetch(:schedule_content)
 
       File.write(schedule_path, content)
+      @game.update!(update_minutes: Game.update_minutes_in_schedule(content))
 
       @update_info = reload_and_check
       flash.now[:notice] = "Schedule updated and reloaded."

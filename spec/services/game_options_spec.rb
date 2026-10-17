@@ -227,10 +227,18 @@ RSpec.describe GameOptions, type: :service do
         world_y: 32,
         etu_per_update: 60,
         max_btus: 640,
+        update_minutes: 10,
         blitz: false,
         status: "pending",
         ending_rule: "admin_declared"
       )
+    end
+
+    it "carries the same update interval the schedule is rendered with" do
+      options = GameOptions.new(name: "alpha", update_minutes: 15)
+
+      expect(options.game_attributes[:update_minutes]).to eq(15)
+      expect(ScheduleRenderer.new(options).render).to eq("every 15 minutes")
     end
 
     it "omits starts_at and ends_at when not set" do

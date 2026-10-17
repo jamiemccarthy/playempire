@@ -80,6 +80,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
 | `etu_per_update` | integer > 0 | written into econfig |
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
+| `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency (nil falls back to `etu_per_update`); kept in step by **edit schedule** |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
@@ -219,7 +220,7 @@ file is an Active Storage attachment.
 
 *Serves: G-8.* Used while creating a game, then not read again.
 
-- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders three things: the container environment, the econfig file, and the `Game` attributes. `update_minutes` reaches only the container and schedule, not the `Game` row.
+- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders three things: the container environment, the econfig file, and the `Game` attributes. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: fairland's `newcap_script`, which the image's entrypoint writes into the game's data directory and nothing else records. Read through the gateway (`EMPIRE_NEWCAP_SCRIPT`, one path per gateway) until the game is set up; after that the capitals are on `countries`.
 - **Rendered config directory**: `tmp/empire-configs/<name>/` holding `econfig`, `schedule`, `pre_update_hook`, bind-mounted read-only into a container the app creates.
 
@@ -576,9 +577,10 @@ only, never fixes. Only games with a `container_name` are compared, since a
 Kamal accessory carries no label. `GameReconciliationJob` runs it on the
 production schedule and sends any drift to the logs and Sentry (`R-33`).
 
-**edit schedule** — *Serves: G-8.* Write the game's schedule file, then
-`reload` on a deity session and show `xdump updates`. Works only for
-app-created containers.
+**edit schedule** — *Serves: G-8.* Write the game's schedule file, set
+`update_minutes` from its first `every N minutes` / `every N hours` line (nil
+if it has none), then `reload` on a deity session and show `xdump updates`.
+Works only for app-created containers.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the
 container. Destroy removes the container and its volumes, then the row.

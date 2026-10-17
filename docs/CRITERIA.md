@@ -51,7 +51,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update and BLITZ; `max_btus` reaches all three | automated |
+| R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update and BLITZ; `max_btus` reaches all three; the schedule and `Game` carry the same `update_minutes` | automated |
 | R-20 | options with and without `starts_at` / `ends_at` | **render schedule** produces the three shapes; times in `YYYY-MM-DD HH:MM` UTC; Empire's own parser (`empsched`) reads each as intended | automated |
 | R-21 | create-game options | a `pending` row, the three config files, a labeled container with limits, a wait for "Listening on", setup enqueued; a duplicate name refused with an error the form shows, including one created between the check and the insert | automated |
 | R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running` / `exited`; missing container → `NotFound` | automated |
@@ -112,7 +112,7 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-55 | requests while the launch flag is off, and to `/admin` | non-admins: `/` is the coming-soon page and other paths 404; admins and development pass; `/admin/*` and `/admin/jobs` 404 for non-admins | automated |
-| R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy removes container and row together, even when the game has history; nations shows no `passwd`; schedule edit writes then reloads | automated |
+| R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy removes container and row together, even when the game has history; nations shows no `passwd`; schedule edit writes, keeps `update_minutes` in step, then reloads | automated |
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
 
 ### Help

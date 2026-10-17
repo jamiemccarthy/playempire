@@ -196,9 +196,34 @@ RSpec.describe Game, type: :model do
   end
 
   describe "#update_frequency" do
-    it "describes the ETU rate" do
-      game = FactoryBot.build(:game, etu_per_update: 60)
+    it "gives the real-time interval when the game knows it" do
+      game = FactoryBot.build(:game, etu_per_update: 60, update_minutes: 15)
+      expect(game.update_frequency).to eq("every 15 minutes")
+    end
+
+    it "falls back to the ETU rate when it doesn't" do
+      game = FactoryBot.build(:game, etu_per_update: 60, update_minutes: nil)
       expect(game.update_frequency).to eq("every 60 ETUs")
+    end
+  end
+
+  describe ".update_minutes_in_schedule" do
+    it "reads the first repeating line, in minutes or hours" do
+      expect(Game.update_minutes_in_schedule("every 10 minutes\n")).to eq(10)
+      expect(Game.update_minutes_in_schedule("2030-01-05 20:00\nevery 2 hours until 2030-01-06 20:00\n")).to eq(120)
+      expect(Game.update_minutes_in_schedule("every 5 minutes\nevery 30 minutes\n")).to eq(5)
+    end
+
+    it "is nil for a schedule with no repeating line" do
+      expect(Game.update_minutes_in_schedule("2030-01-05 20:00\n")).to be_nil
+      expect(Game.update_minutes_in_schedule("")).to be_nil
+    end
+  end
+
+  describe "update_minutes" do
+    it "may be empty but not zero" do
+      expect(FactoryBot.build(:game, update_minutes: nil)).to be_valid
+      expect(FactoryBot.build(:game, update_minutes: 0)).not_to be_valid
     end
   end
 
