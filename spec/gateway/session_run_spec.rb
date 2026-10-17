@@ -322,6 +322,48 @@ RSpec.describe Empire::Session, "#run" do
       stop(session, reader)
     end
 
+    # The server prints only after the line is sent, so nothing can arrive
+    # before the session knows to silence it.
+    def asking_after_record(silence)
+      connection = ReactiveConnection.new(
+        ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640",
+        replies: { "edit c 1" => [ "1 Representative <r>: hunter2", "4 Command? " ] }
+      )
+      session = described_class.new(
+        connection: connection, country: "POGO", password: "secret",
+        handler: handler, silences: [ silence ]
+      )
+      session.login
+      session.poll
+      handler.batches.clear
+      [ session, Thread.new { loop { break unless session.poll } } ]
+    end
+
+    it "drops what the command printed before its first question, and returns the question" do
+      session, reader = asking_after_record(silence)
+
+      batch = session.run("edit c 1")
+
+      expect(batch[:lines]).to be_empty
+      expect(batch[:discarded]).to eq(:password)
+      expect(batch[:prompt]).to include(type: :argument, text: "Command? ")
+    ensure
+      stop(session, reader)
+    end
+
+    it "gives the handler only the question when nobody is running it synchronously" do
+      session, reader = asking_after_record(silence)
+
+      session.send_line("edit c 1")
+      sleep 0.05
+
+      expect(handler.batches.length).to eq(1)
+      expect(handler.batches.first[:lines]).to be_empty
+      expect(handler.batches.first[:prompt]).to include(type: :argument, text: "Command? ")
+    ensure
+      stop(session, reader)
+    end
+
     it "keeps the output away from the handler when nobody is running it synchronously" do
       session, _connection, reader = playing(
         "1 changed from old to new", "6 0 640", silences: [ silence ]

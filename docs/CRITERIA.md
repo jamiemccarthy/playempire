@@ -178,7 +178,6 @@ R-69 has not been assigned.
 **Partial coverage** — `automated` rows whose specs miss part of the Expect
 column:
 
-- **R-6**: output a silenced `edit c <n>` prints *before* its first question is delivered. The spec covers only output after the answer. Bug, #41.
 - **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
 - **R-13**: the rack-attack exemption for `/internal/` with the secret isn't specced, #54.
 - **R-14**: nothing checks that `-1` decodes to nil, #54.
@@ -195,5 +194,4 @@ column:
 - **R-64**: only the Ruby walk is specced; nothing compares the JavaScript walk with it, #54.
 - **R-67**: the browser spec doesn't check that commands the country can't see are left out of completion (the Ruby resolver's spec does), #54.
 - **R-72**: the schedule follows the default update pace, so a game that updates faster than that is checked less than once per update, #60.
-- **R-78**: one known hole, the one in R-6.
 - **R-79**: specs check that the map, nation and play pages open the country's own session; nothing checks the rule across every player controller, #54.

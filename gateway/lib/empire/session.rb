@@ -506,29 +506,33 @@ module Empire
       end
       @batch = []
 
-      # An argument prompt means the command is still running and is asking a
-      # question, so its output so far still has to reach whoever is waiting.
-      # Only a command prompt ends the batch and clears the reason, and it is
+      # A silenced command's output is dropped at every prompt it reaches. At
+      # an argument prompt the command is still running and asking a question,
+      # so the question itself is still delivered, with no lines, for whoever
+      # has to answer it: `edit c <n>` prints the whole nation record, password
+      # included, before asking for a key.
+      #
+      # Only a command prompt ends the command and clears the reason, and it is
       # the one moment the pending journal for the command in flight settles:
       # @pending_journal is non-nil only for a journal-worthy command the live
       # player path sent, so this pairs that command with the output this batch
       # holds.
       discarded = @discard_reason
       journal = nil
-      if prompt_description[:type] == :command
+      finished = prompt_description[:type] == :command
+      if finished
         @discard_reason = nil
         journal = @pending_journal
         @pending_journal = nil
-      else
-        discarded = nil
       end
 
       lines = [] if discarded
       batch = { lines: lines, prompt: prompt_description, discarded: discarded }
 
       return @waiting.push(batch) if @waiting
+      return if discarded && finished
 
-      @handler.batch(lines: lines, prompt: prompt_description, journal: journal) unless discarded
+      @handler.batch(lines: lines, prompt: prompt_description, journal: journal)
     end
 
     # Every line this session sends, other than a batch file's contents and

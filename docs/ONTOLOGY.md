@@ -247,7 +247,7 @@ overlays.
 
 Each is checked by the CRITERIA row named.
 
-- **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. `R-78`. *Known gap: `R-6`.*
+- **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. `R-78`.
 - **A country's `name` in Postgres is the name Empire has** for that country number (G-3). Rename on the server first, confirm by logging in, then write the row. `R-25`, `R-26`.
 - **Player views come only from that player's own session** (G-2). Deity-only gateway endpoints refuse a non-deity session. `R-79`.
 - **History is visible only when finished or to an admin**, through one predicate, `Game#history_visible_to?` (G-2, G-7). `R-42`.
@@ -377,13 +377,13 @@ pop the batch (≤ timeout) → CommandTimeout if none
 **deliver batch** — *Serves: G-1, G-4.* `Session#deliver_batch`, at every prompt.
 ```
 lines = decoded batch; clear batch
-if command prompt: discarded = discard_reason; clear it; journal = pending_journal; clear it
-else (question):   discarded = nil          # the command is still running
+discarded = discard_reason
+if command prompt: clear discard_reason; journal = pending_journal; clear it
 lines = [] if discarded
 if a synchronous caller is waiting: hand it {lines, prompt, discarded}
+elsif question:     post batch to Rails  # a silenced command's question still arrives, with no lines
 elsif not discarded: post batch (with journal) to Rails
 ```
-*Known gap: output a silenced command prints before its first question is delivered (`R-6`).*
 
 **keepalive** — *Serves: G-4.* Every `EMPIRE_KEEPALIVE_SECONDS`, send
 `version` silently to each session that is idle at a command prompt.

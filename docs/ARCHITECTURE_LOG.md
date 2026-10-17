@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A silenced command's question arrives without its output
+
+While a password-bearing `edit` is silenced, the gateway drops its output at
+argument prompts too, and delivers the question alone, so whoever runs it can
+still answer. `edit c <n>` with no key prints the nation record, password
+included, before asking for a key; that part was delivered. Closes R-78's
+last known hole (D-12). Closes #41.
+
 ### 2026-10-17 — Ending evaluation and container reconciliation are scheduled
 
 `config/recurring.yml` runs `GameEvaluationJob` and `GameReconciliationJob`

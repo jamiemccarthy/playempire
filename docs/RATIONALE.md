@@ -66,7 +66,7 @@ C source (`~/Projects/empserver-docker`).
 ### D-12 Output that may carry a password is thrown away, not redacted — *Decided*
 - **Alternatives:** redact the password in the output; Empire's own journal.
 - **Why:** redacting needs the exact wording, which is the server's to change. Empire's `keep_journal` writes every input line, passwords included, so it stays 0. The gateway's own trace redacts the three lines it composes with a password in a known position and withholds answers it can't recognise.
-- **Evidence:** Checked 2026-08-22: a traced handshake, a silenced `edit` and an `add`; none of the three secrets found in the log. *Known gap: a silenced `edit c <n>` with no key prints the password before its first question, and that part is delivered, #41.*
+- **Evidence:** Checked 2026-08-22: a traced handshake, a silenced `edit` and an `add`; none of the three secrets found in the log.
 
 ### D-13 The password column is removed in the gateway's decoder — *Decided*
 - **Alternatives:** remove it in the view; trust callers.
@@ -259,7 +259,7 @@ finishes, and its history becomes public.
 | Abuse | Prevention | Criteria |
 |---|---|---|
 | Learning who is online from Empire's `players` / `country` | both intercepted | R-5 |
-| Reading another country's password through deity output | output of password-bearing `edit` discarded; `passwd` removed in the decoder; journal and trace exclude or redact | R-6, R-7, R-14, R-37, R-78 *(gap: R-6)* |
+| Reading another country's password through deity output | output of password-bearing `edit` discarded; `passwd` removed in the decoder; journal and trace exclude or redact | R-6, R-7, R-14, R-37, R-78 |
 | Making the gateway write files, run commands or read files | redirection refused at a command prompt; redirect, pipe and execute requests refused | R-4 |
 | Locking a country out by renaming it in Empire | `change` intercepted; renames only through Rails | R-5, R-25, R-26 |
 | Seeing opponents through history or embeds during a game | one history predicate, 404 otherwise | R-42 |
