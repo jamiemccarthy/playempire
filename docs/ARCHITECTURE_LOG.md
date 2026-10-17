@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A game's maximum BTUs reaches its econfig
+
+`GameOptions#container_env` carries `EMPIRE_MAX_BTUS` and
+`config/empire/econfig.erb` writes `max_btus`, so a game no longer runs
+Empire's compiled-in 640 whatever its row says. The admin form offers it, and
+`empire-alpha` in `config/deploy.yml` sets it. A spec checks that every
+variable the Empire templates read is in `container_env` and in each game
+accessory's env (D-19, R-19). Closes #44.
+
 ### 2026-10-17 — Ending evaluation keeps up with each game's own update pace
 
 `GameEvaluationJob` runs every minute instead of every 10 minutes, and the

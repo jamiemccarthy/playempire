@@ -9,7 +9,7 @@ module Admin
 
     def create
       params.expect(game: %i[name num_countries world_x world_y etu_per_update
-                              update_minutes blitz starts_at ends_at ending_rule
+                              max_btus update_minutes blitz starts_at ends_at ending_rule
                               reminder_offset_minutes])
       options = GameOptions.new(
         name: params[:game][:name],
@@ -17,6 +17,7 @@ module Admin
         world_x: params[:game][:world_x].to_i,
         world_y: params[:game][:world_y].to_i,
         etu_per_update: params[:game][:etu_per_update].to_i,
+        max_btus: params[:game][:max_btus].to_i,
         update_minutes: params[:game][:update_minutes].to_i,
         blitz: params[:game][:blitz] == "1",
         starts_at: parse_time(params[:game][:starts_at]),

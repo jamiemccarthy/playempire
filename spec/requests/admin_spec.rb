@@ -87,6 +87,25 @@ RSpec.describe "Admin", type: :request do
     end
   end
 
+  # R-19
+  describe "create game" do
+    it "passes the form's maximum BTUs to the game options" do
+      sign_in_as(admin)
+      orchestrator = instance_double(GameOrchestrator, call: nil)
+      received = nil
+      allow(GameOrchestrator).to receive(:new) { |options| received = options; orchestrator }
+
+      post admin_games_path, params: { game: {
+        name: "alpha", num_countries: 4, world_x: 64, world_y: 32,
+        etu_per_update: 60, max_btus: 1200, update_minutes: 10, blitz: "0",
+        reminder_offset_minutes: 1440
+      } }
+
+      expect(response).to redirect_to(admin_game_path("alpha"))
+      expect(received.max_btus).to eq(1200)
+    end
+  end
+
   describe "show game" do
     it "shows game details, including when it started and last ran a command" do
       game = FactoryBot.create(:game, name: "alpha", status: "running",

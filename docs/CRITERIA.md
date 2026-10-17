@@ -182,7 +182,6 @@ column:
 - **R-13**: the rack-attack exemption for `/internal/` with the secret isn't specced, #54.
 - **R-14**: nothing checks that `-1` decodes to nil, #54.
 - **R-17**: the per-minute limit on map and nation requests isn't specced, #54.
-- **R-19**: `max_btus` isn't written into econfig, and no spec checks it. Bug, #44.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
 - **R-23**: nothing checks that a game still pending after setup gets its start and reminder jobs, #54.
 - **R-35**: only some payload kinds are checked for their plain text, #54.

@@ -129,6 +129,7 @@ RSpec.describe GameOptions, type: :service do
         "EMPIRE_WORLD_X" => "64",
         "EMPIRE_WORLD_Y" => "32",
         "EMPIRE_ETU_PER_UPDATE" => "60",
+        "EMPIRE_MAX_BTUS" => "640",
         "EMPIRE_BLITZ" => "0",
         "EMPIRE_UPDATE_MINUTES" => "10",
         "EMPIRE_PRIVNAME" => "playempire",
@@ -162,6 +163,7 @@ RSpec.describe GameOptions, type: :service do
       expect(content).to include("WORLD_X 64")
       expect(content).to include("WORLD_Y 32")
       expect(content).to include("etu_per_update 60")
+      expect(content).to include("max_btus 640")
       expect(content).to include("BLITZ 0")
     end
 
@@ -184,6 +186,33 @@ RSpec.describe GameOptions, type: :service do
       content = options.econfig_content
       expect(content).to include("WORLD_X 128")
       expect(content).to include("WORLD_Y 64")
+    end
+  end
+
+  # Kamal renders these templates for a game on an accessory, from that
+  # accessory's env in config/deploy.yml; GameOrchestrator renders them from
+  # container_env. A variable either one lacks makes the render fail or come
+  # out blank.
+  describe "the Empire config templates' variables" do
+    let(:template_variables) do
+      Dir[Rails.root.join("config/empire/*.erb")].flat_map do |path|
+        File.read(path).scan(/ENV\.fetch\("(\w+)"\)/).flatten
+      end.uniq
+    end
+
+    it "are all in container_env" do
+      expect(template_variables).not_to be_empty
+      expect(GameOptions.new(name: "alpha").container_env.keys).to include(*template_variables)
+    end
+
+    it "are all set for every game accessory in config/deploy.yml" do
+      accessories = YAML.load_file(Rails.root.join("config/deploy.yml")).fetch("accessories")
+      games = accessories.select { |name, _| name.start_with?("empire-") }
+
+      expect(games).not_to be_empty
+      games.each do |name, accessory|
+        expect(accessory.dig("env", "clear").keys).to include(*template_variables), name
+      end
     end
   end
 
@@ -258,6 +287,15 @@ RSpec.describe GameOptions, type: :service do
         .to eq(options.container_env["EMPIRE_ETU_PER_UPDATE"])
       expect(options.econfig_content)
         .to include("etu_per_update #{options.game_attributes[:etu_per_update]}")
+    end
+
+    it "game_attributes and econfig_content agree on max_btus" do
+      options = GameOptions.new(name: "alpha", max_btus: 1200)
+
+      expect(options.game_attributes[:max_btus].to_s)
+        .to eq(options.container_env["EMPIRE_MAX_BTUS"])
+      expect(options.econfig_content)
+        .to include("max_btus #{options.game_attributes[:max_btus]}")
     end
 
     it "game_attributes and econfig_content agree on blitz" do

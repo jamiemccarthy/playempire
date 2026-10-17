@@ -58,6 +58,7 @@ class GameOptions
       "EMPIRE_WORLD_X" => world_x.to_s,
       "EMPIRE_WORLD_Y" => world_y.to_s,
       "EMPIRE_ETU_PER_UPDATE" => etu_per_update.to_s,
+      "EMPIRE_MAX_BTUS" => max_btus.to_s,
       "EMPIRE_BLITZ" => blitz ? "1" : "0",
       "EMPIRE_UPDATE_MINUTES" => update_minutes.to_s,
       "EMPIRE_PRIVNAME" => PRIVNAME,

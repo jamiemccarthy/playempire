@@ -181,6 +181,7 @@ accessories:
         EMPIRE_WORLD_X: "64"
         EMPIRE_WORLD_Y: "32"
         EMPIRE_ETU_PER_UPDATE: "60"
+        EMPIRE_MAX_BTUS: "640"
         EMPIRE_BLITZ: "0"
         EMPIRE_UPDATE_MINUTES: "10"
         EMPIRE_PRIVNAME: "playempire"

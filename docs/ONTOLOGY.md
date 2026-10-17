@@ -79,7 +79,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `status` | string | one of `Game::STATUSES`: `pending`, `running`, `stopped`, `finished` |
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
 | `etu_per_update` | integer > 0 | written into econfig |
-| `max_btus` | integer > 0 | stored, but not written into econfig (see `R-19`) |
+| `max_btus` | integer > 0 | written into econfig as `max_btus` |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
@@ -259,7 +259,7 @@ Each is checked by the CRITERIA row named.
 - **A message's recipient set is fixed when it's sent, and never includes a country whose player is blocked either way with the sender's.** `R-43`.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
-- **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update and BLITZ. `R-19`. *Known gap: `max_btus` isn't written.*
+- **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
 - **Status moves `pending` → `running` → `finished`.** `stopped` is reserved for a stopped container (**[D, unbuilt]**, `R-73`).
 - **A `(game, country, sequence)` journal key is written at most once.** `R-37`.
 

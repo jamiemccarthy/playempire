@@ -44,6 +44,12 @@
       </div>
 
       <div>
+        <%= form.label :max_btus, "Maximum BTUs" %>
+        <%= form.number_field :max_btus, value: val.call(:max_btus, GameOptions::DEFAULTS[:max_btus]),
+              min: 1, required: true %>
+      </div>
+
+      <div>
         <%= form.label :update_minutes, "Minutes per update" %>
         <%= form.number_field :update_minutes, value: val.call(:update_minutes, GameOptions::DEFAULTS[:update_minutes]),
               min: 1, required: true %>
