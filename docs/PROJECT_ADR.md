@@ -2,25 +2,19 @@
 
 ## Purpose
 
-This document records the architectural decisions made when creating this reusable base repository for future Ruby on Rails projects. The goal is a general-purpose but opinionated starting point for small to medium personal or hobby web applications: mostly twelve-factor, Postgres-backed Rails apps with CI, automatic CD, observability, exception capture, structured logging, feature flags, and optional AI features.
+This document records Playempire's infrastructure and tooling decisions: hosting, the database, deployment, observability, mail, feature flags, CI, and the editor setup. It is a twelve-factor, Postgres-backed Rails app with CI, automatic CD, exception capture, structured logging and feature flags.
 
-The intended user is an experienced Ruby and Rails engineer who wants a low-friction, repeatable setup that can be forked or used as a GitHub template for multiple projects over time.
+The game's own design (what exists, the rules, and why) is in `docs/ONTOLOGY.md` and `docs/RATIONALE.md`. This document covers the platform underneath it.
 
 ## High-level goals
 
-The repository should:
+The app should:
 
-- act as a reusable base repo or GitHub template for new Rails projects
 - reflect the state of the art in 2026 Rails practice
 - stay close to Rails defaults where that keeps things simpler
 - use Kamal for deployment to a plain Ubuntu VM
 - prefer cheap or free third-party services where practical
-- support multiple hobby projects under one human user's accounts
-- include good local developer ergonomics
-- include a checklist-driven project setup document
-- include a CLAUDE.md for future AI agents
-
-The repository is not meant to be a fully built application. It is a reusable starting point with the author's preferred defaults.
+- have good local developer ergonomics
 
 ## Rails and ecosystem assumptions
 
@@ -39,22 +33,10 @@ The decisions assumed the following ecosystem state:
 - RSpec for testing
 - Propshaft / Hotwire / Importmap style default frontend stack
 - Rails 8 default authentication approach for now
-- no Redis in the base setup
+- no Redis at launch
 - Solid Queue in production, using the standard Rails / Kamal pattern
 
 Deviations from Rails defaults should be limited and intentional.
-
-## Intended repository model
-
-The repository is a reusable base repo that is forked or used via GitHub's template-repository workflow whenever a new project begins.
-
-The expected flow is:
-
-1. fork or use-template from the base repository
-2. run a Claude skill `/rails-setup` to generate a fresh Rails app with the desired options
-3. create secrets and service accounts
-4. configure deployment, observability, mail, and AI integrations
-5. begin app-specific development
 
 ## Trustworthy ongoing sources of Rails opinions and practice
 
@@ -85,7 +67,7 @@ The deployment path follows the natural Rails 8 direction:
 
 ### SSL architecture
 
-Two separate SSL certificates are involved. Cloudflare automatically manages the public-facing certificate that browsers see — this is issued by Cloudflare's own CA, not Let's Encrypt. Thruster (Kamal's built-in HTTP proxy) provisions a Let's Encrypt certificate on the origin VM, which encrypts the Cloudflare-to-Hetzner connection. Cloudflare's "Full (strict)" mode validates this origin cert. Both certificates are auto-renewed by the party that manages them.
+Two separate SSL certificates are involved. Cloudflare automatically manages the public-facing certificate that browsers see — this is issued by Cloudflare's own CA, not Let's Encrypt. kamal-proxy provisions a Let's Encrypt certificate on the origin VM, which encrypts the Cloudflare-to-Hetzner connection. Cloudflare's "Full (strict)" mode validates this origin cert. Both certificates are auto-renewed by the party that manages them.
 
 ### VM hosting choice
 
@@ -228,26 +210,24 @@ Logging should be wired by default if it stays free or very cheap.
 Background jobs and WebSocket connections are both invisible to normal
 request monitoring — a job runs outside any request, and a WebSocket
 produces one log line at the handshake and nothing for the hours
-afterwards. Each gets an opt-in answer rather than a shipped one.
+afterwards.
 
 - **Jobs**: the `mission_control-jobs` gem, a web UI for inspecting and
-  retrying Solid Queue jobs.
+  retrying Solid Queue jobs. Mounted at `/admin/jobs` behind
+  `Admin::BaseController`, so only a signed-in admin can reach it.
 - **Action Cable**: copy-in code, not a gem. Structured log lines for
   channel action duration, broadcast delivery lag, and connection
   count, charted and alerted on in Better Stack. It lives in the
-  `rails-turbo` skill's `references/cable-monitoring.md`.
-
-Both are mounted or enabled by the project, and neither is wired up in
-the base repo, on the same reasoning as Flipper's UI: the base repo does
-not decide how a project authenticates its admin pages.
+  `rails-turbo` skill's `references/cable-monitoring.md`. Not yet wired
+  up in this app.
 
 The conventional answer for Action Cable metrics is Yabeda feeding
 Prometheus feeding Grafana. Rejected as the default because it means
 running two more services to get charts, on a stack whose whole premise
 is one VM and one database. The measurements themselves are a
 subtraction and an array length, and the logs already go somewhere that
-can chart them. A project that outgrows log fields and needs real
-histograms and percentiles should make the Prometheus move deliberately.
+can chart them. If the app outgrows log fields and needs real histograms
+and percentiles, make the Prometheus move deliberately.
 
 The one measurement that earns its keep is **delivery lag**, because the
 failure it catches is silent: a misconfigured `polling_interval` kills
@@ -259,8 +239,8 @@ minutes — not a threshold.
 
 ## Email provider choice
 
-- **Brevo** — every project needs at least transactional email (password
-  resets, sign-in flows). Brevo speaks plain SMTP, so Action Mailer needs no
+- **Brevo** — the app needs transactional email (signup verification,
+  password resets). Brevo speaks plain SMTP, so Action Mailer needs no
   provider gem at all, only an `smtp_settings` block. The free tier is 300
   emails/day, a hard cap rather than a throttle.
   - The SMTP key is restricted to the production VM's IP address, so a send
@@ -278,47 +258,41 @@ minutes — not a threshold.
 
 ## AI-related defaults
 
-The repository should support both app features backed by LLM APIs and
-developer tooling in the editor (Claude Code). It ships the second and stays
-out of the way of the first.
+Development uses Claude Code in the editor. The app itself has no features
+backed by an LLM today; the decisions below apply when one is added.
 
-### Client strategy: no default gem
+### Client strategy: no gem until a feature needs one
 
-**The base repo ships no LLM client gem.** Each project picks one when it first
-needs one.
+**No LLM client gem ships.** One is chosen on the day a feature needs it.
 
-An earlier version of this repo pinned `ruby-anthropic` and `langchainrb`. Both
-went dormant — `langchainrb`'s last release was May 2025, still pre-1.0 — while
-the official provider SDKs and a credible multi-provider gem arrived and now
-release constantly. The lesson generalizes past those two gems: this layer was
-still moving, and picking for every future fork committed them to a bet made
-before the outcome was visible. A gem the fork chooses on the day it has a real
-requirement will be better-chosen than one inherited from a template.
+This layer is still moving: client gems that looked safe a year ago went
+dormant while the official provider SDKs and a credible multi-provider gem
+arrived and now release constantly. A gem chosen against a real requirement
+will be better-chosen than one picked in advance.
 
 Candidates, with the trade-off, live in the `rails-stack` skill's
 `references/gem-shortlist.md` § "AI and LLM clients". The short version:
-`ruby_llm` when the project wants one interface over several providers,
-`anthropic` or `openai` when it has settled on one.
+`ruby_llm` for one interface over several providers, `anthropic` or `openai`
+for a settled single provider.
 
 Consequences:
 
 - Nothing in `app/`, `config/`, or the Gemfile assumes a provider.
-- Whatever client a project adds goes behind a thin app-level wrapper. That is
-  the one piece of adapter layer this repo asks for, and it exists so the
-  gateway configuration is a one-file concern and so the choice stays
+- Whatever client is added goes behind a thin app-level wrapper, so the
+  gateway configuration is a one-file concern and the choice stays
   reversible.
 - `neighbor` (pgvector similarity search) and a tokenizer are likewise not
-  shipped. Add them with the feature that needs them; note that `tiktoken_ruby`
-  is OpenAI's tokenizer and is wrong for Claude.
+  installed. Add them with the feature that needs them; note that
+  `tiktoken_ruby` is OpenAI's tokenizer and is wrong for Claude.
 
 ### AI network path: gateway by default, key placement open
 
-Rails apps reach their LLM provider through **Cloudflare AI Gateway**, for
-centralized logging, caching, cost visibility, and rate limiting. That much is
-the default and applies whichever client and provider a project picks.
+LLM calls go through **Cloudflare AI Gateway**, for centralized logging,
+caching, cost visibility, and rate limiting, whichever client and provider is
+picked.
 
-**Where the provider key lives is a per-project decision, and the repo supports
-both.**
+**Where the provider key lives is decided when the first feature is built.**
+Both options:
 
 | | Direct key | BYOK (bring your own keys) |
 |---|---|---|
@@ -339,9 +313,9 @@ error.
 Direct-key is a legitimate starting point, and moving to BYOK later is a
 contained change: the client wrapper and the env vars, not the call sites.
 
-`.env.example` and `config/deploy.yml` list both sets, commented. A project
-deletes the set it isn't using. Setup and troubleshooting for both are in the
-`ai-features` skill.
+Neither set of environment variables is in `.env.example` or
+`config/deploy.yml` yet; add the chosen set with the feature. Setup and
+troubleshooting for both are in the `ai-features` skill.
 
 ## IDE and editor assumptions
 

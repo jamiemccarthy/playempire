@@ -20,6 +20,13 @@ designing anything around it:
   with nobody playing. Budget for a paid plan rather than treating it as a
   problem that arrives with traffic.
 
+**The design reference is `docs/ONTOLOGY.md`**, with `CRITERIA.md`,
+`RATIONALE.md` and `ARCHITECTURE_LOG.md` beside it. They describe the code as
+it is now and are updated in the same change as any behavior they describe.
+Cite their IDs (`D-13`, `R-42`), never section numbers. **Bugs and gaps go to
+GitHub issues**, not notes or TODO comments. Load the `design-docs` skill
+before changing documented behavior or filing an issue.
+
 ## Project environment
 
 - Ruby 4.0.5 via rbenv; development host is macOS on arm64
@@ -473,6 +480,7 @@ when the relevant work is happening), rather than living here.
 | Deploys / Sentry / BetterStack post-deploy verification; moving the live app to a new domain | `deploy-and-verify` skill |
 | Building HTML in a helper or view — anything that tempts you toward `html_safe` or `raw` | `rails-html-safety` skill |
 | Looking at the running dev app, signed in as a real user: screenshots, checking a UI change against real dev data | `view-dev-app` skill |
+| Changing behavior the design docs describe; an ID like `D-13` or `R-42` in a comment or spec; asking why something is built this way; filing or closing a GitHub issue | `design-docs` skill |
 
 `agent-team` is deliberately absent from the table because § Agent teams above
 routes to it.

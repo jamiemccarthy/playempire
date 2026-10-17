@@ -1,0 +1,165 @@
+# Playempire — architecture log
+
+What changed in the design, when, and what it replaced. Newest first. This is
+the only design document that describes earlier states; the others describe
+the current one.
+
+Entries before 2026-10-17 are reconstructed from the planning documents that
+then lived in gitignored `working/` (`PLAN.md`, `MVP_CHECKLIST.md`,
+`ROADMAP.md`) and from `git log`. The phase letters (A–AK) were those
+documents' names for units of work. They appear here as history only; nothing
+current should cite them.
+
+---
+
+### 2026-10-17 — Design docs converted to ONTOLOGY / CRITERIA / RATIONALE / LOG
+
+`docs/ONTOLOGY.md`, `docs/CRITERIA.md`, `docs/RATIONALE.md` and this log
+replace `working/PLAN.md`, `working/MVP_CHECKLIST.md` and `working/ROADMAP.md`
+as the design reference. The new docs describe the code. Where the old
+documents disagreed with it:
+
+- **Deity session.** PLAN designed one permanent deity session per game. The code opens one per use and closes it, and concurrent callers can share and close each other's. Settled as D-9 (one user at a time); lifetime left as Q-1. #46.
+- **Deity password in the gateway.** PLAN kept it in Rails. `/internal/.../connection` returns it, unused. #47.
+- **Password field removed in the decoder.** `GameEnder` bypasses the decoder with raw `xdump nat *`. #40.
+- **Silenced output.** Output a password-bearing `edit` prints before its first question is delivered. #41.
+- **Ending evaluation and reconciliation** exist but are unscheduled. Evaluation frequency settled as D-31. #42.
+- **Admin "declare finished"** (planned in Phase Z) was never built. #52.
+- **Options agreement.** `max_btus` isn't rendered into econfig. #44.
+- **Reservations.** Phase U separated reservations so pending games wouldn't hold containers. They do; recorded as Q-2.
+- **Claiming.** `/claim` works on pending and finished games. Settled as D-25: countries only by reservation before the start. #48.
+- **Admin destroy** deletes volumes, then fails on foreign keys. #43.
+- **`stopped`** is never set. Settled as D-32. #49.
+- **Game containers.** PLAN's separate orchestrator process wasn't built; container management lives in the web process. App-created containers work only in development; production's game is a Kamal accessory. Settled as D-20 (the app creates containers in both). #50.
+- **Pathfinding.** Phase AF planned a pathfinder in Rails. Settled as D-46: Empire's own `bestpath`, asked on the player's session; the Rails pathfinder moves to "deliberately left out". #53.
+- **Prefix matching.** Phase X decided one rule; there are three copies. Q-5, #57.
+- **CLAUDE.md § Launch gate** omits the admin and development exemptions. #59.
+- **Suspected:** snapshot capture and backup freshness may rarely run, because both key on `next_update_at`. #45.
+
+Also decided today: specs keep the Rails layout and name criteria in `# R-n`
+comments (D-52, #58); GitHub Issues is the tracker, starting with #40–#59.
+Still to do in this conversion: sweep the back-references and retire the old
+documents (#59).
+
+### 2026-10-03 — Domain moved from playempire.org to playempire.net
+
+`.org` now redirects at Cloudflare's edge. Mail is sent from
+`mail.playempire.net`. (Phase AG.)
+
+### 2026-09-27 — Questions translated; question state shown; mobility estimate
+
+The gateway began reporting the running command's first word and the open
+question. The Send area shows Empire's question with a plain-English meaning,
+and Enter on an empty line answers it after a delay. `PromptInventory` and
+`prompt_catalog.yml` made translation coverage a spec (D-47). The route check
+and mobility estimate were added (D-48). The panes became non-modal dialogs
+promoted to modals, replacing the full-page Map/Nation/Messages links. The
+manual opens in a popup from the help pane. (Phases AJ, AK.)
+
+### 2026-09-26 — Site navigation
+
+Homepage sign-in links once launched; admin forum categories; Tab and `/`
+focus the command line; Tab completes the first word from the commands the
+country can see; a finished game's page became public with standings ranked
+by sectors (D-33); a persistent nav. (Phase AJ.)
+
+### 2026-09-25 — Forum, game references, animated slices
+
+Forum with categories, threads and Markdown posts. `SeriousMatch` and
+`Report` became polymorphic across messages and posts, so one moderation
+implementation serves both (D-42). Game references and static embeds; slices
+rendered to GIF in a job and cached by key. (Phase AE.)
+
+### 2026-09-23/24 — Communication moved into Rails, with moderation
+
+`telegram`, `announce`, `flash`, `wall`, `pray`, `read` and `wire` are
+intercepted, replacing Empire's own telegrams with Rails messages. Allies are
+read live from Empire's relations. Added blocking, muting, reports, the two
+word lists, `name` moderation, `declare` rate-limiting and the admin queue
+(D-40, D-41). The LLM pass planned last (AD11) was skipped. (Phase AD.)
+
+### 2026-09-23 — Command journal and replay timeline
+
+The gateway records each command on the live player path with its output;
+Rails stores it keyed on (game, country, sequence). `WorldReader` combines
+snapshots and journal; the timeline replays a game turn by turn. One
+history-visibility predicate shared by all callers (D-35, D-36). (Phase AC.)
+
+### 2026-09-14 — World snapshots; archives copied to R2
+
+Snapshots from the deity session's decoded tables, full every
+`FULL_INTERVAL` with deltas (D-34). `R2BackupUploader` copies each game's
+newest archive to R2. (Phases AA, AB.)
+
+### 2026-09-13 — Games list; map wired to the command line; backups checked
+
+The games list shows status, roster, seats and world shape, with turn and
+next update cached by a job (D-28). Coordinates highlight, routes draw, clicks
+fill sector arguments (D-46's click half). The gateway stopped reading
+`EMPIRE_SERVER_HOST`/`PORT`; every game resolves through Rails. Volume
+snapshots were dropped as unneeded (D-38). The Docker socket proxy (allowing
+containers and info only) and the Docker CLI were deployed to production.
+(Phases V, Y, AA.)
+
+### 2026-09-12 — Many games, game creation, admin, manual, help, endings
+
+`Game` gained connection details and the gateway resolves each game's server
+through Rails (D-5). `GameOptions`, `ScheduleRenderer`, `ContainerManager`,
+`GameOrchestrator` and the reconciler (D-19, D-20). An admin flag and `/admin`
+with 404 for non-admins; the `passwd` field removed in the decoder;
+`mission_control-jobs` mounted; schedule editing (D-13, D-49). Reservations,
+reminder mail, start job and countdown (D-26). The manual generated from `.t`
+sources with overlays (D-44). Command help generated from `empmod.c` (D-45).
+Ending rules and `finish!` (D-30). (Phases R, S, T, U, W, X, Z.)
+
+### 2026-09-10 — Roadmap for multi-game, help, history and communication written
+
+`working/ROADMAP.md` planned phases R onward.
+
+### 2026-09-02 — Callers wait for a busy session instead of being refused
+
+`Session#run` and `#send_line` wait their turn on a condition variable,
+replacing an instant refusal. A synchronous read claims the reply slot
+atomically with sending (D-8). The map and nation panes load one at a time.
+(Phase Q follow-up.)
+
+### 2026-08-24 — Map and nation on the page; sanctuary tracked; play-page shell
+
+Three-tier map composite and live map page; sanctuary refusal detected before
+`map` runs; `broke_sanctuary_at`; nation summary and unit roster; the play
+page as a fixed shell with panes refreshed after output, not on a timer (D-18,
+D-21's prompt behavior). (Phases M, N, O, P, Q.)
+
+### 2026-08-23 — xdump decoder, map parser, scrollback, free rename
+
+The generic decoder (D-16), the map grid parser, scrollback per country
+(D-37), and one free rename behind a flag (D-27). (Phases I, J, K, L.)
+
+### 2026-08-22 — Game setup over the protocol; deployed; claiming
+
+`GameSetup` rotates the deity password and creates countries with `add` and
+`newcap`, replacing PLAN's `execute newcap_script`, which can't work because
+`execute` makes the client read the file (D-22). Output of password-bearing
+commands is discarded rather than redacted (D-12). Deployed to the Hetzner VM
+with one Kamal accessory, `empire-alpha`. `empdump` turned out unable to run
+while the server holds its locks, so the update hook only archives (D-38).
+Claiming a country, server first, with `SKIP LOCKED` (D-24). The trace found
+and fixed a bug where answering a question cleared the discard. (Phases F, G,
+H.)
+
+### 2026-08-21 — Gateway and a playable page
+
+The gateway as plain Ruby with its two HTTP APIs (D-3, D-4). Departures from
+PLAN's API: no separate admin endpoint (deity sessions use the ordinary one),
+no `/state` endpoint, lines carry decoded runs. Login turned out to be by
+name only, making the name a credential and adding `change` to the
+interceptions (D-11). BLITZ made per game and always stated (D-21). Rails
+models and the transcript play page. Decided: the Empire image is public on
+ghcr.io (D-39); one game to start. (Phases C, D, E.)
+
+### 2026-08-16 — PLAN.md written; Rails app scaffolded
+
+The architecture: three processes, sessions kept open, fog of war from
+Empire, generated Empire passwords, pausing by schedule (D-1, D-2, D-6, D-10,
+D-15, D-29). Rails app scaffolded and deployed behind Cloudflare in the days
+after.

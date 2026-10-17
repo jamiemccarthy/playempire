@@ -1,0 +1,277 @@
+# Playempire — rationale
+
+Why each current choice in `ONTOLOGY.md` was made, what else was considered,
+and what evidence there is. Current state only; how choices changed over time
+is in `ARCHITECTURE_LOG.md`.
+
+Each decision is **Decided** (Jamie's), **Proposed** (Claude's, waiting for
+review), or **Decided, unbuilt**. "Checked" evidence is a check recorded at
+the time against a running Empire 4.4.1 server; "Read" evidence is from the
+C source (`~/Projects/empserver-docker`).
+
+---
+
+## Architecture and boundaries
+
+### D-1 Three processes; Rails never speaks Empire's protocol or touches its data — *Decided*
+- **Alternatives:** Rails as the Empire client directly; Rails reading the data files.
+- **Why:** Empire allows one playing connection per country, commands stop mid-way to ask questions, and sessions receive unsolicited messages and time out. None of that fits a request/response web process. The data files are binary with no cross-process locking, so only the server may touch them (G-3).
+- **Evidence:** Checked 2026-08-16: a second connection is refused with `country in use`.
+
+### D-2 The process boundary is the licensing line — *Decided*
+- **Alternatives:** porting Empire logic or structs into Ruby.
+- **Why:** Empire is GPLv3. Separate programs talking over a documented socket protocol are separate works; copying `include/*.h` layouts or `src/lib/update/` logic into Ruby wouldn't be. Reading the schema at runtime from `xdump meta` (D-16) keeps Rails free of any transcription. The manual pages (D-44) are the one GPL-derived content in the repo, kept in `app/views/manual/` with the notices. Not legal advice; get a real opinion before money is involved.
+
+### D-3 The gateway is plain Ruby, same image, its own Kamal role — *Decided*
+- **Alternatives:** a Rails process; a separate language; living under `lib/`.
+- **Why:** it ships and deploys together with the Rails code it talks to; sessions are IO-bound so threads are fine; outside `lib/` keeps Zeitwerk from loading it into the web process. Its Puma reads no config file (`config_files: ["-"]`), so the app's `config/puma.rb` (which starts Solid Queue) never runs there.
+
+### D-4 Rails ↔ gateway is HTTP + JSON both ways, with a shared secret — *Decided*
+- **Alternatives:** Redis or Action Cable between them; one batch per line.
+- **Why:** inspectable with `curl`, no new datastore. One post per command, at the prompt that ends it, is one Turbo append per command; flashes and informs go immediately because waiting for a prompt would defeat live delivery (G-4). Lines arrive with highlighting already decoded, so Rails never knows about shift-out bytes.
+
+### D-5 Rails owns the map from game name to Empire server; the gateway asks and caches — *Decided*
+- **Alternatives:** gateway environment variables per game; the gateway reading Postgres.
+- **Why:** adding a game needs no gateway restart, and the gateway stays out of the database. The cache is dropped on a failed connect so a moved container is found again.
+
+## Sessions
+
+### D-6 Player sessions stay open; Empire's presence commands are answered by the gateway — *Decided*
+- **Alternatives:** open a session per action and close it after ~120 s of silence.
+- **Why:** flashes and informs only arrive while connected, and live arrival is the point (G-4). Holding sessions open makes Empire's `players` and `country` report everyone as permanently online, so those two are intercepted. `m_m_p_d` and `max_idle` are set to 1440 so Empire's own daily limit and idle timeout don't apply; a keepalive covers the idle timeout anyway.
+
+### D-7 A second open returns the existing session; nothing is evicted automatically — *Decided*
+- **Why:** Empire refuses a second connection anyway, and two browser tabs must never knock a player off. Empire's `kill` exists for a deliberate takeover; it isn't offered.
+
+### D-8 One line in flight per session; other callers wait their turn — *Decided*
+- **Alternatives:** refuse a second caller at once (the first version); one session per caller.
+- **Why:** a line sent while a command runs is read as the answer to a question it hasn't asked yet. Waiting (bounded by `wait_timeout`) lets the player's own commands and the map/nation reads share one session. A synchronous read waits for a real command prompt, because sending it at someone else's question gets it read as their answer; when a question is open it's told so at once (423), since only the player can close it.
+- **Evidence:** Checked 2026-09-02: five overlapping rounds of a command, a map read and a nation read, with no refusals and no misrouted output.
+
+### D-9 One user of a game's deity session at a time — *Decided, unbuilt*
+- **Alternatives:** one permanent deity session per game, kept open for the game's life; one per use, shared (today).
+- **Why:** today each job opens the deity session and closes it when done, and because the registry returns an open session to a second caller, one job can close it under another. A per-game lock taken before opening and released after closing removes that. Whether the session should then stay open for the game's life is Q-1. #46.
+
+## Secrets
+
+### D-10 Rails owns identity; each country's Empire password is generated and never shown — *Decided*
+- **Alternatives:** players choose Empire passwords; reuse the site password.
+- **Why:** Empire stores passwords in plain text and compares them with `strcmp` (G-1). Each country gets a `Country::EMPIRE_PASSWORD_LENGTH`-character random password, encrypted at rest and sent only by the gateway. The deity password compiled into every Empire server (`peter`) is replaced first thing at setup, and the replacement is stored before it's sent, so a lost reply leaves Rails holding what the server accepted.
+- **Evidence:** Checked 2026-08-22: six countries logging in with stored passwords; the compiled-in deity password refused afterwards.
+
+### D-11 Countries log in by name, so the name is a credential — *Decided*
+- **Why:** Empire's `coun` looks a country up by exact name and has no path that takes a number. So the name must fit Empire's 19 characters, be unique in the game, not be `POGO` (Empire checks against the deity too), and only change through Rails: `change` is intercepted, and renames go server first, then row (D-24).
+- **Evidence:** Checked 2026-08-21: `coun 1` fails with "country 1 does not exist".
+
+### D-12 Output that may carry a password is thrown away, not redacted — *Decided*
+- **Alternatives:** redact the password in the output; Empire's own journal.
+- **Why:** redacting needs the exact wording, which is the server's to change. Empire's `keep_journal` writes every input line, passwords included, so it stays 0. The gateway's own trace redacts the three lines it composes with a password in a known position and withholds answers it can't recognise.
+- **Evidence:** Checked 2026-08-22: a traced handshake, a silenced `edit` and an `add`; none of the three secrets found in the log. *Known gap: a silenced `edit c <n>` with no key prints the password before its first question, and that part is delivered, #41.*
+
+### D-13 The password column is removed in the gateway's decoder — *Decided*
+- **Alternatives:** remove it in the view; trust callers.
+- **Why:** if it never reaches a Rails object, no view, log line or error report can print it. Deity tables reach Rails only through the decoded `/nations`, `/relations` and `/world` endpoints. *Known gap: `GameEnder` reads raw `xdump nat *` through the generic command endpoint, #40.*
+
+### D-14 Redirection, pipes and client-side file reads are refused — *Decided*
+- **Why:** `C_REDIR`, `C_PIPE` and `C_EXECUTE` ask the *client* to write a file, run a shell command, or read a file. On the gateway that would be a file write, a shell, or a read of the game volume and the shared secret. `>` and `|` are refused only at a command prompt, because Empire reads them only there and a telegram may contain them.
+
+## Fog of war and data
+
+### D-15 Fog of war comes from Empire, per session — *Decided*
+- **Why:** `xdump` filters by who asks: the same window gave 2 records as the owning country and 39 as the deity. So player views come only from the player's own session, and deity data only feeds admin pages, jobs and finished-game history (G-2). Writing visibility rules in Ruby would be writing a cheat.
+- **Evidence:** Checked 2026-08-16 (the 2-vs-39 window).
+
+### D-16 One generic `xdump` decoder, driven by `xdump meta` — *Decided*
+- **Why:** 51 tables, one piece of code. A table is a symbol table if its own layout is exactly an int then a string; that test lets one decoder turn `nat.stat` into a name and leave `sect.des` as an id. A player's records omit deity-only fields, so the decoder detects which shape it got.
+- **Evidence:** Checked 2026-08-23: all 1024 sectors of the dev world decoded; a deity `map` window and `xdump sect` of the same window agree on all 59 sectors.
+
+### D-17 Command output isn't parsed — *Decided*
+- **Why:** Empire's commands are actions whose results can be read from the tables afterwards. The only server text the app matches is a few fixed lines: the sanctuary-break confirmation, `edit`'s usage line on a refused rename, and the sanctuary refusal of `xdump`/`map`. Each is specific to 4.4.1, which is pinned.
+
+### D-18 The map is three tiers composited in the gateway, and never polled on a timer — *Decided*
+- **Why:** ownership is narrower than knowledge, and explored-but-unowned terrain exists only in Empire's `map` and `bmap` memory. Running `map` writes that memory to disk, so reads happen on demand, limited per country, and the panes reload one at a time after output lands, throttled by `paneReloadInterval` (G-4 without hammering the server).
+
+## Games
+
+### D-19 One options object renders the container environment, the econfig and the `Game` row — *Decided*
+- **Why:** before it, nothing checked that a hand-written accessory and a hand-typed row agreed. *Known gap: `max_btus` isn't rendered into econfig, #44.*
+
+### D-20 The app creates game containers itself, in production and development — *Decided; production unbuilt*
+- **Alternatives:** Kamal accessories, one per game, declared in `config/deploy.yml`; a static set of slots reused by wiping volumes; a separate orchestrator process.
+- **Why:** Kamal accessories are fixed in YAML and booted by hand (`kamal accessory boot`); `kamal deploy` never touches them. That's fine for one long-running game and wrong for creating games from a browser (G-8). Creation goes through a socket proxy that allows only container and info calls (no exec), from a fixed template: the caller never supplies an image, command, mount or environment variable. Containers are labeled `empire.game_id`, limited in memory and CPU, restart unless stopped, and are matched to rows by the reconciler. It runs in the web process through the Docker CLI rather than a separate orchestrator process, which wasn't needed. In production the config directory it mounts doesn't exist on the host yet, so production's one game is still a Kamal accessory. #50.
+
+### D-21 BLITZ is chosen per game and always written out — *Decided*
+- **Why:** BLITZ does four unrelated things: BTUs never run out, everyone sees who's online, a `sanc` command appears, and renames are free. It's fixed for a game's life (econfig is read only at startup). Leaving it out isn't neutral: Empire compiles it in as on. The prompt hides BTUs when it's on, since they never constrain.
+
+### D-22 Setup creates every country from fairland's plan and proves each can log in — *Decided*
+- **Alternatives:** run fairland's `newcap_script` through `execute`; repair partial setups.
+- **Why:** `execute` makes the client read the file, and the script carries placeholder passwords. Fairland's capital choices exist only in that script, so the gateway reads it and Rails issues `add` and `newcap` with its own passwords. A country that can't log in is worse than none, so setup checks every one. There's no repair: a game nobody has joined has nothing worth saving, so a failure means rebuilding the world.
+
+### D-23 A game's start is its schedule's first update — *Decided*
+- **Why:** Empire's schedule takes absolute times and repeats after them, so "starts Saturday 20:00" is a schedule line, and `starts_at` comes from the same option so they can't drift. Before the first update the world is frozen; players can still log in and look.
+
+### D-24 Players don't choose their country — *Decided*
+- **Alternatives:** a list to pick from.
+- **Why:** fairland makes every starting position equal; choosing would undo that and start a race. The lowest unclaimed country is taken. The server is renamed first, the new name proven by logging in, and only then is the row written, so a failure leaves the country unclaimed rather than owned and unplayable. `SKIP LOCKED` sends two simultaneous claimers to two different countries.
+
+### D-25 Countries are taken only by reserving before the start — *Decided, unbuilt*
+- **Alternatives:** claiming any time a country is free (today's `/claim`).
+- **Why:** a game has one cast, assembled before the clock starts. It also closes the hole where a direct claim on a pending game bypasses the seat count. #48.
+
+### D-26 Reservations are separate from countries; one reminder each — *Decided*
+- **Alternatives:** claim a country at reservation time.
+- **Why:** a reservation needs no live server. One reminder at a per-game offset, because Brevo's free tier is 300 mails a day (as of 2026-09-10; the Brevo dashboard is authoritative), and `reminded_at` makes a retried job send nothing twice. The other reasons first given for separating them don't hold today, because the container and countries are created when the game is: see Q-2.
+
+### D-27 One free rename, behind a flag — *Decided*
+- **Why:** a regretted name gets one do-over through the free deity path. A second rename would need Empire's costed path, which isn't tracked. The flag is off; whether to offer it is undecided.
+
+### D-28 The turn and next update are cached on the game by a job — *Decided*
+- **Why:** no page render may wait on Empire. Refreshed every minute.
+
+### D-29 Games pause by spacing out updates, never by freezing the container — *Decided*
+- **Alternatives:** `docker pause`; `game_hours`.
+- **Why:** Empire derives the length of a time unit from the gap to the next update, so a distant update slows everything on its own. A frozen server silently skips any update more than 60 seconds late and drops every session. `game_hours` locks players out and needs a restart to change, so it's left empty: players can always log in and plan.
+- **Evidence:** Read `src/server/update.c` (the "Missed the update!" branch).
+
+### D-30 Endings are chosen when the game is created and recorded when they happen — *Decided*
+- **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. Finishing writes when, which rule, and the standings together. The container keeps running until an admin destroys it.
+
+### D-31 Endings are evaluated once per update interval — *Decided, unbuilt*
+- **Why:** nothing about an ending changes between updates. #42.
+
+### D-32 `stopped` means the admin stopped the container — *Decided, unbuilt*
+- **Why:** so the status matches the container and the reconciler doesn't report a deliberate stop as drift. #49.
+
+### D-33 A finished game's page is public and shows standings, not a winner — *Decided*
+- **Why:** history is public after the finish (D-36), and Empire names no winner, so countries are ranked by sectors owned at the final snapshot under the plain heading "Standings".
+
+## History
+
+### D-34 Snapshots come from the deity session, once per update, full plus deltas — *Decided*
+- **Alternatives:** reading the data volume; `empdump`; per tick; full every time.
+- **Why:** the volume is the server's (D-1), and `empdump` can't run while the server holds its locks. An update is when the world changes wholesale. A full snapshot every `WorldSnapshot::FULL_INTERVAL` turns with deltas between keeps growth down. `map`/`bmap` memory isn't captured because reading it writes it, so a replay shows what was true, not what each country remembered.
+- **Evidence:** Checked 2026-08-22: `empdump` exits 1 with "Resource temporarily unavailable" while the server runs, including from the update hook.
+
+### D-35 The gateway records the command journal; world state is reconstructed, not stored per command — *Decided*
+- **Alternatives:** a world capture before and after every command.
+- **Why:** the gateway already sees every line, so recording is one more field on a post it already makes. A capture per command would dwarf the game data. The journal skips keepalives, password-bearing commands, and answers to questions (which can be anything, including a telegram body or a password).
+
+### D-36 History is admin-only while a game runs and public after — *Decided*
+- **Why:** a running game's snapshots or journal would show a player what opponents are doing and planning (G-2). One predicate, `Game#history_visible_to?`, serves every caller.
+
+### D-37 Scrollback is one row per country — *Decided*
+- **Why:** a country is already the unique player-and-game pair, and stays the same across a rename. `recent` grows cheaply; a sweep gzips it into `archive` past `Scrollback::SWEEP_THRESHOLD`.
+
+## Backups
+
+### D-38 Per-update archives from Empire's own hook, copied to R2 — *Decided*
+- **Alternatives:** Hetzner volume snapshots; `empdump` exports.
+- **Why:** the hook runs inside the update, when files are consistent. It always exits 0 because a non-zero exit makes Empire skip the update and stop the game's clock. Copies go to R2 so a lost VM loses nothing; everything else is reproducible from git, Neon and ghcr.io. Volume snapshots would be less frequent and harder to time. Archives contain every country's password, so `/backup` and the R2 prefix are as sensitive as the game itself.
+- **Evidence:** `docs/backup-retention.md` (sizes, 2026-09-13). A restore has not yet been performed end to end (`docs/restore-runbook.md`).
+
+### D-39 The Empire image is public on ghcr.io — *Decided*
+- **Why:** the VM holds no long-lived registry credential (CLAUDE.md § Production topology), and a public package needs none. The GPL also wants the source offered; the image is built from a public repo.
+
+## Communication
+
+### D-40 Player-written text moves into Rails; game mechanics stay in Empire — *Decided*
+- **Why:** three groups of commands, handled differently:
+  1. text players write to each other (`telegram`, `announce`, `flash`, `wall`, `pray`, and the readers `read`, `wire`) is intercepted and handled in Rails, where it can be moderated and backed up;
+  2. mechanics that happen to notify (`declare`, `consider`) stay, because relations affect combat; `declare` is rate-limited instead;
+  3. text Empire generates (`newspaper`, `headlines`) stays.
+- Each interception answers with where the feature went, so it doesn't read as a broken game.
+
+### D-41 Moderation: block, mute, report, two word lists, masking on render — *Decided*
+- **Why:** blocks are between people, so they're global and work both ways, and the sender isn't told. Reports copy the text so they survive deletion. The replaceable list is a reading preference, so each reader switches it. The serious list isn't switchable, and every hit is recorded for an admin. Stored text is never altered, so nothing reported is destroyed. Ship names can't be masked after Empire stores them, so a `name` that would be masked is refused.
+
+### D-42 The forum shares moderation and embeds pieces of finished games — *Decided*
+- **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
+
+### D-43 A few free commands are rate-limited here — *Decided*
+- **Why:** Empire's BTU cost is the throttle for most commands. These cost nothing (or, for `declare`, too little) and either read the container's files, put text everyone sees, or read whole tables. The limits are per country so moving to another address buys nothing, and they apply only at a command prompt, because at a question the first word is prose.
+
+## Help
+
+### D-44 The manual is generated from Empire's `.t` sources, with hand-written overlays — *Decided*
+- **Alternatives:** serving the built HTML.
+- **Why:** the sources carry the page type, level, summary, synopsis and see-also list, which the HTML drops. Generated files are committed and regenerated whole on an upstream change; overlays are separate files that are never regenerated.
+
+### D-45 Command grammar is generated from the server's command table — *Decided*
+- **Why:** `empmod.c` has every command's argument form and permission bits. Prefixes resolve the way Empire's `comtch` does, against only the commands the country can see, so a hint never names a command the player couldn't run. Help never sends anything to Empire.
+
+### D-46 Paths come from Empire, not from Rails — *Decided; the click-to-route part unbuilt*
+- **Alternatives:** a pathfinder in Rails over cached sector data.
+- **Why:** `move`, `march`, `navigate` and `explore` accept a destination and Empire finds the cheapest path with its real costs. A click inserts the destination coordinate today. Showing the route before sending will ask Empire's own `bestpath` on the player's session, which also keeps fog of war correct (G-2, G-3); #53. Typed direction letters are drawn locally, which needs no cost model.
+
+### D-47 Plain-English questions are written from the C, and coverage is enforced — *Decided*
+- **Why:** two early translations were wrong until checked against the code; a wrong translation is worse than none. The catalog lists every question a player can reach and a spec fails on any without a translation or a stated reason.
+
+### D-48 The route check and mobility estimate reproduce the server's rules, as warnings only — *Decided*
+- **Why:** seeing that a move will be refused, or roughly what it costs, before sending helps a newcomer (G-5). The figures come from the last map refresh, so they're "about", and the server's answer still decides.
+
+## Site
+
+### D-49 One admin flag; non-admins get 404 — *Decided*
+- **Alternatives:** a roles table; 403.
+- **Why:** there is one admin. A 404 means a non-admin can't tell admin pages exist. Admins pass the launch gate so they can set up a launch.
+
+### D-50 The site is gated by a Flipper flag until launch — *Decided*
+- **Why:** see CLAUDE.md § Launch gate.
+
+### D-51 Players are shown by country name, not user name — *Decided*
+- **Why:** a user's identity isn't a game fact.
+
+### D-52 Specs keep the Rails layout and name the criteria they check in comments — *Decided*
+- **Alternatives:** one directory per criterion; RSpec metadata.
+- **Why:** the ordinary Rails layout is what every Rails tool and reader expects. A `# R-n` comment links a spec to its row without moving it.
+
+---
+
+## Open questions
+
+- **Q-1 Should a game's deity session stay open for the game's life?** Options: (a) open per use under the D-9 lock; (b) one session kept open, all callers queuing on it. *Recommend (a)*: same shape as today, nothing to keep alive or recover after a gateway restart. (b) saves a login per job, about four lines each.
+- **Q-2 Should a pending game hold a container from creation?** Today it does. The alternative creates the world at the start time, sized to the reservations. *Recommend leaving it* until a real game runs: holding a container costs little, and creating at start time moves setup failures to the moment players are waiting.
+- **Q-3 Forum posting rate.** Only the generic per-address throttle (300 requests in 5 minutes) applies to posts. *Recommend* a posting throttle in rack-attack before launch. #55.
+- **Q-4 The `name` command's question form isn't moderated.** `name` typed alone asks "Name?", and the answer can't be told apart from any other answer. *Recommend* checking answers while `running_command` is `name`. #56.
+- **Q-5 Prefix matching is written three times** (`Empire::Interceptions`, `EmpireCommandLimit`, `EmpireCommands::PrefixResolver`). *Recommend* one shared rule; the gateway can't load `lib/`, so it would need a copy or a shared file outside both. #57.
+- **Q-6 Snapshot and journal retention.** Neither has been measured on a real game (`rake game:snapshots`, `rake game:journal` exist). Decide from the first real game's numbers.
+
+## Deliberately left out
+
+- An LLM pass to catch people getting around the word lists. It's the only moderation piece with a running cost and the only one that can be wrong.
+- Volume snapshots of game data (D-38).
+- A pathfinder in Rails (D-46).
+- Choosing a starting country (D-24).
+- Ephemeral sessions (D-6).
+- A separate admin command endpoint on the gateway; admin commands go through an ordinary deity session.
+- Parsing combat narrative; the outcome is in the tables and the news.
+
+---
+
+## How it's used, and how it's abused
+
+**Normal use.** An admin creates a game; players reserve a country and get a
+reminder; at the start time the reservations become countries and updates
+begin. Each player plays from one page: the transcript, the map and nation
+panes, messages, and help as they type. When the ending rule is met the game
+finishes, and its history becomes public.
+
+| Abuse | Prevention | Criteria |
+|---|---|---|
+| Learning who is online from Empire's `players` / `country` | both intercepted | R-5 |
+| Reading another country's password through deity output | output of password-bearing `edit` discarded; `passwd` removed in the decoder; journal and trace exclude or redact | R-6, R-7, R-14, R-37, R-78 *(gaps: R-6, R-31)* |
+| Making the gateway write files, run commands or read files | redirection refused at a command prompt; redirect, pipe and execute requests refused | R-4 |
+| Locking a country out by renaming it in Empire | `change` intercepted; renames only through Rails | R-5, R-25, R-26 |
+| Seeing opponents through history or embeds during a game | one history predicate, 404 otherwise | R-42 |
+| Seeing deity data in a player view | player views use the player's own session; deity endpoints refuse non-deity sessions | R-79 |
+| Two players grabbing the same country | `FOR UPDATE SKIP LOCKED` | R-25 |
+| Spamming someone with relation-change notices | `declare` rate-limited; notifications can be muted | R-38, R-39, R-34 |
+| Flooding announcements, flashes, telegrams or `xdump` | strict / relaxed limits per country | R-38, R-39 |
+| Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
+| Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
+| Offensive ship or unit names | `name` refused when masked | R-48 *(gap: Q-4)* |
+| Forum spam | generic per-address throttle only | — *(Q-3)* |
+| Calling internal endpoints without the secret | 401; the rack-attack exemption requires the secret | R-13 |
+| Bypassing Cloudflare to forge client addresses | origin firewall, checked by `bin/check-origin-firewall` (CLAUDE.md) | manual |
+| Exhausting the host with games | only admins create games; memory and CPU limits per container | R-22, R-55 |
+| Escaping the container template | the manager takes no image, command, mount or environment from its caller; the proxy denies exec | R-22 |
