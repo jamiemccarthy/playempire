@@ -103,7 +103,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-52 | container logs after an update was due | no `empire-backup` line, or a `failed` one, raises an alert; a fresh `ok` doesn't | automated |
+| R-52 | container logs after an update was due | no `empire-backup` line, or a `failed` one, raises an alert, as do Docker being unreachable and a running game with no container; a fresh `ok` doesn't | automated |
 | R-53 | a newest archive | uploaded once to `backups/<game.id>/`; older objects pruned to the keep count | automated |
 | R-54 | an update | the hook writes an archive, prints `empire-backup ok`, and the update completes even when archiving fails | manual — after an update, the container log shows `empire-backup ok` and the turn advanced |
 

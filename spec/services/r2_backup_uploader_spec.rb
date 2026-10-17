@@ -58,12 +58,24 @@ RSpec.describe R2BackupUploader, type: :service do
       expect(s3_client).not_to receive(:put_object)
     end
 
-    it "returns false when there are no archives" do
+    it "says so, and returns false, when there are no archives" do
       allow(manager).to receive(:read_newest_archive)
         .with(container_name: "playempire-game-3")
         .and_return(nil)
+      allow(Rails.logger).to receive(:warn)
 
       expect(uploader.call).to be false
+      expect(Rails.logger).to have_received(:warn).with("[r2-backup] alpha: no archives in playempire-game-3-backup")
+    end
+
+    it "logs Docker's reason, and returns false, when the archives can't be read" do
+      allow(manager).to receive(:read_newest_archive)
+        .and_raise(ContainerManager::Error, "Docker refused to create a reader for playempire-game-3: denied")
+      allow(Rails.logger).to receive(:error)
+
+      expect(uploader.call).to be false
+      expect(Rails.logger).to have_received(:error)
+        .with("[r2-backup] alpha: Docker refused to create a reader for playempire-game-3: denied")
     end
 
     it "returns false when the game has no container to read" do

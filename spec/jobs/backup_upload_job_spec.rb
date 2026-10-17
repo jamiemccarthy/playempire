@@ -9,11 +9,25 @@ RSpec.describe BackupUploadJob, type: :job do
     allow(R2BackupUploader).to receive(:new).and_return(uploader)
   end
 
-  it "does nothing when Docker is unavailable" do
+  it "says so, and uploads nothing, when Docker is unavailable" do
     allow(manager).to receive(:available?).and_return(false)
+    allow(Rails.logger).to receive(:warn)
     expect(uploader).not_to receive(:call)
 
     described_class.perform_now
+
+    expect(Rails.logger).to have_received(:warn).with(/\[r2-backup\] Docker is unreachable/)
+  end
+
+  it "says so when a running game has no container to read" do
+    allow(manager).to receive(:available?).and_return(true)
+    allow(Rails.logger).to receive(:warn)
+    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: nil)
+    expect(uploader).not_to receive(:call)
+
+    described_class.perform_now
+
+    expect(Rails.logger).to have_received(:warn).with("[r2-backup] orphan: no container to read archives from")
   end
 
   it "uploads for each running game with a container_name" do

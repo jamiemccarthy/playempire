@@ -11,10 +11,16 @@ class BackupUploadJob < ApplicationJob
 
   def perform
     manager = ContainerManager.new
-    return unless manager.available?
+    unless manager.available?
+      Rails.logger.warn("[r2-backup] Docker is unreachable; no archives copied")
+      return
+    end
 
     Game.where(status: "running").find_each do |game|
-      next unless game.backup_container_name
+      unless game.backup_container_name
+        Rails.logger.warn("[r2-backup] #{game.name}: no container to read archives from")
+        next
+      end
 
       R2BackupUploader.new(game, manager: manager).call
     end

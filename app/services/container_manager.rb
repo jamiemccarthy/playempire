@@ -189,7 +189,7 @@ class ContainerManager
 
   # Read the newest archive from a game's backup volume. Returns a hash
   # with :name and :data (the file contents as a String), or nil if there
-  # are no archives.
+  # are no archives. Raises Error, with Docker's message, when it can't look.
   #
   # Uses a one-shot container (create, start --attach, rm) instead of
   # `docker exec`, because the socket proxy denies EXEC in production.
@@ -199,9 +199,7 @@ class ContainerManager
   def read_newest_archive(container_name:)
     temp_name = "#{container_name}-read-#{Process.pid}-#{SecureRandom.hex(4)}"
     script = "f=$(ls -t /backup/*.tar.gz 2>/dev/null | head -1)" \
-             " && [ -n \"$f\" ]" \
-             " && basename \"$f\"" \
-             " && cat \"$f\""
+             " && { [ -z \"$f\" ] || { basename \"$f\" && cat \"$f\"; }; }"
 
     output, status = run_docker(
       "create", "--name", temp_name,
@@ -209,11 +207,17 @@ class ContainerManager
       @image,
       "sh", "-c", script
     )
-    return nil unless status.success?
+    raise Error, "Docker refused to create a reader for #{container_name}: #{truncate(output)}" unless status.success?
 
     container_id = output.strip
     begin
-      captured, _ = run_docker("start", "--attach", container_id)
+      captured, status = run_docker("start", "--attach", container_id)
+      unless status.success?
+        # Docker's own errors come before any output; once an archive name
+        # has been printed, what follows is the archive, which isn't logged.
+        detail = captured.match?(/\A\S+\.tar\.gz\n/) ? "partway through the archive" : truncate(captured)
+        raise Error, "Reading #{container_name}'s archives failed: #{detail}"
+      end
       return nil if captured.empty?
 
       # The first line of stdout is the archive's filename (e.g.
@@ -226,8 +230,6 @@ class ContainerManager
     ensure
       run_docker("rm", container_id)
     end
-  rescue Error
-    nil
   end
 
   private

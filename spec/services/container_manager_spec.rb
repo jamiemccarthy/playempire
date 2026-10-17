@@ -73,6 +73,48 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  describe "#read_newest_archive" do
+    def docker_ok(output) = [ output, double(success?: true) ]
+    def docker_failed(output) = [ output, double(success?: false) ]
+
+    before do
+      allow(Open3).to receive(:capture2e).with("docker", "create", any_args).and_return(docker_ok("tmp1\n"))
+      allow(Open3).to receive(:capture2e).with("docker", "rm", "tmp1").and_return(docker_ok("tmp1\n"))
+    end
+
+    it "returns the newest archive's name and contents" do
+      allow(Open3).to receive(:capture2e).with("docker", "start", "--attach", "tmp1")
+        .and_return(docker_ok("20260913T142300Z.tar.gz\ngzip-bytes"))
+
+      expect(manager.read_newest_archive(container_name: "playempire-game-3"))
+        .to eq(name: "20260913T142300Z.tar.gz", data: "gzip-bytes")
+      expect(Open3).to have_received(:capture2e).with("docker", "rm", "tmp1")
+    end
+
+    it "is nil when the volume holds no archives" do
+      allow(Open3).to receive(:capture2e).with("docker", "start", "--attach", "tmp1").and_return(docker_ok(""))
+
+      expect(manager.read_newest_archive(container_name: "playempire-game-3")).to be_nil
+    end
+
+    it "raises with Docker's message when the reader can't be created" do
+      allow(Open3).to receive(:capture2e).with("docker", "create", any_args)
+        .and_return(docker_failed("Error response from daemon: denied"))
+
+      expect { manager.read_newest_archive(container_name: "playempire-game-3") }
+        .to raise_error(ContainerManager::Error, /playempire-game-3: Error response from daemon: denied/)
+    end
+
+    it "raises without the archive's bytes when reading fails partway through" do
+      allow(Open3).to receive(:capture2e).with("docker", "start", "--attach", "tmp1")
+        .and_return(docker_failed("20260913T142300Z.tar.gz\nsecret-bytes"))
+
+      expect { manager.read_newest_archive(container_name: "playempire-game-3") }
+        .to raise_error(ContainerManager::Error) { |error| expect(error.message).not_to include("secret-bytes") }
+      expect(Open3).to have_received(:capture2e).with("docker", "rm", "tmp1")
+    end
+  end
+
   describe "#list" do
     it "returns containers with id, name, the game label, and status" do
       expect(Open3).to receive(:capture2e)

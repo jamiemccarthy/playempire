@@ -674,13 +674,16 @@ container), read the newest archive from that container's `-backup` volume
 through a
 one-shot container (EXEC is denied by the proxy), upload to
 `backups/<game.id>/<archive>` unless present, prune to the same count.
+Docker unreachable, a running game with no container, an empty volume, and
+a reader Docker refuses are each logged with the reason.
 
 **check freshness** — *Serves: G-8.* `BackupFreshnessJob`, every 10 minutes,
 for the same games as **upload to R2**: take the later of `last_update_at` (the update that ran) and a past
 `next_update_at` (one that never ran) among those more than
 `BackupFreshnessJob::GRACE_PERIOD` old; read that container's log since just
 before it; no `empire-backup` line, or a `failed` one → warn and report to
-Sentry.
+Sentry. Docker unreachable, or a running game with no container to read, is
+reported the same way, since neither lets the check run.
 
 ### 4.8 Help
 

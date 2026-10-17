@@ -28,7 +28,10 @@ class R2BackupUploader
     return false unless container
 
     archive = manager.read_newest_archive(container_name: container)
-    return false if archive.nil?
+    if archive.nil?
+      Rails.logger.warn("[r2-backup] #{game.name}: no archives in #{container}-backup")
+      return false
+    end
 
     # R2 (S3) has no directories — the key prefix is just a string delimiter.
     # Using the numeric id keeps the key stable even if the container is
@@ -45,6 +48,9 @@ class R2BackupUploader
     )
     prune(game.id)
     true
+  rescue ContainerManager::Error => e
+    Rails.logger.error("[r2-backup] #{game.name}: #{e.message}")
+    false
   rescue Aws::S3::Errors::ServiceError => e
     Rails.logger.error("[r2-backup] #{game.name}: upload failed: #{e.class}: #{e.message}")
     false

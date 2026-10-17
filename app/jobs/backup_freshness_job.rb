@@ -24,10 +24,16 @@ class BackupFreshnessJob < ApplicationJob
 
   def perform
     manager = ContainerManager.new
-    return unless manager.available?
+    unless manager.available?
+      warn_and_report("[backup-freshness] Docker is unreachable; no game's backups can be checked")
+      return
+    end
 
     Game.where(status: "running").find_each do |game|
-      next unless game.backup_container_name
+      unless game.backup_container_name
+        alert(game, "no container to read logs from")
+        next
+      end
 
       check_game(manager, game)
     end
@@ -67,5 +73,10 @@ class BackupFreshnessJob < ApplicationJob
   def alert(game, message)
     Rails.logger.warn("[backup-freshness] #{game.name}: #{message}")
     Sentry.capture_message("Backup stale for #{game.name}: #{message}") if defined?(Sentry)
+  end
+
+  def warn_and_report(message)
+    Rails.logger.warn(message)
+    Sentry.capture_message(message) if defined?(Sentry)
   end
 end

@@ -21,11 +21,16 @@ RSpec.describe BackupFreshnessJob, type: :job do
     )
   end
 
-  it "does nothing when Docker is unavailable" do
+  it "reports that nothing can be checked when Docker is unavailable" do
     allow(manager).to receive(:available?).and_return(false)
+    allow(Rails.logger).to receive(:warn)
+    allow(Sentry).to receive(:capture_message)
     expect(manager).not_to receive(:logs)
 
     described_class.perform_now
+
+    expect(Rails.logger).to have_received(:warn).with(/Docker is unreachable/)
+    expect(Sentry).to have_received(:capture_message).with(/Docker is unreachable/)
   end
 
   it "checks a game on a Kamal accessory through the container named by empire_host" do
@@ -42,11 +47,16 @@ RSpec.describe BackupFreshnessJob, type: :job do
     expect(manager).to have_received(:logs)
   end
 
-  it "skips games with neither a container_name nor an empire_host" do
+  it "alerts for a running game with neither a container_name nor an empire_host" do
     FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: nil)
+    allow(Rails.logger).to receive(:warn)
+    allow(Sentry).to receive(:capture_message)
     expect(manager).not_to receive(:logs)
 
     described_class.perform_now
+
+    expect(Rails.logger).to have_received(:warn).with("[backup-freshness] orphan: no container to read logs from")
+    expect(Sentry).to have_received(:capture_message).with(/orphan/)
   end
 
   it "does not alert when backup ok messages are present" do
