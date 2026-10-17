@@ -91,7 +91,7 @@ RSpec.describe GameEnder, type: :service do
   # R-31
   describe "#call with last_standing rule" do
     before do
-      game.update!(ending_rule: "last_standing")
+      game.update!(ending_rule: "last_standing", turn: 5)
       FactoryBot.create(:country, game: game, number: 1)
       FactoryBot.create(:country, game: game, number: 2)
     end
@@ -135,6 +135,54 @@ RSpec.describe GameEnder, type: :service do
       GameEnder.new(game).call
 
       expect(EmpireGateway).to have_received(:close_session).with(game: "alpha", session_id: "deity-1")
+    end
+  end
+
+  # R-72
+  describe "#call with last_standing rule, called every minute" do
+    before do
+      game.update!(ending_rule: "last_standing", turn: 5)
+      FactoryBot.create(:country, game: game, number: 1)
+      FactoryBot.create(:country, game: game, number: 2)
+    end
+
+    it "reads the world once per turn" do
+      stub_world(world([ 1, 2 ]))
+
+      2.times { GameEnder.new(game.reload).call }
+
+      expect(EmpireGateway).to have_received(:capture_world).once
+      expect(game.reload.ending_checked_turn).to eq(5)
+    end
+
+    it "reads it again once the turn has advanced" do
+      stub_world(world([ 1, 2 ]))
+      GameEnder.new(game).call
+
+      game.update!(turn: 6)
+      GameEnder.new(game.reload).call
+
+      expect(EmpireGateway).to have_received(:capture_world).twice
+    end
+
+    it "tries again in the same turn when the read failed" do
+      stub_unreadable_world
+      GameEnder.new(game).call
+      expect(game.reload.ending_checked_turn).to be_nil
+
+      stub_world(world([ 1, 2 ]))
+      GameEnder.new(game.reload).call
+
+      expect(EmpireGateway).to have_received(:capture_world).once
+      expect(game.reload.ending_checked_turn).to eq(5)
+    end
+
+    it "waits for the turn to be known" do
+      game.update!(turn: nil)
+      stub_world(world([ 1 ]))
+
+      expect(GameEnder.new(game).call).to be(false)
+      expect(EmpireGateway).not_to have_received(:capture_world)
     end
   end
 

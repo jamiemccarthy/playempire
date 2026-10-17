@@ -28,10 +28,11 @@ production:
   capture_world_snapshots:
     class: WorldSnapshotCaptureJob
     schedule: every minute
-  # Once per update at the default pace (GameOptions::DEFAULTS[:update_minutes]).
+  # Every minute, so it keeps up with any game's update interval; GameEnder
+  # reads each game's world at most once per turn.
   evaluate_game_endings:
     class: GameEvaluationJob
-    schedule: every 10 minutes
+    schedule: every minute
   reconcile_game_containers:
     class: GameReconciliationJob
     schedule: every 10 minutes

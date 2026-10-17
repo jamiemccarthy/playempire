@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Ending evaluation keeps up with each game's own update pace
+
+`GameEvaluationJob` runs every minute instead of every 10 minutes, and the
+`last_standing` rule reads the world only when the turn has advanced past the
+new `games.ending_checked_turn`. A game with updates faster than the default
+was checked less than once per update (D-31, R-72). Closes #60.
+
 ### 2026-10-17 — The gateway no longer receives the deity password with a game's address
 
 `GET /internal/games/:name/connection` stops returning `deity_password`, and

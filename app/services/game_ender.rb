@@ -11,7 +11,8 @@
 #   * admin_declared  — an admin has called finish; this service is not
 #                       involved in that path.
 #
-# The service is called from a periodic job. It reads the world through the
+# The service is called every minute from GameEvaluationJob, which matches any
+# game's update pace (D-31). It reads the world through the
 # same decoded deity read snapshot capture uses (EmpireGateway.capture_world),
 # so the passwd field is stripped in the gateway and never reaches Rails
 # (D-13). It never stops the container — that is a separate admin action, and
@@ -61,11 +62,18 @@ class GameEnder
   # A country is out once it holds no sectors. Never fires on a game that
   # started with one country: the rule is for a multiplayer game reduced to
   # one survivor.
+  #
+  # Sectors change hands only between updates, so the world is read once per
+  # turn: ending_checked_turn records the turn last read, and is written only
+  # after a successful read, so a failed read is retried on the next call.
   def check_last_standing
     return false if game.countries.count <= 1
+    return false if game.turn.nil? || game.ending_checked_turn == game.turn
 
     tables = read_world
     return false if tables.nil?
+
+    game.update!(ending_checked_turn: game.turn)
 
     holders = sector_counts(tables).keys
     return false if holders.size > 1

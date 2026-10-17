@@ -27,11 +27,11 @@ RSpec.describe "Recurring job schedule" do
   end
 
   # R-72
-  it "evaluates game endings once per update at the default update pace" do
+  it "evaluates game endings every minute, the shortest update interval a game can have" do
     task = task_for(GameEvaluationJob)
 
     expect(task).not_to be_nil
-    expect(interval_minutes(task)).to eq(GameOptions::DEFAULTS[:update_minutes])
+    expect(interval_minutes(task)).to eq(1)
   end
 
   # R-33

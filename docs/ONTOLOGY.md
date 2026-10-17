@@ -85,6 +85,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
 | `reminder_offset_minutes` | integer ≥ 0 | how long before `starts_at` the reminder mail goes out |
 | `ending_rule` | string, nullable | one of `Game::ENDING_RULES`: `scheduled`, `last_standing`, `admin_declared` |
+| `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule |
 | `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule |
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
@@ -532,12 +533,14 @@ production: for each running, set-up game, read `xdump game` (turn) and
 ```
 return unless running and ending_rule
 scheduled:     ends_at passed → finish game
-last_standing: more than one country, and at most one holds any sector → finish game
+last_standing: return if turn unknown or turn == ending_checked_turn
+               read the world; on success ending_checked_turn = turn
+               more than one country, and at most one holds any sector → finish game
 admin_declared: nothing here
 ```
-`GameEvaluationJob` runs it for each running game with an ending rule, on
-the production schedule, once per update at the default update pace
-(`GameOptions::DEFAULTS`) (`R-72`). Both rules read the decoded `sect` and `nat` tables
+`GameEvaluationJob` runs it every minute for each running game with an ending
+rule, so it keeps up with any update interval while reading each world once
+per turn (`R-72`). Both rules read the decoded `sect` and `nat` tables
 through the gateway's `/world` read. The standings they record are each
 country in play with its sector count, most first, the same ranking the
 finished page uses (D-33). `scheduled` finishes on time even when the world
@@ -717,7 +720,7 @@ view (G-2).
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
 | `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at` |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
-| `GameEvaluationJob` | every 10 minutes (the default update pace) | the decoded world, deity | finish |
+| `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity | `ending_checked_turn`, finish |
 | `GameReconciliationJob` | every 10 minutes | Docker | logs, Sentry |
 | `BackupUploadJob` | every 10 minutes | backup volume | R2 |
 | `BackupFreshnessJob` | every 10 minutes | container logs | logs, Sentry |

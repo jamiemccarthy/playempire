@@ -193,5 +193,4 @@ column:
 - **R-60**: nothing asserts that the help endpoint never contacts Empire, #54.
 - **R-64**: only the Ruby walk is specced; nothing compares the JavaScript walk with it, #54.
 - **R-67**: the browser spec doesn't check that commands the country can't see are left out of completion (the Ruby resolver's spec does), #54.
-- **R-72**: the schedule follows the default update pace, so a game that updates faster than that is checked less than once per update, #60.
 - **R-79**: specs check that the map, nation and play pages open the country's own session; nothing checks the rule across every player controller, #54.

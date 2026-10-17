@@ -137,7 +137,8 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. Finishing writes when, which rule, and the standings together. The container keeps running until an admin destroys it.
 
 ### D-31 Endings are evaluated once per update interval — *Decided*
-- **Why:** nothing about an ending changes between updates. The job runs at the default update pace for every game; a game that updates faster is checked less often than once per update, #60.
+- **Alternatives:** run the job at the default update pace (a faster game is checked less than once per update); evaluate right after each world snapshot (ties two jobs together).
+- **Why:** nothing about an ending changes between updates. The job runs every minute, the shortest update interval a game can have. A scheduled ending needs only the clock; `last_standing` reads the world only when the turn has moved past `ending_checked_turn`.
 
 ### D-32 `stopped` means the admin stopped the container — *Decided, unbuilt*
 - **Why:** so the status matches the container and the reconciler doesn't report a deliberate stop as drift. #49.

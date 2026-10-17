@@ -1,6 +1,6 @@
 # Checks whether any running game's ending condition has been met, and finishes
-# it if so. Runs periodically — the ending rules are evaluated on a schedule,
-# not in a request path.
+# it if so. Runs every minute, so it keeps up with any game's update interval;
+# GameEnder reads the world at most once per turn (D-31).
 #
 # See GameEnder for the rules themselves. This job iterates running games that
 # have an ending_rule set, and calls GameEnder on each. A game with no

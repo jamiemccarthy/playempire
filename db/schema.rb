@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_25_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -206,6 +206,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_25_100000) do
     t.text "deity_password"
     t.string "empire_host"
     t.integer "empire_port"
+    t.integer "ending_checked_turn"
     t.string "ending_reason"
     t.string "ending_rule"
     t.datetime "ends_at"
