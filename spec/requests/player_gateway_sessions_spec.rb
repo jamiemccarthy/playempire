@@ -11,7 +11,7 @@ RSpec.describe "Gateway sessions by controller", type: :request do
   def admin_controllers = %w[admin/games_controller]
   # Controllers that only rescue EmpireGateway::Error; the gateway calls are
   # made by a service, not by the controller.
-  def rescue_only_controllers = %w[claims_controller renames_controller]
+  def rescue_only_controllers = %w[renames_controller]
 
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }
@@ -85,14 +85,14 @@ RSpec.describe "Gateway sessions by controller", type: :request do
   end
 
   # R-79
-  it "sends a player with no country in the game to claim one, without opening any session" do
+  it "sends a player with no country in the game to the game's page, without opening any session" do
     other = FactoryBot.create(:user)
     allow(EmpireGateway).to receive(:open_session).and_return(gateway_session)
     sign_in(other)
 
     [ game_play_path(game), game_map_path(game), game_nation_path(game) ].each do |path|
       get path
-      expect(response).to redirect_to(game_claim_path(game))
+      expect(response).to redirect_to(game_path(game))
     end
 
     expect(EmpireGateway).not_to have_received(:open_session)

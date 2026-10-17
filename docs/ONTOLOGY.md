@@ -522,8 +522,9 @@ in a transaction:
   log in under the new name
   write user, name, claimed_at
 ```
-**[D, unbuilt]**: countries are taken only by reserving before the start;
-the direct `/claim` route is still open for any set-up game (`R-70`).
+Only **start game** calls it: countries are taken only by reserving before
+the start, and there is no player-facing claim route (`R-70`). A signed-in
+player with no country in a game is sent to the game's page.
 
 **free rename** — *Serves: G-5.* `CountryRename`, behind Flipper
 `:f202608_country_rename`. Once per country (`renamed_at`), the same
@@ -788,7 +789,6 @@ The code constant is the source. Refer to these by name.
 |---|---|---|
 | `GET /games` | signed in | pending (set up), running and finished games |
 | `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings when finished |
-| `GET/POST /games/:name/claim` | signed in | **claim country** (to be closed, `R-70`) |
 | `GET/POST /games/:name/rename` | owner, flag on | **free rename** |
 | `POST/DELETE /games/:name/reservation` | signed in, pending game | **reserve / cancel** |
 | `GET /games/:name/play` | owner | the play page; opens the session |

@@ -40,14 +40,14 @@ RSpec.describe "Renames", type: :request do
       expect(response.body).to include("country_name")
     end
 
-    it "sends a player with no country in this game to claim one" do
+    it "sends a player with no country in this game to the game's page" do
       other_user = FactoryBot.create(:user, email_address: "other@example.com")
       country.update!(user: other_user)
       sign_in
 
       get game_rename_path(game)
 
-      expect(response).to redirect_to(game_claim_path(game))
+      expect(response).to redirect_to(game_path(game))
     end
 
     it "sends a player who has already used the free rename to the play page" do

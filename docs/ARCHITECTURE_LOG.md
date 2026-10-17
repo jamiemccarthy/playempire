@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The player-facing claim route is gone
+
+`/games/:name/claim` and `ClaimsController` are removed, with the Claim links
+on the games list and game page. `CountryClaim` stays, as the service
+`GameStartJob` uses to turn reservations into countries. Controllers that
+sent a player with no country to the claim page send them to the game's page
+instead (D-25, R-70). Closes #48.
+
 ### 2026-10-17 — A play line is written only at the prompt it was checked against
 
 `PlaysController` moderates a line and applies the command limits by the

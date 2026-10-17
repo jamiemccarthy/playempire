@@ -52,12 +52,8 @@ Rails.application.routes.draw do
   get "games/:game_name", to: "games#show", as: :game
 
   scope "games/:game_name", as: :game do
-    # Taking a country. Both verbs share the path, so only the GET names it.
-    get  "claim",      to: "claims#new",   as: :claim
-    post "claim",      to: "claims#create"
-
-    # A claimed country's one free rename. Both verbs share the path, same as
-    # claim above.
+    # A country's one free rename. Both verbs share the path, so only the GET
+    # names it.
     get  "rename",     to: "renames#new",  as: :rename
     post "rename",     to: "renames#create"
 

@@ -80,7 +80,7 @@
                   <span class="pe-label">Your country</span>
                   <%= country.name %>
                 <% else %>
-                  <%= pluralize(@unclaimed.fetch(game.id, 0), "country") %> unclaimed
+                  You aren't playing in this game.
                 <% end %>
               </p>
             </div>
@@ -89,10 +89,6 @@
               <% if country %>
                 <%= link_to "Play", game_play_path(game), class: "pe-btn pe-btn-primary" %>
                 <%= link_to "Map", game_map_path(game), class: "pe-link-nav" %>
-              <% elsif @unclaimed.fetch(game.id, 0).positive? %>
-                <%= link_to "Claim a country", game_claim_path(game), class: "pe-btn pe-btn-secondary" %>
-              <% else %>
-                <p class="pe-games__detail">Full.</p>
               <% end %>
             </div>
           </li>

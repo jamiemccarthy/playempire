@@ -114,9 +114,9 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** a list to pick from.
 - **Why:** fairland makes every starting position equal; choosing would undo that and start a race. The lowest unclaimed country is taken. The server is renamed first, the new name proven by logging in, and only then is the row written, so a failure leaves the country unclaimed rather than owned and unplayable. `SKIP LOCKED` sends two simultaneous claimers to two different countries.
 
-### D-25 Countries are taken only by reserving before the start — *Decided, unbuilt*
-- **Alternatives:** claiming any time a country is free (today's `/claim`).
-- **Why:** a game has one cast, assembled before the clock starts. It also closes the hole where a direct claim on a pending game bypasses the seat count. #48.
+### D-25 Countries are taken only by reserving before the start — *Decided*
+- **Alternatives:** claiming any time a country is free, through a player-facing `/claim` page.
+- **Why:** a game has one cast, assembled before the clock starts. It also closes the hole where a direct claim on a pending game bypasses the seat count.
 
 ### D-26 Reservations are separate from countries; one reminder each — *Decided*
 - **Alternatives:** claim a country at reservation time.

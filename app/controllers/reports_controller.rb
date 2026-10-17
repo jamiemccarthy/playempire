@@ -17,6 +17,6 @@ class ReportsController < ApplicationController
     @game = Game.find_by!(name: params[:game_name])
     @country = @game.country_for(current_user)
 
-    redirect_to(game_claim_path(@game)) unless @country
+    redirect_without_country(@game) unless @country
   end
 end

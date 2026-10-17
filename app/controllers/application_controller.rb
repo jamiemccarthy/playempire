@@ -18,6 +18,14 @@ class ApplicationController < ActionController::Base
 
   private
 
+  # Countries come only from reservations made before a game starts (D-25), so
+  # a player with none in this game is sent to its page, which shows where
+  # they stand: a reservation form while it's pending, the standings once it's
+  # finished.
+  def redirect_without_country(game)
+    redirect_to game_path(game), alert: "You don't have a country in this game."
+  end
+
   # Until the launch flag is on, the site shows only the coming-soon page and
   # every other path 404s. Development always sees the real app, so this never
   # gets in the way locally. An admin can reach any path while the gate is

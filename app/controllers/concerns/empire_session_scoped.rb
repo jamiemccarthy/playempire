@@ -19,7 +19,7 @@ module EmpireSessionScoped
 
     return if @country
 
-    redirect_to game_claim_path(@game)
+    redirect_without_country(@game)
   end
 
   def open_empire_session

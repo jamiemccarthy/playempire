@@ -46,7 +46,7 @@ class CommandHelpController < ApplicationController
 
     return if @country
 
-    redirect_to game_claim_path(@game)
+    redirect_without_country(@game)
   end
 
   def resolve_command(input)

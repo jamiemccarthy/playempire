@@ -38,7 +38,7 @@ class RenamesController < ApplicationController
     @country = @game.country_for(current_user)
 
     if @country.nil?
-      redirect_to game_claim_path(@game)
+      redirect_without_country(@game)
     elsif @country.renamed?
       redirect_to game_play_path(@game), alert: "#{@country.name} has already used its one free rename."
     end

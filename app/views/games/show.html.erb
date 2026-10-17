@@ -93,8 +93,6 @@
                 <td>
                   <% if country == @my_country %>
                     <%= link_to "Play", game_play_path(@game), class: "pe-btn pe-btn-primary" %>
-                  <% elsif country.user_id.nil? && !@game.finished? %>
-                    <%= link_to "Claim", game_claim_path(@game), class: "pe-btn pe-btn-secondary" %>
                   <% end %>
                 </td>
               </tr>

@@ -15,14 +15,15 @@ RSpec.describe "Games", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
-    it "offers a game with countries left to claim" do
+    # R-70
+    it "offers no way to take a country in a running game the player isn't in" do
       FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
       sign_in
 
       get games_path
 
-      expect(response.body).to include(game_claim_path(game))
-      expect(response.body).to include("1 country")
+      expect(response.body).not_to include("/games/alpha/claim")
+      expect(response.body).to include("You aren't playing in this game.")
     end
 
     it "offers the play page for a game the player is already in" do
@@ -34,7 +35,6 @@ RSpec.describe "Games", type: :request do
 
       expect(response.body).to include(game_play_path(game))
       expect(response.body).to include("Freedonia")
-      expect(response.body).not_to include(game_claim_path(game))
     end
 
     it "shows a Map shortcut for a running game the player is in" do
@@ -47,18 +47,7 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("href=\"#{game_map_path(game)}\"")
     end
 
-    it "offers neither when the game is full" do
-      FactoryBot.create(:country, game: game, user: FactoryBot.create(:user), number: 1)
-      sign_in
-
-      get games_path
-
-      expect(response.body).to include("Full.")
-      expect(response.body).not_to include(game_claim_path(game))
-    end
-
-    # A game whose world exists but whose countries do not is not playable yet,
-    # and its claim page would have nothing to hand out.
+    # A game whose world exists but whose countries do not is not playable yet.
     it "leaves out a game that has not been set up" do
       FactoryBot.create(:game, name: "pending-one", status: "pending", set_up_at: nil)
       sign_in

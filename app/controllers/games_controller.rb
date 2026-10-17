@@ -15,7 +15,6 @@ class GamesController < ApplicationController
 
     @countries_by_game = Country.where(game_id: game_ids).order(:number).group_by(&:game_id)
     @my_countries = current_user.countries.where(game_id: game_ids).index_by(&:game_id)
-    @unclaimed = Country.unclaimed.where(game_id: game_ids).group(:game_id).count
     @reservations = current_user.game_reservations.active.where(game_id: game_ids).index_by(&:game_id)
   end
 

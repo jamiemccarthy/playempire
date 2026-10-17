@@ -72,13 +72,13 @@ RSpec.describe "Nations", type: :request do
       expect(flash[:alert]).to match(/not responding/)
     end
 
-    it "sends a player with no country in that game to claim one" do
+    it "sends a player with no country in that game to the game's page" do
       other = FactoryBot.create(:user)
       post session_path, params: { email_address: other.email_address, password: "passwordnjR5ywKTD9IX" }
 
       get game_nation_path(game)
 
-      expect(response).to redirect_to(game_claim_path(game))
+      expect(response).to redirect_to(game_path(game))
     end
 
     it "sends the player back to play when a question is outstanding" do
