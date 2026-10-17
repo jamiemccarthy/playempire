@@ -1,0 +1,89 @@
+require "rails_helper"
+require "open3"
+
+# Runs Empire's own schedule parser (`empsched`, from the server image the app
+# deploys) over rendered schedules, so a format Empire can't read fails here
+# rather than in a running game. In CI a missing Docker or image fails the
+# spec; on a laptop without them it is skipped.
+# R-20
+RSpec.describe ScheduleRenderer, type: :service do
+  def empserver_image
+    deploy = YAML.load_file(Rails.root.join("config/deploy.yml"), aliases: true)
+    images = deploy.fetch("accessories").values.filter_map { |accessory| accessory["image"] }
+    images.find { |image| image.include?("/empserver:") } || raise("no empserver accessory in config/deploy.yml")
+  end
+
+  def image_available?
+    return false unless system("docker", "info", out: File::NULL, err: File::NULL)
+
+    system("docker", "image", "inspect", empserver_image, out: File::NULL, err: File::NULL) ||
+      system("docker", "pull", "--quiet", empserver_image, out: File::NULL, err: File::NULL)
+  end
+
+  before do
+    next if image_available?
+    raise "Docker or #{empserver_image} is unavailable" if ENV["CI"]
+
+    skip "needs Docker and #{empserver_image}"
+  end
+
+  # Returns [exit status, the update times empsched lists].
+  def empsched(schedule, count:)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "schedule"), "#{schedule}\n")
+      out, err, status = Open3.capture3(
+        "docker", "run", "--rm", "--env", "TZ=UTC",
+        "--volume", "#{dir}:/sched:ro", "--entrypoint", "empsched", empserver_image,
+        "-n", count.to_s, "/sched/schedule"
+      )
+      times = out.lines.map { |line| Time.strptime("#{line.strip} UTC", "%a %b %e %H:%M:%S %Y %Z") }
+      [ status.exitstatus, times, err ]
+    end
+  end
+
+  def render(**options)
+    ScheduleRenderer.new(GameOptions.new(name: "alpha", **options)).render
+  end
+
+  it "has a parser that rejects a schedule it can't read" do
+    status, times, err = empsched("every ten minutes", count: 3)
+
+    expect(status).not_to eq(0)
+    expect(times).to be_empty
+    expect(err).to include("unintelligible")
+  end
+
+  it "accepts the blitz shape as updates every update_minutes" do
+    status, times, = empsched(render(update_minutes: 15), count: 3)
+
+    expect(status).to eq(0)
+    expect(times.size).to eq(3)
+    expect(times.each_cons(2).map { |a, b| b - a }).to all(eq(15.minutes))
+  end
+
+  it "accepts the daily shape, starting at starts_at" do
+    starts_at = Time.utc(2030, 1, 5, 20, 0)
+    status, times, = empsched(render(starts_at: starts_at), count: 3)
+
+    expect(status).to eq(0)
+    expect(times).to eq([ starts_at, starts_at + 10.minutes, starts_at + 20.minutes ])
+  end
+
+  it "accepts the scheduled-end shape, with no update after ends_at" do
+    ends_at = 1.hour.from_now.utc.change(sec: 0)
+    status, times, = empsched(render(ends_at: ends_at), count: 20)
+
+    expect(status).to eq(0)
+    expect(times).not_to be_empty
+    expect(times).to all(be <= ends_at)
+  end
+
+  it "accepts both together, stopping the repeating updates at ends_at" do
+    starts_at = Time.utc(2030, 1, 5, 20, 0)
+    ends_at = Time.utc(2030, 1, 5, 20, 25)
+    status, times, = empsched(render(starts_at: starts_at, ends_at: ends_at), count: 20)
+
+    expect(status).to eq(0)
+    expect(times).to eq([ starts_at, starts_at + 10.minutes, starts_at + 20.minutes ])
+  end
+end
