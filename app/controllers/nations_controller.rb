@@ -1,7 +1,7 @@
-# The structured nation status page: PLAN.md §7's "structured tables" —
-# the country's own xdump country * summary plus its ship/plane/land/nuke
-# roster, composited by the gateway's Empire::NationView and rendered as a
-# dashboard rather than left as `census`/`nation` prose in the transcript.
+# The structured nation status page: the country's own xdump country * summary
+# plus its ship/plane/land/nuke roster, composited by the gateway's
+# Empire::NationView and rendered as a dashboard rather than left as
+# `census`/`nation` prose in the transcript.
 class NationsController < ApplicationController
   include EmpireSessionScoped
 

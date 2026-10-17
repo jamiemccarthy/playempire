@@ -241,7 +241,9 @@ Actions environment secrets (eleven of them); nothing secret is in the repo.
 
 The site is gated behind the `:f202608_launched` Flipper flag, checked in
 `ApplicationController`. While the flag is off, the root path renders the
-coming-soon page and every other path returns 404. `/up` is exempt because
+coming-soon page and every other path returns 404, except to a signed-in admin
+(so they can set up games and turn the flag on) and in development, where the
+gate never applies. `/up` is exempt because
 `Rails::HealthController` descends from `ActionController::Base` rather than
 `ApplicationController`; a spec pins that so it stays true.
 

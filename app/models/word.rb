@@ -1,4 +1,4 @@
-# One word in one of the two moderation lists (AD7), stored in the database so
+# One word in one of the two moderation lists (D-41), stored in the database so
 # an admin edits them through ActiveRecord CRUD rather than a committed file.
 # `serious` is the non-switchable list whose matches are recorded for
 # moderation; `replaceable` is the reader-preference list. The lists start

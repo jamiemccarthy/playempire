@@ -5,8 +5,8 @@ module Empire
   # This must run on a *deity* session, never a player's own — a mortal dump
   # masks each relation it does not want to reveal as unknown (hide_unknown in
   # src/lib/common/nstreval.c), so only the deity sees every country's actual
-  # attitudes. Rails uses the result to decide who an "allies" message reaches
-  # (AD3): reading live is the point, so a `declare` in Empire changes the
+  # attitudes. Rails uses the result to decide who an "allies" message reaches:
+  # reading live is the point, so a `declare` in Empire changes the
   # next allied broadcast immediately.
   module RelationsView
     # Returns an array of decoded relation records, one per country, each with

@@ -1,4 +1,4 @@
-# A cached animated slice of a finished game's history (AE5): a window of the
+# A cached animated slice of a finished game's history: a window of the
 # world over a turn range, rendered once in a job to an animated GIF and served
 # from the store thereafter.
 #

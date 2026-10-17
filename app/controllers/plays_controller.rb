@@ -42,7 +42,7 @@ class PlaysController < ApplicationController
 
     # A ship name is stored in Empire and shown to every player, so a `name`
     # that would store a masked word is refused here rather than forwarded —
-    # there is no render step to mask it on afterwards (AD9).
+    # there is no render step to mask it on afterwards (D-41).
     if (refusal = NameModeration.refusal(command_line))
       EmpireOutputBroadcast.deliver(
         game: @game.name, country: @country.gateway_name,

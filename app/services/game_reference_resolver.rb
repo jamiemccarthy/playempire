@@ -1,5 +1,5 @@
 # Turns a GameReference into the data an embed needs, or nil when it cannot be
-# shown (AE3/AE4/AE5). A refusal is not an error: the caller keeps the reference
+# shown. A refusal is not an error: the caller keeps the reference
 # as literal text, matching the "renders as text, not an error" contract.
 #
 # Visibility is the same rule as GameHistoryAccess, reused here rather than
@@ -16,7 +16,7 @@ class GameReferenceResolver
 
   # The reconstructed world at `turn`, windowed to a square within
   # SECTOR_RADIUS of (cx, cy), with its owner map. Shared by the static sector
-  # embed and the animated slice renderer (AE4/AE5) so one windowing
+  # embed and the animated slice renderer so one windowing
   # implementation feeds both. Returns nil when the turn has no captured state.
   #
   # Result: { state, sects, owners, grid } where `sects` is the full captured

@@ -1,4 +1,4 @@
-# Reports become polymorphic (AE2): the reportable is an in-game Message or a
+# Reports become polymorphic (D-42): the reportable is an in-game Message or a
 # forum post, so one report class and one admin queue serve both. A forum post
 # is not in a game, so game_id becomes optional.
 class MakeReportsShared < ActiveRecord::Migration[8.1]

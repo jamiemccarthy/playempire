@@ -1,5 +1,5 @@
 module Empire
-  # Composites a player's three-tier view of the world (`PLAN.md` §2.5.1)
+  # Composites a player's three-tier view of the world
   # into one `{x:, y:, char:, tier:, sect:}` cell per sector they know about.
   #
   # Owned (`xdump sect *`) is full detail; in sight now (`map`) and

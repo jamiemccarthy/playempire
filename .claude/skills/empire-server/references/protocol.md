@@ -68,7 +68,12 @@ session is ASCII, where the high bit of a text byte carries highlighting
 instead — which also means the byte stream is not valid UTF-8. This is why
 `options utf-8` must precede `play` in the handshake.
 
-Tabs are real tab stops (width 8), not a fixed number of spaces.
+Tabs are real tab stops (width 8), not a fixed number of spaces. The bell
+character (7) can be dropped.
+
+With `options utf-8` sent first, a whole session contained no byte above
+`0x7f`: a sector map came back as `... 0  \x0ec\x0f       0  ...`, so
+translation is a two-state machine (inside or outside a highlighted run).
 
 ## Logging in
 
@@ -89,6 +94,21 @@ quit
 
 The gateway sends `client`, `options utf-8`, `coun`, `pass`, then `play`
 (`Session#login`). Each returns `C_CMDOK` or `C_CMDERR`.
+
+A successful handshake, line by line (the text after each ID is the server's):
+
+```
+<- 2 Empire server ready              C_INIT, the login prompt
+-> client <id>                        <- 0 talking to <id>
+-> options utf-8                      <- 0 Accepted
+-> coun <country>                     <- 0 country name <country>
+-> pass <password>                    <- 0 password ok
+-> play                               <- 2 2   (C_INIT again: protocol version 2)
+```
+
+A second `play` for a country that already has a connection is refused with
+`3 country in use by @<address>` (`C_EXIT`). `coun` with a number fails with
+"country N does not exist" even when country N exists.
 
 On a bad password the server replies "password bad, logging entry" **and writes
 the attempted password to its own log** — so that log file is a secret too.
@@ -113,6 +133,12 @@ A session is always in one of three states, which the gateway tracks as
 `C_DATA` lines with no marker for where one command's output stops; the prompt
 is the marker. That is why `Session` accumulates lines and delivers them only
 when a prompt arrives.
+
+**An update can kill a command between its question and your answer.** The
+update thread aborts in-flight commands (`update_run`, `src/server/update.c`),
+and `doc/clients-howto` says whether the argument prompt consumed a line "is
+unpredictable". After an update, trust only the next `C_PROMPT`; do not try to
+work out which line was consumed.
 
 Two wire words end input:
 

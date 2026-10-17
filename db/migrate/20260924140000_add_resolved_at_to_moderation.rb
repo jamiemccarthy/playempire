@@ -1,4 +1,4 @@
-# Recording an admin resolving an item in the moderation queue (AD10). An open
+# Recording an admin resolving an item in the moderation queue (D-41). An open
 # item is one with a nil `resolved_at`; setting the timestamp is what "what was
 # done" means on the queue. Applied to both the reports players raised and the
 # auto-recorded serious word hits.

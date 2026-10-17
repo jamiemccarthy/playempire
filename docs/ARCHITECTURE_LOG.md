@@ -12,6 +12,20 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Old planning documents retired; references swept
+
+Comments, spec descriptions and config comments in about 95 files cited
+`PLAN.md` sections, phase letters and work-unit IDs. Each now cites a D-n or
+an open issue, or says in plain words what it meant. The verified facts about
+Empire 4.4.1 in `PLAN.md`, `MVP_CHECKLIST.md` and the old `working/CLAUDE.md`
+moved into the `empire-server` skill, mostly into a new
+`references/running-the-server.md` (pacing, `docker pause`, backups and
+`empdump`, econfig, creating countries). `PLAN.md`, `ROADMAP.md` and
+`MVP_CHECKLIST.md` moved to `working/archived/`. Also corrected: CLAUDE.md
+§ Launch gate now names the admin and development exemptions; `Masking` and
+`R2BackupUploader` comments now match the column name and the R2 key layout.
+Closes #59.
+
 ### 2026-10-17 — Design docs converted to ONTOLOGY / CRITERIA / RATIONALE / LOG
 
 `docs/ONTOLOGY.md`, `docs/CRITERIA.md`, `docs/RATIONALE.md` and this log

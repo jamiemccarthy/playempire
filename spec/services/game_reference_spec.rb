@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# The game-reference tag syntax in a forum post (AE3): recognition and parse of
+# The game-reference tag syntax in a forum post: recognition and parse of
 # the three kinds (sector window, unit, command), including an optional turn.
 RSpec.describe GameReference, type: :service do
   it "parses a sector reference with a turn" do

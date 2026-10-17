@@ -1,12 +1,12 @@
-# The structured sector map: PLAN.md §2.5.1's three tiers (owned, in sight
-# now, remembered), composited by the gateway's Empire::SectorMapView and
+# The structured sector map: three tiers (owned, in sight now,
+# remembered; D-18), composited by the gateway's Empire::SectorMapView and
 # rendered as a grid rather than left as `map`/`bmap` prose in the transcript.
 class MapsController < ApplicationController
   include EmpireSessionScoped
 
-  # `map` and `bmap` mutate the player's own file on the server (`PLAN.md` §8
-  # pitfall 4), so this is a deliberate poll, never something to put behind
-  # Turbo on a timer. The limit exists so a reload loop cannot hammer it.
+  # `map` and `bmap` rewrite the player's own map file on the server, so this
+  # is a deliberate poll, never something to put behind Turbo on a timer
+  # (D-18). The limit exists so a reload loop cannot hammer it.
   rate_limit to: 12, within: 1.minute, name: "empire-map",
              by: -> { @country.id }, with: -> { report_too_fast }
 

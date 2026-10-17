@@ -1,6 +1,6 @@
 # Creates a complete, playable game from a set of options.
 #
-# This is the S6 end-to-end piece: one call that produces a container, boots
+# This is the end-to-end path: one call that produces a container, boots
 # it, creates the Game row, renders the config files, sets up the countries,
 # and verifies the result. Everything that must agree — the container's env,
 # the econfig file, the schedule file, and the Game row — comes from one

@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// A native <dialog> info pane dropped over the play page (AJ5): Messages,
+// A native <dialog> info pane dropped over the play page: Messages,
 // Nation, and Map each get one. Open shows the pane as a modal, lazy-loading
 // its frame the first time from the url value; Close dismisses it (button,
 // Escape via the browser, or a click on the backdrop).

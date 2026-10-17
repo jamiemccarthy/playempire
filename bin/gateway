@@ -85,8 +85,8 @@ registry.start_keepalive
 # The capital plan: ask Rails first (a set-up game has its capitals in
 # Postgres), fall back to fairland's newcap_script file for a game that is
 # not set up yet. The file is the only record of where each country's capital
-# belongs before setup runs, so the mount stays until Phase S stores capitals
-# at creation time.
+# belongs before setup runs, so the mount stays until capitals are stored in Postgres when a game
+# is created (#51).
 #
 # Read on request rather than at startup. The file appears only once the Empire
 # server has built its world, which may be after this process starts, and a game

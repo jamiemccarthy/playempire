@@ -1,4 +1,4 @@
-# Masks listed words in free-form text, applied only at render time (AD7).
+# Masks listed words in free-form text, applied only at render time (D-41).
 #
 # The stored body is untouched — a message keeps exactly what its sender wrote,
 # so nothing reported or serious is ever destroyed; this is purely the view a
@@ -6,7 +6,8 @@
 # the Rails console, with different consequences:
 #
 #   replaceable — a reading preference. Whether it masks is the reader's
-#                 per-player switch (`mask_words`), on by default.
+#                 per-player switch (`User#mask_language`, passed in here as
+#                 `mask_words:`), on by default.
 #   serious     — not switchable. Always masked, and callers that store a
 #                 message use #serious_matches to record the hits for an admin.
 #

@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# Resolving a game-reference tag into the data an embed renders (AE3/AE4):
+# Resolving a game-reference tag into the data an embed renders:
 # snapshot/journal data with no live game, gated by the same visibility rule as
 # snapshots and the timeline (finished games public, running games admin-only).
 RSpec.describe GameReferenceResolver, type: :service do
@@ -31,7 +31,7 @@ RSpec.describe GameReferenceResolver, type: :service do
     GameReference.extract("[[game:#{game_name}|#{tag}]]").first
   end
 
-  describe "visibility (AE6, shared with GameHistoryAccess)" do
+  describe "visibility (shared with GameHistoryAccess)" do
     it "keeps a running game's reference as text for a player in it" do
       capture_sect([ sect(0, 0) ], target_game: running)
       r = ref("sector:0,0", game_name: "live")

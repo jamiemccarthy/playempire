@@ -1,4 +1,4 @@
-# Blocking a message's sender (AD5). Blocking is about two people, not a game,
+# Blocking a message's sender (D-41). Blocking is about two people, not a game,
 # so these actions only need to know which player to block — they look it up
 # from the message they are called about and store a global Block.
 class BlocksController < ApplicationController

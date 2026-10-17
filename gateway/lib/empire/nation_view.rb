@@ -3,8 +3,7 @@ module Empire
   # record (`xdump country *`) plus every unit it owns, ship, plane, land
   # unit and nuke alike.
   #
-  # `PLAN.md` §7 groups these with the sector map as "structured tables...
-  # all xdump-backed, all straightforward once the sector map works" — this
+  # Like the sector map, this is an xdump-backed structured table; it
   # reuses Xdump.decode's sanctuary-detection rather than inventing a second
   # copy of it.
   #

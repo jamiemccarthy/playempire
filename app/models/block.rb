@@ -1,5 +1,5 @@
 # One country's player saying they want nothing to do with another's, stored
-# per pair and permanent across games (AD5). A block is mutual — a block in
+# per pair and permanent across games (D-41). A block is mutual — a block in
 # either direction stops mail flowing between the two players — so both the
 # model's lookup and the Dealer's check treat the pair as unordered.
 class Block < ApplicationRecord

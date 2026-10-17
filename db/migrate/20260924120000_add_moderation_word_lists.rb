@@ -1,4 +1,4 @@
-# Word-list moderation (AD7). `serious_matches` records each time a message
+# Word-list moderation (D-41). `serious_matches` records each time a message
 # stores a word from the non-switchable serious list, so an admin can find it
 # even though nothing is ever auto-deleted — the raw body stays, only the
 # rendering masks it. `mask_language` on users is the per-player switch for

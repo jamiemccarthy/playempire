@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# AE7 — the phase's end-to-end check. The AE3–5 request specs already assert
+# The end-to-end check for forum embeds. The request specs already assert
 # the embed markup in a response body; these drive a real browser over a forum
 # thread whose post resolves game references, so the page itself renders the
 # embed, compose→see works across the redirect, and the visibility rule holds

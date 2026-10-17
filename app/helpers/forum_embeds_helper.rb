@@ -1,11 +1,11 @@
-# Renderers for embeds of a finished game's history (AE4), and the bridge that
-# substitutes them into a rendered forum post (AE3).
+# Renderers for embeds of a finished game's history (D-42), and the bridge that
+# substitutes them into a rendered forum post.
 #
 # The four embeds:
 #   sector  — a window of the world map at a turn, ownership-coloured
 #   unit    — one unit's record at a turn
 #   command — one journaled command and the output it produced
-#   slice   — the window animated over a turn range, as an image (AE5)
+#   slice   — the window animated over a turn range, as an image
 #
 # Each renders from snapshot/journal data (WorldSnapshot/Command) with no live
 # game. The HTML is re-inserted into the forum post *after* markdown and the

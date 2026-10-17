@@ -21,7 +21,7 @@ RSpec.describe Report, type: :model do
       expect(Report.capture(recordable: message, reporter: reporter).reportable).to eq(message)
     end
 
-    # A forum post is the second caller of the same report (AE2): it lands in
+    # A forum post is the second caller of the same report: it lands in
     # the same admin queue, with no game because a board post is not in one.
     it "captures a forum post the same way, with no game" do
       post_author = FactoryBot.create(:user)

@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# The forum markdown renderer's code-region detection (AE3): which parts of a
+# The forum markdown renderer's code-region detection: which parts of a
 # post CommonMark will render as code, so game-reference tags there stay as the
 # poster's literal text rather than becoming an embed.
 RSpec.describe ForumHelper, type: :helper do

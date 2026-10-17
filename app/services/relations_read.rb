@@ -1,6 +1,6 @@
 # Reads which countries one country is declared allied with, live from Empire,
 # so that an "allies" message in Rails reaches exactly the set the server
-# currently believes (AD3). Reading live is the point: a `declare` in Empire
+# currently believes. Reading live is the point: a `declare` in Empire
 # changes the next allied broadcast immediately, and a message's recipient set
 # is captured at send time so a later relation change never rewrites history.
 #

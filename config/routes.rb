@@ -32,7 +32,7 @@ Rails.application.routes.draw do
     get :sent, on: :collection
   end
 
-  # The message board (AE1). Reading is open to anyone; posting needs a
+  # The message board (D-42). Reading is open to anyone; posting needs a
   # session. Categories -> threads -> posts, Markdown bodies.
   namespace :forum do
     resources :categories, only: [ :index, :show ] do
@@ -64,18 +64,18 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
 
-    # Messages between countries, stored and moderated in Rails (AD4).
+    # Messages between countries, stored and moderated in Rails (D-40).
     get  "messages",          to: "messages#index",       as: :messages
     post "messages",          to: "messages#create"
     post "messages/read",     to: "messages#mark_read",   as: :messages_mark_read
     post "messages/mute",     to: "messages#toggle_mute", as: :message_mute
     post "messages/mask",     to: "messages#toggle_mask", as: :message_mask
 
-    # Blocking a sender (AD5). One pair of users, permanent across games.
+    # Blocking a sender (D-41). One pair of users, permanent across games.
     post "messages/:id/block",   to: "blocks#create",  as: :message_block
     post "messages/:id/unblock", to: "blocks#destroy", as: :message_unblock
 
-    # Reporting a message, captured at report time (AD6).
+    # Reporting a message, captured at report time (D-41).
     post "messages/:id/report",  to: "reports#create", as: :message_report
 
     # Reserving a seat in a game that has not started yet.
@@ -91,7 +91,7 @@ Rails.application.routes.draw do
 
     get  "timeline", to: "timelines#show", as: :timeline
 
-    # A cached animated slice, served as an image (AE5); gated by the shared
+    # A cached animated slice, served as an image (D-42); gated by the shared
     # history-visibility rule.
     get  "slices/:id", to: "slices#show", as: :slice
   end

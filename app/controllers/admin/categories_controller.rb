@@ -1,5 +1,5 @@
 module Admin
-  # Forum categories under /admin (AJ2). An admin creates the top-level
+  # Forum categories under /admin. An admin creates the top-level
   # groupings the forum threads hang under; a category is only a name. The
   # public side reads them via Forum::CategoriesController — this side just
   # manages the list. Destroying a category removes its threads and their posts

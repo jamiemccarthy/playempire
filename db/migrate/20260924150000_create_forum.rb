@@ -1,7 +1,7 @@
-# The message board (AE1): categories, threads, posts.
+# The message board (D-42): categories, threads, posts.
 #
 # A global forum, not one per game — a post can reference a finished game for
-# an embed (AE3), but no post is owned by a game. Categories are the board
+# an embed (D-42), but no post is owned by a game. Categories are the board
 # structure, threads carry a title, posts carry the Markdown body. Authors are
 # signed-in Users; reading is open to anyone, signed in or not.
 class CreateForum < ActiveRecord::Migration[8.1]

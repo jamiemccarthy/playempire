@@ -29,7 +29,7 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_content("Freedonia")
   end
 
-  it "moves focus to the command line with Tab when nothing is selected (AJ3)" do
+  it "moves focus to the command line with Tab when nothing is selected" do
     sign_in_as(user)
     visit game_play_path(game)
     expect(page).to have_field("command_line")
@@ -41,7 +41,7 @@ RSpec.describe "Playing a game", type: :system do
     expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
   end
 
-  it "moves focus to the command line with a slash, without typing it (AJ3)" do
+  it "moves focus to the command line with a slash, without typing it" do
     sign_in_as(user)
     visit game_play_path(game)
     expect(page).to have_field("command_line")
@@ -294,7 +294,7 @@ RSpec.describe "Playing a game", type: :system do
     end
   end
 
-  describe "command autocomplete (AJ4)" do
+  describe "command autocomplete" do
     # A country that broke sanctuary is an active player, so the full NORM set
     # is visible and "move" is a candidate. The base country in this file is a
     # fresh sanctuary country, whose smaller vocabulary would leave "move" out.
@@ -337,7 +337,7 @@ RSpec.describe "Playing a game", type: :system do
     end
   end
 
-  describe "pane modals (AJ5)" do
+  describe "pane modals" do
     it "opens Messages as a full-content modal and closes it" do
       sylvania = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
       MessageDealer.deliver(game: game, sender: sylvania, kind: :direct,

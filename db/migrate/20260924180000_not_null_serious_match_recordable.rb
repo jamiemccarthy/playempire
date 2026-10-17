@@ -1,7 +1,7 @@
 # A serious match is always attached to the text it flags — Message or ForumPost —
 # and is destroyed with it (dependent: :destroy), so the polymorphic reference
 # cannot be NULL. The columns were added nullable while the table was empty;
-# lock them down (AE2).
+# lock them down.
 class NotNullSeriousMatchRecordable < ActiveRecord::Migration[8.1]
   def change
     safety_assured do

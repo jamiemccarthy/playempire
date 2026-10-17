@@ -1,9 +1,9 @@
 require "rails_helper"
 
-# AD7's masking belongs to the reader: the replaceable word list masks what a
+# Masking (D-41) belongs to the reader: the replaceable word list masks what a
 # reader's own inbox renders, never the stored message. Only a real browser
 # shows that the toggle changes the page while the database keeps the original
-# word (AD12).
+# word.
 RSpec.describe "Words are masked for each reader", type: :system do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let(:sender_user) { FactoryBot.create(:user) }
@@ -12,7 +12,7 @@ RSpec.describe "Words are masked for each reader", type: :system do
   let!(:sylvania) { FactoryBot.create(:country, game: game, user: recipient_user, number: 2, name: "Sylvania") }
 
   before do
-    # The word lists live in the database (AD7). Seed one replaceable word so
+    # The word lists live in the database. Seed one replaceable word so
     # this message has something to mask. The serious list, which masks
     # regardless of the reader's switch, is asserted in the masking service
     # spec rather than repeated here.

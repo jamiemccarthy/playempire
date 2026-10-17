@@ -1,4 +1,4 @@
-# Moderation for the `name` command (AD9). Empire stores a ship's name and
+# Moderation for the `name` command (D-41). Empire stores a ship's name and
 # shows it to every player, so a name carrying a word from the moderation lists
 # cannot be masked on render there — it has to be refused before the command
 # reaches the server. This runs at the play-input choke point, where Rails (and

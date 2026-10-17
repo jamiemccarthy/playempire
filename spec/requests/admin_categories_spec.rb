@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# Admin-managed forum categories (AJ2). The public forum reads categories
+# Admin-managed forum categories. The public forum reads categories
 # signed out; creating and removing them is an admin action under /admin,
 # gated by Admin::BaseController so a non-admin gets 404.
 RSpec.describe "Admin forum categories", type: :request do

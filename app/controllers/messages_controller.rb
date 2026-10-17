@@ -1,6 +1,6 @@
 # The messages between countries, stored in Rails because the free-form
 # communication commands are intercepted in the gateway rather than sent to
-# Empire (AD1, AD4). This is the inbox and the composer: it reads the
+# Empire (D-40). This is the inbox and the composer: it reads the
 # countries' messages, sends new ones through MessageDealer (which captures
 # the exact recipient list), and hands each delivered message to
 # MessageBroadcast so it lands on recipients' play pages without a refresh.
@@ -46,7 +46,7 @@ class MessagesController < ApplicationController
     redirect_to game_messages_path(@game)
   end
 
-  # The reader's personal word-list switch (AD7): whether the replaceable list
+  # The reader's personal word-list switch (D-41): whether the replaceable list
   # masks what their own inbox renders. The serious list masks regardless.
   def toggle_mask
     current_user.update!(mask_language: !current_user.mask_language)

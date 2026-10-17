@@ -1,7 +1,7 @@
 module Forum
   # A post is one answer in a thread. Posting needs a signed-in player; the
   # body runs through the same word lists and reporting as an in-game message
-  # (AE2).
+  # (D-42).
   class PostsController < ApplicationController
     before_action :set_category
     before_action :set_thread

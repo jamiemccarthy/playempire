@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# Phase R: specs proving two games coexist without interference. The unique
+# Specs proving two games coexist without interference. The unique
 # indexes on countries (game_id, name) and (game_id, number) are what make a
 # second Game row a second real game rather than a second name for the same
 # container. These specs exercise that boundary end to end.

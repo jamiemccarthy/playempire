@@ -402,7 +402,7 @@ export default class extends Controller {
   // Whether the current argument accepts a sector coordinate, derived
   // from the command table via the help endpoint. The endpoint returns
   // the argument type and name; this normalizes the name and checks
-  // against the known coordinate types (Y5).
+  // against the known coordinate types.
   acceptsCoordinate() {
     if (!this.currentArgType) return false
     const name = this.currentArgType.toUpperCase()

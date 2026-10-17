@@ -3,7 +3,7 @@ module Forum
   # goes with it — a thread with a title and no opening post is an empty husk.
   # Reading a thread is open to signed-out visitors; starting one needs a
   # signed-in player. Words in a post run through the same moderation as an
-  # in-game message (AE2), so a serious word records a hit and the render is
+  # in-game message (D-42), so a serious word records a hit and the render is
   # masked for a reader who has the mask on.
   class ThreadsController < ApplicationController
     allow_unauthenticated_access only: :show
@@ -39,7 +39,7 @@ module Forum
     def show
       @thread = @category.threads.includes(posts: :author).find(params[:id])
       @posts = @thread.posts
-      # Blocking is global and two-person (AD5): a reader who blocked the
+      # Blocking is global and two-person (D-41): a reader who blocked the
       # author does not see their posts. The thread itself stays, with the
       # poster's words hidden from that reader only.
       @posts = @posts.reject { |post| current_user.blocked_with?(post.author) } if current_user

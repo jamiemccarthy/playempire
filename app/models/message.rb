@@ -1,5 +1,5 @@
 # A message one country sent to others, stored in Rails. Empire's free-form
-# communication commands are intercepted in the gateway (AD1) so the text never
+# communication commands are intercepted in the gateway (D-40) so the text never
 # reaches the server; this table is where it lives instead, with one
 # MessageDelivery per recipient carrying that recipient's read state.
 #
@@ -14,7 +14,7 @@ class Message < ApplicationRecord
   belongs_to :sender, class_name: "Country"
   has_many :deliveries, class_name: "MessageDelivery", dependent: :destroy
   # The moderation rows are polymorphic across Message and ForumPost so one
-  # word list, one report class, and one admin queue serve both (AE2).
+  # word list, one report class, and one admin queue serve both.
   has_many :serious_matches, as: :recordable, dependent: :destroy
   has_many :reports, as: :reportable, dependent: :nullify
 
@@ -22,6 +22,6 @@ class Message < ApplicationRecord
 
   validates :body, presence: true
 
-  # What the moderation queue labels as the author (AD10, AE2).
+  # What the moderation queue labels as the author.
   def moderation_author_name = sender&.name.to_s
 end

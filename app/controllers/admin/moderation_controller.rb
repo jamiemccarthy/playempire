@@ -1,6 +1,6 @@
 module Admin
   # The moderation queue: the reports players raised and the serious-word hits
-  # that were recorded, one page an admin works through (AD10). Each shows its
+  # that were recorded, one page an admin works through (D-41). Each shows its
   # context (the reported text, who wrote it, when) and a way to record that it
   # was dealt with. Resolving only stamps `resolved_at` — nothing is deleted,
   # so the record keeps showing what was reported and what was done.

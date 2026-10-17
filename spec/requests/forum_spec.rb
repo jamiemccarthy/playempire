@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# The message board (AE1/AE2): a global forum read signed out, posted to signed
+# The message board: a global forum read signed out, posted to signed
 # in, whose words run through the same moderation as an in-game message.
 RSpec.describe "Forum", type: :request do
   let(:category) { FactoryBot.create(:forum_category, name: "Strategy") }
@@ -84,7 +84,7 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
-  describe "the shared moderation (AE2)" do
+  describe "the shared moderation" do
     it "records a serious word in a forum post for the admin queue" do
       Word.create!(kind: :serious, word: "bastard")
       sign_in_as(author)
@@ -123,7 +123,7 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
-  describe "game-reference embeds (AE3/AE4)" do
+  describe "game-reference embeds" do
     let(:finished_game) do
       FactoryBot.create(:game, name: "epic", status: "finished", finished_at: Time.current)
     end

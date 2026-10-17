@@ -1147,7 +1147,7 @@ textarea {
 // ── Game-reference embeds in forum posts ───────────────────────────────────
 //
 // A figure dropped into a post body when a player references a finished game
-// (AE3/AE4). Reuses the timeline's .pe-map ownership cells for a sector
+// (D-42). Reuses the timeline's .pe-map ownership cells for a sector
 // window; the unit record and the command-and-output embeds are small tables
 // on raised panels, ledger rather than chart.
 
@@ -1811,7 +1811,7 @@ textarea {
   }
 }
 
-// ── Modal info panes (AJ5) ────────────────────────────────────────────────
+// ── Modal info panes ────────────────────────────────────────────────────
 // A native <dialog> dropped over the play page. The :modal guard matters: an
 // unguarded display value would beat the browser's implicit display:none and
 // render the closed dialog in the document flow. On a chart, depth is

@@ -71,13 +71,13 @@ module Empire
       )
     ].freeze
 
-    # The group-one communication commands (AD1): the ways a player writes or
+    # The group-one communication commands (D-40): the ways a player writes or
     # reads free-form text addressed to other players. Writing these now
     # happens in Rails, where the text is stored and can be moderated; the
     # interceptions answer with where the capability went, the same way
     # `players` and `country` are answered today. `declare` and `consider`
     # are deliberately absent — they are gameplay that sets relations, not
-    # free-form text, and are handled separately (AD8).
+    # free-form text, and are handled separately (D-40).
     COMMUNICATION = [
       Session::Interception.new(
         command: "telegram", minimum_abbreviation: 3,

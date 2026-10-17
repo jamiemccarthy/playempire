@@ -4,7 +4,7 @@ require_relative "xdump/decoder"
 
 module Empire
   # Decodes `xdump`'s self-describing table dumps into structured Ruby data —
-  # see `doc/xdump` in the empserver tree and `PLAN.md` §2.5/§2.6. Parser
+  # see `doc/xdump` in the empserver tree. Parser
   # reads the wire grammar, Catalog fetches and caches a table's field
   # layout (and the symbol tables its fields reference), Decoder combines the
   # two into name-keyed records.

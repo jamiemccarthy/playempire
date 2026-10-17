@@ -1,6 +1,6 @@
 module Empire
-  # Decodes `map` and `bmap` output into `{x:, y:, char:, mine:}` cells — see
-  # `PLAN.md` §2.5.1. Unlike command prose, this is a direct rendering of a
+  # Decodes `map` and `bmap` output into `{x:, y:, char:, mine:}` cells.
+  # Unlike command prose, this is a direct rendering of a
   # byte array, one printable character per stored sector, framed by a
   # coordinate ruler: self-describing and lossless, so there is exactly one
   # way to read it back.

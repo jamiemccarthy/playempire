@@ -12,7 +12,7 @@
         <span class="pe-label">Messages</span>
         <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
         <%# Both preferences are about this reader. Muting silences a message's
-            live arrival (AD5); the mask is the replaceable word list (AD7). %>
+            live arrival; the mask is the replaceable word list (D-41). %>
         <%= button_to(current_user.mute_notifications ? "Unmute notifications" : "Mute notifications",
                       game_message_mute_path(@game), method: :post,
                       class: "pe-btn pe-btn-quiet") %>
@@ -65,7 +65,7 @@
                   <%= delivery.unread? ? "Unread" : "Read" %> · <%= delivery.message.kind %>
                 </span>
                 <%# Blocking is a two-person thing: offered for other players'
-                    messages only, and toggling it explains itself (AD5). %>
+                    messages only, and toggling it explains itself (D-41). %>
                 <% if sender_user.present? && sender_user != current_user %>
                   <% if current_user.blocked_with?(sender_user) %>
                     <%= button_to "Unblock #{sender_user.email_address}",
@@ -78,7 +78,7 @@
                   <% end %>
                 <% end %>
                 <%# A report snapshots the message as it is now, so flagging it
-                    outlives any later edit (AD6). %>
+                    outlives any later edit (D-41). %>
                 <%= button_to "Report", game_message_report_path(@game, delivery.message),
                               method: :post, class: "pe-btn pe-btn-quiet" %>
                 <span class="pe-text-secondary">

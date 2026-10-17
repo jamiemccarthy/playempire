@@ -189,7 +189,7 @@ RSpec.describe WorldSnapshot, type: :model do
     end
   end
 
-  describe "password safety (AB3)" do
+  describe "password safety" do
     it "does not store the passwd field in nat records" do
       # The gateway decoder strips passwd before it reaches Rails. Simulate
       # what the gateway returns: nat records without a passwd key.

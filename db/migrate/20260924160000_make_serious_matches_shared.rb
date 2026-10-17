@@ -1,4 +1,4 @@
-# Serious-word hits become polymorphic (AE2): the recordable is an in-game
+# Serious-word hits become polymorphic (D-42): the recordable is an in-game
 # Message or a forum post, so one word list and one admin queue serve both.
 # A forum post is not in a game, so game_id becomes optional.
 class MakeSeriousMatchesShared < ActiveRecord::Migration[8.1]

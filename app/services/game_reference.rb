@@ -1,4 +1,4 @@
-# Recognises game-reference tags in a forum post (AE3).
+# Recognises game-reference tags in a forum post (D-42).
 #
 # A reference is a single inline token a poster writes that the renderer
 # resolves to an embed of a piece of a finished game. The grammar:

@@ -44,8 +44,8 @@ class GameEnder
   private
 
   def check_scheduled
-    # The schedule's `until T` is stored as ends_at on the game (set by Phase S
-    # when the game is created). When that time has passed, the game is
+    # The schedule's `until T` is stored as ends_at on the game when it is
+    # created (GameOptions). When that time has passed, the game is
     # finished and the standings at that moment are the result.
     ends_at = game.ends_at if game.respond_to?(:ends_at, true)
     return false if ends_at.nil?

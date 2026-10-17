@@ -280,9 +280,8 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     end
 
     # A declaration of war reaches the target as the server's async "telegram
-    # arrived" inform. A player who muted notifications (AD5) is not poked by
-    # it — the relation still changes in Empire, the page just stays quiet
-    # (AD8).
+    # arrived" inform. A player who muted notifications is not poked by
+    # it — the relation still changes in Empire, the page just stays quiet.
     it "does not poke a player who has muted notifications" do
       muted = FactoryBot.create(:user, mute_notifications: true)
       FactoryBot.create(:country, game: game, name: country, user: muted)

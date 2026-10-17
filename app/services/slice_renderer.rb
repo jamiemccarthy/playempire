@@ -1,6 +1,6 @@
 require "vips"
 
-# Renders an animated slice of a game's history to an animated GIF (AE5): a
+# Renders an animated slice of a game's history to an animated GIF: a
 # window of the world over a turn range, one frame per turn, served from cache
 # rather than rendered on a page view.
 #

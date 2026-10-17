@@ -10,7 +10,7 @@
 #
 # `declare` is the exception. Its 2 BTUs are too weak a brake on rapidly
 # flipping relations, which is how one player spams another with the telegram
-# notice a change raises, so it shares the relaxed tier (AD8).
+# notice a change raises, so it shares the relaxed tier (D-43).
 #
 # Matching is by prefix, because Empire itself resolves a command that way
 # (`comtch`, src/lib/subs/comtch.c): "ann" runs `announce` and "x" runs `xdump`.
@@ -58,7 +58,7 @@ class EmpireCommandLimit
     # — so the job here is only to stop a flood, not to ration a conversation.
     # `declare` is here too: flipping relations is how one player spams another
     # with the notice a change raises, and its 2 BTU cost is too weak a brake
-    # (AD8).
+    # (D-43).
     new(command: "telegram", minimum_abbreviation: 3, tier: RELAXED),
     new(command: "flash",    minimum_abbreviation: 3, tier: RELAXED),
     new(command: "wall",     minimum_abbreviation: 2, tier: RELAXED),

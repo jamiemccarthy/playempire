@@ -42,9 +42,9 @@ CHANGED=0
 [ "$CHANGED" = "1" ] && systemctl daemon-reload || true
 CLEANUP
 
-  # Vector is installed once, by hand, in Phase 4 step 4 — after the first
-  # `kamal setup` has already run this hook. Skip the patch until it exists,
-  # or the first setup of every new project dies here on a missing file.
+  # Vector is installed once, by hand, after the first `kamal setup` on a new
+  # VM has already run this hook. Skip the patch until it exists, or the first
+  # setup of a new VM dies here on a missing file.
   if ! ssh "root@$HOST" "test -f /etc/vector/vector.yaml"; then
     echo "[$HOST] /etc/vector/vector.yaml absent — Vector not installed yet, skipping log filter"
     continue

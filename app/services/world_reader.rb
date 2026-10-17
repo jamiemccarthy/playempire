@@ -1,6 +1,6 @@
 # Composes the two halves of a game's history — the world snapshots and the
 # command journal — into "the world at a point in time", for replaying a
-# finished game (Phase AC).
+# finished game.
 #
 # The world is captured exactly once per update, at each turn. A command's
 # effect first shows up in the snapshot of the turn after it ran, never the
@@ -9,8 +9,8 @@
 # before the target time, together with every journaled command issued since
 # that snapshot captured — the record of what happened between the state and
 # the target. It does not attempt sub-turn reconstruction, which would need
-# per-command world deltas the capture does not store (the ROADMAP's note that
-# a replay shows what happened, not what would have happened).
+# per-command world deltas the capture does not store (a replay shows
+# what happened, not what would have happened).
 class WorldReader
   # The world and the commands that followed it, as of `at`. Returns nil when
   # the game has no snapshot captured at or before `at`.

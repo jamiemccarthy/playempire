@@ -92,6 +92,18 @@ either.
 code that recognises a command by name has to match prefixes with a minimum
 length, the way `Empire::Interceptions` and `EmpireCommandLimit` both do.
 
+Four more, each detailed in a reference:
+
+- **`opt_BLITZ` is on unless econfig says otherwise.** It is compiled in as 1,
+  so every game's econfig has to state it (`references/running-the-server.md`).
+- **`xdump` answers by session identity.** The same query returns different
+  records, and different columns, to a player and to a deity; sanctuary refuses
+  it outright (`references/country-data.md`).
+- **`docker pause` makes updates silently skip.** Use stop and start
+  (`references/running-the-server.md`).
+- **`empdump` cannot run against a live server, and its export and the data
+  directory both hold every password in the clear.**
+
 ## Reading the command table
 
 `src/lib/player/empmod.c` holds `struct cmndstr player_coms[]` — 183 entries,
@@ -121,7 +133,8 @@ are all `c_telegram`, distinguished by `player->argp[0]`.
 | What a term means — BTU, ETU, p.e., che, realm, `argp`, `CANT_HAPPEN`, `natid` | `references/glossary.md` |
 | What a command needs, costs, or reaches; which touch disk; the deity set | `references/commands.md` |
 | Line IDs, login handshake, prompts, multi-line input, what the client must answer | `references/protocol.md` |
-| The nation record, names, passwords, mailboxes, what `xdump` and `dump` expose | `references/country-data.md` |
+| The nation record, names, passwords, mailboxes, what `xdump` and `dump` expose, the `map` grid | `references/country-data.md` |
+| Update timing, pausing, backups, `empdump`, econfig keys, creating a world and its countries | `references/running-the-server.md` |
 
 **Questions asked partway through a command** (the gateway's argument
 prompts) are listed in `lib/empire_commands/prompt_catalog.yml`, one entry per

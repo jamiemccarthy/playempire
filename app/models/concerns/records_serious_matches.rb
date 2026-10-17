@@ -1,5 +1,5 @@
-# Shared by Message and ForumPost (AE2): a word from the non-switchable serious
-# list makes the body visible to moderation (AD7). The body is kept whole; only
+# Shared by Message and ForumPost: a word from the non-switchable serious
+# list makes the body visible to moderation (D-41). The body is kept whole; only
 # its rendering is masked. Recorded in the same transaction so the flag cannot
 # be lost.
 #

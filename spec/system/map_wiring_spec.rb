@@ -30,7 +30,7 @@ RSpec.describe "Map and command line wiring", type: :system do
     allow(EmpireGateway).to receive(:sector_map).and_return(cells)
   end
 
-  describe "coordinate highlighting (Y1)" do
+  describe "coordinate highlighting" do
     it "highlights the cell matching a typed x,y coordinate" do
       stub_map([
         { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
@@ -64,7 +64,7 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
-  describe "direction route drawing (Y2/Y3)" do
+  describe "direction route drawing" do
     it "draws an SVG path when direction letters follow a coordinate" do
       stub_map([
         { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
@@ -312,7 +312,7 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
-  describe "click-to-fill (Y4/Y5)" do
+  describe "click-to-fill" do
     it "inserts a coordinate into the command input when the current argument is a sector" do
       stub_map([
         { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },

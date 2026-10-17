@@ -7,8 +7,8 @@ class AddEndingRulesToGames < ActiveRecord::Migration[8.1]
     add_column :games, :ending_rule, :string
 
     # When the game was finished, and why in free text. A finishing is a
-    # recorded event, not just a status change — Phase AE's game references
-    # and the standings snapshot both depend on this.
+    # recorded event, not just a status change — game references in forum
+    # posts and the standings snapshot both depend on this.
     add_column :games, :finished_at, :datetime
     add_column :games, :ending_reason, :string
   end

@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # Rendering an animated slice in a job and attaching it to its Slice record
-# (AE5) — the "render once, serve from cache" guarantee.
+# — the "render once, serve from cache" guarantee.
 RSpec.describe SliceRenderJob, type: :job do
   let(:game) { FactoryBot.create(:game, status: "finished", finished_at: Time.current) }
   let(:slice) do

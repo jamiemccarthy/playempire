@@ -43,11 +43,9 @@ servers:
       # The gateway runs as uid 1000, which can read that file (0644) and
       # none of the game tables (0640, owned by root).
       #
-      # This mount is per-game (alpha only) because R4 is unfinished: the
-      # capital list was supposed to move into Postgres at creation time,
-      # eliminating the file. Until that happens, a game that has not been
-      # set up still needs the gateway to read this file. See
-      # working/ROADMAP.md Phase R, unit R4.
+      # This mount is per-game (alpha only) because capitals are not yet stored
+      # in Postgres when a game is created (#51). Until they are, a game that
+      # has not been set up still needs the gateway to read this file.
       volume: playempire-empire-alpha-data:/empire/alpha:ro
     env:
       clear:
@@ -84,7 +82,7 @@ env:
     # Where Rails reaches the gateway. See the gateway role above for the
     # other direction.
     EMPIRE_GATEWAY_URL: http://playempire-gateway:8080
-    # Points the Docker CLI at the socket proxy accessory (Phase S4), so
+    # Points the Docker CLI at the socket proxy accessory (D-20), so
     # ContainerManager can create and manage game containers. The proxy
     # allows only CONTAINERS and INFO; EXEC is denied.
     DOCKER_HOST: tcp://docker-socket-proxy:2375

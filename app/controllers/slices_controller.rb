@@ -1,5 +1,5 @@
-# Serves a cached animated slice (AE5) as an image. Gated by the same
-# GameHistoryAccess rule as snapshots and the timeline (AE6): a finished game's
+# Serves a cached animated slice (D-42) as an image. Gated by the same
+# GameHistoryAccess rule as snapshots and the timeline (D-36): a finished game's
 # slice is public, a running game's is admin-only. The redirect points the
 # browser at the file wherever Active Storage stored it — R2 in dev and prod,
 # disk in test — rather than streaming the bytes through Rails.

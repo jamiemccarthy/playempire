@@ -13,7 +13,7 @@ require "json"
 # that does not change between updates, so they are not snapshot.
 #
 # The gateway decoder strips the `passwd` field from `nat` records before they
-# leave the gateway process, so passwords never reach this model. AB3's spec
+# leave the gateway process, so passwords never reach this model. A spec
 # proves that invariant.
 class WorldSnapshot < ApplicationRecord
   FULL_INTERVAL = 10

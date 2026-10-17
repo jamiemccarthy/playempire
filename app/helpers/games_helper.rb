@@ -1,7 +1,7 @@
 # Rendering for a finished game's page: the final world, and who ended up
 # ahead. Standings are ranked by sectors owned at the final snapshot, leading
 # country first — the server itself has no notion of a winner, so "first" is
-# simply "holds the most land when the game ends" (Phase AJ6).
+# simply "holds the most land when the game ends" (D-33).
 module GamesHelper
   # Standings for a finished game: each country's name, number, and sector
   # count, ranked by sectors owned at the final snapshot. Falls back to the

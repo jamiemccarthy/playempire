@@ -1,7 +1,7 @@
-# One post on the message board (AE1). A global forum, so a post belongs to no
-# game — a post may *reference* a finished game for an embed (AE3), but that is
+# One post on the message board (D-42). A global forum, so a post belongs to no
+# game — a post may *reference* a finished game for an embed, but that is
 # text the author wrote, not ownership. Body is Markdown, rendered through the
-# same word lists and moderation as in-game messages (AE2).
+# same word lists and moderation as in-game messages.
 class ForumPost < ApplicationRecord
   include RecordsSeriousMatches
 

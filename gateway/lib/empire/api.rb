@@ -161,7 +161,7 @@ module Empire
 
     # All diplomatic relations from a deity session, decoded with the shared
     # xdump decoder. Relations are read live each call so a `declare` change
-    # reaches the next allies-broadcast immediately (AD3). Returns 403 if the
+    # reaches the next allies-broadcast immediately. Returns 403 if the
     # session is not a deity session.
     def relations(id)
       entry = @registry.find(id)

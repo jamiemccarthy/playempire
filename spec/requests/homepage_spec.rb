@@ -14,7 +14,7 @@ RSpec.describe "Homepage", type: :request do
       expect(response.body).to include("pe-gate")
     end
 
-    it "offers no sign-up or sign-in while the gate is down (AJ1)" do
+    it "offers no sign-up or sign-in while the gate is down" do
       get "/"
 
       expect(response.body).to include("nothing to sign up for yet")
@@ -41,7 +41,7 @@ RSpec.describe "Homepage", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    it "offers a signed-out visitor sign-up and sign-in, dropping the gate copy (AJ1)" do
+    it "offers a signed-out visitor sign-up and sign-in, dropping the gate copy" do
       get "/"
 
       expect(response.body).to include("Create an account")

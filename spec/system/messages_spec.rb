@@ -1,7 +1,7 @@
 require "rails_helper"
 
-# Two browsers, one message. The point of storing messages in Rails (AD2) and
-# pushing them over the country's stream (AD4) is that a telegram lands in a
+# Two browsers, one message. The point of storing messages in Rails and
+# pushing them over the country's stream is that a telegram lands in a
 # recipient's open play page without any refresh. These specs hold one player
 # on their play page, send a message from a second browser, and watch the
 # first page change by itself.

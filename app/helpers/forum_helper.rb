@@ -1,4 +1,4 @@
-# Helpers for the message board (AE1).
+# Helpers for the message board (D-42).
 module ForumHelper
   include ForumEmbedsHelper
 
@@ -16,7 +16,7 @@ module ForumHelper
   # Rails' sanitizer with a narrow allowlist. Never html_safe on the Markdown
   # source.
   #
-  # Game-reference tags (AE3) are handled here rather than in the markdown
+  # Game-reference tags are handled here rather than in the markdown
   # step: each resolvable reference is replaced by a unique placeholder before
   # masking and rendering, and its embed HTML is substituted back in *after*
   # the sanitizer — the sanitizer's whitelist has no <figure>/<table>, which an

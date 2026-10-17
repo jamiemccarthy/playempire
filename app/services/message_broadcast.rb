@@ -1,5 +1,5 @@
 # After a message is stored and its deliveries committed, pushes it to each
-# recipient's open play page so it arrives without a refresh (AD4).
+# recipient's open play page so it arrives without a refresh.
 #
 # Two things travel on the recipient's existing per-country stream: a line in
 # the transcript — Empire's C_INFORM "you have mail" signal, now a Rails-side
@@ -11,7 +11,7 @@
 # The sender is skipped, so the author of an announce does not get told "a new
 # announcement" by their own broadcast. A recipient who has muted notifications
 # is skipped too — their message still lands in the inbox, it just does not
-# interrupt an open play page (AD5).
+# interrupt an open play page.
 class MessageBroadcast
   def self.deliver(message)
     message.deliveries.includes(:recipient).each do |delivery|

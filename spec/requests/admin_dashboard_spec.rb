@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# The admin dashboard (AJ9): the one screen an admin lands on, linking the
+# The admin dashboard: the one screen an admin lands on, linking the
 # admin areas and showing what needs attention — the pending moderation queue
 # count and the forum categories (so a just-created category is visible here).
 RSpec.describe "Admin dashboard", type: :request do

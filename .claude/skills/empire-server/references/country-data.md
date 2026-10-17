@@ -118,6 +118,97 @@ the caller is a deity. `players` (`src/lib/commands/play.c`) prints a session's
 address only for the caller's own session or for a deity, and shows non-allied
 countries not at all.
 
+## Reading the game through `xdump`
+
+`xdump` is self-describing: `xdump meta <table>` returns each column's name and
+type at run time, so a decoder needs no hard-coded schema (`doc/xdump` is the
+reference). 4.4.1 has 51 tables: 17 game state, 9 configuration, 21 symbol
+tables and 4 meta tables.
+
+- **Sanctuary blocks it.** For game-state and view tables, `c_xdump` allows
+  only `STAT_ACTIVE` or a deity and otherwise prints `Access to table sect
+  denied` then `command failed`. A country in sanctuary can use the text
+  commands but no `xdump` of its own state until it runs `break`.
+  `map` and `bmap` are also unavailable in sanctuary, but they fail
+  differently: `"map" is not a legal command` plus a `Try "list of commands"`
+  line. Neither reply is an `xdump` header or a grid, so a parser must check
+  for them or it will read a refusal as "nothing seen yet".
+- **`break`** confirms with one line per sector, `<x,y> is no longer a
+  sanctuary.` (`src/lib/subs/bsanct.c`, called from `c_break`). `c_break`
+  refuses a second run because it checks `nat_stat != STAT_SANCT`.
+- **The server filters by who is asking.** `xdvisible()` shows a player only
+  what they own: the same 13x9 window returned 2 records as the owning country
+  and 39 as a deity. Ask on the player's own session for anything a player
+  sees; a deity session has no fog of war, so its output must never feed a
+  player's view.
+- **A dump's shape depends on who asked.** A non-deity's `xdump sect` omits
+  every deity-only column from each record instead of sending nulls: 70 fields
+  against `sect`'s full 78, the gap being the 8 columns flagged `deity` in its
+  meta (`loyal`, `dterr`, `elev`, `mines`, `pstage`, `ptime`, `che`,
+  `che_target`). A decoder can tell which shape it has from the first record's
+  length against the two possible totals.
+- **A symbol table is a two-column table: an integer, then a string**
+  (`nation-status`, `plane-flags`). A column that refers to one decodes to a
+  name (`nat.stat` to `active`); a column that refers to a richer table, such as
+  a sector's `des` into `sect-chr`, is a plain integer key into that table. A
+  key of `-1` is the documented null.
+- **String escaping.** A quoted string never contains a literal space; the wire
+  form writes it `\040`, and a backslash is `\134`, so a record splits on plain
+  spaces.
+- **`-chr` tables (`ship-chr`, `plane-chr`, `land-chr`, `nuke-chr`,
+  `sect-chr`) hold type definitions** that each unit's or sector's `type` or
+  `des` points into. They are filtered by the country's **tech level**, not by
+  ownership: at tech 0 a country saw 3 of the 37 ship types and no plane, land
+  or nuke types; a deity sees all. Technology only rises, so a country's own
+  units never fall outside the `-chr` rows it can see.
+- **Configuration is a table too.** `xdump version *` carries every econfig key
+  and option by name (see `references/running-the-server.md`).
+- **Events are structured:** `xdump news` with the `news-chr` printf templates
+  gives them without parsing prose. `xdump game` carries the current turn and
+  `xdump updates` the schedule.
+- **Presence is not.** `players` and `country` report who is connected, to
+  allies always and to everyone when `opt_BLITZ` is on.
+
+## The map grid (`map`, `bmap`)
+
+Sectors a country has explored but does not own are in no table. `xdvisible()`
+shows a sector only to its owner (`gp->own == player->cnum || player->god`),
+`dump` is owner-gated too (`src/lib/commands/dump.c:497`), and what a country
+has seen lives in the `player->map` and `player->bmap` byte arrays in the
+`bmap` data file. `map` and `bmap` are the only way to read them.
+
+- **Three tiers of knowledge.** Owned sectors: `xdump sect`, about 70 columns
+  each. In sight now: `map`, one terrain character, owner hidden. Remembered:
+  `bmap`, one terrain character. "In sight" is a halo around the country's own
+  sectors whose radius scales with efficiency (`bitinit2`,
+  `src/lib/subs/maps.c`). `map_char()` returns `?` for another country's sector
+  unless it is water, mountain, wasteland, or unowned rural or plains.
+- **The grid is a lossless rendering of those bytes.** Two ruler lines spell
+  each column's x coordinate vertically, then one row per y with its label on
+  both sides, then the ruler again. A blank cell is never seen, `?` is seen but
+  concealed. A full 64x32 world comes back in one response (longest line 87
+  bytes) with no pagination. The coordinates are in the header, so a parser
+  never needs `WORLD_X`.
+- **`map` with the `h` flag highlights the country's own sectors**, which in
+  UTF-8 mode arrives as shift-out and shift-in around the run.
+- **The ruler's sign is ambiguous.** `border()` (`border.c`) prints each x as two
+  digits with the sign folded into the first (`-` for a single-digit negative,
+  otherwise the tens digit of `|x|`), so a magnitude of 10 or more looks the
+  same positive or negative. Rows are consecutive integers, so anchor on one
+  unambiguous column (a literal dash, or `00` at x = 0) and count outward. A
+  window that touches none of -9..9 can only be resolved by whether the
+  magnitudes rise (positive) or fall (negative) left to right.
+- **The legend is `xdump sect-chr`**: each sector type's mnemonic character
+  (for example sea `.`, mountain `^`, sanctuary `s`, wasteland `\`).
+- **`map` is not a pure read.** `draw_map()` calls `map_set()` and
+  `writemap()`, so running it records what the country saw into its map memory
+  and writes the `bmap` file. It cannot reveal anything the country was not
+  entitled to see, but polling it writes to disk and changes player state.
+- **Only the caller's own units appear on `map`**
+  (`unit.gen.own != player->cnum && !player->god` is skipped). Enemy units come
+  from `radar`, `sonar`, `lookout`, `skywatch` and `coastwatch`, each its own
+  text output.
+
 ## Mailboxes
 
 Telegrams and announcements are flat files, not database rows.

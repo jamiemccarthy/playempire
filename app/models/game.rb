@@ -38,7 +38,7 @@ class Game < ApplicationRecord
   def finished? = status == "finished"
 
   # Whether `viewer` may read this game's posthumous history — its snapshots,
-  # command journal, and embeds (AB4/AC5/AE6). Finished games are public; a
+  # command journal, and embeds (D-36). Finished games are public; a
   # running game is admin-only so a player cannot see what their opponents
   # were doing.
   def history_visible_to?(viewer)

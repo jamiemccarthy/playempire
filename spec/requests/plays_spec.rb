@@ -210,7 +210,7 @@ RSpec.describe "Plays", type: :request do
     end
 
     # A ship name is stored in Empire and shown to everyone, so a `name` that
-    # would store a masked word is refused before it is forwarded (AD9).
+    # would store a masked word is refused before it is forwarded.
     it "refuses a name command that would store a masked word, without forwarding it" do
       Word.create!(kind: :replaceable, word: "damn")
       expect(EmpireGateway).not_to receive(:send_line)
@@ -291,7 +291,7 @@ RSpec.describe "Plays", type: :request do
 
     # `declare` costs 2 BTUs, too weak a brake on someone rapidly flipping
     # relations to flood another country with declaration notices, so it is
-    # held to the same conversational rate as the other diplomacy (AD8).
+    # held to the same conversational rate as the other diplomacy.
     it "holds declare to the diplomacy rate" do
       20.times { send_command("declare war Sylvania") }
       expect(EmpireGateway).to have_received(:send_line).exactly(20).times

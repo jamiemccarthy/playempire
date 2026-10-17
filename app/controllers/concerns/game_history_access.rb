@@ -1,5 +1,5 @@
-# Ownership rule for a finished game's posthumous artifacts — the world
-# snapshots today, the command journal (Phase AC) and its timeline later.
+# Ownership rule for a game's history — the world snapshots, the command
+# journal's timeline, slices and forum embeds (D-36).
 #
 # During a running game only admins may inspect a game's history: a player
 # must not be able to read what their opponents are doing. After the game is

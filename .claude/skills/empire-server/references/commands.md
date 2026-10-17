@@ -68,6 +68,12 @@ outside Empire needs to block them. Anything the app needs from that set has to
 run in a **deity session** — the gateway opens one on demand (`deity: true`),
 and no player input ever reaches it.
 
+A country made by `add` has status `STAT_NEW`, which grants only `NONVIS`, so
+it cannot use any `NORM` command until `newcap` gives it a capital and its
+status is sanctuary or active; see `references/running-the-server.md`.
+`turn off|on` and `disable|enable` are the deity pause controls described
+there.
+
 ## Abbreviation
 
 `comtch` matches by prefix, with an exact match winning outright. Ambiguous

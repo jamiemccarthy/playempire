@@ -1,6 +1,6 @@
 # A message one country sent to others, stored in Rails now that the free-form
-# communication commands are intercepted rather than forwarded to Empire (AD1,
-# AD2). `kind` picks the audience: direct goes to named countries, announce to
+# communication commands are intercepted rather than forwarded to Empire (D-40).
+# `kind` picks the audience: direct goes to named countries, announce to
 # every country, wall to the sender's allies. Who actually received it is
 # captured per-recipient in message_deliveries at send time, so a later change
 # — a relation shift, a country joining — never rewrites an existing message.

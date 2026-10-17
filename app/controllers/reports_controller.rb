@@ -1,7 +1,7 @@
-# Reporting a message to the game's moderators (AD6). The report snapshots the
+# Reporting a message to the game's moderators (D-41). The report snapshots the
 # message at report time, so flagging is permanent even if the message later
 # changes or goes away. This action only records the report; the moderator's
-# queue to work it through is a later phase (AD10).
+# queue to work it through is Admin::ModerationController.
 class ReportsController < ApplicationController
   before_action :set_game_and_country
 

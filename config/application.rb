@@ -22,7 +22,7 @@ module Playempire
     # request.remote_ip, which without this is a Cloudflare edge address for
     # every request — so one visitor's burst would rate-limit everyone.
     # Safe to trust unconditionally because the Hetzner firewall only accepts
-    # 443 from Cloudflare's ranges (applied in Phase 4).
+    # 443 from Cloudflare's ranges (`bin/check-origin-firewall` checks that).
     config.middleware.insert_before ActionDispatch::RemoteIp, CloudflareRealIp
 
     # Configuration for the application, engines, and railties goes here.

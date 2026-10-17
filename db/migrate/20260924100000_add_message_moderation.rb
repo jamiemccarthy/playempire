@@ -1,4 +1,4 @@
-# Moderation state for the messages between countries (AD5).
+# Moderation state for the messages between countries (D-41).
 #
 # `blocks` records that one user does not want to hear from another, one pair
 # per row and permanent across games — a block is about the two people, not

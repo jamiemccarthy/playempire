@@ -40,7 +40,7 @@ class EmpireOutputBroadcast
 
     # An inform is the async "you have new mail" poke the server raises when a
     # telegram lands — a declaration of war included. A player who muted
-    # notifications (AD5) gets the substance but not the poke, so neither the
+    # notifications gets the substance but not the poke, so neither the
     # open page nor the scrollback is touched. App-message informs are already
     # withheld upstream in MessageBroadcast, so this is the gateway's own
     # C_INFORM notice.

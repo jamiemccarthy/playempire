@@ -1,5 +1,5 @@
 # Room to store the two moderation word lists, editable by an admin through
-# the Rails console (AD7).
+# the Rails console (D-41).
 #
 # Each row is one word plus which list it belongs to (`kind`). The lists start
 # empty — there is deliberately no seed, because the words themselves are a

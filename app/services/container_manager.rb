@@ -11,8 +11,8 @@ require "securerandom"
 # socket is a Unix domain socket and Ruby's stdlib has no Net::HTTP::Unix.
 # The CLI handles the socket natively.
 #
-# In production, `DOCKER_HOST` points the CLI at the socket proxy accessory
-# (Phase S4), which allows only CONTAINERS and INFO. EXEC is denied, so
+# In production, `DOCKER_HOST` points the CLI at the socket proxy accessory,
+# which allows only CONTAINERS and INFO. EXEC is denied, so
 # `list_archives` (which uses `docker exec`) returns [] there. In development,
 # the CLI talks to the local Docker daemon directly.
 #
@@ -167,7 +167,7 @@ class ContainerManager
   # hashes sorted newest-first, or an empty array if the container is not
   # running or has no archives.
   #
-  # Dev only: the production socket proxy (Phase S4) blocks EXEC, so this
+  # Dev only: the production socket proxy blocks EXEC, so this
   # returns [] in production. `read_newest_archive` is the alternative
   # that works through the proxy.
   def list_archives(container_name:)

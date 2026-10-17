@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# The animated slice renderer (AE5): a window of a finished game over a turn
+# The animated slice renderer: a window of a finished game over a turn
 # range, written as an animated GIF via libvips. The upshot worth pinning is
 # the frame count — a single-frame GIF means the animation step silently broke.
 RSpec.describe SliceRenderer, type: :service do

@@ -25,9 +25,8 @@ RSpec.describe GameEnder, type: :service do
     it "finishes the game when the scheduled end time has passed" do
       game.update!(ending_rule: "scheduled")
 
-      # Stub the ends_at check: GameEnder checks game.respond_to?(:ends_at, true)
-      # and game.ends_at. Since ends_at doesn't exist as a column yet (Phase S
-      # adds it), we stub it.
+      # GameEnder checks game.respond_to?(:ends_at, true) and then
+      # game.ends_at; both are stubbed rather than setting the column.
       allow(game).to receive(:respond_to?).and_call_original
       allow(game).to receive(:respond_to?).with(:ends_at, true).and_return(true)
       allow(game).to receive(:ends_at).and_return(1.hour.ago)
