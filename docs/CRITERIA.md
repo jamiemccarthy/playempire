@@ -111,7 +111,7 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-55 | requests while the launch flag is off, and to `/admin` | non-admins: `/` is the coming-soon page and other paths 404; admins and development pass; `/admin/*` and `/admin/jobs` 404 for non-admins | automated |
-| R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy removes container and row together, even when the game has history; nations shows no `passwd`; schedule edit writes then reloads | not yet covered |
+| R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy removes container and row together, even when the game has history; nations shows no `passwd`; schedule edit writes then reloads | automated |
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
 
 ### Help
@@ -173,7 +173,7 @@ R-69 has not been assigned.
 
 ## Status (2026-10-17)
 
-**Not yet covered**: R-56 (#43, #54), R-57 (#54), R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3 (no game has finished yet).
+**Not yet covered**: R-57 (#54), R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
@@ -182,3 +182,4 @@ column:
 
 - **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
+- **R-56**: destroying a game that has history fails on foreign keys after the volumes are gone, so that case isn't specced. Bug, #43.
