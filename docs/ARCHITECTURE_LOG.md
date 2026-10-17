@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Ending evaluation and container reconciliation are scheduled
+
+`config/recurring.yml` runs `GameEvaluationJob` and `GameReconciliationJob`
+every 10 minutes in production, the default update pace (D-31). The
+reconciler now compares only games with a `container_name`: a game on a Kamal
+accessory has no labeled container, so it would have been reported missing on
+every run. Closes #42; per-game pacing is #60.
+
 ### 2026-10-17 — Ending evaluation reads the decoded world
 
 `GameEnder` reads the `sect` and `nat` tables through the gateway's decoded

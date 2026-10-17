@@ -64,7 +64,7 @@ table disagree.
 | R-30 | deity `xdump game` and `xdump updates` output | **refresh status** writes `turn` and `next_update_at`; skips games that aren't running | automated |
 | R-31 | a running game with an ending rule | `scheduled` finishes after `ends_at` and not before; `last_standing` finishes when at most one country holds sectors, never for a one-country game, reading the decoded tables; the standings recorded name each country in play with its sector count, most first, and carry no password; `admin_declared` is never finished by the evaluator | automated |
 | R-32 | `finish!` | sets status, time, reason and standings together; raises if already finished | automated |
-| R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing | automated |
+| R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing; it runs on a schedule | automated |
 
 ### Output, play and history
 
@@ -139,7 +139,7 @@ table disagree.
 |---|---|---|---|
 | R-70 | a player wanting a country | countries are taken only by reserving before the start; `/claim` is refused for running, pending and finished games | not yet covered |
 | R-71 | two callers needing one game's deity session | the second waits for the first to finish and close; neither can close the other's session | not yet covered |
-| R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | not yet covered |
+| R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status | not yet covered |
 | R-74 | create game in production | an app-created container gets its config files and runs on the production host | not yet covered |
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
@@ -171,7 +171,7 @@ R-69 has not been assigned.
 
 ## Status (2026-10-17)
 
-**Not yet covered**: R-56 (#43, #54), R-57 (#54), R-70 (#48), R-71 (#46), R-72 (#42), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3 (no game has finished yet).
+**Not yet covered**: R-56 (#43, #54), R-57 (#54), R-70 (#48), R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
@@ -186,7 +186,6 @@ column:
 - **R-19**: `max_btus` isn't written into econfig, and no spec checks it. Bug, #44.
 - **R-20**: nothing checks that `empsched` accepts the rendered files, #54.
 - **R-23**: nothing checks that a game still pending after setup gets its start and reminder jobs, #54.
-- **R-33**: the reconciler is tested; nothing runs it (not in `config/recurring.yml`), #42.
 - **R-35**: only some payload kinds are checked for their plain text, #54.
 - **R-38**: nothing checks that the strict and relaxed limits apply only at a command prompt, #54.
 - **R-40**: "once per update" isn't tested. The capture waits for `next_update_at` to be in the past, which the status refresh moves forward within a minute of each update. Suspected bug; check production's snapshot count against the turn, #45.
@@ -195,5 +194,6 @@ column:
 - **R-60**: nothing asserts that the help endpoint never contacts Empire, #54.
 - **R-64**: only the Ruby walk is specced; nothing compares the JavaScript walk with it, #54.
 - **R-67**: the browser spec doesn't check that commands the country can't see are left out of completion (the Ruby resolver's spec does), #54.
+- **R-72**: the schedule follows the default update pace, so a game that updates faster than that is checked less than once per update, #60.
 - **R-78**: one known hole, the one in R-6.
 - **R-79**: specs check that the map, nation and play pages open the country's own session; nothing checks the rule across every player controller, #54.

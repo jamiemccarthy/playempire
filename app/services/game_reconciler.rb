@@ -31,7 +31,9 @@ class GameReconciler
   def call
     @drift = []
     containers = list_game_containers
-    games = Game.where.not(container_name: nil).or(Game.where.not(empire_host: nil)).index_by(&:id)
+    # Only containers the app created carry the label; a game on a Kamal
+    # accessory has no container_name and nothing labeled to compare with.
+    games = Game.where.not(container_name: nil).index_by(&:id)
 
     # Containers with no matching game row.
     containers.each do |container|

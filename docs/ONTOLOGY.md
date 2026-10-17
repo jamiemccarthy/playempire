@@ -535,8 +535,9 @@ scheduled:     ends_at passed → finish game
 last_standing: more than one country, and at most one holds any sector → finish game
 admin_declared: nothing here
 ```
-**[D, unbuilt]**: runs every update interval; `GameEvaluationJob` isn't
-scheduled (`R-72`). Both rules read the decoded `sect` and `nat` tables
+`GameEvaluationJob` runs it for each running game with an ending rule, on
+the production schedule, once per update at the default update pace
+(`GameOptions::DEFAULTS`) (`R-72`). Both rules read the decoded `sect` and `nat` tables
 through the gateway's `/world` read. The standings they record are each
 country in play with its sector count, most first, the same ranking the
 finished page uses (D-33). `scheduled` finishes on time even when the world
@@ -552,7 +553,9 @@ game with a reason, recorded with the admin's identity.
 **reconcile containers** — *Serves: G-8.* `GameReconciler#call` compares
 labeled containers with `games` and reports three kinds of drift: a container
 with no row, a row with no container, a status that doesn't match. Reports
-only, never fixes. **[D, unbuilt]**: run on a schedule (`R-33`).
+only, never fixes. Only games with a `container_name` are compared, since a
+Kamal accessory carries no label. `GameReconciliationJob` runs it on the
+production schedule and sends any drift to the logs and Sentry (`R-33`).
 
 **edit schedule** — *Serves: G-8.* Write the game's schedule file, then
 `reload` on a deity session and show `xdump updates`. Works only for
@@ -714,8 +717,8 @@ view (G-2).
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
 | `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at` |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
-| `GameEvaluationJob` | not scheduled ([D, unbuilt] every update interval) | nation and sector tables | finish |
-| `GameReconciliationJob` | not scheduled ([D, unbuilt]) | Docker | logs, Sentry |
+| `GameEvaluationJob` | every 10 minutes (the default update pace) | the decoded world, deity | finish |
+| `GameReconciliationJob` | every 10 minutes | Docker | logs, Sentry |
 | `BackupUploadJob` | every 10 minutes | backup volume | R2 |
 | `BackupFreshnessJob` | every 10 minutes | container logs | logs, Sentry |
 | `ScrollbackSweepJob` | every 2 minutes | scrollbacks | scrollbacks |

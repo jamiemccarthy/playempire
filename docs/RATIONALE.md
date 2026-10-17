@@ -136,8 +136,8 @@ C source (`~/Projects/empserver-docker`).
 ### D-30 Endings are chosen when the game is created and recorded when they happen — *Decided*
 - **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. Finishing writes when, which rule, and the standings together. The container keeps running until an admin destroys it.
 
-### D-31 Endings are evaluated once per update interval — *Decided, unbuilt*
-- **Why:** nothing about an ending changes between updates. #42.
+### D-31 Endings are evaluated once per update interval — *Decided*
+- **Why:** nothing about an ending changes between updates. The job runs at the default update pace for every game; a game that updates faster is checked less often than once per update, #60.
 
 ### D-32 `stopped` means the admin stopped the container — *Decided, unbuilt*
 - **Why:** so the status matches the container and the reconciler doesn't report a deliberate stop as drift. #49.
