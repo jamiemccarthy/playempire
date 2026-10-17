@@ -1420,6 +1420,18 @@ columns:
     collation:
     comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: finished_by_id
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
@@ -3503,6 +3515,22 @@ indexes:
   games:
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
     table: games
+    name: index_games_on_finished_by_id
+    unique: false
+    columns:
+    - finished_by_id
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: games
     name: index_games_on_name
     unique: true
     columns:
@@ -4437,4 +4465,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261017180000
+version: 20261017190200

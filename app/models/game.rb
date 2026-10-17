@@ -17,6 +17,9 @@ class Game < ApplicationRecord
   # Empire keeps its own copy of this in the clear, same as a country's.
   encrypts :deity_password
 
+  # The admin who declared the game finished (R-77); nil when the evaluator
+  # recorded the ending.
+  belongs_to :finished_by, class_name: "User", optional: true
   has_many :countries, dependent: :destroy
   has_many :users, through: :countries
   has_many :game_reservations, dependent: :destroy
@@ -135,14 +138,15 @@ class Game < ApplicationRecord
   # Record that this game has finished, capturing when, why, and the standings
   # at that moment. The caller is responsible for deciding that the ending
   # rule's condition has been met; this method writes the result.
-  def finish!(reason:, standings: nil)
+  def finish!(reason:, standings: nil, by: nil)
     raise ArgumentError, "#{name} is already finished" if finished?
 
     update!(
       status: "finished",
       finished_at: Time.current,
       ending_reason: reason,
-      standings: standings
+      standings: standings,
+      finished_by: by
     )
   end
 

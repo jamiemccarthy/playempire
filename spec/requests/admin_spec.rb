@@ -106,6 +106,54 @@ RSpec.describe "Admin", type: :request do
     end
   end
 
+  # R-77
+  describe "finish game" do
+    let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", ending_rule: "admin_declared") }
+
+    before do
+      allow(EmpireGateway).to receive(:open_session).and_raise(EmpireGateway::Unavailable, "down")
+    end
+
+    it "finishes a running game with the admin's reason and identity" do
+      sign_in_as(admin)
+
+      post finish_admin_game_path(game), params: { finish: { reason: "Players agreed to stop" } }
+
+      expect(response).to redirect_to(admin_game_path("alpha"))
+      game.reload
+      expect(game).to be_finished
+      expect(game.ending_reason).to eq("Players agreed to stop")
+      expect(game.finished_by).to eq(admin)
+    end
+
+    it "refuses without a reason" do
+      sign_in_as(admin)
+
+      post finish_admin_game_path(game), params: { finish: { reason: "  " } }
+
+      expect(game.reload).to be_running
+      expect(flash[:alert]).to include("reason")
+    end
+
+    it "offers the form on a running game's page" do
+      sign_in_as(admin)
+      allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, available?: false))
+
+      get admin_game_path(game)
+
+      expect(response.body).to include(finish_admin_game_path(game))
+    end
+
+    it "returns 404 for a non-admin and finishes nothing" do
+      sign_in_as(non_admin)
+
+      post finish_admin_game_path(game), params: { finish: { reason: "mine now" } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(game.reload).to be_running
+    end
+  end
+
   describe "show game" do
     it "shows game details, including when it started and last ran a command" do
       game = FactoryBot.create(:game, name: "alpha", status: "running",

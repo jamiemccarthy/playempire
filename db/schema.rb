@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_17_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_190200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -212,6 +212,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_180000) do
     t.datetime "ends_at"
     t.integer "etu_per_update", default: 60, null: false
     t.datetime "finished_at"
+    t.bigint "finished_by_id"
     t.datetime "last_update_at"
     t.integer "max_btus", default: 640, null: false
     t.string "name", null: false
@@ -225,6 +226,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_180000) do
     t.datetime "updated_at", null: false
     t.integer "world_x", default: 64, null: false
     t.integer "world_y", default: 32, null: false
+    t.index ["finished_by_id"], name: "index_games_on_finished_by_id"
     t.index ["name"], name: "index_games_on_name", unique: true
     t.check_constraint "etu_per_update > 0", name: "games_etu_per_update_positive"
     t.check_constraint "max_btus > 0", name: "games_max_btus_positive"
@@ -528,6 +530,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_180000) do
   add_foreign_key "forum_threads", "users", column: "author_id"
   add_foreign_key "game_reservations", "games"
   add_foreign_key "game_reservations", "users"
+  add_foreign_key "games", "users", column: "finished_by_id", on_delete: :nullify
   add_foreign_key "message_deliveries", "countries", column: "recipient_id"
   add_foreign_key "message_deliveries", "messages"
   add_foreign_key "messages", "countries", column: "sender_id"

@@ -124,6 +124,7 @@ Rails.application.routes.draw do
       member do
         post :start
         post :stop
+        post :finish
         get :nations
         get :schedule, to: "games#edit_schedule"
         patch :schedule, to: "games#update_schedule"

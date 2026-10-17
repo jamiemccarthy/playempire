@@ -87,6 +87,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `ending_rule` | string, nullable | one of `Game::ENDING_RULES`: `scheduled`, `last_standing`, `admin_declared` |
 | `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule |
+| `finished_by_id` | FK to users, nullable | the admin who declared the game finished; nil for an evaluator's ending |
 | `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
 | `last_update_at` | datetime, nullable | when the latest update ran, set by **refresh status** when the turn advances |
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
@@ -553,12 +554,20 @@ country in play with its sector count, most first, the same ranking the
 finished page uses (D-33). `scheduled` finishes on time even when the world
 can't be read, with no standings.
 
-**finish game** — *Serves: G-7.* `Game#finish!(reason:, standings:)`: refuse if
-already finished; write `status = finished`, `finished_at`, `ending_reason`,
-`standings` together. The container is left running.
+**finish game** — *Serves: G-7.* `Game#finish!(reason:, standings:, by:)`:
+refuse if already finished; write `status = finished`, `finished_at`,
+`ending_reason`, `standings` and `finished_by` together. The container is left
+running.
 
-**admin declares finished** — **[D, unbuilt]** (`R-77`). An admin finishes a
-game with a reason, recorded with the admin's identity.
+**admin declares finished** — *Serves: G-7, G-8.* `Admin::GamesController#finish`
+→ `GameEnder#declare`, from the admin game page, for a running game under any
+ending rule.
+```
+refuse a blank reason; refuse unless running
+tables = gateway /world on a deity session (nil if it can't be read)
+finish game(reason, standings from tables, by: the admin)   # same ranking as the evaluator
+```
+
 
 **reconcile containers** — *Serves: G-8.* `GameReconciler#call` compares
 labeled containers with `games` and reports three kinds of drift: a container
@@ -804,7 +813,8 @@ The code constant is the source. Refer to these by name.
 ### 7.2 Admin routes (`/admin`, 404 for non-admins)
 
 Dashboard; moderation queue and resolve; games index/new/create/show/destroy,
-start, stop, nations (decoded, no `passwd`), schedule edit; forum categories;
+start, stop, finish (with a reason), nations (decoded, no `passwd`), schedule
+edit; forum categories;
 `/admin/jobs` (mission_control-jobs).
 
 ### 7.3 Internal routes (gateway → Rails, shared secret)

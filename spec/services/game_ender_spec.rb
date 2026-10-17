@@ -214,6 +214,41 @@ RSpec.describe GameEnder, type: :service do
     end
   end
 
+  # R-77
+  describe "#declare" do
+    let(:admin) { FactoryBot.create(:user, :admin) }
+
+    before { game.update!(ending_rule: "admin_declared") }
+
+    it "finishes the game with the admin's reason, the standings and the admin" do
+      FactoryBot.create(:country, game: game, number: 1)
+      stub_world(world([ 1, 1, 2 ]))
+
+      expect(GameEnder.new(game).declare(reason: "Everyone agreed", by: admin)).to be(true)
+
+      game.reload
+      expect(game).to be_finished
+      expect(game.ending_reason).to eq("Everyone agreed")
+      expect(game.finished_by).to eq(admin)
+      expect(game.standings.first).to include("number" => 1, "sectors" => 2)
+    end
+
+    it "still finishes, without standings, when the world can't be read" do
+      stub_unreadable_world
+
+      GameEnder.new(game).declare(reason: "Server is gone", by: admin)
+
+      expect(game.reload).to be_finished
+      expect(game.standings).to be_nil
+    end
+
+    it "refuses a game that isn't running" do
+      game.update!(status: "pending")
+
+      expect { GameEnder.new(game).declare(reason: "x", by: admin) }.to raise_error(ArgumentError, /not running/)
+    end
+  end
+
   # R-78
   it "reads Empire only through the decoded world read, so no password reaches the standings" do
     game.update!(ending_rule: "scheduled", ends_at: 1.hour.ago)

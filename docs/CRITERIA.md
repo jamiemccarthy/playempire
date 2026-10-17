@@ -68,6 +68,7 @@ table disagree.
 | R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing; it runs on a schedule | automated |
 | R-70 | a player wanting a country | countries are taken only by reserving before the start; `/claim` is refused for running, pending and finished games | automated |
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
+| R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |
 
 ### Output, play and history
 
@@ -146,7 +147,6 @@ table disagree.
 | R-74 | create game in production | an app-created container gets its config files and runs on the production host | not yet covered |
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
 | R-76 | creating a game | capitals are stored in Postgres from the capital plan, with no per-game file path configured in the gateway | not yet covered |
-| R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | not yet covered |
 
 R-69 has not been assigned.
 
@@ -173,7 +173,7 @@ R-69 has not been assigned.
 
 ## Status (2026-10-17)
 
-**Not yet covered**: R-57 (#54), R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), R-77 (#52), X-1, X-3 (no game has finished yet).
+**Not yet covered**: R-57 (#54), R-71 (#46), R-73 (#49), R-74 (#50), R-75 (#53), R-76 (#51), X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 

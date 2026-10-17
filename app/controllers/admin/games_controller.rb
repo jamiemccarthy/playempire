@@ -85,6 +85,20 @@ module Admin
       render :edit_schedule, status: :unprocessable_content
     end
 
+    # Finish a running game by an admin's word (D-30, R-77).
+    def finish
+      game = Game.find_by!(name: params[:id])
+      reason = params.expect(finish: [ :reason ]).fetch(:reason).to_s.strip
+      if reason.empty?
+        return redirect_to admin_game_path(game.name), alert: "Give a reason for finishing the game."
+      end
+
+      GameEnder.new(game).declare(reason: reason, by: current_user)
+      redirect_to admin_game_path(game.name), notice: "#{game.name} is finished."
+    rescue ArgumentError => e
+      redirect_to admin_game_path(game.name), alert: e.message
+    end
+
     def start
       game = Game.find_by!(name: params[:id])
       ContainerManager.new.start(container_id: game.container_name)

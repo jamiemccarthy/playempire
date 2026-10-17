@@ -128,6 +128,16 @@ RSpec.describe Game, type: :model do
       expect(game.finished_at).to be_present
       expect(game.ending_reason).to eq("Test ending")
       expect(game.standings).to eq([ { "number" => 1, "name" => "Freedonia", "status" => "active" } ])
+      expect(game.finished_by).to be_nil
+    end
+
+    it "records the admin who declared it finished" do
+      game = FactoryBot.create(:game, status: "running")
+      admin = FactoryBot.create(:user, :admin)
+
+      game.finish!(reason: "Called it", by: admin)
+
+      expect(game.reload.finished_by).to eq(admin)
     end
 
     it "refuses to finish a game that is already finished" do

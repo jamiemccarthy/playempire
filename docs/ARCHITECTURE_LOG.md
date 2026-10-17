@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — An admin can declare a game finished
+
+The admin game page has a Finish form for a running game. `GameEnder#declare`
+records the admin's reason, standings read and ranked as the evaluator does
+(none if the world can't be read), and the admin in the new
+`games.finished_by_id` (D-30, R-77). Closes #52.
+
 ### 2026-10-17 — The player-facing claim route is gone
 
 `/games/:name/claim` and `ClaimsController` are removed, with the Claim links

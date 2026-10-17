@@ -63,8 +63,23 @@
 
         <dt>Ending reason</dt>
         <dd><%= @game.ending_reason || "—" %></dd>
+
+        <% if @game.finished_by %>
+          <dt>Finished by</dt>
+          <dd><%= @game.finished_by.email_address %></dd>
+        <% end %>
       <% end %>
     </dl>
+
+    <% if @game.running? %>
+      <%= form_with url: finish_admin_game_path(@game), method: :post, scope: :finish,
+            class: "pe-admin-finish",
+            data: { turbo_confirm: "Finish #{@game.name} now? Players can no longer play it." } do |form| %>
+        <%= form.label :reason, "Finish the game, because" %>
+        <%= form.text_field :reason, required: true, maxlength: 200 %>
+        <%= form.submit "Finish game", class: "pe-btn pe-btn-danger" %>
+      <% end %>
+    <% end %>
 
     <% if @game.container_name %>
       <div class="pe-admin-actions">
