@@ -26,7 +26,11 @@ RSpec.describe ScheduleRenderer, type: :service do
   # Returns [exit status, the update times empsched lists].
   def empsched(schedule, count:)
     Dir.mktmpdir do |dir|
+      # The image runs as its own uid, not this process's, so the directory
+      # Dir.mktmpdir makes readable only by its owner has to be opened up.
+      File.chmod(0o755, dir)
       File.write(File.join(dir, "schedule"), "#{schedule}\n")
+      File.chmod(0o644, File.join(dir, "schedule"))
       out, err, status = Open3.capture3(
         "docker", "run", "--rm", "--env", "TZ=UTC",
         "--volume", "#{dir}:/sched:ro", "--entrypoint", "empsched", empserver_image,
