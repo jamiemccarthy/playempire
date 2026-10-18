@@ -73,6 +73,22 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  describe "#remove_volumes" do
+    it "removes the container's named data and backup volumes" do
+      expect(Open3).to receive(:capture2e)
+        .with("docker", "volume", "rm", "--force", "playempire-game-3-data", "playempire-game-3-backup")
+        .and_return([ "", double(success?: true) ])
+
+      manager.remove_volumes("playempire-game-3")
+    end
+
+    it "raises with Docker's message when it refuses" do
+      allow(Open3).to receive(:capture2e).and_return([ "volume is in use", double(success?: false) ])
+
+      expect { manager.remove_volumes("playempire-game-3") }.to raise_error(ContainerManager::Error, /volume is in use/)
+    end
+  end
+
   describe "#read_newest_archive" do
     def docker_ok(output) = [ output, double(success?: true) ]
     def docker_failed(output) = [ output, double(success?: false) ]

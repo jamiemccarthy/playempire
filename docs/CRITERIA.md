@@ -112,7 +112,7 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-55 | requests while the launch flag is off, and to `/admin` | non-admins: `/` is the coming-soon page and other paths 404; admins and development pass; `/admin/*` and `/admin/jobs` 404 for non-admins | automated |
-| R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy removes container and row together, even when the game has history; nations shows no `passwd`; schedule edit writes, keeps `update_minutes` in step, then reloads | automated |
+| R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy needs the typed name, deletes the row and its history (keeping reports), then a job removes the container and its volumes; nations shows no `passwd`; schedule edit writes, keeps `update_minutes` in step, then reloads | automated |
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
 
 ### Help
@@ -181,4 +181,3 @@ R-69 has not been assigned.
 column:
 
 - **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
-- **R-56**: destroying a game that has history fails on foreign keys after the volumes are gone, so that case isn't specced. Bug, #43.

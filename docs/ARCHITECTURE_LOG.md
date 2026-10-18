@@ -12,6 +12,18 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Destroying a game deletes its record, and its volumes
+
+Destroy removed the container first and then failed on foreign keys for any
+game with snapshots, slices, reports or serious matches, leaving a row with
+no container. It also left the container's named volumes behind, since
+`docker rm -v` removes only anonymous ones. Now every `Game` association is
+`dependent: :destroy` except reports, which are nullified (D-41); the admin
+types the game's name to confirm; the row goes first and
+`GameContainerRemovalJob` removes the container and both volumes. Jobs
+queued for a destroyed record are discarded. New decision D-55; R-56's
+destroy case is now specced. #43.
+
 ### 2026-10-17 — A game stores its update interval
 
 `games.update_minutes` is new, written from `GameOptions` at creation and

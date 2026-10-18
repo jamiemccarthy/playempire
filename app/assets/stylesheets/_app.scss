@@ -1798,6 +1798,26 @@ textarea {
   margin: var(--pe-space-4) 0;
 }
 
+// A destructive action set apart from the page's ordinary ones.
+.pe-admin-danger {
+  margin: var(--pe-space-6) 0 var(--pe-space-4);
+  padding: var(--pe-space-4);
+  border: 1px solid var(--pe-status-danger);
+  border-radius: var(--pe-radius-sm);
+
+  h2 {
+    margin-top: 0;
+    color: var(--pe-status-danger);
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pe-space-2);
+    align-items: center;
+  }
+}
+
 // ── Reservation form on the games list ────────────────────────────────────
 
 .pe-reserve-form {

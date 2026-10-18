@@ -91,12 +91,26 @@
 
         <%= link_to "Nations", nations_admin_game_path(@game), class: "pe-btn pe-btn-secondary" %>
         <%= link_to "Schedule", schedule_admin_game_path(@game), class: "pe-btn pe-btn-secondary" %>
-
-        <%= button_to "Destroy game", admin_game_path(@game), method: :delete,
-              class: "pe-btn pe-btn-danger",
-              form: { data: { turbo_confirm: "Destroy #{@game.name} and its container? This cannot be undone." } } %>
       </div>
     <% end %>
+
+    <section class="pe-admin-danger" aria-labelledby="destroy-heading">
+      <h2 id="destroy-heading">Destroy this game</h2>
+      <p>
+        Almost never what you want. Destroying deletes every country, message,
+        snapshot and replay of <%= @game.name %>, and then its container and
+        volumes. A finished game keeps all of that for its page and the forums;
+        finish it instead unless it should leave no trace.
+      </p>
+      <%= form_with url: admin_game_path(@game), method: :delete,
+            data: { controller: "confirm-name", confirm_name_name_value: @game.name } do |form| %>
+        <%= form.label :confirm_name, "Type #{@game.name} to confirm" %>
+        <%= form.text_field :confirm_name, autocomplete: "off", spellcheck: false,
+              data: { confirm_name_target: "input", action: "input->confirm-name#check" } %>
+        <%= form.submit "Destroy #{@game.name}", class: "pe-btn pe-btn-danger",
+              data: { confirm_name_target: "button" } %>
+      <% end %>
+    </section>
 
     <%= link_to "Back to games", admin_games_path, class: "pe-link-nav" %>
   </main>

@@ -39,6 +39,9 @@ class ContainerManager
   # The prefix for container and volume names.
   NAME_PREFIX = "playempire-game".freeze
 
+  # Each game container mounts one named volume per suffix: <name>-data, <name>-backup.
+  VOLUME_SUFFIXES = %w[data backup].freeze
+
   def initialize(image: nil)
     @image = image || default_image
   end
@@ -104,6 +107,15 @@ class ContainerManager
     output, status = run_docker("rm", "-f", "-v", container_id)
     raise NotFound, "Container #{container_id} not found" if output.include?("No such container")
     raise Error, "Docker refused to destroy #{container_id}: #{truncate(output)}" unless status.success?
+  end
+
+  # Remove a game container's named volumes (see `create`). `docker rm -v`
+  # removes only anonymous volumes, so these go separately. A volume that is
+  # already gone is not an error.
+  def remove_volumes(container_name)
+    names = VOLUME_SUFFIXES.map { |suffix| "#{container_name}-#{suffix}" }
+    output, status = run_docker("volume", "rm", "--force", *names)
+    raise Error, "Docker refused to remove the volumes of #{container_name}: #{truncate(output)}" unless status.success?
   end
 
   # List all containers labeled with empire.game_id. Returns an array of

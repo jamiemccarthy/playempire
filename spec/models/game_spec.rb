@@ -195,6 +195,31 @@ RSpec.describe Game, type: :model do
     end
   end
 
+  # R-56
+  describe "#destroy" do
+    it "deletes everything recorded about the game, and keeps its reports without it" do
+      game = FactoryBot.create(:game)
+      sender = FactoryBot.create(:country, game: game)
+      recipient = FactoryBot.create(:country, game: game)
+      FactoryBot.create(:game_reservation, game: game)
+      message = Message.create!(game: game, sender: sender, kind: :direct, body: "hi")
+      message.deliveries.create!(recipient: recipient)
+      SeriousMatch.create!(recordable: message, game: game, word: "word")
+      Scrollback.create!(country: sender)
+      Command.create!(game: game, country: sender, sequence: 1, issued_at: Time.current, command: "nation", output: "ok")
+      WorldSnapshot.create!(game: game, turn: 1, captured_at: Time.current, kind: :full, data: WorldSnapshot.gzip("{}"))
+      Slice.create!(game: game, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 1)
+      report = Report.capture(recordable: message, reporter: FactoryBot.create(:user))
+
+      game.destroy!
+
+      expect(Game.exists?(game.id)).to be false
+      [ Country, GameReservation, Message, MessageDelivery, SeriousMatch, Scrollback, Command, WorldSnapshot, Slice ]
+        .each { |model| expect(model.count).to eq(0), "#{model.name} rows remain" }
+      expect(report.reload).to have_attributes(game_id: nil, reportable_id: nil, body: "hi")
+    end
+  end
+
   describe "#update_frequency" do
     it "gives the real-time interval when the game knows it" do
       game = FactoryBot.build(:game, etu_per_update: 60, update_minutes: 15)

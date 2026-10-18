@@ -116,15 +116,22 @@ module Admin
       redirect_to admin_game_path(game.name), alert: e.message
     end
 
+    # Destroying a game deletes everything recorded about it, so it is meant to
+    # be rare: finishing a game keeps its history. The admin types the game's
+    # name to confirm. The row goes first; a job then removes the container and
+    # its volumes, so a Docker failure is retried and never leaves a row behind.
     def destroy
       game = Game.find_by!(name: params[:id])
-      if game.container_name
-        ContainerManager.new.destroy(container_id: game.container_name)
+      unless params[:confirm_name] == game.name
+        return redirect_to admin_game_path(game.name), alert: "Type the game's name to destroy it."
       end
-      game.destroy
-      redirect_to admin_games_path, notice: "Game destroyed."
-    rescue ContainerManager::Error => e
-      redirect_to admin_games_path, alert: e.message
+
+      container_name = game.container_name
+      game.destroy!
+      GameContainerRemovalJob.perform_later(container_name) if container_name
+      redirect_to admin_games_path, notice: "#{game.name} destroyed.", status: :see_other
+    rescue ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey => e
+      redirect_to admin_game_path(game.name), alert: "Couldn't destroy #{game.name}: #{e.message}"
     end
 
     private

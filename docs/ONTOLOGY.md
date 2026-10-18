@@ -583,9 +583,12 @@ if it has none), then `reload` on a deity session and show `xdump updates`.
 Works only for app-created containers.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the
-container. Destroy removes the container and its volumes, then the row.
-*Known gap: the row can't be destroyed once snapshots, slices, reports or
-serious matches point at it (`R-56`).*
+container. Destroy (D-55) needs the game's name typed to confirm; it deletes
+the row and everything recorded about the game (countries, messages,
+commands, snapshots, slices, serious matches), keeps the game's reports with
+no game, then queues `GameContainerRemovalJob` to remove the container and
+its `-data` and `-backup` volumes. A job queued for the destroyed game
+(start, reminder) is dropped when it runs.
 
 **one deity-session user at a time** — **[D, unbuilt]** (`R-71`). Every
 caller that opens a game's deity session (setup, status refresh, snapshot

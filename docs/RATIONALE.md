@@ -146,6 +146,10 @@ C source (`~/Projects/empserver-docker`).
 ### D-33 A finished game's page is public and shows standings, not a winner — *Decided*
 - **Why:** history is public after the finish (D-36), and Empire names no winner, so countries are ranked by sectors owned at the final snapshot under the plain heading "Standings".
 
+### D-55 Destroying a game deletes its whole record, and is meant to be rare — *Decided*
+- **Alternatives:** refuse to destroy a game with history; keep the history rows with no game; soft-delete the game.
+- **Why:** finishing is how a game normally ends, and a finished game keeps everything for its page and the forums. Destroy is for a game that should leave no trace, so every association on `Game` is `dependent: :destroy`, and the admin types the game's name before the button works. Reports are the exception: they are kept with no game, because a report outlives the text it flags (D-41) [P]. The row goes first and `GameContainerRemovalJob` then removes the container and its named volumes, so a Docker failure is retried and never leaves a row pointing at nothing. Destroy is an admin page action only; no API should offer it. *Known gap: the production socket proxy allows no volume calls, so removing volumes there would fail; production has no app-created containers yet, #50.*
+
 ## History
 
 ### D-34 Snapshots come from the deity session, once per update, full plus deltas — *Decided*

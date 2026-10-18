@@ -25,6 +25,11 @@ class Game < ApplicationRecord
   has_many :game_reservations, dependent: :destroy
   has_many :commands, dependent: :destroy
   has_many :messages, dependent: :destroy
+  has_many :world_snapshots, dependent: :destroy
+  has_many :slices, dependent: :destroy
+  has_many :serious_matches, dependent: :destroy
+  # A report outlives the text it flags (D-41), and the game as well.
+  has_many :reports, dependent: :nullify
 
   # The name reaches the gateway as a URL path segment and identifies an Empire
   # container, so keep it to something that needs no escaping anywhere.

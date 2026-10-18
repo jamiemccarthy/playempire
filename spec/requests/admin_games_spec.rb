@@ -80,17 +80,51 @@ RSpec.describe "Admin game actions", type: :request do
   end
 
   describe "destroy" do
-    it "removes the container and the game row" do
+    it "removes the row, then leaves the container and its volumes to a job" do
       game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
       allow(container_manager).to receive(:destroy)
 
       expect {
-        delete admin_game_path(game)
+        delete admin_game_path(game), params: { confirm_name: "alpha" }
+      }.to change(Game, :count).by(-1)
+        .and have_enqueued_job(GameContainerRemovalJob).with("playempire-game-1")
+
+      expect(container_manager).not_to have_received(:destroy)
+      expect(response).to redirect_to(admin_games_path)
+      expect(response).to have_http_status(:see_other)
+    end
+
+    it "refuses without the game's name typed to confirm" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
+
+      [ {}, { confirm_name: "" }, { confirm_name: "Alpha" } ].each do |params|
+        expect {
+          delete admin_game_path(game), params: params
+        }.not_to change(Game, :count)
+        expect(response).to redirect_to(admin_game_path("alpha"))
+        expect(flash[:alert]).to eq("Type the game's name to destroy it.")
+      end
+      expect(GameContainerRemovalJob).not_to have_been_enqueued
+    end
+
+    it "queues no container removal for a game whose container the app didn't create" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: nil, empire_host: "playempire-empire-alpha")
+
+      expect {
+        delete admin_game_path(game), params: { confirm_name: "alpha" }
       }.to change(Game, :count).by(-1)
 
-      expect(container_manager).to have_received(:destroy).with(container_id: "playempire-game-1")
-      expect(response).to redirect_to(admin_games_path)
-      expect(Game.find_by(name: "alpha")).to be_nil
+      expect(GameContainerRemovalJob).not_to have_been_enqueued
+    end
+
+    it "offers the destroy form on the game's page, behind the typed name" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: nil)
+      allow(container_manager).to receive(:available?).and_return(false)
+
+      get admin_game_path(game)
+
+      expect(response.body).to include("Type alpha to confirm")
+      expect(response.body).to include('data-confirm-name-name-value="alpha"')
     end
   end
 
