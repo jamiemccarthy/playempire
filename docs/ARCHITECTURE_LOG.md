@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Creating a game no longer waits for its container
+
+`GameOrchestrator#call` ran the whole creation inside the admin's request,
+including up to 60 seconds polling the container log. The request now writes
+the `pending` row and queues `GameProvisionJob` with the options; the job
+(`GameProvisioner`) renders the config files, creates and starts the
+container, and runs itself again every `READY_WAIT` until the container
+accepts connections, then queues `GameSetupJob`. Every step can repeat, so a
+retry never makes a second container. The 60-second deadline became
+`READY_WAIT` × `READY_ATTEMPTS`. #62.
+
 ### 2026-10-17 — Admin stop and start set and clear `stopped`
 
 Stopping a game's container left the game `running`. Stop now sets `stopped`

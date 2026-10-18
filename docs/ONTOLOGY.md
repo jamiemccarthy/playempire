@@ -469,17 +469,24 @@ strict (`apropos`, `announce`, `name`) or relaxed (`telegram`, `flash`,
 
 ### 4.4 Games
 
-**create game** — *Serves: G-8.* `GameOrchestrator#call`.
+**create game** — *Serves: G-8.* `GameOrchestrator#call` in the request,
+then `GameProvisioner#call` in `GameProvisionJob`.
 ```
 options = GameOptions.new(...)               # validates or raises
 refuse if a game with that name exists
 Game.create!(options.game_attributes)        # status pending; a name taken meanwhile is refused the same way
+queue GameProvisionJob(game, options.to_h)   # the request returns here
+
+# GameProvisionJob, every step safe to repeat:
 write econfig, schedule, pre_update_hook to the config directory
-container = ContainerManager.create(label, volumes, limits, env from options)
+unless a container with the game's name exists:
+  ContainerManager.create(label, volumes, limits, env from options)
 game.container_name = empire_host = container name; start it
-wait (≤ 60s) for "Listening on" in the container log
+unless "Listening on" is in the container log: run again after READY_WAIT (at most READY_ATTEMPTS times)
 enqueue set up game
 ```
+A container that never becomes ready leaves a failed job at `/admin/jobs`
+and the game pending, not set up, with its container in place.
 Production's game is a Kamal accessory created by hand; this rule works only
 in development until the config directory reaches the host (**[D, unbuilt]**,
 `R-74`).
@@ -803,7 +810,8 @@ view (G-2).
 
 | Actor | When | Sees | Writes |
 |---|---|---|---|
-| `GameSetupJob` | after create | deity session | countries, game |
+| `GameProvisionJob` | after create; again while the container boots | Docker | config files, container, `container_name`, `empire_host` |
+| `GameSetupJob` | after the container is ready | deity session | countries, game |
 | `GameStartJob` | at `starts_at` | reservations; deity session through claim | countries, game status |
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
 | `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at` |
@@ -832,7 +840,7 @@ The code constant is the source. Refer to these by name.
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
 | `Country::NAME_LENGTH` | 19 | characters | Empire's `char[20]` |
 | `ContainerManager::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
-| `GameOrchestrator` readiness deadline | 60 | s | container start |
+| `GameProvisionJob::READY_WAIT` × `READY_ATTEMPTS` | 5 s × 24 | | waiting for a new container to accept connections |
 | `GameSetupJob` retry | 30 s × 5 | | gateway unavailable during setup |
 | `EMPIRE_KEEPALIVE_SECONDS` | 300 | s | keepalive interval |
 | `Session#send_line` / `#run` `wait_timeout` | 5 | s | waiting for a turn on a session |

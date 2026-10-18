@@ -77,6 +77,17 @@ class GameOptions
     template.gsub(/<%= ENV\.fetch\("(\w+)"\) %>/) { env[Regexp.last_match(1)] }
   end
 
+  # Every option, as keyword arguments to GameOptions.new. GameOrchestrator
+  # passes this to GameProvisionJob.
+  def to_h
+    {
+      name: name, world_x: world_x, world_y: world_y, etu_per_update: etu_per_update,
+      max_btus: max_btus, blitz: blitz, update_minutes: update_minutes,
+      starts_at: starts_at, ends_at: ends_at, num_countries: num_countries,
+      ending_rule: ending_rule, reminder_offset_minutes: reminder_offset_minutes
+    }
+  end
+
   # Attributes for Game.create!. starts_at and ends_at are included only when
   # set, so the Game row matches the options exactly.
   def game_attributes

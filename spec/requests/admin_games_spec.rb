@@ -34,7 +34,7 @@ RSpec.describe "Admin game actions", type: :request do
 
     it "shows a GameOrchestrator::Error the same way" do
       orchestrator = instance_double(GameOrchestrator)
-      allow(orchestrator).to receive(:call).and_raise(GameOrchestrator::Error, "container did not become ready")
+      allow(orchestrator).to receive(:call).and_raise(GameOrchestrator::Error, "game 'alpha' already exists")
       allow(GameOrchestrator).to receive(:new).and_return(orchestrator)
 
       expect {
@@ -42,7 +42,7 @@ RSpec.describe "Admin game actions", type: :request do
       }.not_to change(Game, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("container did not become ready")
+      expect(response.body).to include("game &#39;alpha&#39; already exists")
     end
   end
 

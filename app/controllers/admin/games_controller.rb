@@ -25,10 +25,10 @@ module Admin
         ending_rule: params[:game][:ending_rule].presence,
         reminder_offset_minutes: params[:game][:reminder_offset_minutes].to_i
       )
-      orchestrator = GameOrchestrator.new(options)
-      orchestrator.call
+      GameOrchestrator.new(options).call
 
-      redirect_to admin_game_path(options.name), notice: "Game created."
+      redirect_to admin_game_path(options.name),
+                  notice: "Game created. Its container is starting; setup follows once it accepts connections."
     rescue GameOptions::Invalid, GameOrchestrator::Error => e
       flash.now[:alert] = e.message
       @game_params = params[:game]
