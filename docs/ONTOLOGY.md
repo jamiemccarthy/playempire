@@ -97,7 +97,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
 | `deity_password` | encrypted text | the replacement for Empire's compiled-in `peter`; nil until setup |
 | `empire_host`, `empire_port` | string, integer | where the gateway connects; defaults from `config.x.empire_default_host` and 6665 |
-| `container_name` | string, nullable | `playempire-game-<id>` for a container the app created; nil for a Kamal accessory |
+| `container_name` | string, nullable | `playempire-game-<id>`; nil until `GameProvisionJob` creates the container |
 
 Has many: countries, game reservations, commands, messages, world snapshots,
 slices. The deity country (number 0, `Game::DEITY_NAME` = `POGO`) has no row.
@@ -243,10 +243,8 @@ overlays.
 
 ### 1.12 Game container
 
-*Serves: G-8.* Outside the app. Two kinds exist today:
-
-- **Kamal accessory** (`empire-alpha` in `config/deploy.yml`): declared in YAML, booted by hand with `kamal accessory boot`, config rendered by Kamal from `config/empire/*.erb`. Production's one game.
-- **App-created container** (`playempire-game-<id>`): created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits. With `EMPIRE_CONTAINER_NETWORK` set (production: `kamal`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls.
+*Serves: G-8.* Outside the app. One per game, named `playempire-game-<id>`,
+created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits. With `EMPIRE_CONTAINER_NETWORK` set (production: `kamal`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls.
 
 ---
 
@@ -490,8 +488,7 @@ enqueue set up game
 ```
 A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
-same in production and development (`R-74`); production's first game,
-`alpha`, is still a Kamal accessory created by hand.
+same in production and development (`R-74`).
 
 **render schedule** — *Serves: G-8.* `ScheduleRenderer#render`:
 `[starts_at]` then `every <update_minutes> minutes [until <ends_at>]`. A
@@ -586,16 +583,15 @@ finish game(reason, standings from tables, by: the admin)   # same ranking as th
 **reconcile containers** — *Serves: G-8.* `GameReconciler#call` compares
 labeled containers with `games` and reports three kinds of drift: a container
 with no row, a row with no container, a status that doesn't match. Reports
-only, never fixes. Only games with a `container_name` are compared, since a
-Kamal accessory carries no label. `GameReconciliationJob` runs it on the
+only, never fixes. Only games with a `container_name` are compared; a game
+whose container hasn't been created yet has nothing to compare with. `GameReconciliationJob` runs it on the
 production schedule and sends any drift to the logs and Sentry (`R-33`).
 
 **edit schedule** — *Serves: G-8.* Write the game's schedule file to its
 config volume, set
 `update_minutes` from its first `every N minutes` / `every N hours` line (nil
 if it has none), then `reload` on a deity session and show `xdump updates`.
-Works only for app-created containers; a Kamal accessory's schedule is in
-`config/deploy.yml`.
+A game with no container yet has no schedule to edit.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the
 container (`R-73`, D-32):
@@ -708,11 +704,8 @@ newest `EMPIRE_BACKUP_KEEP`; cut `server.log` to its last 1 MB once it passes
 0** (a non-zero exit makes Empire skip the update).
 
 **upload to R2** — *Serves: G-8.* `BackupUploadJob`, every 10 minutes: for
-each running game with a `Game#backup_container_name` (its `container_name`,
-or for a Kamal accessory its `empire_host`, which names the accessory's
-container), read the newest archive from that container's `-backup` volume
-through a
-one-shot container (EXEC is denied by the proxy), upload to
+each running game with a `container_name`, read the newest archive from that
+container's `-backup` volume through a one-shot container (EXEC is denied by the proxy), upload to
 `backups/<game.id>/<archive>` unless present, stamp `backup_uploaded_at`,
 prune to the same count.
 Docker unreachable, a running game with no container, an empty volume, and

@@ -43,24 +43,11 @@ RSpec.describe BackupUploadJob, type: :job do
     expect(uploader).to have_received(:call).once
   end
 
-  it "uploads for a game on a Kamal accessory, which has an empire_host but no container_name" do
-    allow(manager).to receive(:available?).and_return(true)
-    allow(uploader).to receive(:call).and_return(true)
-
-    game = FactoryBot.create(:game, name: "alpha", status: "running", container_name: nil,
-      empire_host: "playempire-empire-alpha", set_up_at: Time.current)
-
-    described_class.perform_now
-
-    expect(R2BackupUploader).to have_received(:new).with(game, manager: manager)
-    expect(uploader).to have_received(:call).once
-  end
-
-  it "skips games with neither a container_name nor an empire_host" do
+  it "skips a game with no container_name, even one with an empire_host" do
     allow(manager).to receive(:available?).and_return(true)
     allow(uploader).to receive(:call)
 
-    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: nil)
+    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: "empire-orphan")
 
     described_class.perform_now
 

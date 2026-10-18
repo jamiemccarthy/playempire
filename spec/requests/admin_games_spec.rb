@@ -110,8 +110,8 @@ RSpec.describe "Admin game actions", type: :request do
       expect(GameContainerRemovalJob).not_to have_been_enqueued
     end
 
-    it "queues no container removal for a game whose container the app didn't create" do
-      game = FactoryBot.create(:game, name: "alpha", container_name: nil, empire_host: "playempire-empire-alpha")
+    it "queues no container removal for a game that has no container yet" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: nil)
 
       expect {
         delete admin_game_path(game), params: { confirm_name: "alpha" }
@@ -205,7 +205,7 @@ RSpec.describe "Admin game actions", type: :request do
       expect(game.reload.update_minutes).to be_nil
     end
 
-    it "says why, and writes nothing, when the game has no container the app created" do
+    it "says why, and writes nothing, when the game has no container yet" do
       game = FactoryBot.create(:game, name: "alpha", update_minutes: 10, container_name: nil)
       allow(container_manager).to receive(:write_config)
       allow(EmpireGateway).to receive(:open_session)
@@ -213,7 +213,7 @@ RSpec.describe "Admin game actions", type: :request do
       patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 5 minutes\n" } }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Kamal accessory")
+      expect(response.body).to include("no container yet")
       expect(container_manager).not_to have_received(:write_config)
       expect(EmpireGateway).not_to have_received(:open_session)
       expect(game.reload.update_minutes).to eq(10)

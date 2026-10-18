@@ -382,8 +382,8 @@ class ContainerManager
   end
 
   # Only a name this class gives a container (`container_name`) is accepted,
-  # so a bug can't reach the volumes of a Kamal accessory game or anything
-  # else on the host.
+  # so a bug can't reach any other container's volumes or anything else on
+  # the host.
   def refuse_unless_game_container(container_name, action)
     return if container_name.to_s.match?(/\A#{NAME_PREFIX}-\d+\z/o)
 

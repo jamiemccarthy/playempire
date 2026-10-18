@@ -72,9 +72,8 @@ RSpec.describe GameReconciler, type: :service do
       expect(reconciler.drift).to be_empty
     end
 
-    it "does not report a game on a Kamal accessory, which has a host but no container_name" do
-      FactoryBot.create(:game, name: "gamma", status: "running",
-                                empire_host: "empire-gamma", container_name: nil)
+    it "does not report a game that has no container yet" do
+      FactoryBot.create(:game, name: "gamma", status: "running", container_name: nil)
 
       reconciler.call
 

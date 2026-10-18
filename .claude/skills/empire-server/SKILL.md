@@ -18,8 +18,9 @@ description: >
 
 Empire is a 1970s real-time multiplayer strategy game. This deployment runs
 **Wolfpack Empire 4.4.1**, vendored unmodified in a separate checkout
-(`empserver-docker`, a sibling of this repo) and deployed as a Kamal accessory
-from `ghcr.io/jamiemccarthy/empserver`. The C source is the authority on every
+(`empserver-docker`, a sibling of this repo) and run from
+`ghcr.io/jamiemccarthy/empserver`, one container per game, which the app
+creates itself (`ContainerManager`). The C source is the authority on every
 question in this skill. **Read it rather than guessing** — it is small, plain,
 and easy to grep, and almost every surprising behaviour is one function call
 deep.

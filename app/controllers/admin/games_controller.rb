@@ -1,7 +1,6 @@
 module Admin
   class GamesController < BaseController
-    ACCESSORY_SCHEDULE = "Only a game whose container the app created can be edited here; " \
-                         "a Kamal accessory's schedule is in config/deploy.yml.".freeze
+    NO_CONTAINER_SCHEDULE = "This game has no container yet, so it has no schedule to edit.".freeze
 
     def index
       @games = Game.order(:id)
@@ -58,7 +57,7 @@ module Admin
       if @game.container_name
         @schedule_content = ContainerManager.new.read_config(@game.container_name, "schedule").to_s
       else
-        flash.now[:alert] = ACCESSORY_SCHEDULE
+        flash.now[:alert] = NO_CONTAINER_SCHEDULE
         @schedule_content = ""
       end
     rescue ContainerManager::Error => e
@@ -71,7 +70,7 @@ module Admin
       content = params.expect(game: [ :schedule_content ]).fetch(:schedule_content)
 
       unless @game.container_name
-        flash.now[:alert] = ACCESSORY_SCHEDULE
+        flash.now[:alert] = NO_CONTAINER_SCHEDULE
         @schedule_content = content
         return render :edit_schedule, status: :unprocessable_content
       end

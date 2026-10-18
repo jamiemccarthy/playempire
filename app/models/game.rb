@@ -127,12 +127,6 @@ class Game < ApplicationRecord
   # Where the gateway connects to this game's Empire server. When the column
   # is empty this falls back to config.x.empire_default_host: 127.0.0.1
   # locally, and nil in production, where no fallback address is right.
-  # The container whose "<name>-backup" volume holds this game's archives: the
-  # one the app created, or for a Kamal accessory the container the gateway
-  # reaches by name, which is what empire_host is set to. Kamal names an
-  # accessory's volumes to match (config/deploy.yml).
-  def backup_container_name = container_name.presence || empire_host.presence
-
   def empire_host_or_default = empire_host.presence || Rails.application.config.x.empire_default_host
 
   def empire_port_or_default

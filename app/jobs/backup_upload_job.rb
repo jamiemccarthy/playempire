@@ -17,7 +17,7 @@ class BackupUploadJob < ApplicationJob
     end
 
     Game.where(status: "running").find_each do |game|
-      unless game.backup_container_name
+      unless game.container_name
         Rails.logger.warn("[r2-backup] #{game.name}: no container to read archives from")
         next
       end

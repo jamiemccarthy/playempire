@@ -107,15 +107,10 @@ env:
     # /internal/... and anything else that can reach the kamal network.
     - EMPIRE_GATEWAY_SECRET
 
-# The first game, alpha, is an accessory, created by hand before the app
-# could create game containers itself. New games are created from /admin
-# (D-20) and appear nowhere in this file. Accessories are not touched by
-# `kamal deploy` -- they are booted and rebooted on their own, which is what a
-# running game wants: shipping Rails must never restart the world.
-#
-#   kamal accessory boot empire-alpha       # first time
-#   kamal accessory reboot empire-alpha     # after changing econfig or files
-#   kamal accessory logs empire-alpha -f
+# Games appear nowhere in this file. Each one's container is created by the
+# app when an admin creates the game (D-20), from ContainerManager's
+# PRODUCTION_IMAGE, which has to be on the host already: the proxy below
+# refuses pulls.
 #
 # The Docker socket proxy stands between the Rails process and the host's
 # Docker daemon, so the raw socket is never mounted into the web container.
@@ -153,51 +148,6 @@ accessories:
         VOLUMES: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-  empire-alpha:
-    # Pinned to a commit, not to `4.4.1`, which moves whenever the container
-    # build changes. A running game should never be surprised by a new image.
-    image: ghcr.io/jamiemccarthy/empserver:sha-a3e71ab3ccc96f5556f9b86e98887d1200671481
-    host: 192.0.2.1
-    # No `port:` key, deliberately. Empire's protocol sends passwords in
-    # clear text, so 6665 must reach nothing but the kamal network.
-    env:
-      clear:
-        # Quoted, all of them. Kamal puts an accessory's clear env into ENV
-        # before rendering the ERB files below, and ENV[]= refuses anything
-        # that is not a string -- an unquoted number here fails the whole
-        # command with "no implicit conversion of Integer into String".
-        #
-        # Read by the image's entrypoint, and only on the very first boot:
-        # once the volume holds a world, it is left alone. Number of islands
-        # must be a multiple of the number of continents.
-        EMPIRE_CONTINENTS: "6"
-        EMPIRE_CONTINENT_SIZE: "30"
-        EMPIRE_ISLANDS: "12"
-        EMPIRE_ISLAND_SIZE: "2"
-        # Read by config/empire/econfig.erb and schedule.erb when Kamal
-        # renders them, which is at boot and reboot.
-        EMPIRE_WORLD_X: "64"
-        EMPIRE_WORLD_Y: "32"
-        EMPIRE_ETU_PER_UPDATE: "60"
-        EMPIRE_MAX_BTUS: "640"
-        EMPIRE_BLITZ: "0"
-        EMPIRE_UPDATE_MINUTES: "10"
-        EMPIRE_PRIVNAME: "playempire"
-        EMPIRE_PRIVLOG: "deity@mail.playempire.net"
-        # How many archives config/empire/pre_update_hook keeps. A blitz
-        # (10-min updates) holds ~2 days; a long-term game (daily updates)
-        # holds ~288 days.
-        EMPIRE_BACKUP_KEEP: "288"
-    files:
-      - config/empire/econfig.erb:/usr/local/etc/empire/econfig:ro
-      - config/empire/schedule.erb:/usr/local/etc/empire/schedule:ro
-      - config/empire/pre_update_hook:/usr/local/etc/empire/pre_update_hook:ro
-    volumes:
-      # The world.
-      - playempire-empire-alpha-data:/usr/local/var/empire
-      # Where pre_update_hook writes. Holds passwords in clear text, because
-      # the nation table does -- see the script.
-      - playempire-empire-alpha-backup:/backup
 
 proxy:
   host: playempire.net

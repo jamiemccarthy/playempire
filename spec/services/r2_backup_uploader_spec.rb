@@ -80,20 +80,10 @@ RSpec.describe R2BackupUploader, type: :service do
         .with("[r2-backup] alpha: Docker refused to create a reader for playempire-game-3: denied")
     end
 
-    it "returns false when the game has no container to read" do
-      game.update!(container_name: nil, empire_host: nil)
+    it "returns false when the game has no container_name, even with an empire_host" do
+      game.update!(container_name: nil, empire_host: "empire-orphan")
 
       expect(uploader.call).to be false
-    end
-
-    it "reads an accessory game's archives through the container named by empire_host" do
-      game.update!(container_name: nil, empire_host: "playempire-empire-alpha")
-      allow(manager).to receive(:read_newest_archive)
-        .with(container_name: "playempire-empire-alpha").and_return(nil)
-
-      uploader.call
-
-      expect(manager).to have_received(:read_newest_archive).with(container_name: "playempire-empire-alpha")
     end
 
     it "prunes old archives past the keep count" do

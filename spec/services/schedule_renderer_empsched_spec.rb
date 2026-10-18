@@ -7,11 +7,7 @@ require "open3"
 # spec; on a laptop without them it is skipped.
 # R-20
 RSpec.describe ScheduleRenderer, type: :service do
-  def empserver_image
-    deploy = YAML.load_file(Rails.root.join("config/deploy.yml"), aliases: true)
-    images = deploy.fetch("accessories").values.filter_map { |accessory| accessory["image"] }
-    images.find { |image| image.include?("/empserver:") } || raise("no empserver accessory in config/deploy.yml")
-  end
+  def empserver_image = ContainerManager::PRODUCTION_IMAGE
 
   def image_available?
     return false unless system("docker", "info", out: File::NULL, err: File::NULL)

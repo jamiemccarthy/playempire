@@ -189,10 +189,8 @@ RSpec.describe GameOptions, type: :service do
     end
   end
 
-  # Kamal renders these templates for a game on an accessory, from that
-  # accessory's env in config/deploy.yml; GameOrchestrator renders them from
-  # container_env. A variable either one lacks makes the render fail or come
-  # out blank.
+  # GameOptions#econfig_content fills the template from container_env, so a
+  # variable container_env lacks comes out blank.
   describe "the Empire config templates' variables" do
     let(:template_variables) do
       Dir[Rails.root.join("config/empire/*.erb")].flat_map do |path|
@@ -203,16 +201,6 @@ RSpec.describe GameOptions, type: :service do
     it "are all in container_env" do
       expect(template_variables).not_to be_empty
       expect(GameOptions.new(name: "alpha").container_env.keys).to include(*template_variables)
-    end
-
-    it "are all set for every game accessory in config/deploy.yml" do
-      accessories = YAML.load_file(Rails.root.join("config/deploy.yml")).fetch("accessories")
-      games = accessories.select { |name, _| name.start_with?("empire-") }
-
-      expect(games).not_to be_empty
-      games.each do |name, accessory|
-        expect(accessory.dig("env", "clear").keys).to include(*template_variables), name
-      end
     end
   end
 

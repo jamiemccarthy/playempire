@@ -1,13 +1,13 @@
 # Empire server configuration for one game.
 #
-# Kamal renders this at `kamal accessory boot` (and `reboot`), with the
-# accessory's `env: clear:` block in ENV -- so the per-game numbers live in
-# config/deploy.yml next to the world-generation settings that have to agree
-# with them, and this file stays the same for every game.
+# GameOptions#econfig_content fills in each EMPIRE_* placeholder below from
+# the game's options, and GameProvisioner writes the result to the game's config volume
+# when the game is created. So this file stays the same for every game, and
+# the per-game numbers come from the same options as the world generation
+# settings that have to agree with them.
 #
-# The server reads econfig only at startup. `reload` re-reads the schedule,
-# not this. Changing anything here means `kamal accessory reboot empire-<game>`,
-# which stops and restarts the game server.
+# The server reads econfig only at startup; `reload` re-reads the schedule,
+# not this. A change here reaches only games created after it.
 #
 # Everything not set here keeps its compiled-in default; run `pconfig` in the
 # container to see the full annotated list.

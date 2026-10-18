@@ -12,6 +12,21 @@ current should cite them.
 
 ---
 
+### 2026-10-18 — The `alpha` accessory is gone; every game is app-created
+
+Production's first game, `alpha`, ran as the Kamal accessory `empire-alpha`,
+configured from `config/deploy.yml` and `config/empire/*.erb`. Nobody was
+playing it, so it was removed: its Game row, container, volumes and Kamal
+files on the host, and its block in `config/deploy.yml`. The empserver image
+stays on the host for new games. With no game left on an accessory, the code
+for one went too: `Game#backup_container_name` (which fell back to
+`empire_host` as a container name) gave way to `container_name`, the unused
+`config/empire/schedule.erb` was deleted (`ScheduleRenderer` writes
+schedules), and the specs that pinned the empserver image read it from
+`ContainerManager::PRODUCTION_IMAGE` rather than from the accessory. Touched
+D-20 and the container, reconcile, edit-schedule and backup-upload text in
+ONTOLOGY.
+
 ### 2026-10-17 — Capitals are stored in Postgres when a game is created
 
 The gateway read fairland's `newcap_script` from one path in its environment

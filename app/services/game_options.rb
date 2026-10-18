@@ -1,11 +1,6 @@
 # Holds every option for creating a game and renders them into the things that
 # must agree: the container environment, the econfig file, and the Game row.
-#
-# Today a Game row is typed into a console and the Kamal accessory is
-# hand-written in config/deploy.yml, with nothing checking that the row's
-# world_x / world_y / etu_per_update / blitz match the accessory's env: clear:.
-# This class is the single object that fixes that: one set of options renders
-# into all three, so they cannot drift.
+# One set of options renders into all three, so they cannot drift (D-19).
 class GameOptions
   class Invalid < StandardError; end
 
@@ -46,9 +41,10 @@ class GameOptions
     validate!
   end
 
-  # The EMPIRE_* env vars the container needs. These go into the Kamal
-  # accessory's env: clear: block and are read by the image entrypoint (for
-  # world generation) and by the econfig/schedule ERB templates.
+  # The EMPIRE_* env vars the container needs. The image entrypoint reads the
+  # continent and island counts to generate the world, the backup hook reads
+  # EMPIRE_BACKUP_KEEP, and econfig_content fills the econfig template from
+  # the rest.
   def container_env
     {
       "EMPIRE_CONTINENTS" => num_countries.to_s,
@@ -67,10 +63,9 @@ class GameOptions
     }
   end
 
-  # The rendered econfig file, matching what Kamal would produce from
-  # config/empire/econfig.erb with the accessory's env: clear: in ENV. The
-  # values come from this object directly, not from ENV, so the rendering is
-  # self-contained and thread-safe.
+  # The rendered econfig file: config/empire/econfig.erb with each EMPIRE_*
+  # placeholder replaced by that name's value in container_env. The
+  # template is never run as ERB, so nothing is read from the process's ENV.
   def econfig_content
     template = File.read(Rails.root.join("config/empire/econfig.erb"))
     env = container_env

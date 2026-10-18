@@ -23,12 +23,8 @@ RSpec.describe EmpireCommands::CommandTable do
   end
 
   it "was generated from the same commit as the server image the app deploys" do
-    deploy = YAML.load_file(Rails.root.join("config/deploy.yml"), aliases: true)
-    images = deploy.fetch("accessories").values.filter_map { |accessory| accessory["image"] }
-    empserver_image = images.find { |image| image.include?("/empserver:") }
-
     expect(table_commit).not_to be_nil
-    expect(empserver_image).to end_with(":sha-#{table_commit}")
+    expect(ContainerManager::PRODUCTION_IMAGE).to end_with(":sha-#{table_commit}")
   end
 
   it "holds one command per entry in the source's command array" do

@@ -33,22 +33,8 @@ RSpec.describe BackupFreshnessJob, type: :job do
     expect(Sentry).to have_received(:capture_message).with(/Docker is unreachable/)
   end
 
-  it "checks a game on a Kamal accessory through the container named by empire_host" do
-    due = 10.minutes.ago
-    FactoryBot.create(:game, name: "alpha", status: "running", container_name: nil,
-                             empire_host: "playempire-empire-alpha", set_up_at: Time.current,
-                             next_update_at: due)
-    allow(manager).to receive(:logs)
-      .with(container_name: "playempire-empire-alpha", since: (due - 1.minute).strftime("%Y-%m-%dT%H:%M:%S"))
-      .and_return("empire-backup ok 20260913T040000Z\n")
-
-    expect(Rails.logger).not_to receive(:warn)
-    described_class.perform_now
-    expect(manager).to have_received(:logs)
-  end
-
-  it "alerts for a running game with neither a container_name nor an empire_host" do
-    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: nil)
+  it "alerts for a running game with no container_name, even one with an empire_host" do
+    FactoryBot.create(:game, name: "orphan", status: "running", container_name: nil, empire_host: "empire-orphan")
     allow(Rails.logger).to receive(:warn)
     allow(Sentry).to receive(:capture_message)
     expect(manager).not_to receive(:logs)

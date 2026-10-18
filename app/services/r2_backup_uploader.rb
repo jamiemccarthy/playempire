@@ -24,7 +24,7 @@ class R2BackupUploader
   end
 
   def call
-    container = game.backup_container_name
+    container = game.container_name
     return false unless container
 
     archive = manager.read_newest_archive(container_name: container)

@@ -31,8 +31,8 @@ class GameReconciler
   def call
     @drift = []
     containers = list_game_containers
-    # Only containers the app created carry the label; a game on a Kamal
-    # accessory has no container_name and nothing labeled to compare with.
+    # A game whose provisioning job hasn't created its container yet has no
+    # container_name and nothing labeled to compare with.
     games = Game.where.not(container_name: nil).index_by(&:id)
 
     # Containers with no matching game row.
