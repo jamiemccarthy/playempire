@@ -80,8 +80,9 @@ Specs stay in the ordinary Rails layout (`spec/models/`, `spec/requests/`,
 Bugs, coverage gaps and decided-but-unbuilt work are tracked as issues in
 `jamiemccarthy/playempire`. Not in `working/` notes, TODO comments or memory.
 
-- **File:** `gh issue create --title "..." --label bug --body-file <file>`. Labels in use: `bug`, `enhancement`, `documentation`. Describe the behavior and how to see it; put the fix direction in its own short section.
+- **File:** `gh issue create --title "..." --label bug --body-file <file>`. Labels in use: `bug`, `enhancement`, `documentation`, `security`. Describe the behavior and how to see it; put the fix direction in its own short section.
 - **Cite the IDs** the issue touches (`Criteria: R-31. Decision: D-13.`), and put the issue number back where the gap is written down: CRITERIA's Status section, or a "Known gap" line in RATIONALE.
 - **The repo is private**, so security bugs go in issues too. Still never paste a secret value into one.
+- **Add the `security` label** to any issue about a way in, a privilege someone shouldn't have, or exposed data, alongside `bug` or `enhancement` (`--label bug --label security`). That includes hardening work that fixes no reported bug.
 - **Closing an issue** that filled a gap means updating that CRITERIA row (usually to `automated`), removing the issue number from the Status section and any "Known gap" line, and following the steps in "When you change behavior".
 - `gh issue list`, `gh issue view <n>` to see what's open before starting related work.
