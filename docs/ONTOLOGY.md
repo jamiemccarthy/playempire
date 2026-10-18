@@ -790,6 +790,11 @@ changes nothing. It finds:
   gateway not answering
   `GET /up` within `EmpireGateway::UP_READ_TIMEOUT` (findings with no game,
   shown as "Site");
+- when both answer, drift between game rows and containers from
+  `GameReconciler`: a container left over from a game that no longer exists
+  (shown as "Site"), a game whose container is gone, or a container running
+  when its game is finished or stopped, or not running when it is pending or
+  running; the list waits at most `ContainerManager::LIST_TIMEOUT`;
 - a game whose `deity_locked_until` is in the past, which release would have
   set to nil, so a holder died without releasing;
 - a running game whose `next_update_at` is more than
@@ -881,6 +886,7 @@ The code constant is the source. Refer to these by name.
 | `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
 | `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
 | `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |
+| `ContainerManager::LIST_TIMEOUT` | 10 | s | listing game containers, which the admin dashboard waits on |
 | `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |

@@ -2,7 +2,7 @@ require "rails_helper"
 
 # R-82
 RSpec.describe AdminAnomalies, type: :service do
-  let(:container_manager) { instance_double(ContainerManager, availability: :available) }
+  let(:container_manager) { instance_double(ContainerManager, availability: :available, list: []) }
 
   before do
     allow(ContainerManager).to receive(:new).and_return(container_manager)
@@ -28,6 +28,49 @@ RSpec.describe AdminAnomalies, type: :service do
       allow(EmpireGateway).to receive(:up?).and_return(false)
 
       expect(AdminAnomalies.all).to contain_exactly(have_attributes(game: nil, message: /gateway is unreachable/))
+    end
+  end
+
+  describe "game rows and containers that don't match" do
+    def container(game_id, status) = { id: "c#{game_id}", name: "playempire-game-#{game_id}", labels: { "empire.game_id" => game_id.to_s }, status: status }
+
+    it "names a game whose container is gone, and one whose container's state doesn't match its own" do
+      gone = FactoryBot.create(:game, name: "gone", status: "running", container_name: "playempire-game-1")
+      halted = FactoryBot.create(:game, name: "halted", status: "running", container_name: "playempire-game-2")
+      allow(container_manager).to receive(:list).and_return([ container(halted.id, "exited") ])
+
+      expect(AdminAnomalies.all).to contain_exactly(
+        have_attributes(game: gone, message: "its container is gone"),
+        have_attributes(game: halted, message: "is running but its container is exited")
+      )
+    end
+
+    it "reports a container left over from a game that no longer exists, with no game" do
+      allow(container_manager).to receive(:list).and_return([ container(999_999, "running") ])
+
+      expect(AdminAnomalies.all)
+        .to contain_exactly(have_attributes(game: nil, message: /left over from a game that no longer exists/))
+    end
+
+    it "says nothing of a game whose container matches it" do
+      game = FactoryBot.create(:game, name: "fine", status: "running", container_name: "playempire-game-3")
+      allow(container_manager).to receive(:list).and_return([ container(game.id, "running") ])
+
+      expect(AdminAnomalies.all).to be_empty
+    end
+
+    it "doesn't list containers when the service is unreachable, which is its own finding" do
+      allow(container_manager).to receive(:availability).and_return(:service_unreachable)
+
+      expect(AdminAnomalies.all).to contain_exactly(have_attributes(message: /service is unreachable/))
+      expect(container_manager).not_to have_received(:list)
+    end
+
+    it "says so when the containers can't be listed" do
+      allow(container_manager).to receive(:list).and_raise(ContainerManager::Error, "game-containers unreachable: Net::ReadTimeout")
+
+      expect(AdminAnomalies.all)
+        .to contain_exactly(have_attributes(game: nil, message: /\Agame containers couldn't be listed: game-containers unreachable/))
     end
   end
 

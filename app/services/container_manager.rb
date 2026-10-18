@@ -26,6 +26,8 @@ class ContainerManager
   OPEN_TIMEOUT = 3
   # Building a world or reading a large archive takes a few seconds.
   READ_TIMEOUT = 120
+  # [T] Listing containers is one `docker ps`; the admin dashboard waits on it.
+  LIST_TIMEOUT = 10
 
   def self.container_name(game_id) = GameContainers.container_name(game_id)
 
@@ -72,7 +74,7 @@ class ContainerManager
   # Every container labeled empire.game_id, as hashes with :id, :name,
   # :labels and :status ("running" or "exited").
   def list
-    body(call(Net::HTTP::Get, "/containers"))["containers"].map do |container|
+    body(call(Net::HTTP::Get, "/containers", read_timeout: LIST_TIMEOUT))["containers"].map do |container|
       container.transform_keys(&:to_sym)
     end
   end
@@ -152,8 +154,8 @@ class ContainerManager
 
   # Sends the request and returns the response, raising NotFound for a 404
   # and Error, with the service's message, for anything else that isn't 2xx.
-  def call(type, path, payload = nil)
-    response = request(type, path, payload)
+  def call(type, path, payload = nil, read_timeout: READ_TIMEOUT)
+    response = request(type, path, payload, read_timeout: read_timeout)
     case response.code.to_i
     when 200..299 then response
     when 404 then raise NotFound, message(response)

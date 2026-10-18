@@ -18,10 +18,14 @@ class AdminAnomalies
   def self.all = new.all
 
   def all
-    unreachable_services + unreleased_deity_locks + stopped_turns + stale_backups
+    unreachable_services + container_drift + unreleased_deity_locks + stopped_turns + stale_backups
   end
 
   private
+
+  def container_manager = @container_manager ||= ContainerManager.new
+
+  def availability = @availability ||= container_manager.availability
 
   # Each check is bounded (ContainerManager::AVAILABILITY_TIMEOUT,
   # EmpireGateway::UP_READ_TIMEOUT), so a hung service slows the page by
@@ -29,7 +33,7 @@ class AdminAnomalies
   def unreachable_services
     findings = []
     consequence = "so no game can be created, and no game container checked, started or backed up"
-    case ContainerManager.new.availability
+    case availability
     when :service_unreachable
       findings << Finding.new(game: nil, message: "the game-containers service is unreachable, #{consequence}")
     when :docker_unreachable
@@ -37,6 +41,31 @@ class AdminAnomalies
     end
     findings << Finding.new(game: nil, message: "the gateway is unreachable, so nobody can play") unless EmpireGateway.up?
     findings
+  end
+
+  # Game rows and containers that don't match (GameReconciler): a container
+  # whose game is gone, a game whose container is gone, or a container that is
+  # running when its game says it shouldn't be, or the reverse. Only checked
+  # when the service and Docker answer; an unreachable one is already a
+  # finding above.
+  def container_drift
+    return [] unless availability == :available
+
+    drift = GameReconciler.new(container_lister: container_manager).call
+    games = Game.where(id: drift.filter_map(&:game_id)).index_by(&:id)
+    drift.map do |entry|
+      case entry.kind
+      when :orphaned_container
+        Finding.new(game: nil, message: "a game container (#{entry.container_id}) is left over from a game that no longer exists")
+      when :missing_container
+        Finding.new(game: games[entry.game_id], message: "its container is gone")
+      else
+        game = games[entry.game_id]
+        Finding.new(game: game, message: "is #{game&.status} but its container is #{entry.container_status}")
+      end
+    end
+  rescue ContainerManager::Error => e
+    [ Finding.new(game: nil, message: "game containers couldn't be listed: #{e.message}") ]
   end
 
   # Releasing the deity lock sets deity_locked_until back to nil (D-9), so a
