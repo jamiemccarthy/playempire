@@ -791,7 +791,7 @@ The code constant is the source. Refer to these by name.
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
 | `Country::NAME_LENGTH` | 19 | characters | Empire's `char[20]` |
-| `ContainerManager::MEMORY_LIMIT` / `CPU_LIMIT` | 512m / 1.0 | | one game container |
+| `ContainerManager::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
 | `GameOrchestrator` readiness deadline | 60 | s | container start |
 | `GameSetupJob` retry | 30 s × 5 | | gateway unavailable during setup |
 | `EMPIRE_KEEPALIVE_SECONDS` | 300 | s | keepalive interval |

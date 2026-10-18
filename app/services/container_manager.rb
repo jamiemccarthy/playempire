@@ -29,8 +29,13 @@ class ContainerManager
   PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-a3e71ab3ccc96f5556f9b86e98887d1200671481".freeze
   DEV_IMAGE = "empserver:4.4.1".freeze
 
-  # Resource limits per container.
-  MEMORY_LIMIT = "512m".freeze
+  # Resource limits per container. These are ceilings, not reservations: they
+  # keep one runaway game from taking the VM. Measured on 2026-10-17, a 64x32
+  # game peaked at 3 MB for emp_server and 10 MB for the whole container
+  # (backup tar and page cache included) over 38 hours of 10-minute updates.
+  # The world files grow with sectors and countries, so a much larger world
+  # still fits; reaching the limit kills the server, possibly mid-update.
+  MEMORY_LIMIT = "64m".freeze
   CPU_LIMIT = "1.0".freeze
 
   # The label every game container carries.

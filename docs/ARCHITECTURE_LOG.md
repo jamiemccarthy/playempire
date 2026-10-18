@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A game container's memory ceiling drops from 512m to 64m
+
+`ContainerManager::MEMORY_LIMIT` was a guess. Measured on a local 64x32 game
+after 38 hours of 10-minute updates: `emp_server` peaked at 3 MB resident and
+the container at 10 MB, backup `tar` and page cache included; the world
+files are about 600 KB and grow with sectors and countries. 64m keeps several
+times that for larger worlds while letting one runaway game take far less of
+the VM.
+
 ### 2026-10-17 — A lock keeps a game's deity session to one user at a time
 
 D-9 is built. Every deity session caller now goes through `DeitySession.open`,

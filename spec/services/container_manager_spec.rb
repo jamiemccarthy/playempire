@@ -9,7 +9,7 @@ RSpec.describe ContainerManager, type: :service do
       expect(Open3).to receive(:capture2e)
         .with("docker", "create", "--name", "empire-beta",
               "--label", "empire.game_id=1", "--restart", "unless-stopped",
-              "--memory", "512m", "--cpus", "1.0",
+              "--memory", "64m", "--cpus", "1.0",
               "-v", "/tmp/config:/usr/local/etc/empire:ro",
               "-v", "empire-beta-data:/usr/local/var/empire",
               "-v", "empire-beta-backup:/backup",
