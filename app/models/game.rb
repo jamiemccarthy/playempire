@@ -140,6 +140,14 @@ class Game < ApplicationRecord
     blitz? ? "#{shape} blitz" : shape
   end
 
+  # Active reservations whose player holds no country here: before the start,
+  # every sign-up; after it, any the start couldn't turn into a country. Reads
+  # the loaded associations, so preload countries and game_reservations.
+  def waiting_reservations
+    holders = countries.filter_map(&:user_id)
+    game_reservations.select { |reservation| reservation.active? && !holders.include?(reservation.user_id) }
+  end
+
   # How often updates happen in real time, from the schedule's repeating line.
   # A game with no update_minutes (one whose schedule lives outside the app)
   # falls back to the ETUs each update covers.

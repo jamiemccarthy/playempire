@@ -226,6 +226,45 @@ RSpec.describe "Admin", type: :request do
     end
   end
 
+  # R-84
+  describe "each game's people on the dashboard" do
+    it "shows who plays a game and who is signed up but holds no country" do
+      game = FactoryBot.create(:game, name: "alpha", status: "running")
+      FactoryBot.create(:country, game: game, name: "Freedonia",
+                                  user: FactoryBot.create(:user, email_address: "player@example.com"))
+      FactoryBot.create(:game_reservation, game: game, country_name: "Sylvania",
+                                           user: FactoryBot.create(:user, email_address: "waiting@example.com"))
+      sign_in_as(admin)
+
+      get admin_root_path
+
+      expect(response.body).to include("Playing: Freedonia (player@example.com)")
+      expect(response.body).to include("Signed up: Sylvania (waiting@example.com)")
+    end
+
+    it "makes the same number of queries however many games are listed" do
+      sign_in_as(admin)
+      add_game = lambda do |n|
+        game = FactoryBot.create(:game, name: "game-#{n}", status: "running")
+        FactoryBot.create(:country, game: game, user: FactoryBot.create(:user))
+        FactoryBot.create(:game_reservation, game: game)
+      end
+      count_queries = lambda do
+        count = 0
+        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get admin_root_path }
+        count
+      end
+
+      add_game.call(1)
+      with_one = count_queries.call
+      add_game.call(2)
+      add_game.call(3)
+
+      expect(count_queries.call).to eq(with_one)
+    end
+  end
+
   describe "destroy game" do
     it "returns 404 for a non-admin" do
       game = FactoryBot.create(:game, name: "alpha")

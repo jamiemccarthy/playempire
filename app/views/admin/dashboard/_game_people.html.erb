@@ -1,0 +1,10 @@
+<% players = game.countries.select(&:user).sort_by(&:name) %>
+<p class="pe-games__detail">
+  Playing: <%= players.map { |country| "#{country.name} (#{country.user.email_address})" }.join(", ").presence || "nobody" %>
+</p>
+<% waiting = game.waiting_reservations %>
+<% if waiting.any? %>
+  <p class="pe-games__detail">
+    Signed up: <%= waiting.sort_by(&:country_name).map { |reservation| "#{reservation.country_name} (#{reservation.user.email_address})" }.join(", ") %>
+  </p>
+<% end %>

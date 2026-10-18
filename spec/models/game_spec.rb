@@ -220,6 +220,19 @@ RSpec.describe Game, type: :model do
     end
   end
 
+  describe "#waiting_reservations" do
+    it "is the active reservations whose player holds no country in the game" do
+      game = FactoryBot.create(:game)
+      placed = FactoryBot.create(:user)
+      waiting = FactoryBot.create(:game_reservation, game: game)
+      FactoryBot.create(:game_reservation, game: game, user: placed)
+      FactoryBot.create(:country, game: game, user: placed)
+      FactoryBot.create(:game_reservation, game: game, cancelled_at: Time.current)
+
+      expect(game.reload.waiting_reservations).to eq([ waiting ])
+    end
+  end
+
   describe "#update_frequency" do
     it "gives the real-time interval when the game knows it" do
       game = FactoryBot.build(:game, etu_per_update: 60, update_minutes: 15)

@@ -117,6 +117,7 @@ table disagree.
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
 | R-82 | the admin dashboard | lists anomalies first, each linked to its game: a game whose deity lock expired without being released; a running game whose update is overdue or that hasn't updated for several intervals; says so when there are none | automated |
 | R-83 | the admin dashboard | lists users with a session used in the last week, most recent first, with that time and their countries; leaves out anyone idle longer | automated |
+| R-84 | the admin dashboard | each listed game shows who plays it and who is signed up without a country; the page's query count doesn't grow with the number of games | automated |
 
 ### Help
 

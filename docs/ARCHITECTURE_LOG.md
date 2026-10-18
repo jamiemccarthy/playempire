@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The admin dashboard shows each game's players and sign-ups
+
+New criterion R-84, with `Game#waiting_reservations` for sign-ups that hold
+no country. #69.
+
 ### 2026-10-17 — The admin dashboard lists players active this week
 
 From `sessions.last_used_at`, which sign-in already stamped, so no new

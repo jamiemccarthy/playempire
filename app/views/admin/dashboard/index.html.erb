@@ -68,7 +68,8 @@
           <li class="pe-games__game">
             <div>
               <h3 class="pe-games__name"><%= link_to game.name, admin_game_path(game) %></h3>
-              <p class="pe-games__detail"><%= game.countries.count %> countries · <%= game.status %></p>
+              <p class="pe-games__detail"><%= game.countries.size %> countries · <%= game.status %></p>
+              <%= render "game_people", game: game %>
             </div>
           </li>
         <% end %>
@@ -83,6 +84,7 @@
             <div>
               <h3 class="pe-games__name"><%= link_to game.name, admin_game_path(game) %></h3>
               <p class="pe-games__detail"><%= game.status %></p>
+              <%= render "game_people", game: game %>
             </div>
           </li>
         <% end %>
@@ -97,6 +99,7 @@
             <div>
               <h3 class="pe-games__name"><%= link_to game.name, admin_game_path(game) %></h3>
               <p class="pe-games__detail">Finished <%= time_ago_in_words(game.finished_at) %> ago</p>
+              <%= render "game_people", game: game %>
             </div>
           </li>
         <% end %>

@@ -766,6 +766,13 @@ every user with a session used within
 `Admin::DashboardController::RECENT_PLAYERS_WINDOW` (`User.active_since`),
 most recent first, with that time and the countries they hold.
 
+**admin game people** — *Serves: G-8.* (`R-84`). Each game the admin
+dashboard lists shows its countries' players and, separately, its
+`Game#waiting_reservations`: active reservations whose player holds no
+country there (every sign-up before the start; any the start couldn't turn
+into a country after it). Preloaded, so the page's queries don't grow with
+the number of games.
+
 ---
 
 ## 5. Background actors
