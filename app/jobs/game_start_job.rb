@@ -30,9 +30,10 @@ class GameStartJob < ApplicationJob
         CountryClaim.new(game: game, user: reservation.user, name: reservation.country_name).call
         Rails.logger.info("[game-start] #{game.name}: claimed #{reservation.country_name} for user #{reservation.user.id}")
       rescue CountryClaim::Error => e
-        # A failed claim is not a reason to stop the game. The country stays
-        # unclaimed and the player can claim it the ordinary way once the
-        # game is running. Log it so an operator can see what happened.
+        # A failed claim is not a reason to stop the game. The player is left
+        # without a country, and countries are taken only by reserving before
+        # the start (R-70), so the admin dashboard lists them as signed up
+        # without a country, and this warning says why.
         Rails.logger.warn("[game-start] #{game.name}: could not claim #{reservation.country_name} for user #{reservation.user.id}: #{e.message}")
       end
     end
