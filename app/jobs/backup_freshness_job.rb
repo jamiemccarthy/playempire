@@ -13,8 +13,8 @@ require "time"
 # long-term game daily or every few days. The lookback is therefore per-game,
 # not a fixed window.
 #
-# Uses `docker logs --since` through the socket proxy (a GET /containers
-# request), so it works in production where EXEC is denied.
+# Reads the container's log since the update was due, through the
+# game-containers service (ContainerManager#logs).
 class BackupFreshnessJob < ApplicationJob
   queue_as :default
 

@@ -21,7 +21,7 @@ RSpec.describe "The production game network" do
   end
 
   it "is joined by no other role and no accessory" do
-    others = deploy.fetch("servers").except("gateway").values + deploy.fetch("accessories").values
+    others = deploy.fetch("servers").except("gateway").values + deploy.fetch("accessories", {}).values
 
     others.each do |entry|
       expect(entry.dig("options", "network")).not_to eq(network)

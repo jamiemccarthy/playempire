@@ -3,9 +3,9 @@
 # writes archives before every update, and this job copies the newest one
 # to R2 if it has not been copied yet.
 #
-# Works through the socket proxy: reads archives via a one-shot container
-# (CONTAINERS only, no EXEC), uploads via the aws-sdk-s3 gem to the same
-# R2 bucket Active Storage uses, under a "backups/" prefix.
+# Reads archives through the game-containers service, which reads them with a
+# short-lived container, and uploads via the aws-sdk-s3 gem to the same R2
+# bucket Active Storage uses, under a "backups/" prefix.
 class BackupUploadJob < ApplicationJob
   queue_as :default
 

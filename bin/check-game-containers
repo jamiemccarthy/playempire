@@ -12,16 +12,16 @@
 #     host no address (R-85);
 #   - it has no shell: `/bin/sh -c id` is refused and `ls` doesn't exist (R-88);
 #   - from a probe container on playempire-games, real TCP connections reach
-#     the game's Empire port and the gateway, and nothing else: not the socket
-#     proxy (by name or address), not the host's SSH or HTTPS ports, not the
-#     internet.
+#     the game's Empire port and the gateway, and nothing else: not the
+#     game-containers service or Rails (by name or address), not the host's SSH
+#     or HTTPS ports, not the internet.
 #
 # It changes nothing on the host except starting and removing the probe
 # container, which runs the tools image with no capabilities. It prints no
 # container environment.
 #
 # The host defaults to `servers.web.hosts[0]` in config/deploy.yml, and the
-# probe's image to ContainerManager::PRODUCTION_TOOLS_IMAGE.
+# probe's image to GameContainers::Docker::PRODUCTION_TOOLS_IMAGE.
 #
 # Exit: 0 every check passed, 1 something failed, 2 could not check (no SSH,
 # or no running game container to look at).
@@ -40,7 +40,7 @@ done
 if [ -z "$HOST" ]; then
   HOST=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).dig("servers", "web", "hosts", 0)' "$ROOT/config/deploy.yml")
 fi
-TOOLS=$(grep -o 'PRODUCTION_TOOLS_IMAGE = "[^"]*"' "$ROOT/app/services/container_manager.rb" | cut -d'"' -f2)
+TOOLS=$(grep -o 'PRODUCTION_TOOLS_IMAGE = "[^"]*"' "$ROOT/game_containers/lib/game_containers/docker.rb" | cut -d'"' -f2)
 if [ -z "$HOST" ] || [ -z "$TOOLS" ]; then
   echo "could not work out the host or the tools image" >&2
   exit 2
@@ -66,7 +66,10 @@ check "no host address on its bridge" \
 
 gateway=$(docker ps --filter label=role=gateway --format '{{.Names}}' | head -1)
 gateway_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "playempire-games").IPAddress}}' "$gateway")
-proxy_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "kamal").IPAddress}}' playempire-docker-socket-proxy 2>/dev/null)
+service=$(docker ps --filter label=role=game-containers --format '{{.Names}}' | head -1)
+service_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "kamal").IPAddress}}' "$service" 2>/dev/null)
+web=$(docker ps --filter label=role=web --format '{{.Names}}' | head -1)
+web_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "kamal").IPAddress}}' "$web" 2>/dev/null)
 kamal_gateway=$(docker network inspect -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}' kamal)
 
 for game in $games; do
@@ -91,13 +94,16 @@ for game in $games; do
       --security-opt no-new-privileges --memory 64m "$TOOLS" bash -c '
     try() { if timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2> /dev/null; then echo "$1:$2 open"; else echo "$1:$2 closed"; fi; }
     for target in "$@"; do try "${target%:*}" "${target##*:}"; done' probe \
-      "$game:6665" "$gateway_ip:8080" "docker-socket-proxy:2375" "${proxy_ip:-0.0.0.0}:2375" \
+      "$game:6665" "$gateway_ip:8080" "playempire-game-containers:8090" "${service_ip:-0.0.0.0}:8090" \
+      "playempire-internal:80" "${web_ip:-0.0.0.0}:80" \
       "$kamal_gateway:22" "$PUBLIC:22" "$PUBLIC:443" "1.1.1.1:443")
   expect() { if grep -qx "$1 $2" <<< "$probe"; then pass "$1 $2 from the games network"; else fail "$1 should be $2: $(grep "^$1 " <<< "$probe")"; fi; }
   expect "$game:6665" open
   expect "$gateway_ip:8080" open
-  expect "docker-socket-proxy:2375" closed
-  expect "${proxy_ip:-0.0.0.0}:2375" closed
+  expect "playempire-game-containers:8090" closed
+  expect "${service_ip:-0.0.0.0}:8090" closed
+  expect "playempire-internal:80" closed
+  expect "${web_ip:-0.0.0.0}:80" closed
   expect "$kamal_gateway:22" closed
   expect "$PUBLIC:22" closed
   expect "$PUBLIC:443" closed

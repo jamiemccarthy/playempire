@@ -6,10 +6,10 @@
 # provides.
 #
 # 1. The game image and the helpers' tools image,
-#    ContainerManager::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE (R-86). The
-#    app creates containers through the socket proxy, which refuses pulls, so
-#    the images have to be on the host already. They are public on ghcr.io,
-#    so the host pulls them with no credential of its own.
+#    GameContainers::Docker::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE
+#    (R-86). Pulling them here means creating a game never waits on, or fails
+#    at, a pull. They are public on ghcr.io, so the host pulls them with no
+#    credential of its own.
 #
 # 2. The Docker network that game containers and the gateway share, and
 #    nothing else joins (D-20, R-85). The gateway role names it as a second
@@ -27,7 +27,7 @@
 #    network it is also on.
 set -euo pipefail
 
-# Must match ContainerManager::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE;
+# Must match GameContainers::Docker::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE;
 # spec/config/game_image_spec.rb checks that they do.
 IMAGES="ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35 ghcr.io/jamiemccarthy/empserver:tools-sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35"
 

@@ -249,10 +249,11 @@ The dashboard is authoritative when it disagrees.
 
 ## Core dumps
 
-`config/deploy.yml` sets `ulimit: core=0` on the `web` and `gateway` roles, so
-neither container writes core dumps. The gateway has it because it holds Empire
-passwords, the deity password among them. Neither the game containers the app
-creates (`ContainerManager`) nor the `docker-socket-proxy` accessory inherit it.
+`config/deploy.yml` sets `ulimit: core=0` on the `web`, `gateway` and
+`game-containers` roles, so none of them writes core dumps. The gateway has it
+because it holds Empire passwords, the deity password among them. Game
+containers don't inherit it from a role; `GameContainers::Docker` sets it on
+each one, in `SECURITY_OPTIONS`.
 
 A core dump is the entire contents of process memory written to a file:
 `RAILS_MASTER_KEY`, the database URL, session tokens, and whatever user data was

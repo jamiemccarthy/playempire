@@ -1,4 +1,5 @@
 require "rails_helper"
+require Rails.root.join("game_containers/lib/game_containers").to_s
 require "open3"
 
 # R-86
@@ -8,7 +9,7 @@ RSpec.describe "Getting the game image onto the production host" do
   it "pulls the game and tools images ContainerManager runs in production, before anything boots" do
     images = hook[/^IMAGES="([^"]*)"$/, 1].to_s.split
 
-    expect(images).to contain_exactly(ContainerManager::PRODUCTION_IMAGE, ContainerManager::PRODUCTION_TOOLS_IMAGE)
+    expect(images).to contain_exactly(GameContainers::Docker::PRODUCTION_IMAGE, GameContainers::Docker::PRODUCTION_TOOLS_IMAGE)
     expect(hook).to include('docker pull --quiet "$IMAGE"')
   end
 end
@@ -18,7 +19,7 @@ end
 # fails the spec; on a laptop without them it is skipped.
 # R-87
 RSpec.describe "The game image's user" do
-  let(:image) { ContainerManager::PRODUCTION_IMAGE }
+  let(:image) { GameContainers::Docker::PRODUCTION_IMAGE }
 
   def image_available?
     return false unless system("docker", "info", out: File::NULL, err: File::NULL)
@@ -47,7 +48,7 @@ end
 # nothing to run. Docker and the image as above.
 # R-88
 RSpec.describe "What the game image holds" do
-  let(:image) { ContainerManager::PRODUCTION_IMAGE }
+  let(:image) { GameContainers::Docker::PRODUCTION_IMAGE }
 
   def image_available?
     return false unless system("docker", "info", out: File::NULL, err: File::NULL)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require Rails.root.join("game_containers/lib/game_containers").to_s
 
 require_relative "../../../lib/empire_commands/command_table"
 require_relative "../../../lib/empire_commands/empmod_parser"
@@ -24,7 +25,7 @@ RSpec.describe EmpireCommands::CommandTable do
 
   it "was generated from the same commit as the server image the app deploys" do
     expect(table_commit).not_to be_nil
-    expect(ContainerManager::PRODUCTION_IMAGE).to end_with(":sha-#{table_commit}")
+    expect(GameContainers::Docker::PRODUCTION_IMAGE).to end_with(":sha-#{table_commit}")
   end
 
   it "holds one command per entry in the source's command array" do

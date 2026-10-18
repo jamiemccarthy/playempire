@@ -283,6 +283,7 @@ jobs:
           ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ${{ secrets.ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY }}
           ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ${{ secrets.ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT }}
           EMPIRE_GATEWAY_SECRET: ${{ secrets.EMPIRE_GATEWAY_SECRET }}
+          GAME_CONTAINERS_SECRET: ${{ secrets.GAME_CONTAINERS_SECRET }}
         run: |
           # Kamal reads the committed .kamal/secrets-common, whose every line is
           # `NAME=$NAME`, so each secret above resolves from this job's env. An
@@ -294,7 +295,8 @@ jobs:
                    SIGNUP_SHARED_SECRET EMAIL_HMAC_KEY RECAPTCHA_SITE_KEY \
                    RECAPTCHA_SECRET_KEY ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY \
                    ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY \
-                   ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT EMPIRE_GATEWAY_SECRET; do
+                   ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT EMPIRE_GATEWAY_SECRET \
+                   GAME_CONTAINERS_SECRET; do
             [ -n "${!n}" ] || { echo "::error::$n is empty — check the production environment secrets"; exit 1; }
           done
           for n in SENTRY_DSN BREVO_SMTP_LOGIN BREVO_SMTP_KEY AWS_ACCESS_KEY_ID \

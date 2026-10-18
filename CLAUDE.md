@@ -231,9 +231,13 @@ Actions environment secrets (eleven of them); nothing secret is in the repo.
 - **`.kamal/hooks/pre-app-boot`** runs before each role boots (deploy,
   rollback, `kamal app boot`) and is where host setup that a container needs
   at start belongs. It pulls the pinned game image
-  (`ContainerManager::PRODUCTION_IMAGE`), and creates the `playempire-games`
+  (`GameContainers::Docker::PRODUCTION_IMAGE`), and creates the `playempire-games`
   network that game containers and the gateway share, with no route off it and
   no host address on it (D-20).
+- **Only the `game-containers` role has Docker access** (`bin/game-containers`,
+  D-20). Rails creates, runs and removes game containers by asking it over HTTP
+  (`ContainerManager`), and nothing else mounts the Docker socket or sets
+  `DOCKER_HOST`.
 - **Migrations run over `DATABASE_URL_NEON_UNPOOLED`**, not the pooled URL.
   Migration advisory locks are session-scoped, and the pooler can release one on
   a different backend connection than took it.

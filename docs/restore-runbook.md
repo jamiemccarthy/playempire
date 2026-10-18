@@ -133,8 +133,8 @@ turn 41.
   user-chosen.
 - The `alpine` image used in these commands may not be on the VM. Use
   any image that has `sh` and `tar`, or pull alpine first:
-  `docker pull alpine`. (The socket proxy denies IMAGE pulls from the
-  web container, but these commands run on the host directly via SSH.)
+  `docker pull alpine`. These commands run on the host directly via
+  SSH; nothing in the app pulls images.
 - After a restore, the game's `turn` and `next_update_at` columns in
   Postgres may be stale. `GameStatusRefreshJob` runs every minute and
   will update them on its next pass.

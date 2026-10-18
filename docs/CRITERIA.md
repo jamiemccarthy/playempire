@@ -142,6 +142,7 @@ table disagree.
 | R-78 | every path a password could take | no Empire password appears in an output payload, broadcast, scrollback, journal row, trace, log line, snapshot or decoded record | automated |
 | R-79 | player-facing controllers | read only through the player's own session; deity endpoints refuse non-deity sessions | automated |
 | R-87 | every container `ContainerManager` runs | game containers, the helpers that write and read volume files, and the archive reader all carry `SECURITY_OPTIONS` (no capabilities, no new privileges, read-only filesystem, a process limit, no core dumps); the pinned image's user is not root | automated |
+| R-89 | Docker access | only the `game-containers` role mounts the Docker socket and no role has `DOCKER_HOST`; only `web` and `game-containers` hold `GAME_CONTAINERS_SECRET`; the service answers only its health check without the secret, and only routes that name a game by id; it refuses an environment other than short `EMPIRE_*` values, config other than a few named text files, fairland arguments other than four whole numbers, and bodies over its limit; nothing it returns carries a container's environment | automated |
 | R-88 | the pinned game image | its only programs are `/bin/sh` and Empire's `emp_server`, `files`, `fairland`, `empsched`, `pconfig` and `empire-backup`; its `/bin/sh` refuses any command but the backup, printing nothing on standard output | automated |
 | R-85 | the production network layout | game containers join `EMPIRE_CONTAINER_NETWORK`, which is not `kamal`; the gateway role joins it as a second network; no other role or accessory joins it; the pre-app-boot hook creates it as an internal network with no host address on its bridge | automated |
 
@@ -152,7 +153,7 @@ table disagree.
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
-| R-86 | the game images in production | the pre-app-boot hook pulls `ContainerManager::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
+| R-86 | the game images in production | the pre-app-boot hook pulls `GameContainers::Docker::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
 | R-76 | creating a game | provisioning reads `newcap_script` from the game's data volume and stores its capitals once as `planned_capitals`, refusing a count other than `num_countries`; setup reads them from there | automated |
 
 R-69 has not been assigned.

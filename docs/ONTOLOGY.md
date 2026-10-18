@@ -57,7 +57,7 @@ email, 2FA and the rest).
 
 ## 1. Entities
 
-### 1.1 The three processes [D]
+### 1.1 The processes [D]
 
 *Serves: G-1, G-2, G-3.*
 
@@ -66,8 +66,10 @@ email, 2FA and the rest).
 | Rails (`web` role) | the website, the database, the jobs | the gateway, over HTTP |
 | Gateway (`gateway` role, `bin/gateway`) | plain Ruby, no Rails loaded; holds the TCP connections to Empire | Rails over HTTP; each game's Empire server over Empire's line protocol |
 | Empire server (one container per game) | `emp_server` from the public `ghcr.io/jamiemccarthy/empserver` image, with its own data volume | nothing but the gateway |
+| Game-containers service (`game-containers` role, `bin/game-containers`) | plain Ruby, no Rails loaded; the only process with the Docker socket; creates, runs and removes game containers | Rails over HTTP; Docker |
 
-Rails never speaks the line protocol and never reads a game's data volume.
+Rails never speaks the line protocol, never reads a game's data volume, and
+has no Docker access: it asks the game-containers service (`ContainerManager`).
 
 ### 1.2 Game
 
@@ -244,7 +246,7 @@ overlays.
 ### 1.12 Game container
 
 *Serves: G-8.* Outside the app. One per game, named `playempire-game-<id>`,
-created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits, and `ContainerManager::SECURITY_OPTIONS`. The game image is built on an empty base and holds only Empire's programs, the C libraries they load, and `empire-backup`, which is also its `/bin/sh`; it has no shell and no other tools (`R-88`). It runs as the unprivileged user `empire` (uid 10001), which owns the data and backup directories. The short-lived helpers that write and read volume files run a separate tools image, which has a shell, as the same uid, with the volume at `/volume`. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls; `.kamal/hooks/pre-app-boot` pulls `ContainerManager::PRODUCTION_IMAGE` on every deploy (`R-86`).
+created by the game-containers service (`GameContainers::Docker`) with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits, and `GameContainers::Docker::SECURITY_OPTIONS`. The game image is built on an empty base and holds only Empire's programs, the C libraries they load, and `empire-backup`, which is also its `/bin/sh`; it has no shell and no other tools (`R-88`). It runs as the unprivileged user `empire` (uid 10001), which owns the data and backup directories. The short-lived helpers that write and read volume files run a separate tools image, which has a shell, as the same uid, with the volume at `/volume`. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `GameContainers::DEV_PORT_BASE` + the game's id. `.kamal/hooks/pre-app-boot` pulls `GameContainers::Docker::PRODUCTION_IMAGE` and the tools image on every deploy (`R-86`).
 
 ---
 
@@ -263,9 +265,10 @@ Each is checked by the CRITERIA row named.
 - **A message's recipient set is fixed when it's sent, and never includes a country whose player is blocked either way with the sender's.** `R-43`.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
-- **In production a game container shares a network with the gateway and nothing else**, and that network has no route off it (G-1). The socket proxy, Rails and kamal-proxy are on the `kamal` network, which game containers never join; `.kamal/hooks/pre-app-boot` creates the games network with `--internal` and with no host address on its bridge. `R-85`.
+- **In production a game container shares a network with the gateway and nothing else**, and that network has no route off it (G-1). Rails, the game-containers service and kamal-proxy are on the `kamal` network, which game containers never join; `.kamal/hooks/pre-app-boot` creates the games network with `--internal` and with no host address on its bridge. `R-85`.
 - **The game image holds no shell and no program but Empire's own and its backup** (G-1). Its `/bin/sh` runs only the backup. `R-88`.
-- **Every container `ContainerManager` runs, game or helper, runs unprivileged** (G-1): as the image's `empire` user, with no Linux capabilities, no way to gain privileges, a read-only filesystem outside its volumes, a process limit and no core dumps (`ContainerManager::SECURITY_OPTIONS`). `R-87`.
+- **Only the game-containers service has Docker access**, and it manages game containers and nothing else (G-1). It takes a game id and checked data, never an image, mount, network or capability; only the web role shares its secret; it returns no container's environment. `R-89`.
+- **Every container the game-containers service runs, game or helper, runs unprivileged** (G-1): as the image's `empire` user, with no Linux capabilities, no way to gain privileges, a read-only filesystem outside its volumes, a process limit and no core dumps (`ContainerManager::SECURITY_OPTIONS`). `R-87`.
 - **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
 - **Status moves `pending` → `running` → `finished`.** `stopped` is entered from `pending` or `running` when an admin stops the container and left for the same status when they start it (`R-73`).
 - **A `(game, country, sequence)` journal key is written at most once.** `R-37`.
@@ -713,7 +716,7 @@ newest `EMPIRE_BACKUP_KEEP`; cut `server.log` to its last 1 MB once it passes
 
 **upload to R2** — *Serves: G-8.* `BackupUploadJob`, every 10 minutes: for
 each running game with a `container_name`, read the newest archive from that
-container's `-backup` volume through a one-shot container (EXEC is denied by the proxy), upload to
+container's `-backup` volume through the game-containers service, which reads it with a short-lived container, upload to
 `backups/<game.id>/<archive>` unless present, stamp `backup_uploaded_at`,
 prune to the same count.
 Docker unreachable, a running game with no container, an empty volume, and
@@ -844,8 +847,8 @@ The code constant is the source. Refer to these by name.
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
 | `Country::NAME_LENGTH` | 19 | characters | Empire's `char[20]` |
-| `ContainerManager::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
-| `ContainerManager::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |
+| `GameContainers::Docker::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
+| `GameContainers::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |
 | `GameProvisionJob::READY_WAIT` × `READY_ATTEMPTS` | 5 s × 24 | | waiting for a new container to accept connections |
 | `GameSetupJob` retry | 30 s × 5 | | gateway unavailable during setup |
 | `EMPIRE_KEEPALIVE_SECONDS` | 300 | s | keepalive interval |
@@ -873,7 +876,7 @@ The code constant is the source. Refer to these by name.
 | `Admin::DashboardController::RECENT_PLAYERS_WINDOW` | 7 | days | how far back the recent-players list looks |
 | `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
 | `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
-| `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before Docker counts as unreachable |
+| `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |
 | `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
@@ -931,7 +934,31 @@ edit; forum categories;
 A session is described as `{id, game, country, deity, phase, awaiting,
 question, command, opened_at}`. Never a password.
 
-### 7.5 Live updates (Turbo streams)
+### 7.5 Game-containers API (Rails → game-containers, shared secret except `/up`)
+
+Each route names a game by its id; the service turns that into
+`playempire-game-<id>` and refuses everything else (`R-89`). Called only
+through `ContainerManager`.
+
+| Route | Does | Errors |
+|---|---|---|
+| `GET /up` | process is up | — |
+| `GET /docker` | `{available}`: whether Docker answers | |
+| `GET /containers` | every labeled container: `{id, name, labels, status}` | |
+| `GET /games/:id` | `{status}` of the game's container, null if none | |
+| `POST /games/:id` `{env}` | create the container; `env` only short `EMPIRE_*` values → 201 `{id}` | 422 |
+| `POST /games/:id/start`, `/stop` | start, stop → 204 | 404 no container |
+| `DELETE /games/:id` | remove the container → 204 | 404 |
+| `DELETE /games/:id/volumes` | remove its three named volumes → 204 | |
+| `GET /games/:id/logs?since=` | its log as text | 422 bad window |
+| `PUT /games/:id/config` `{files, executable}` | write up to five named text files to the config volume → 204 | 422 |
+| `GET /games/:id/config/:file`, `/newcap_script` | one file as text | 404 absent |
+| `POST /games/:id/world` `{fairland_args}` | `files -f`, then fairland with four whole numbers → 204 | 422 |
+| `GET /games/:id/archives`, `/archives/newest` | `{names}` newest first; the newest archive's bytes, named in `x-archive-name`, or 204 | |
+
+Docker's refusal is a 502 carrying Docker's message.
+
+### 7.6 Live updates (Turbo streams)
 
 One stream per country: `EmpireOutputBroadcast.stream_name` =
 `empire:<game>:<country name>`, so a page survives a new gateway session.
@@ -943,7 +970,7 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 | `empire-open-question` | append / remove | a question opens / is answered or a new prompt arrives |
 | `messages-unread-count` | replace | a message arrives |
 
-### 7.6 What a client may and may not do
+### 7.7 What a client may and may not do
 
 - The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer.
 - Nothing in a browser receives an Empire password, a deity record, or another country's session data.

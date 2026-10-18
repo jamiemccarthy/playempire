@@ -1,4 +1,5 @@
 require "rails_helper"
+require Rails.root.join("game_containers/lib/game_containers").to_s
 require "open3"
 
 # Runs Empire's own schedule parser (`empsched`, from the server image the app
@@ -7,7 +8,7 @@ require "open3"
 # spec; on a laptop without them it is skipped.
 # R-20
 RSpec.describe ScheduleRenderer, type: :service do
-  def empserver_image = ContainerManager::PRODUCTION_IMAGE
+  def empserver_image = GameContainers::Docker::PRODUCTION_IMAGE
 
   def image_available?
     return false unless system("docker", "info", out: File::NULL, err: File::NULL)

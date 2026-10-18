@@ -12,6 +12,24 @@ current should cite them.
 
 ---
 
+### 2026-10-18 — Only the game-containers service has Docker access
+
+The web role reached Docker through `tecnativa/docker-socket-proxy`, which
+filters by API section, not by what a request asks for, so whoever controlled
+the web process could create a container that mounts the host's filesystem.
+Now a new Kamal role, `game-containers` (`bin/game-containers`, a Rack app in
+the app image that loads no Rails), is the only thing with the Docker socket.
+`ContainerManager` became its HTTP client, with the same methods, and the
+Docker command-line code moved, mostly unchanged, to `GameContainers::Docker`
+in `game_containers/lib`. Each request names a game by id and carries only
+checked data; Docker builds every setting. Only the web role and the service
+hold `GAME_CONTAINERS_SECRET`. Listing a game's archives moved from
+`docker exec` to a short-lived container, so it works in production too. The
+socket proxy accessory and `DOCKER_HOST` are gone, and `bin/dev` starts the
+service. `bin/check-game-containers` now probes the service and the web role
+instead of the proxy. New criterion R-89; D-20 rewritten for the new layout.
+Closes #72.
+
 ### 2026-10-18 — The game image has no shell
 
 The game image (`empserver-docker` da6b8b45) is built on an empty base and

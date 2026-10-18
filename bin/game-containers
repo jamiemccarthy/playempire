@@ -1,0 +1,53 @@
+#!/usr/bin/env ruby
+# The game-containers service: the one process with the Docker socket. It
+# creates, runs and removes game containers when Rails asks, and only those,
+# with every container's settings fixed in its own code (D-20).
+#
+# It ships in the Rails image and deploys with it, but loads none of it. Rails
+# calls it over HTTP as JSON (ContainerManager), so this process needs no
+# database and no application boot.
+#
+#   bin/game-containers
+#
+# Configuration is all environment (see .env.example):
+#
+#   GAME_CONTAINERS_SECRET     shared with Rails's web role, required
+#   GAME_CONTAINERS_BIND       address to listen on   (default 0.0.0.0)
+#   GAME_CONTAINERS_PORT       port to listen on      (default 8090)
+#   EMPIRE_CONTAINER_NETWORK   the network game containers join (unset in
+#                              development, where each publishes a port)
+#   RAILS_ENV                  "production" selects the pinned ghcr.io images
+#
+# It reaches Docker through the default socket, /var/run/docker.sock, which
+# production mounts into this role alone.
+require "bundler/setup"
+
+require "logger"
+require "puma"
+require "puma/configuration"
+require "puma/launcher"
+
+require_relative "../game_containers/lib/game_containers"
+
+secret = ENV["GAME_CONTAINERS_SECRET"].to_s
+abort "GAME_CONTAINERS_SECRET is not set; see the comments in bin/game-containers" if secret.empty?
+
+logger = Logger.new($stdout)
+logger.progname = "game-containers"
+
+app = GameContainers::Server.new(docker: GameContainers::Docker.new, secret: secret, logger: logger)
+
+# `config_files: ["-"]` means "no config file", so Puma doesn't read the Rails
+# server's config/puma.rb, which would start a Solid Queue supervisor in a
+# process that has no Rails (see bin/gateway).
+configuration = Puma::Configuration.new(config_files: [ "-" ]) do |puma|
+  puma.bind "tcp://#{ENV.fetch('GAME_CONTAINERS_BIND', '0.0.0.0')}:#{ENV.fetch('GAME_CONTAINERS_PORT', '8090')}"
+  puma.app app
+  # Requests are rare (an admin action, a provisioning step, a job every few
+  # minutes), and building a world holds one for a few seconds.
+  puma.threads 1, 4
+  puma.environment "production"
+end
+
+logger.info("game-containers listening; Docker #{GameContainers::Docker.new.available? ? 'reachable' : 'unreachable'}")
+Puma::Launcher.new(configuration, log_writer: Puma::LogWriter.stdio).run
