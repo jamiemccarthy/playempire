@@ -73,6 +73,32 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  describe "#available?" do
+    def spawning(*command)
+      allow(Process).to receive(:spawn).with("docker", "info", out: File::NULL, err: File::NULL)
+        .and_wrap_original { |original, *, **options| original.call(*command, **options) }
+    end
+
+    it "is true when docker info succeeds" do
+      spawning("true")
+      expect(manager.available?).to be true
+    end
+
+    it "is false when docker info fails" do
+      spawning("false")
+      expect(manager.available?).to be false
+    end
+
+    it "gives up on a docker info that doesn't answer in time" do
+      stub_const("ContainerManager::AVAILABILITY_TIMEOUT", 0.2)
+      spawning("sleep", "5")
+
+      started = Time.now
+      expect(manager.available?).to be false
+      expect(Time.now - started).to be < 2
+    end
+  end
+
   describe "#remove_volumes" do
     it "removes the container's named data and backup volumes" do
       expect(Open3).to receive(:capture2e)

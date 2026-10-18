@@ -11,7 +11,7 @@
       <% @anomalies.each do |finding| %>
         <li class="pe-games__game">
           <div>
-            <h3 class="pe-games__name"><%= link_to finding.game.name, admin_game_path(finding.game) %></h3>
+            <h3 class="pe-games__name"><%= finding.game ? link_to(finding.game.name, admin_game_path(finding.game)) : "Site" %></h3>
             <p class="pe-games__detail"><%= finding.message %></p>
           </div>
         </li>

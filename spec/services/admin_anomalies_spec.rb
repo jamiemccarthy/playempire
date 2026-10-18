@@ -2,6 +2,27 @@ require "rails_helper"
 
 # R-82
 RSpec.describe AdminAnomalies, type: :service do
+  let(:container_manager) { instance_double(ContainerManager, available?: true) }
+
+  before do
+    allow(ContainerManager).to receive(:new).and_return(container_manager)
+    allow(EmpireGateway).to receive(:up?).and_return(true)
+  end
+
+  describe "services the site depends on" do
+    it "reports Docker unreachable, with no game" do
+      allow(container_manager).to receive(:available?).and_return(false)
+
+      expect(AdminAnomalies.all).to contain_exactly(have_attributes(game: nil, message: /Docker is unreachable/))
+    end
+
+    it "reports the gateway unreachable, with no game" do
+      allow(EmpireGateway).to receive(:up?).and_return(false)
+
+      expect(AdminAnomalies.all).to contain_exactly(have_attributes(game: nil, message: /gateway is unreachable/))
+    end
+  end
+
   it "names a game whose deity lock expired without being released" do
     stuck = FactoryBot.create(:game, name: "stuck", deity_locked_until: 2.minutes.ago, deity_lock_token: "t")
 

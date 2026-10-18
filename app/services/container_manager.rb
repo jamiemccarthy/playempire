@@ -51,12 +51,28 @@ class ContainerManager
     @image = image || default_image
   end
 
+  # [T] How long `docker info` may take before Docker counts as unreachable.
+  AVAILABILITY_TIMEOUT = 3
+
   # Whether Docker is reachable. The reconciler uses this to skip silently
-  # when Docker is not installed (e.g., in CI or on a fresh dev machine).
+  # when Docker is not installed (e.g., in CI or on a fresh dev machine). A
+  # Docker that doesn't answer within AVAILABILITY_TIMEOUT counts as
+  # unreachable, so a hung daemon or proxy can't hang a job or a page.
   def available?
-    _, status = run_docker("info")
-    status.success?
-  rescue Error
+    pid = Process.spawn("docker", "info", out: File::NULL, err: File::NULL)
+    deadline = Time.now + AVAILABILITY_TIMEOUT
+    loop do
+      _, status = Process.wait2(pid, Process::WNOHANG)
+      return status.success? if status
+
+      if Time.now >= deadline
+        Process.kill("KILL", pid)
+        Process.wait(pid)
+        return false
+      end
+      sleep 0.05
+    end
+  rescue Errno::ENOENT
     false
   end
 

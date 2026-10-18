@@ -8,6 +8,12 @@ RSpec.describe "Admin dashboard", type: :request do
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let!(:reporter) { FactoryBot.create(:country, game: game).user }
 
+  # The dashboard checks Docker and the gateway (AdminAnomalies); both are up here.
+  before do
+    allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, available?: true))
+    allow(EmpireGateway).to receive(:up?).and_return(true)
+  end
+
   def sign_in_as(user)
     post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end

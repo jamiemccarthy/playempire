@@ -1,5 +1,6 @@
 # Things on the site that look wrong, listed first on the admin dashboard.
-# Each check returns findings; nothing here changes anything.
+# Each check returns findings; nothing here changes anything. A finding about
+# the whole site rather than one game has no game.
 class AdminAnomalies
   Finding = Data.define(:game, :message)
 
@@ -17,10 +18,23 @@ class AdminAnomalies
   def self.all = new.all
 
   def all
-    unreleased_deity_locks + stopped_turns + stale_backups
+    unreachable_services + unreleased_deity_locks + stopped_turns + stale_backups
   end
 
   private
+
+  # Each check is bounded (ContainerManager::AVAILABILITY_TIMEOUT,
+  # EmpireGateway::UP_READ_TIMEOUT), so a hung service slows the page by
+  # seconds rather than hanging it.
+  def unreachable_services
+    findings = []
+    unless ContainerManager.new.available?
+      findings << Finding.new(game: nil, message: "Docker is unreachable, so no game container can be checked, " \
+                                                  "started or backed up")
+    end
+    findings << Finding.new(game: nil, message: "the gateway is unreachable, so nobody can play") unless EmpireGateway.up?
+    findings
+  end
 
   # Releasing the deity lock sets deity_locked_until back to nil (D-9), so a
   # time in the past means a holder stopped without releasing it. Others can

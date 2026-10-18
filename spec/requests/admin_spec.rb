@@ -4,6 +4,14 @@ RSpec.describe "Admin", type: :request do
   let(:admin) { FactoryBot.create(:user, :admin) }
   let(:non_admin) { FactoryBot.create(:user) }
 
+  # The dashboard checks Docker and the gateway (AdminAnomalies); both are up
+  # here, and the game page finds no container.
+  before do
+    allow(ContainerManager).to receive(:new)
+      .and_return(instance_double(ContainerManager, available?: true, status_for: nil))
+    allow(EmpireGateway).to receive(:up?).and_return(true)
+  end
+
   def sign_in_as(user)
     post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
@@ -196,6 +204,16 @@ RSpec.describe "Admin", type: :request do
       expect(response.body).to include("Anomalies")
       expect(response.body).to include(%(href="#{admin_game_path("stuck")}"))
       expect(response.body).to include("deity session lock was never released")
+    end
+
+    it "labels a finding about the whole site rather than a game" do
+      allow(EmpireGateway).to receive(:up?).and_return(false)
+      sign_in_as(admin)
+
+      get admin_root_path
+
+      expect(response.body).to include("Site")
+      expect(response.body).to include("the gateway is unreachable")
     end
 
     it "says when there is nothing to report" do

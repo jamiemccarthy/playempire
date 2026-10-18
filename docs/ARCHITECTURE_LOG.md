@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The admin anomalies list says when Docker or the gateway is unreachable
+
+`ContainerManager#available?` now kills a `docker info` that runs past
+`AVAILABILITY_TIMEOUT`, which also bounds the jobs that call it, and
+`EmpireGateway.up?` reads the gateway's `/up` with a short timeout. Either
+failing is a finding with no game. R-82 grew. #67.
+
 ### 2026-10-17 — The admin anomalies list names a game with no recent backup in R2
 
 `games.backup_uploaded_at` is new, stamped by `R2BackupUploader` after each

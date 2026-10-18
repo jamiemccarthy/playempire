@@ -11,6 +11,27 @@ RSpec.describe EmpireGateway, type: :service do
     allow(ENV).to receive(:fetch).with("EMPIRE_GATEWAY_URL", anything).and_return(base)
   end
 
+  describe ".up?" do
+    it "is true when the health check answers 200, without sending the secret" do
+      request = stub_request(:get, "#{base}/up").to_return(status: 200, body: "ok")
+
+      expect(EmpireGateway.up?).to be true
+      expect(request.with { |req| req.headers["Authorization"].nil? }).to have_been_made
+    end
+
+    it "is false when the gateway doesn't answer" do
+      stub_request(:get, "#{base}/up").to_timeout
+
+      expect(EmpireGateway.up?).to be false
+    end
+
+    it "is false for any other answer" do
+      stub_request(:get, "#{base}/up").to_return(status: 503)
+
+      expect(EmpireGateway.up?).to be false
+    end
+  end
+
   describe ".open_session" do
     it "sends the country and password, and returns the session" do
       request = stub_request(:post, "#{base}/games/alpha/sessions")

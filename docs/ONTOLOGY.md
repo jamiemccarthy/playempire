@@ -755,6 +755,10 @@ Covers `/admin/*`, including `mission_control-jobs` at `/admin/jobs`.
 **admin anomalies** — *Serves: G-8.* (`R-82`). `AdminAnomalies.all`, listed
 first on the admin dashboard, each finding linked to its game. It reads and
 changes nothing. It finds:
+- Docker not answering `docker info` within
+  `ContainerManager::AVAILABILITY_TIMEOUT`, or the gateway not answering
+  `GET /up` within `EmpireGateway::UP_READ_TIMEOUT` (findings with no game,
+  shown as "Site");
 - a game whose `deity_locked_until` is in the past, which release would have
   set to nil, so a holder died without releasing;
 - a running game whose `next_update_at` is more than
@@ -765,8 +769,6 @@ changes nothing. It finds:
   `AdminAnomalies::BACKUP_MINIMUM_WAIT`, with
   `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` for a game with no
   `update_minutes`.
-
-More checks are #67.
 
 **admin recent players** — *Serves: G-8.* (`R-83`). The admin dashboard lists
 every user with a session used within
@@ -845,6 +847,8 @@ The code constant is the source. Refer to these by name.
 | `Admin::DashboardController::RECENT_PLAYERS_WINDOW` | 7 | days | how far back the recent-players list looks |
 | `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
 | `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
+| `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before Docker counts as unreachable |
+| `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |

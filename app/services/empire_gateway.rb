@@ -54,7 +54,19 @@ class EmpireGateway
   # command may wait its turn, so the whole capture can take 20-30 seconds.
   SNAPSHOT_READ_TIMEOUT = 60
 
+  # The health check answers at once when the gateway is up.
+  UP_READ_TIMEOUT = 2
+
   class << self
+    # Whether the gateway process answers its health check (`GET /up`, which
+    # needs no secret). Quick to fail, for the admin dashboard.
+    def up?
+      uri = URI.join(base_url, "/up")
+      send_request(uri, Net::HTTP::Get.new(uri), UP_READ_TIMEOUT).code == "200"
+    rescue Unavailable
+      false
+    end
+
     def open_session(game:, country:, password:, deity: false)
       body = post("/games/#{escape(game)}/sessions",
                   { country: country, password: password, deity: deity })
