@@ -140,8 +140,9 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** run the job at the default update pace (a faster game is checked less than once per update); evaluate right after each world snapshot (ties two jobs together).
 - **Why:** nothing about an ending changes between updates. The job runs every minute, the shortest update interval a game can have. A scheduled ending needs only the clock; `last_standing` reads the world only when the turn has moved past `ending_checked_turn`.
 
-### D-32 `stopped` means the admin stopped the container — *Decided, unbuilt*
-- **Why:** so the status matches the container and the reconciler doesn't report a deliberate stop as drift. #49.
+### D-32 `stopped` means the admin stopped the container — *Decided*
+- **Alternatives:** leave the status alone and let the container's state say it; work out the status to return to from `set_up_at` and `starts_at`.
+- **Why:** so the status matches the container and the reconciler doesn't report a deliberate stop as drift. The status before the stop is stored (`status_before_stop`) because a set-up game whose start time has passed may be either running or still waiting for `GameStartJob`, and nothing else on the row tells them apart.
 
 ### D-33 A finished game's page is public and shows standings, not a winner — *Decided*
 - **Why:** history is public after the finish (D-36), and Empire names no winner, so countries are ranked by sectors owned at the final snapshot under the plain heading "Standings".

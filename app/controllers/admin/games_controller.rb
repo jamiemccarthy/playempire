@@ -97,6 +97,7 @@ module Admin
     def start
       game = Game.find_by!(name: params[:id])
       ContainerManager.new.start(container_id: game.container_name)
+      game.record_start!
       redirect_to admin_game_path(game.name), notice: "Container started."
     rescue ContainerManager::Error => e
       redirect_to admin_game_path(game.name), alert: e.message
@@ -105,6 +106,7 @@ module Admin
     def stop
       game = Game.find_by!(name: params[:id])
       ContainerManager.new.stop(container_id: game.container_name)
+      game.record_stop!
       redirect_to admin_game_path(game.name), notice: "Container stopped."
     rescue ContainerManager::Error => e
       redirect_to admin_game_path(game.name), alert: e.message

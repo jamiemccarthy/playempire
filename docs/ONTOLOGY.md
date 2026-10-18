@@ -77,6 +77,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 |---|---|---|
 | `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param` |
 | `status` | string | one of `Game::STATUSES`: `pending`, `running`, `stopped`, `finished` |
+| `status_before_stop` | string, nullable | `pending` or `running` while the game is `stopped`, so **admin start** can restore it; nil otherwise |
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
 | `etu_per_update` | integer > 0 | written into econfig |
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
@@ -265,7 +266,7 @@ Each is checked by the CRITERIA row named.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
 - **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
-- **Status moves `pending` → `running` → `finished`.** `stopped` is reserved for a stopped container (**[D, unbuilt]**, `R-73`).
+- **Status moves `pending` → `running` → `finished`.** `stopped` is entered from `pending` or `running` when an admin stops the container and left for the same status when they start it (`R-73`).
 - **A `(game, country, sequence)` journal key is written at most once.** `R-37`.
 
 ---
@@ -300,8 +301,8 @@ pending, set_up_at ──(starts_at reached)──► running ──(ending rule
       └──(no future starts_at)──────────────┘
 ```
 
-`stopped` is entered and left by the admin stop and start actions
-(**[D, unbuilt]**). Today stopping leaves `running`.
+`stopped` is entered from `pending` or `running` by **admin stop** and left
+for the same status by **admin start**. A finished game stays finished.
 
 ### 3.3 The map, three tiers
 
@@ -586,7 +587,17 @@ if it has none), then `reload` on a deity session and show `xdump updates`.
 Works only for app-created containers.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the
-container. Destroy (D-55) needs the game's name typed to confirm; it deletes
+container (`R-73`, D-32):
+
+```
+stop:  docker stop; if pending or running: status_before_stop = status, status = stopped
+start: docker start; if stopped: status = status_before_stop, status_before_stop = nil
+       if pending, set up and starts_at passed: queue GameStartJob
+```
+
+The last line is there because `GameStartJob` skips a game that isn't
+pending, so a start time that passed while the game was stopped needs another
+run. Jobs that act on running games skip a stopped one. Destroy (D-55) needs the game's name typed to confirm; it deletes
 the row and everything recorded about the game (countries, messages,
 commands, snapshots, slices, serious matches), keeps the game's reports with
 no game, then queues `GameContainerRemovalJob` to remove the container and

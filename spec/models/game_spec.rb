@@ -284,6 +284,45 @@ RSpec.describe Game, type: :model do
     end
   end
 
+  # R-73
+  describe "admin stop and start" do
+    it "stops a running game and starts it running again" do
+      game = FactoryBot.create(:game, status: "running", set_up_at: 1.day.ago)
+
+      game.record_stop!
+      expect(game.reload).to have_attributes(status: "stopped", status_before_stop: "running")
+
+      game.record_start!
+      expect(game.reload).to have_attributes(status: "running", status_before_stop: nil)
+    end
+
+    it "starts a stopped pending game pending again" do
+      game = FactoryBot.create(:game, status: "pending", set_up_at: 1.day.ago, starts_at: 2.days.from_now)
+
+      game.record_stop!
+      expect { game.record_start! }.not_to have_enqueued_job(GameStartJob)
+      expect(game.reload).to have_attributes(status: "pending", status_before_stop: nil)
+    end
+
+    it "gives a pending game whose start went by while stopped another GameStartJob" do
+      game = FactoryBot.create(:game, status: "pending", set_up_at: 2.days.ago, starts_at: 1.day.from_now)
+      game.record_stop!
+      game.update!(starts_at: 1.hour.ago)
+
+      expect { game.record_start! }.to have_enqueued_job(GameStartJob).with(game)
+      expect(game.reload.status).to eq("pending")
+    end
+
+    it "leaves a finished game finished" do
+      game = FactoryBot.create(:game, status: "finished", finished_at: 1.day.ago)
+
+      game.record_stop!
+      expect(game.reload.status).to eq("finished")
+      game.record_start!
+      expect(game.reload.status).to eq("finished")
+    end
+  end
+
   describe "#last_command_at" do
     it "is the most recent command's issued time" do
       game = FactoryBot.create(:game)

@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Admin stop and start set and clear `stopped`
+
+Stopping a game's container left the game `running`. Stop now sets `stopped`
+and records the status it replaced in the new `status_before_stop`; start
+restores it, and queues `GameStartJob` again for a pending game whose start
+went by while stopped. D-32 is built; R-73 is automated. #49.
+
 ### 2026-10-17 — The socket proxy allows volume calls; D-20 says what it protects
 
 The production socket proxy gained `VOLUMES`, so a destroyed app-created

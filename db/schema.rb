@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_17_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_230100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -225,6 +225,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_220000) do
     t.jsonb "standings"
     t.datetime "starts_at"
     t.string "status", default: "pending", null: false
+    t.string "status_before_stop"
     t.integer "turn"
     t.integer "update_minutes"
     t.datetime "updated_at", null: false
@@ -234,6 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_220000) do
     t.index ["name"], name: "index_games_on_name", unique: true
     t.check_constraint "etu_per_update > 0", name: "games_etu_per_update_positive"
     t.check_constraint "max_btus > 0", name: "games_max_btus_positive"
+    t.check_constraint "status_before_stop::text = ANY (ARRAY['pending'::character varying, 'running'::character varying]::text[])", name: "games_status_before_stop_values"
     t.check_constraint "update_minutes > 0", name: "games_update_minutes_positive"
     t.check_constraint "world_x > 0", name: "games_world_x_positive"
     t.check_constraint "world_y > 0", name: "games_world_y_positive"

@@ -47,14 +47,16 @@ RSpec.describe "Admin game actions", type: :request do
   end
 
   describe "start and stop" do
-    let(:game) { FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1") }
+    let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", container_name: "playempire-game-1") }
 
     it "starts the game's container and redirects to the game" do
       allow(container_manager).to receive(:start)
+      game.update!(status: "stopped", status_before_stop: "running")
 
       post start_admin_game_path(game)
 
       expect(container_manager).to have_received(:start).with(container_id: "playempire-game-1")
+      expect(game.reload.status).to eq("running")
       expect(response).to redirect_to(admin_game_path("alpha"))
       expect(flash[:notice]).to eq("Container started.")
     end
@@ -65,6 +67,7 @@ RSpec.describe "Admin game actions", type: :request do
       post stop_admin_game_path(game)
 
       expect(container_manager).to have_received(:stop).with(container_id: "playempire-game-1")
+      expect(game.reload.status).to eq("stopped")
       expect(response).to redirect_to(admin_game_path("alpha"))
       expect(flash[:notice]).to eq("Container stopped.")
     end

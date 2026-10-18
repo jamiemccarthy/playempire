@@ -88,9 +88,9 @@ class GameReconciler
   # or stopped game should have an exited container (or no container at all,
   # which is handled by the missing-container check above).
   def status_mismatch?(game, container)
-    if game.running? || game.status == "pending"
+    if game.running? || game.pending?
       container[:status] != "running"
-    elsif game.finished? || game.status == "stopped"
+    elsif game.finished? || game.stopped?
       container[:status] == "running"
     else
       false

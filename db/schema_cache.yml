@@ -1576,6 +1576,18 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: status_before_stop
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   - *25
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
@@ -4513,4 +4525,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261017220000
+version: 20261017230100

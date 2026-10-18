@@ -35,6 +35,7 @@ class Game < ApplicationRecord
   # container, so keep it to something that needs no escaping anywhere.
   validates :name, presence: true, uniqueness: true, format: { with: /\A[a-z0-9][a-z0-9-]*\z/ }
   validates :status, inclusion: { in: STATUSES }
+  validates :status_before_stop, inclusion: { in: %w[pending running] }, allow_nil: true
   validates :world_x, :world_y, :etu_per_update, :max_btus,
             numericality: { only_integer: true, greater_than: 0 }
   validates :empire_port, numericality: { only_integer: true, greater_than: 0, less_than: 65536 },
@@ -54,7 +55,27 @@ class Game < ApplicationRecord
     finished? || viewer&.admin?
   end
   def pending? = status == "pending"
+  def stopped? = status == "stopped"
   def set_up? = set_up_at.present?
+
+  # An admin stopped the game's container (D-32). Only a pending or running
+  # game changes status; a finished game's container may be stopped to free
+  # memory and the game stays finished.
+  def record_stop!
+    return unless pending? || running?
+
+    update!(status: "stopped", status_before_stop: status)
+  end
+
+  # An admin started the container again: back to the status the game had.
+  # A pending game whose starts_at went by while it was stopped missed its
+  # GameStartJob (which skips a game that isn't pending), so it gets another.
+  def record_start!
+    return unless stopped?
+
+    update!(status: status_before_stop || "running", status_before_stop: nil)
+    GameStartJob.perform_later(self) if pending? && set_up? && starts_at&.past?
+  end
 
   # The password the gateway logs the deity in with: the replacement once
   # setup has run, and Empire's compiled-in default before that.
