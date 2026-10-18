@@ -50,6 +50,9 @@ module Empire
 
       @entries = {}
       @mutex = Mutex.new
+      # One per (game, country), so two opens for the same country take turns
+      # while opens for different countries log in side by side.
+      @open_locks = Hash.new { |locks, key| locks[key] = Mutex.new }
       @keepalive = nil
     end
 
@@ -73,37 +76,8 @@ module Empire
     # that has to be a deliberate act by the player, never something that
     # happens because two browser tabs were open.
     def open(game:, country:, password:, deity: false)
-      existing = find_by_country(game: game, country: country)
-      return existing if existing&.alive?
-
-      entry = Entry.new(
-        id: SecureRandom.hex(16),
-        game: game,
-        country: country,
-        deity: deity,
-        opened_at: Time.now
-      )
-
-      session = Session.new(
-        connection: @connect.call(game),
-        country: country,
-        password: password,
-        handler: @handler_for.call(entry),
-        client_id: @client_id,
-        interceptions: @interceptions,
-        silences: @silences,
-        trace: @trace_for.call(entry)
-      )
-      entry.session = session
-      session.login
-
-      entry.thread = read_loop(entry)
-      @mutex.synchronize { @entries[entry.id] = entry }
-      entry
-    rescue Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH,
-           Errno::ENETUNREACH, IOError, SystemCallError => error
-      @connect_failed.call(game)
-      raise
+      open_lock = @mutex.synchronize { @open_locks[[ game, country ]] }
+      open_lock.synchronize { open_unlocked(game: game, country: country, password: password, deity: deity) }
     end
 
     def send_line(id, text, expect: nil)
@@ -155,6 +129,40 @@ module Empire
     end
 
     private
+
+    def open_unlocked(game:, country:, password:, deity:)
+      existing = find_by_country(game: game, country: country)
+      return existing if existing&.alive?
+
+      entry = Entry.new(
+        id: SecureRandom.hex(16),
+        game: game,
+        country: country,
+        deity: deity,
+        opened_at: Time.now
+      )
+
+      session = Session.new(
+        connection: @connect.call(game),
+        country: country,
+        password: password,
+        handler: @handler_for.call(entry),
+        client_id: @client_id,
+        interceptions: @interceptions,
+        silences: @silences,
+        trace: @trace_for.call(entry)
+      )
+      entry.session = session
+      session.login
+
+      entry.thread = read_loop(entry)
+      @mutex.synchronize { @entries[entry.id] = entry }
+      entry
+    rescue Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH,
+           Errno::ENETUNREACH, IOError, SystemCallError => error
+      @connect_failed.call(game)
+      raise
+    end
 
     def read_loop(entry)
       Thread.new do

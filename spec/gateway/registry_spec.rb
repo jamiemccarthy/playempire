@@ -59,6 +59,54 @@ RSpec.describe Empire::Registry do
     end
 
     # R-9
+    describe "when two opens arrive at once" do
+      # The first connection waits for `release` before it answers, so a second
+      # open starts while the first is still logging in.
+      def build_held_registry(release)
+        calls = 0
+        described_class.new(
+          connect: lambda { |_game|
+            calls += 1
+            release.pop if calls == 1
+            ScriptedConnection.new([ ScriptedConnection::SUCCESSFUL_LOGIN, "6 0 640" ], block_at_end: true)
+              .tap { |connection| connections << connection }
+          },
+          handler_for: ->(_entry) { RecordingHandler.new }
+        )
+      end
+
+      it "opens one session for the same country and hands it to both" do
+        release = Queue.new
+        registry = build_held_registry(release)
+
+        first = Thread.new { registry.open(game: "alpha", country: "1", password: "secret") }
+        wait_until { connections.empty? && first.status == "sleep" }
+        second = Thread.new { registry.open(game: "alpha", country: "1", password: "secret") }
+        sleep 0.05
+        release << true
+
+        expect(second.value.id).to eq(first.value.id)
+        expect(connections.size).to eq(1)
+        expect(registry.entries.size).to eq(1)
+      end
+
+      it "doesn't make a different country wait for that login" do
+        release = Queue.new
+        registry = build_held_registry(release)
+
+        first = Thread.new { registry.open(game: "alpha", country: "1", password: "secret") }
+        wait_until { first.status == "sleep" }
+        other = Thread.new { registry.open(game: "alpha", country: "2", password: "secret") }
+
+        expect(other.join(2)).to be_truthy, "country 2's open waited on country 1's login"
+        expect(other.value.session.phase).to eq(:playing)
+      ensure
+        release << true
+        expect(first.value.id).not_to eq(other.value.id)
+      end
+    end
+
+    # R-9
     it "treats the same country in a different game as a different session" do
       registry = build_registry
       first = registry.open(game: "alpha", country: "1", password: "secret")

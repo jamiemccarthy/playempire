@@ -341,6 +341,7 @@ marked.
 
 **open session** — *Serves: G-4.* `Registry#open`.
 ```
+hold the (game, country) open lock         # a second open for it waits; other countries don't
 existing = sessions[(game, country)]
 return existing if existing alive          # never evict; Empire allows one connection per country
 endpoint = resolver.resolve(game)           # asks Rails, caches; dropped on connect failure

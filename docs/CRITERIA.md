@@ -35,7 +35,7 @@ table disagree.
 | R-6 | a password-bearing deity `edit c …` | none of its output reaches the handler or a synchronous caller, before or after any question it asks | automated |
 | R-7 | trace on | `pass`, `add` and `edit c … r` lines show `<password>`; answers to a silenced command's questions are withheld and marked | automated |
 | R-8 | two callers on one session | one line in flight; a second caller waits up to `wait_timeout`; **run** waits for a command prompt and gets 423 at once if a question is open; a reply never reaches a caller it doesn't belong to | automated |
-| R-9 | an open for a (game, country) already held | the existing session is returned; a closed session is forgotten; sessions are keyed per game | automated |
+| R-9 | an open for a (game, country) already held | the existing session is returned, including to an open that arrives while the first is still logging in; a closed session is forgotten; sessions are keyed per game, and opens for different countries don't wait on each other | automated |
 | R-10 | sessions idle at a command prompt | **keepalive** sends `version` silently to each, and to none that are busy | automated |
 | R-11 | requests to the gateway API | no or wrong secret → 401; unknown session 404, refused input 422, bad login 502, timeout 504, open question 423, sanctuary 409, bad JSON 400; deity endpoints 403 for a non-deity session | automated |
 | R-12 | a game name | the gateway asks Rails for its endpoint once, caches it, and asks again after a failed connect | automated |
@@ -178,7 +178,5 @@ R-69 has not been assigned.
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
-**Partial coverage** — `automated` rows whose specs miss part of the Expect
-column:
+**Partial coverage**: none known.
 
-- **R-9**: two fresh opens for the same country at the same moment can open two sessions. Not specced, #54.
