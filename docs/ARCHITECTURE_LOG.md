@@ -12,6 +12,19 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Capitals are stored in Postgres when a game is created
+
+The gateway read fairland's `newcap_script` from one path in its environment
+(`EMPIRE_NEWCAP_SCRIPT`, a read-only mount of `alpha`'s data volume) for any
+game not yet set up, so a second game would have been set up with `alpha`'s
+capitals. `GameProvisioner` now reads the script from the game's own data
+volume once its container is ready, checks it has `num_countries` capitals,
+and stores them in the new `planned_capitals` table; `GameSetup` reads them
+from there. The gateway's `/games/:g/capitals`, Rails'
+`/internal/games/:name/capitals`, `EMPIRE_NEWCAP_SCRIPT` and the gateway's
+volume mount are gone, and `CapitalPlan` moved from the gateway into Rails.
+R-76 is automated. #51.
+
 ### 2026-10-17 — App-created game containers work in production
 
 A game's config files moved from `tmp/empire-configs/<name>/`, bind-mounted

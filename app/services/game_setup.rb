@@ -87,7 +87,7 @@ class GameSetup
 
   def create_countries
     capitals.each do |capital|
-      number = capital.fetch("number")
+      number = capital.number
       if game.countries.exists?(number: number)
         note "country #{number} was already created"
         next
@@ -96,8 +96,8 @@ class GameSetup
       country = game.countries.create!(
         number: number,
         name: Country.placeholder_name(number),
-        capital_x: capital.fetch("x"),
-        capital_y: capital.fetch("y")
+        capital_x: capital.x,
+        capital_y: capital.y
       )
       deity("add #{number} #{country.name} #{country.empire_password} p")
       deity("newcap #{number} #{country.capital_x},#{country.capital_y}")
@@ -105,12 +105,11 @@ class GameSetup
     end
   end
 
-  # The gateway reads fairland's newcap_script, which is the only record of
-  # where each capital belongs — the coordinates are chosen while the
-  # continents are grown and are never written into the game data.
+  # Fairland's placements, stored when the game was created (GameProvisioner)
+  # from the newcap_script that is their only record.
   def capitals
-    found = EmpireGateway.capitals(game: game.name)
-    raise Error, "the gateway has no capital plan for #{game.name}" if found.empty?
+    found = game.planned_capitals.order(:number).to_a
+    raise Error, "#{game.name} has no capital plan stored" if found.empty?
 
     found
   end

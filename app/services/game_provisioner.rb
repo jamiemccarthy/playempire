@@ -1,6 +1,6 @@
 # Gives a newly created game its Empire container: renders the config files,
-# creates and starts the container, and once it accepts connections queues
-# GameSetupJob. Run by GameProvisionJob, never from a request.
+# creates and starts the container, and once it accepts connections stores
+# the capital plan and queues GameSetupJob. Run by GameProvisionJob, never from a request.
 #
 # Every step can run again. The job runs this once per readiness check, so a
 # second run finds the files written, the container created and started, and
@@ -28,6 +28,7 @@ class GameProvisioner
     raise NotReady, "container #{container_name} is not accepting connections yet" unless container_ready?
 
     note "container is accepting connections"
+    store_capitals
     GameSetupJob.perform_later(game)
     note "enqueued GameSetupJob"
   end
@@ -59,6 +60,25 @@ class GameProvisioner
 
     host, port = ContainerManager.endpoint_for(game.id)
     game.update!(container_name: container_name, empire_host: host, empire_port: port)
+  end
+
+  # Fairland's capital placements exist only in the newcap_script it wrote
+  # into the world's data volume, so they are copied to Postgres once, here,
+  # and setup reads them from there (D-22). One capital per continent, and
+  # each country gets a continent, so any other count means the world isn't
+  # the one these options describe.
+  def store_capitals
+    return note "capital plan already stored" if game.planned_capitals.exists?
+
+    capitals = CapitalPlan.parse(@container_manager.read_newcap_script(container_name))
+    if capitals.size != options.num_countries
+      raise Error, "#{container_name}'s world has #{capitals.size} capitals; the game expects #{options.num_countries}"
+    end
+
+    PlannedCapital.transaction do
+      capitals.each { |capital| game.planned_capitals.create!(number: capital.number, x: capital.x, y: capital.y) }
+    end
+    note "stored #{capitals.size} capitals"
   end
 
   def container_ready?

@@ -101,8 +101,6 @@ Rails.application.routes.draw do
          to: "empire_outputs#create", as: :empire_country_output
     get "games/:game_name/connection",
         to: "games#connection", as: :game_connection
-    get "games/:game_name/capitals",
-        to: "games#capitals", as: :game_capitals
   end
 
   # Dev / prod-but-flag-gated debug endpoint — see app/controllers/debug/sessions_controller.rb

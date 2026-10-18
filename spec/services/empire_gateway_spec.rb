@@ -201,14 +201,4 @@ RSpec.describe EmpireGateway, type: :service do
         .to raise_error(described_class::SanctuaryBlocked, /sanctuary/)
     end
   end
-
-  describe ".capitals" do
-    it "returns the capital plan the gateway read for that game" do
-      stub_request(:get, "#{base}/games/alpha/capitals")
-        .to_return(status: 200, body: { capitals: [ { number: 1, x: 4, y: 2 } ] }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-
-      expect(described_class.capitals(game: "alpha")).to eq([ { "number" => 1, "x" => 4, "y" => 2 } ])
-    end
-  end
 end

@@ -97,12 +97,6 @@ class EmpireGateway
       body.fetch("batch")
     end
 
-    # Where this game's world wants each country's capital, as fairland chose
-    # when it built the world. Returns an array of {"number", "x", "y"}.
-    def capitals(game:)
-      get("/games/#{escape(game)}/capitals").fetch("capitals")
-    end
-
     # The session's three-tier sector map, composited live by the gateway.
     # Returns an array of {"x", "y", "char", "tier", "sect"}.
     def sector_map(game:, session_id:)

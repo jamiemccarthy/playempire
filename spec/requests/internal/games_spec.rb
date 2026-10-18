@@ -134,48 +134,4 @@ RSpec.describe "Internal::GamesController", type: :request do
       expect(response).to have_http_status(:ok)
     end
   end
-
-  describe "GET /internal/games/:game_name/capitals" do
-    it "returns the capitals from the countries table for a set-up game" do
-      with_secret(secret)
-      game = FactoryBot.create(:game, name: "alpha", set_up_at: Time.current)
-      FactoryBot.create(:country, game: game, number: 1, capital_x: 4, capital_y: 2)
-      FactoryBot.create(:country, game: game, number: 2, capital_x: 8, capital_y: 6)
-
-      get "/internal/games/alpha/capitals", headers: headers
-
-      expect(response).to have_http_status(:ok)
-      body = JSON.parse(response.body)
-      expect(body["capitals"]).to eq([
-        { "number" => 1, "x" => 4, "y" => 2 },
-        { "number" => 2, "x" => 8, "y" => 6 }
-      ])
-    end
-
-    it "answers 404 for a game that is not set up" do
-      with_secret(secret)
-      FactoryBot.create(:game, name: "alpha", set_up_at: nil)
-
-      get "/internal/games/alpha/capitals", headers: headers
-
-      expect(response).to have_http_status(:not_found)
-    end
-
-    it "answers 404 for a game that does not exist" do
-      with_secret(secret)
-
-      get "/internal/games/nope/capitals", headers: headers
-
-      expect(response).to have_http_status(:not_found)
-    end
-
-    # R-13
-    it "requires the shared secret" do
-      with_secret(secret)
-
-      get "/internal/games/alpha/capitals"
-
-      expect(response).to have_http_status(:unauthorized)
-    end
-  end
 end

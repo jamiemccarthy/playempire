@@ -224,7 +224,7 @@ file is an Active Storage attachment.
 *Serves: G-8.* Used while creating a game, then not read again.
 
 - **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders three things: the container environment, the econfig file, and the `Game` attributes. `update_minutes` reaches the container, the schedule and the `Game` row.
-- **Capital plan**: fairland's `newcap_script`, which the image's entrypoint writes into the game's data directory and nothing else records. Read through the gateway (`EMPIRE_NEWCAP_SCRIPT`, one path per gateway) until the game is set up; after that the capitals are on `countries`.
+- **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` the image's entrypoint writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
 - **Config volume**: `<name>-config`, holding `econfig`, `schedule`, `pre_update_hook`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
 
 ### 1.11 Generated reference data
@@ -483,6 +483,9 @@ unless a container with the game's name exists:
   ContainerManager.create(label, volumes, limits, network or port, env from options)
 game.container_name = container name; empire_host, empire_port = ContainerManager.endpoint_for(id); start it
 unless "Listening on" is in the container log: run again after READY_WAIT (at most READY_ATTEMPTS times)
+unless the capital plan is stored:
+  read newcap_script from the data volume; refuse unless it has num_countries capitals
+  store them as planned_capitals
 enqueue set up game
 ```
 A container that never becomes ready leaves a failed job at `/admin/jobs`
@@ -910,7 +913,6 @@ edit; forum categories;
 |---|---|
 | `POST /internal/games/:name/countries/:country/output` | **receive output** → 204, or 422 for an unknown kind |
 | `GET /internal/games/:name/connection` | host, port, game options; never a password |
-| `GET /internal/games/:name/capitals` | capitals from `countries`; 404 until the game is set up |
 
 ### 7.4 Gateway API (Rails → gateway, shared secret except `/up`)
 
@@ -923,7 +925,6 @@ edit; forum categories;
 | `POST …/sessions/:id/command` `{line, timeout}` | **run** → the batch | 423 question open, 504 timeout |
 | `GET …/sessions/:id/map`, `/nation` | **map view**, **nation view** | 409 sanctuary |
 | `GET …/sessions/:id/nations`, `/relations`, `/world` | **deity table reads** | 403 non-deity |
-| `GET /games/:g/capitals` | the capital plan | 404 none |
 | `DELETE …/sessions/:id` | close → 204 | |
 
 A session is described as `{id, game, country, deity, phase, awaiting,

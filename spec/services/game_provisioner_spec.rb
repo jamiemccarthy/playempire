@@ -14,6 +14,21 @@ RSpec.describe GameProvisioner, type: :service do
     allow(container_manager).to receive(:create).and_return("container-abc")
     allow(container_manager).to receive(:start)
     allow(container_manager).to receive(:logs).and_return("Listening on 0.0.0.0\n")
+    allow(container_manager).to receive(:read_newcap_script).and_return(newcap_script)
+  end
+
+  # fairland's script for a three-country world: three player countries with
+  # capitals, and the visitor country it always ends with.
+  let(:newcap_script) do
+    <<~SCRIPT
+      add 1 1 1 p
+      newcap 1 10,4
+      add 2 2 2 p
+      newcap 2 -20,8
+      add 3 3 3 p
+      newcap 3 30,-6
+      add 4 visitor visitor v
+    SCRIPT
   end
 
   # R-21
@@ -58,6 +73,39 @@ RSpec.describe GameProvisioner, type: :service do
       expect(container_manager).not_to have_received(:create)
       expect(container_manager).to have_received(:start).with(container_id: container_name)
       expect(game.reload.container_name).to eq(container_name)
+    end
+  end
+
+  # R-76
+  describe "storing the capital plan" do
+    it "stores each capital from the world's newcap_script before queueing setup" do
+      expect { provisioner.call }.to have_enqueued_job(GameSetupJob)
+
+      expect(game.planned_capitals.order(:number).pluck(:number, :x, :y))
+        .to eq([ [ 1, 10, 4 ], [ 2, -20, 8 ], [ 3, 30, -6 ] ])
+    end
+
+    it "stores the plan once, however many times provisioning runs" do
+      provisioner.call
+      described_class.new(game, options, container_manager: container_manager).call
+
+      expect(game.planned_capitals.count).to eq(3)
+      expect(container_manager).to have_received(:read_newcap_script).once
+    end
+
+    it "refuses a world whose capital count isn't the game's country count, and queues no setup" do
+      allow(container_manager).to receive(:read_newcap_script).and_return("add 1 1 1 p\nnewcap 1 10,4\n")
+
+      expect {
+        expect { provisioner.call }.to raise_error(GameProvisioner::Error, /1 capitals; the game expects 3/)
+      }.not_to have_enqueued_job(GameSetupJob)
+      expect(game.planned_capitals).to be_empty
+    end
+
+    it "refuses a world with no script yet" do
+      allow(container_manager).to receive(:read_newcap_script).and_return(nil)
+
+      expect { provisioner.call }.to raise_error(GameProvisioner::Error, /0 capitals/)
     end
   end
 end

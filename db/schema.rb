@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_17_230100) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_235000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -235,7 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_230100) do
     t.index ["name"], name: "index_games_on_name", unique: true
     t.check_constraint "etu_per_update > 0", name: "games_etu_per_update_positive"
     t.check_constraint "max_btus > 0", name: "games_max_btus_positive"
-    t.check_constraint "status_before_stop::text = ANY (ARRAY['pending'::character varying, 'running'::character varying]::text[])", name: "games_status_before_stop_values"
+    t.check_constraint "status_before_stop::text = ANY (ARRAY['pending'::character varying::text, 'running'::character varying::text])", name: "games_status_before_stop_values"
     t.check_constraint "update_minutes > 0", name: "games_update_minutes_positive"
     t.check_constraint "world_x > 0", name: "games_world_x_positive"
     t.check_constraint "world_y > 0", name: "games_world_y_positive"
@@ -276,6 +276,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_230100) do
     t.bigint "user_id", null: false
     t.index ["token_digest"], name: "index_password_resets_on_token_digest", unique: true
     t.index ["user_id"], name: "index_password_resets_on_user_id"
+  end
+
+  create_table "planned_capitals", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.integer "number", null: false
+    t.datetime "updated_at", null: false
+    t.integer "x", null: false
+    t.integer "y", null: false
+    t.index ["game_id", "number"], name: "index_planned_capitals_on_game_id_and_number", unique: true
+    t.check_constraint "number > 0", name: "planned_capitals_number_positive"
   end
 
   create_table "reports", force: :cascade do |t|
@@ -543,6 +554,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_230100) do
   add_foreign_key "messages", "countries", column: "sender_id"
   add_foreign_key "messages", "games"
   add_foreign_key "password_resets", "users"
+  add_foreign_key "planned_capitals", "games"
   add_foreign_key "reports", "games"
   add_foreign_key "reports", "users", column: "reporter_id"
   add_foreign_key "scrollbacks", "countries"

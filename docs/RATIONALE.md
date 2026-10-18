@@ -105,7 +105,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-22 Setup creates every country from fairland's plan and proves each can log in — *Decided*
 - **Alternatives:** run fairland's `newcap_script` through `execute`; repair partial setups.
-- **Why:** `execute` makes the client read the file, and the script carries placeholder passwords. Fairland's capital choices exist only in that script, so the gateway reads it and Rails issues `add` and `newcap` with its own passwords. A country that can't log in is worse than none, so setup checks every one. There's no repair: a game nobody has joined has nothing worth saving, so a failure means rebuilding the world.
+- **Why:** `execute` makes the client read the file, and the script carries placeholder passwords. Fairland's capital choices exist only in that script, so Rails reads it from the game's data volume when the game is created, stores the coordinates as `planned_capitals`, and setup issues `add` and `newcap` with its own passwords. Reading it once, through the game's own volume, is what lets one gateway serve any number of games; a count other than the game's number of countries means the world isn't the one the options describe, and provisioning stops there. A country that can't log in is worse than none, so setup checks every one. There's no repair: a game nobody has joined has nothing worth saving, so a failure means rebuilding the world.
 
 ### D-23 A game's start is its schedule's first update — *Decided*
 - **Why:** Empire's schedule takes absolute times and repeats after them, so "starts Saturday 20:00" is a schedule line, and `starts_at` comes from the same option so they can't drift. Before the first update the world is frozen; players can still log in and look.

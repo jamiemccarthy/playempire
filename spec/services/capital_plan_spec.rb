@@ -1,6 +1,4 @@
-require_relative "../../gateway/lib/empire"
-
-RSpec.describe Empire::CapitalPlan do
+RSpec.describe CapitalPlan do
   # Exactly what fairland wrote for the development world: six continents, one
   # capital each, then the visitor country it always appends.
   let(:script) do

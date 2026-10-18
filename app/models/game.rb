@@ -28,6 +28,7 @@ class Game < ApplicationRecord
   has_many :world_snapshots, dependent: :destroy
   has_many :slices, dependent: :destroy
   has_many :serious_matches, dependent: :destroy
+  has_many :planned_capitals, dependent: :destroy
   # A report outlives the text it flags (D-41), and the game as well.
   has_many :reports, dependent: :nullify
 

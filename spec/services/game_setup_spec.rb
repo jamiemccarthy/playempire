@@ -23,10 +23,8 @@ RSpec.describe GameSetup, type: :service do
   let(:lines) { [] }
 
   before do
-    allow(EmpireGateway).to receive(:capitals).and_return([
-      { "number" => 1, "x" => 32, "y" => 12 },
-      { "number" => 2, "x" => 6, "y" => 26 }
-    ])
+    game.planned_capitals.create!(number: 1, x: 32, y: 12)
+    game.planned_capitals.create!(number: 2, x: 6, y: 26)
     allow(EmpireGateway).to receive(:open_session) do |country:, **|
       country == Game::DEITY_NAME ? deity_session : { "id" => "session-#{country}" }
     end
@@ -143,8 +141,8 @@ RSpec.describe GameSetup, type: :service do
         .to raise_error(described_class::Error, /already been set up/)
     end
 
-    it "raises when the gateway has no capital plan for this game" do
-      allow(EmpireGateway).to receive(:capitals).and_return([])
+    it "raises when no capital plan is stored for this game" do
+      game.planned_capitals.delete_all
 
       expect { described_class.new(game).call }
         .to raise_error(described_class::Error, /no capital plan/)

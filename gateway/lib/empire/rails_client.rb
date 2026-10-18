@@ -38,15 +38,6 @@ module Empire
       nil
     end
 
-    # The capital positions for this game's countries, from Postgres. Returns
-    # nil for a game that is not set up yet, so the gateway falls back to
-    # reading the newcap_script file.
-    def fetch_capitals(game:)
-      get("/internal/games/#{encode(game)}/capitals")
-    rescue NotFound
-      nil
-    end
-
     private
 
     class NotFound < StandardError; end

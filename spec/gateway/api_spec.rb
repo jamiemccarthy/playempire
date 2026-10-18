@@ -421,32 +421,4 @@ RSpec.describe Empire::API do
       expect(status).to eq(404)
     end
   end
-
-  describe "GET /games/:game/capitals" do
-    subject(:app) do
-      described_class.new(
-        registry: registry, secret: secret,
-        capitals_for: ->(game) { game == "alpha" ? [ Empire::CapitalPlan::Capital.new(number: 1, x: 4, y: 2) ] : nil }
-      )
-    end
-
-    it "returns the capitals the gateway read out of fairland's script" do
-      status, body = call("GET", "/games/alpha/capitals")
-
-      expect(status).to eq(200)
-      expect(body["capitals"]).to eq([ { "number" => 1, "x" => 4, "y" => 2 } ])
-    end
-
-    it "answers 404 for a game it has no plan for" do
-      status, = call("GET", "/games/beta/capitals")
-
-      expect(status).to eq(404)
-    end
-
-    it "needs the shared secret like everything else" do
-      status, = call("GET", "/games/alpha/capitals", token: nil)
-
-      expect(status).to eq(401)
-    end
-  end
 end

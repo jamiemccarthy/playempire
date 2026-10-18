@@ -331,12 +331,28 @@ class ContainerManager
     refuse_unless_game_container(container_name, "read config for")
     raise Error, "Refusing to read config file #{file.inspect}" unless file.to_s.match?(/\A[a-z_]+\z/)
 
-    output = run_briefly(container_name, "#{container_name}-config:/config:ro",
-                         "if [ -e /config/#{file} ]; then printf F; cat /config/#{file}; fi")
-    output.start_with?("F") ? output.delete_prefix("F") : nil
+    read_volume_file(container_name, "config", file)
+  end
+
+  # fairland's newcap_script from the game's data volume, which the image's
+  # entrypoint writes while it builds the world; nil before it has. Its `add`
+  # lines carry fairland's placeholder passwords, never real ones.
+  def read_newcap_script(container_name)
+    refuse_unless_game_container(container_name, "read the capital plan of")
+
+    read_volume_file(container_name, "data", "newcap_script")
   end
 
   private
+
+  # A file's contents from one of the game's volumes, mounted read-only, or
+  # nil when the file is absent. The leading "F" tells an empty file from a
+  # missing one.
+  def read_volume_file(container_name, suffix, file)
+    output = run_briefly(container_name, "#{container_name}-#{suffix}:/volume:ro",
+                         "if [ -e /volume/#{file} ]; then printf F; cat /volume/#{file}; fi")
+    output.start_with?("F") ? output.delete_prefix("F") : nil
+  end
 
   # Runs `script` in a short-lived container of the game image with one volume
   # mounted, and returns its standard output. No network, the same memory

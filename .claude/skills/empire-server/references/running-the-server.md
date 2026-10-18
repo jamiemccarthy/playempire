@@ -138,7 +138,9 @@ Never copy the data directory of a running server: files change during the copy
   the choice to a script of `add` and `newcap` lines.** Nothing else records
   the coordinates; they never reach the game data, so once the script is gone
   the placement can only be guessed at. The script's `add` lines carry
-  placeholder passwords.
+  placeholder passwords. Rails reads the script from the game's data
+  volume when the game is created and stores the capitals in Postgres
+  (`planned_capitals`); setup reads them from there.
 - **`execute <script>` reads the file on the client's machine**, so a script
   inside the server's container is not reachable from a client elsewhere (see
   `references/protocol.md`). Issue `add` and `newcap` directly instead.

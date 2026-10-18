@@ -164,8 +164,8 @@ RSpec.describe ContainerManager, type: :service do
       expect(manager.read_config("playempire-game-7", "schedule")).to eq("every 10 minutes\n")
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
-        "--memory", "64m", "-v", "playempire-game-7-config:/config:ro",
-        "empserver:test", "sh", "-c", a_string_including("/config/schedule")
+        "--memory", "64m", "-v", "playempire-game-7-config:/volume:ro",
+        "empserver:test", "sh", "-c", a_string_including("/volume/schedule")
       )
       expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
     end
@@ -187,6 +187,40 @@ RSpec.describe ContainerManager, type: :service do
         .to raise_error(ContainerManager::Error, /not an app-created game container/)
       expect { manager.read_config("playempire-game-7", "../secrets") }
         .to raise_error(ContainerManager::Error, /Refusing to read config file/)
+      expect(Open3).not_to have_received(:capture2e)
+    end
+  end
+
+  # R-76
+  describe "#read_newcap_script" do
+    def docker_ok(output) = [ output, double(success?: true) ]
+
+    before do
+      allow(SecureRandom).to receive(:hex).with(4).and_return("beef")
+      allow(Open3).to receive(:capture2e).and_return(docker_ok(""))
+      allow(Open3).to receive(:capture2e).with("docker", "wait", anything).and_return(docker_ok("0\n"))
+    end
+
+    it "reads the script from the game's data volume, mounted read-only" do
+      allow(Open3).to receive(:capture3).and_return([ "Fadd 1 1 1 p\nnewcap 1 4,2\n", "", double(success?: true) ])
+
+      expect(manager.read_newcap_script("playempire-game-7")).to eq("add 1 1 1 p\nnewcap 1 4,2\n")
+      expect(Open3).to have_received(:capture2e).with(
+        "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
+        "--memory", "64m", "-v", "playempire-game-7-data:/volume:ro",
+        "empserver:test", "sh", "-c", a_string_including("/volume/newcap_script")
+      )
+    end
+
+    it "is nil before the entrypoint has written it" do
+      allow(Open3).to receive(:capture3).and_return([ "", "", double(success?: true) ])
+
+      expect(manager.read_newcap_script("playempire-game-7")).to be_nil
+    end
+
+    it "refuses a name that isn't an app-created game container's, without calling Docker" do
+      expect { manager.read_newcap_script("playempire-empire-alpha") }
+        .to raise_error(ContainerManager::Error, /not an app-created game container/)
       expect(Open3).not_to have_received(:capture2e)
     end
   end

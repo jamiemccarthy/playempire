@@ -19,17 +19,13 @@ module Empire
     NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
     RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/relations\z}
     WORLD    = %r{\A/games/([^/]+)/sessions/([^/]+)/world\z}
-    CAPITALS = %r{\A/games/([^/]+)/capitals\z}
 
     JSON_HEADERS = { "content-type" => "application/json" }.freeze
 
-    # `capitals_for` is called with a game name and returns that game's
-    # CapitalPlan::Capital list, or nil when the gateway has no plan for it.
-    def initialize(registry:, secret:, logger: nil, capitals_for: ->(_game) { nil })
+    def initialize(registry:, secret:, logger: nil)
       @registry = registry
       @secret = secret
       @logger = logger
-      @capitals_for = capitals_for
     end
 
     def call(env)
@@ -81,8 +77,6 @@ module Empire
         relations(match[2])
       elsif method == "GET" && (match = WORLD.match(path))
         world(match[2])
-      elsif method == "GET" && (match = CAPITALS.match(path))
-        capitals(match[1])
       elsif method == "DELETE" && (match = SESSION.match(path))
         close_session(match[2])
       else
@@ -194,13 +188,6 @@ module Empire
       end
 
       json(200, tables: tables)
-    end
-
-    def capitals(game)
-      found = @capitals_for.call(game)
-      return json(404, error: "no capital plan for game #{game}") if found.nil?
-
-      json(200, capitals: found.map(&:to_h))
     end
 
     def close_session(id)

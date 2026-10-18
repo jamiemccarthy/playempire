@@ -1,10 +1,8 @@
 module Internal
-  # Serves per-game connection details and capital lists to the gateway
-  # process.
+  # Serves per-game connection details to the gateway process.
   #
-  # The gateway asks these endpoints when it opens a session for a game it has
-  # not seen before (connection details) and when it sets a game up (capital
-  # list). This is what makes a second Game row a second real game rather than
+  # The gateway asks this endpoint when it opens a session for a game it has
+  # not seen before. This is what makes a second Game row a second real game rather than
   # a second name for the same container: the gateway no longer reads a single
   # host and port from its environment, it asks Rails per game.
   #
@@ -47,25 +45,6 @@ module Internal
         etu_per_update: game.etu_per_update,
         max_btus: game.max_btus
       }
-    end
-
-    # GET /internal/games/:game_name/capitals
-    #
-    # Returns the capital positions for this game's countries, from Postgres.
-    # The gateway asks this when setting a game up. For a game that is already
-    # set up, the capitals come from the countries table; for one that is not,
-    # this returns 404 and the gateway falls back to reading fairland's
-    # newcap_script file.
-    def capitals
-      game = Game.find_by(name: params[:game_name])
-      return head :not_found if game.nil?
-      return head :not_found unless game.set_up?
-
-      capitals = game.countries.order(:number).map do |country|
-        { number: country.number, x: country.capital_x, y: country.capital_y }
-      end
-
-      render json: { capitals: capitals }
     end
   end
 end
