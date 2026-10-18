@@ -12,7 +12,7 @@ require "securerandom"
 # The CLI handles the socket natively.
 #
 # In production, `DOCKER_HOST` points the CLI at the socket proxy accessory,
-# which allows only CONTAINERS and INFO. EXEC is denied, so
+# which allows only CONTAINERS, VOLUMES and INFO. EXEC is denied, so
 # `list_archives` (which uses `docker exec`) returns [] there. In development,
 # the CLI talks to the local Docker daemon directly.
 #
@@ -132,8 +132,14 @@ class ContainerManager
 
   # Remove a game container's named volumes (see `create`). `docker rm -v`
   # removes only anonymous volumes, so these go separately. A volume that is
-  # already gone is not an error.
+  # already gone is not an error. Only a name this class gives a container
+  # (`container_name`) is accepted, so a bug can't reach the volumes of a Kamal
+  # accessory game or anything else on the host.
   def remove_volumes(container_name)
+    unless container_name.to_s.match?(/\A#{NAME_PREFIX}-\d+\z/o)
+      raise Error, "Refusing to remove volumes of #{container_name.inspect}: not an app-created game container"
+    end
+
     names = VOLUME_SUFFIXES.map { |suffix| "#{container_name}-#{suffix}" }
     output, status = run_docker("volume", "rm", "--force", *names)
     raise Error, "Docker refused to remove the volumes of #{container_name}: #{truncate(output)}" unless status.success?

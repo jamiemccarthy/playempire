@@ -590,7 +590,8 @@ container. Destroy (D-55) needs the game's name typed to confirm; it deletes
 the row and everything recorded about the game (countries, messages,
 commands, snapshots, slices, serious matches), keeps the game's reports with
 no game, then queues `GameContainerRemovalJob` to remove the container and
-its `-data` and `-backup` volumes. A job queued for the destroyed game
+its `-data` and `-backup` volumes (`remove_volumes` refuses any name but
+`playempire-game-<id>`). A job queued for the destroyed game
 (start, reminder) is dropped when it runs.
 
 **one deity-session user at a time** — *Serves: G-8.* (`R-71`, D-9). Every

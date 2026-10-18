@@ -113,6 +113,16 @@ RSpec.describe ContainerManager, type: :service do
 
       expect { manager.remove_volumes("playempire-game-3") }.to raise_error(ContainerManager::Error, /volume is in use/)
     end
+
+    it "refuses any name that isn't an app-created game container's, without calling Docker" do
+      allow(Open3).to receive(:capture2e)
+
+      [ "playempire-empire-alpha", "playempire-game-", "playempire-game-3-data", "other-game-3", "", nil ].each do |name|
+        expect { manager.remove_volumes(name) }
+          .to raise_error(ContainerManager::Error, /not an app-created game container/), "accepted #{name.inspect}"
+      end
+      expect(Open3).not_to have_received(:capture2e)
+    end
   end
 
   describe "#read_newest_archive" do

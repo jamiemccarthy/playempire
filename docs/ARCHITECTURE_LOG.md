@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The socket proxy allows volume calls; D-20 says what it protects
+
+The production socket proxy gained `VOLUMES`, so a destroyed app-created
+game's volumes can be removed (D-55). D-20 described the proxy as though it
+contained the web process; it filters API sections, not request contents,
+and container calls alone already let the web role mount any volume or host
+path. D-20 now says the fixed container template is what limits a game
+container and the proxy guards against mistakes, not an attacker.
+`remove_volumes` refuses any name that isn't `playempire-game-<id>`. #50.
+
 ### 2026-10-17 — The admin anomalies list says when Docker or the gateway is unreachable
 
 `ContainerManager#available?` now kills a `docker info` that runs past

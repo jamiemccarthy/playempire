@@ -84,7 +84,7 @@ env:
     EMPIRE_GATEWAY_URL: http://playempire-gateway:8080
     # Points the Docker CLI at the socket proxy accessory (D-20), so
     # ContainerManager can create and manage game containers. The proxy
-    # allows only CONTAINERS and INFO; EXEC is denied.
+    # allows only CONTAINERS, VOLUMES and INFO; EXEC is denied.
     DOCKER_HOST: tcp://docker-socket-proxy:2375
   secret:
     # Every name listed here needs a NAME=$NAME line in the committed
@@ -126,13 +126,14 @@ env:
 # volumes and the numbers -- and, until the gateway learns to keep more than
 # one server, a second gateway role to go with it.
 #
-# The Docker socket proxy is the security boundary between the Rails process
-# and the host's Docker daemon. The raw socket is root on the host, so it is
-# never mounted into the web container. Instead the proxy allows only the
-# endpoint groups ContainerManager uses (CONTAINERS for lifecycle, INFO for
-# the available? check) and denies everything else, including EXEC, which
-# would let a compromised process run arbitrary commands inside any container
-# -- including reading the nation table's clear-text passwords.
+# The Docker socket proxy stands between the Rails process and the host's
+# Docker daemon, so the raw socket is never mounted into the web container.
+# It allows only the endpoint groups ContainerManager uses (CONTAINERS for
+# lifecycle, VOLUMES for removing a destroyed game's volumes, INFO for the
+# available? check) and denies the rest, EXEC included. It filters by group,
+# not by what a request asks for, so it limits mistakes rather than an
+# attacker: a process that can create containers can mount any volume or host
+# path, which is root on the host in practice (D-20).
 #
 #   kamal accessory boot docker-socket-proxy   # first time
 #   kamal accessory reboot docker-socket-proxy # after changing env
@@ -147,12 +148,18 @@ accessories:
       clear:
         # Allow what ContainerManager uses. Everything else defaults to 0
         # (denied). POST enables non-GET methods (create, start, stop, rm);
-        # without it the proxy is read-only. EXEC is deliberately off: docker
-        # exec lets a process run anything inside any container, which is too
-        # much power for the web role.
+        # without it the proxy is read-only. VOLUMES is for removing a
+        # destroyed game's named volumes.
+        #
+        # This filters by API section only, not by what a request asks for:
+        # with CONTAINERS and POST the web role can already create a container
+        # mounting any volume or host path. So it narrows what the app can
+        # reach by mistake, and is not a boundary against someone who controls
+        # the web process (D-20). EXEC stays off because nothing uses it.
         CONTAINERS: "1"
         INFO: "1"
         POST: "1"
+        VOLUMES: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
   empire-alpha:
