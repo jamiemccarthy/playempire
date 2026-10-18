@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Are the running game containers on the production host locked down the way
+# D-20 says?
+#
+#   bin/check-game-containers [--host IP]
+#
+# For each running game container (label empire.game_id) it checks, over SSH:
+#   - it runs as the image's unprivileged user, with every capability dropped,
+#     no-new-privileges, a read-only filesystem, the process limit, no core
+#     dumps, not privileged, and only named volumes mounted (R-87);
+#   - its only network is playempire-games, which is internal and gives the
+#     host no address (R-85);
+#   - it has no shell: `/bin/sh -c id` is refused and `ls` doesn't exist (R-88);
+#   - from a probe container on playempire-games, real TCP connections reach
+#     the game's Empire port and the gateway, and nothing else: not the socket
+#     proxy (by name or address), not the host's SSH or HTTPS ports, not the
+#     internet.
+#
+# It changes nothing on the host except starting and removing the probe
+# container, which runs the tools image with no capabilities. It prints no
+# container environment.
+#
+# The host defaults to `servers.web.hosts[0]` in config/deploy.yml, and the
+# probe's image to ContainerManager::PRODUCTION_TOOLS_IMAGE.
+#
+# Exit: 0 every check passed, 1 something failed, 2 could not check (no SSH,
+# or no running game container to look at).
+
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+HOST=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --host) HOST="${2:-}"; shift 2 ;;
+    *) echo "usage: bin/check-game-containers [--host IP]" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "$HOST" ]; then
+  HOST=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).dig("servers", "web", "hosts", 0)' "$ROOT/config/deploy.yml")
+fi
+TOOLS=$(grep -o 'PRODUCTION_TOOLS_IMAGE = "[^"]*"' "$ROOT/app/services/container_manager.rb" | cut -d'"' -f2)
+if [ -z "$HOST" ] || [ -z "$TOOLS" ]; then
+  echo "could not work out the host or the tools image" >&2
+  exit 2
+fi
+
+ssh -o BatchMode=yes "root@$HOST" "TOOLS='$TOOLS' PUBLIC='$HOST' bash -s" << 'REMOTE'
+set -uo pipefail
+failed=0
+pass() { echo "  ok    $*"; }
+fail() { echo "  FAIL  $*"; failed=1; }
+check() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1: expected '$3', got '$2'"; fi; }
+
+games=$(docker ps --filter label=empire.game_id --format '{{.Names}}')
+if [ -z "$games" ]; then
+  echo "no running game container to check"
+  exit 2
+fi
+
+echo "== network playempire-games"
+check "internal" "$(docker network inspect -f '{{.Internal}}' playempire-games)" "true"
+check "no host address on its bridge" \
+  "$(docker network inspect -f '{{index .Options "com.docker.network.bridge.inhibit_ipv4"}}' playempire-games)" "true"
+
+gateway=$(docker ps --filter label=role=gateway --format '{{.Names}}' | head -1)
+gateway_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "playempire-games").IPAddress}}' "$gateway")
+proxy_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "kamal").IPAddress}}' playempire-docker-socket-proxy 2>/dev/null)
+kamal_gateway=$(docker network inspect -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}' kamal)
+
+for game in $games; do
+  echo "== $game"
+  check "user" "$(docker inspect -f '{{.Config.User}}' "$game")" "empire"
+  check "capabilities dropped" "$(docker inspect -f '{{json .HostConfig.CapDrop}}' "$game")" '["ALL"]'
+  check "no capabilities added" "$(docker inspect -f '{{json .HostConfig.CapAdd}}' "$game")" "null"
+  check "no-new-privileges" "$(docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$game")" '["no-new-privileges"]'
+  check "read-only filesystem" "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$game")" "true"
+  check "process limit" "$(docker inspect -f '{{.HostConfig.PidsLimit}}' "$game")" "64"
+  check "no core dumps" "$(docker inspect -f '{{range .HostConfig.Ulimits}}{{.Name}}={{.Soft}}/{{.Hard}} {{end}}' "$game")" "core=0/0 "
+  check "not privileged" "$(docker inspect -f '{{.HostConfig.Privileged}}' "$game")" "false"
+  check "only named volumes" "$(docker inspect -f '{{range .Mounts}}{{.Type}} {{end}}' "$game")" "volume volume volume "
+  check "networks" "$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$game")" "playempire-games "
+
+  out=$(docker exec "$game" /bin/sh -c id 2>&1); status=$?
+  if [ "$status" = 127 ] && [[ "$out" == *"no shell"* ]]; then pass "/bin/sh refuses a command"; else fail "/bin/sh -c id: exit $status: $out"; fi
+  if docker exec "$game" ls / > /dev/null 2>&1; then fail "ls exists"; else pass "no ls"; fi
+
+  # Each line the probe prints is "<target> open" or "<target> closed".
+  probe=$(docker run --rm --network playempire-games --user 10001:10001 --cap-drop ALL \
+      --security-opt no-new-privileges --memory 64m "$TOOLS" bash -c '
+    try() { if timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2> /dev/null; then echo "$1:$2 open"; else echo "$1:$2 closed"; fi; }
+    for target in "$@"; do try "${target%:*}" "${target##*:}"; done' probe \
+      "$game:6665" "$gateway_ip:8080" "docker-socket-proxy:2375" "${proxy_ip:-0.0.0.0}:2375" \
+      "$kamal_gateway:22" "$PUBLIC:22" "$PUBLIC:443" "1.1.1.1:443")
+  expect() { if grep -qx "$1 $2" <<< "$probe"; then pass "$1 $2 from the games network"; else fail "$1 should be $2: $(grep "^$1 " <<< "$probe")"; fi; }
+  expect "$game:6665" open
+  expect "$gateway_ip:8080" open
+  expect "docker-socket-proxy:2375" closed
+  expect "${proxy_ip:-0.0.0.0}:2375" closed
+  expect "$kamal_gateway:22" closed
+  expect "$PUBLIC:22" closed
+  expect "$PUBLIC:443" closed
+  expect "1.1.1.1:443" closed
+done
+
+exit $failed
+REMOTE
+status=$?
+[ "$status" = 255 ] && { echo "could not reach $HOST over SSH" >&2; exit 2; }
+exit $status
