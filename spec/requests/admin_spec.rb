@@ -207,6 +207,25 @@ RSpec.describe "Admin", type: :request do
     end
   end
 
+  # R-83
+  describe "players active this week on the dashboard" do
+    it "lists each with when they were last active and the countries they hold" do
+      player = FactoryBot.create(:user, email_address: "recent@example.com")
+      player.sessions.create!(last_used_at: 2.hours.ago)
+      FactoryBot.create(:country, game: FactoryBot.create(:game, name: "alpha"), user: player, name: "Freedonia")
+      gone = FactoryBot.create(:user, email_address: "gone@example.com")
+      gone.sessions.create!(last_used_at: 8.days.ago)
+      sign_in_as(admin)
+
+      get admin_root_path
+
+      expect(response.body).to include("recent@example.com")
+      expect(response.body).to include("Freedonia (alpha)")
+      expect(response.body).to include("about 2 hours ago")
+      expect(response.body).not_to include("gone@example.com")
+    end
+  end
+
   describe "destroy game" do
     it "returns 404 for a non-admin" do
       game = FactoryBot.create(:game, name: "alpha")

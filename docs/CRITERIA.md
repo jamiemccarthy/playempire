@@ -116,6 +116,7 @@ table disagree.
 | R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy needs the typed name, deletes the row and its history (keeping reports), then a job removes the container and its volumes; nations shows no `passwd`; schedule edit writes, keeps `update_minutes` in step, then reloads | automated |
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
 | R-82 | the admin dashboard | lists anomalies first, each linked to its game: a game whose deity lock expired without being released; a running game whose update is overdue or that hasn't updated for several intervals; says so when there are none | automated |
+| R-83 | the admin dashboard | lists users with a session used in the last week, most recent first, with that time and their countries; leaves out anyone idle longer | automated |
 
 ### Help
 

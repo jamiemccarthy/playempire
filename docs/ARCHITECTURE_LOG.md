@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The admin dashboard lists players active this week
+
+From `sessions.last_used_at`, which sign-in already stamped, so no new
+state. New criterion R-83. #68.
+
 ### 2026-10-17 — The admin anomalies list names a game whose turns stopped
 
 `AdminAnomalies` now also flags a running game whose `next_update_at` is

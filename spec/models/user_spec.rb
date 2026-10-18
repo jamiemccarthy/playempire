@@ -72,4 +72,21 @@ RSpec.describe User, type: :model do
     user.password_digest = nil
     expect(user).not_to be_valid
   end
+
+  describe ".active_since" do
+    it "lists users with a session used since then, most recent first, with their latest use" do
+      earlier = FactoryBot.create(:user)
+      later = FactoryBot.create(:user)
+      idle = FactoryBot.create(:user)
+      earlier.sessions.create!(last_used_at: 3.days.ago)
+      earlier.sessions.create!(last_used_at: 2.days.ago)
+      later.sessions.create!(last_used_at: 1.hour.ago)
+      idle.sessions.create!(last_used_at: 8.days.ago)
+
+      users = User.active_since(7.days.ago).to_a
+
+      expect(users).to eq([ later, earlier ])
+      expect(users.last.last_active_at).to be_within(1.second).of(2.days.ago)
+    end
+  end
 end

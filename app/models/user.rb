@@ -36,4 +36,12 @@ class User < ApplicationRecord
 
   # Whether a block stands between me and another player, in either direction.
   def blocked_with?(other) = Block.between?(self, other)
+
+  # Users with a session used since `since`, most recent first. Each carries
+  # `last_active_at`, its latest session use (stamped at most every 5 minutes).
+  def self.active_since(since)
+    joins(:sessions).where(sessions: { last_used_at: since.. })
+      .group(:id).select("users.*, MAX(sessions.last_used_at) AS last_active_at")
+      .order("last_active_at DESC")
+  end
 end

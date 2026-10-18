@@ -761,6 +761,11 @@ changes nothing. It finds:
 
 More checks are #66 and #67.
 
+**admin recent players** — *Serves: G-8.* (`R-83`). The admin dashboard lists
+every user with a session used within
+`Admin::DashboardController::RECENT_PLAYERS_WINDOW` (`User.active_since`),
+most recent first, with that time and the countries they hold.
+
 ---
 
 ## 5. Background actors
@@ -823,6 +828,7 @@ The code constant is the source. Refer to these by name.
 | `DeitySession::WAIT` / `PAGE_WAIT` | 30 / 5 | s | waiting for a game's deity lock, from a job / a page |
 | `AdminAnomalies::UPDATE_GRACE` | 5 | min | past `next_update_at` before a game counts as stopped |
 | `AdminAnomalies::STALLED_INTERVALS` | 3 | update intervals | with no update before a game counts as stopped |
+| `Admin::DashboardController::RECENT_PLAYERS_WINDOW` | 7 | days | how far back the recent-players list looks |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |
