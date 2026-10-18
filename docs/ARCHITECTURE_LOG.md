@@ -12,6 +12,22 @@ current should cite them.
 
 ---
 
+### 2026-10-18 — Game containers run unprivileged
+
+The empserver image ran everything as root, and game containers kept
+Docker's default capabilities and a writable filesystem. The image
+(`empserver-docker` b960abae) now runs as an `empire` user, uid 10001, which
+owns the data directory, `/backup` and `/volume`. Every container
+`ContainerManager` runs, games and helpers alike, carries `SECURITY_OPTIONS`:
+no capabilities, no new privileges, a read-only filesystem outside its
+volumes, a process limit and no core dumps. The helpers that write config
+mount the volume at `/volume` instead of `/config`, since a new volume takes
+the owner of its mount point and only `/volume` is owned by `empire`. The
+archive reader gained `--network none` and the memory limit the other helpers
+had. `.kamal/hooks/pre-app-boot` now also pulls the pinned image, which
+nothing had fetched since the `alpha` accessory went. New criteria R-86 and
+R-87; the command table's header names the new commit. Closes #73.
+
 ### 2026-10-18 — Game containers get a network of their own
 
 Game containers joined the `kamal` network, which every role and accessory is

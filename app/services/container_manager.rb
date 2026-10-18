@@ -38,7 +38,7 @@ class ContainerManager
 
   # The image every game container runs. In production this is the pinned
   # ghcr.io image. In development, falls back to the locally-built image.
-  PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-a3e71ab3ccc96f5556f9b86e98887d1200671481".freeze
+  PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-b960abae4e5bd6838ba258a4454cfa67857e91a0".freeze
   DEV_IMAGE = "empserver:4.4.1".freeze
 
   # Resource limits per container. These are ceilings, not reservations: they
@@ -49,6 +49,22 @@ class ContainerManager
   # still fits; reaching the limit kills the server, possibly mid-update.
   MEMORY_LIMIT = "64m".freeze
   CPU_LIMIT = "1.0".freeze
+
+  # Applied to every container this class runs, games and short-lived
+  # helpers alike. The image already runs as an unprivileged user; these take
+  # away what that user could still reach for. No Linux capabilities, and no
+  # gaining any through a setuid binary. A read-only filesystem except the
+  # mounted volumes, where everything the server and the backup hook write
+  # lives. A ceiling on processes (the server is one process; the hook adds a
+  # few while it runs). No core dumps, which would put the deity password and
+  # every country's password on disk (D-20).
+  SECURITY_OPTIONS = %w[
+    --cap-drop ALL
+    --security-opt no-new-privileges
+    --read-only
+    --pids-limit 64
+    --ulimit core=0
+  ].freeze
 
   # The label every game container carries.
   GAME_LABEL = "empire.game_id".freeze
@@ -133,7 +149,7 @@ class ContainerManager
       -v #{name}-config:#{CONFIG_DIR}:ro
       -v #{name}-data:/usr/local/var/empire
       -v #{name}-backup:/backup
-    ]
+    ] + SECURITY_OPTIONS
 
     env.each { |k, v| args << "-e" << "#{k}=#{v}" }
     if (network = self.class.container_network)
@@ -266,8 +282,8 @@ class ContainerManager
   #
   # Uses a one-shot container (create, start --attach, rm) instead of
   # `docker exec`, because the socket proxy denies EXEC in production.
-  # The one-shot container mounts the backup volume read-only and runs a
-  # script that finds the newest archive, prints its filename on the
+  # The one-shot container has no network, mounts the backup volume read-only
+  # and runs a script that finds the newest archive, prints its filename on the
   # first line, then writes the file contents to stdout.
   def read_newest_archive(container_name:)
     temp_name = "#{container_name}-read-#{Process.pid}-#{SecureRandom.hex(4)}"
@@ -275,7 +291,7 @@ class ContainerManager
              " && { [ -z \"$f\" ] || { basename \"$f\" && cat \"$f\"; }; }"
 
     output, status = run_docker(
-      "create", "--name", temp_name,
+      "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, *SECURITY_OPTIONS,
       "-v", "#{container_name}-backup:/backup:ro",
       @image,
       "sh", "-c", script
@@ -319,12 +335,12 @@ class ContainerManager
 
       env["CONFIG_FILE_#{index}"] = [ content ].pack("m0") # base64, no newlines
       mode = executable.include?(file) ? "0755" : "0644"
-      script << "printf %s \"$CONFIG_FILE_#{index}\" | base64 -d > /config/.#{file}.new\n"
-      script << "chmod #{mode} /config/.#{file}.new\n"
-      script << "mv /config/.#{file}.new /config/#{file}\n"
+      script << "printf %s \"$CONFIG_FILE_#{index}\" | base64 -d > /volume/.#{file}.new\n"
+      script << "chmod #{mode} /volume/.#{file}.new\n"
+      script << "mv /volume/.#{file}.new /volume/#{file}\n"
     end
 
-    run_briefly(container_name, "#{container_name}-config:/config", script, env: env)
+    run_briefly(container_name, "#{container_name}-config:/volume", script, env: env)
   end
 
   # One config file's contents, or nil when the volume doesn't have it.
@@ -357,11 +373,13 @@ class ContainerManager
 
   # Runs `script` in a short-lived container of the game image with one volume
   # mounted, and returns its standard output. No network, the same memory
-  # limit as a game. Raises Error, with the script's standard error, when it
+  # limit and SECURITY_OPTIONS as a game, and the image's unprivileged user.
+  # A volume to write is mounted at /volume, which the image owns as that
+  # user, so a new volume mounted there starts out writable by it. Raises Error, with the script's standard error, when it
   # exits non-zero.
   def run_briefly(container_name, volume, script, env: {})
     temp_name = "#{container_name}-task-#{SecureRandom.hex(4)}"
-    args = [ "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, "-v", volume ]
+    args = [ "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, *SECURITY_OPTIONS, "-v", volume ]
     env.each { |k, v| args << "-e" << "#{k}=#{v}" }
     output, status = run_docker(*args, @image, "sh", "-c", script)
     raise Error, "Docker refused to create a task container for #{container_name}: #{truncate(output)}" unless status.success?

@@ -23,6 +23,7 @@ RSpec.describe ContainerManager, type: :service do
               "-v", "playempire-game-7-config:/usr/local/etc/empire:ro",
               "-v", "playempire-game-7-data:/usr/local/var/empire",
               "-v", "playempire-game-7-backup:/backup",
+              *described_class::SECURITY_OPTIONS,
               "-e", "EMPIRE_WORLD_X=64",
               "-p", "127.0.0.1:20007:6665",
               "empserver:test")
@@ -101,11 +102,11 @@ RSpec.describe ContainerManager, type: :service do
 
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
-        "--memory", "64m", "-v", "playempire-game-7-config:/config",
+        "--memory", "64m", *described_class::SECURITY_OPTIONS, "-v", "playempire-game-7-config:/volume",
         "-e", "CONFIG_FILE_0=#{[ "WORLD_X 64\n" ].pack("m0")}",
         "-e", "CONFIG_FILE_1=#{[ "every 10 minutes\n" ].pack("m0")}",
-        "empserver:test", "sh", "-c", a_string_including("chmod 0755 /config/.schedule.new")
-                                       .and(a_string_including("chmod 0644 /config/.econfig.new"))
+        "empserver:test", "sh", "-c", a_string_including("chmod 0755 /volume/.schedule.new")
+                                       .and(a_string_including("chmod 0644 /volume/.econfig.new"))
       )
       expect(Open3).to have_received(:capture2e).with("docker", "start", "playempire-game-7-task-beef")
       expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
@@ -164,7 +165,7 @@ RSpec.describe ContainerManager, type: :service do
       expect(manager.read_config("playempire-game-7", "schedule")).to eq("every 10 minutes\n")
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
-        "--memory", "64m", "-v", "playempire-game-7-config:/volume:ro",
+        "--memory", "64m", *described_class::SECURITY_OPTIONS, "-v", "playempire-game-7-config:/volume:ro",
         "empserver:test", "sh", "-c", a_string_including("/volume/schedule")
       )
       expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
@@ -207,7 +208,7 @@ RSpec.describe ContainerManager, type: :service do
       expect(manager.read_newcap_script("playempire-game-7")).to eq("add 1 1 1 p\nnewcap 1 4,2\n")
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
-        "--memory", "64m", "-v", "playempire-game-7-data:/volume:ro",
+        "--memory", "64m", *described_class::SECURITY_OPTIONS, "-v", "playempire-game-7-data:/volume:ro",
         "empserver:test", "sh", "-c", a_string_including("/volume/newcap_script")
       )
     end
@@ -222,6 +223,56 @@ RSpec.describe ContainerManager, type: :service do
       expect { manager.read_newcap_script("playempire-empire-alpha") }
         .to raise_error(ContainerManager::Error, /not an app-created game container/)
       expect(Open3).not_to have_received(:capture2e)
+    end
+  end
+
+  # R-87
+  describe "the restrictions on every container it runs" do
+    def docker_ok(output) = [ output, double(success?: true) ]
+
+    # The arguments of each `docker create` the block makes.
+    def creates_made
+      creates = []
+      allow(Open3).to receive(:capture2e) do |_docker, *args|
+        creates << args if args.first == "create"
+        args.first == "wait" ? docker_ok("0\n") : docker_ok("tmp1\n")
+      end
+      allow(Open3).to receive(:capture3).and_return([ "", "", double(success?: true) ])
+      yield
+      creates
+    end
+
+    def restricted?(args) = args.each_cons(described_class::SECURITY_OPTIONS.size).include?(described_class::SECURITY_OPTIONS)
+
+    it "takes away capabilities, privilege gain, filesystem writes outside volumes, unbounded processes and core dumps" do
+      expect(described_class::SECURITY_OPTIONS).to eq(
+        %w[--cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 64 --ulimit core=0]
+      )
+    end
+
+    it "applies to a game container" do
+      creates = creates_made { manager.create(game_id: 7, env: {}) }
+
+      expect(creates.size).to eq(1)
+      expect(creates).to all(satisfy { |args| restricted?(args) })
+    end
+
+    it "applies to the short-lived containers that write and read volume files" do
+      creates = creates_made do
+        manager.write_config("playempire-game-7", { "schedule" => "every 10 minutes\n" })
+        manager.read_config("playempire-game-7", "schedule")
+        manager.read_newcap_script("playempire-game-7")
+      end
+
+      expect(creates.size).to eq(3)
+      expect(creates).to all(satisfy { |args| restricted?(args) })
+    end
+
+    it "applies to the container that reads the newest archive, which also has no network" do
+      creates = creates_made { manager.read_newest_archive(container_name: "playempire-game-7") }
+
+      expect(creates.size).to eq(1)
+      expect(creates).to all(satisfy { |args| restricted?(args) && args.each_cons(2).include?([ "--network", "none" ]) })
     end
   end
 
