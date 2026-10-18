@@ -20,26 +20,32 @@ require "securerandom"
 # lists containers. It never takes an image name, command, or mount from its
 # caller; the template is fixed here.
 #
-# A game's config files (econfig, schedule, pre_update_hook) live on a named
-# volume, `<name>-config`, which `write_config` fills from a short-lived
-# container. A bind mount would name a path on the Docker host, and in
+# A game's config files (econfig, schedule) live on a named volume,
+# `<name>-config`, which `write_config` fills from a short-lived container. A bind mount would name a path on the Docker host, and in
 # production the web process isn't on the host: it reaches Docker through the
 # socket proxy, so a path inside its own container means nothing there.
 #
 # How the gateway reaches a game depends on where the gateway runs. With
 # EMPIRE_CONTAINER_NETWORK set (production: `playempire-games`, which only the
 # gateway shares), the container joins that network and the gateway connects
-# to it by name. Without it (development,
-# where the gateway runs on the host), the container publishes port 6665 on
-# 127.0.0.1 at DEV_PORT_BASE + the game's id.
+# to it by name. Without it (development, where the gateway runs on the host),
+# the container publishes port 6665 on 127.0.0.1 at DEV_PORT_BASE + the
+# game's id.
+#
+# Two images: the game image holds Empire's programs and no shell, and the
+# tools image holds a shell for the short-lived helpers that write and read
+# files in a game's volumes. Both come from empserver-docker's Dockerfile.
 class ContainerManager
   class Error < StandardError; end
   class NotFound < Error; end
 
   # The image every game container runs. In production this is the pinned
   # ghcr.io image. In development, falls back to the locally-built image.
-  PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-b960abae4e5bd6838ba258a4454cfa67857e91a0".freeze
+  PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35".freeze
   DEV_IMAGE = "empserver:4.4.1".freeze
+  # The image the short-lived helpers run, built from the same commit.
+  PRODUCTION_TOOLS_IMAGE = "ghcr.io/jamiemccarthy/empserver:tools-sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35".freeze
+  DEV_TOOLS_IMAGE = "empserver:tools".freeze
 
   # Resource limits per container. These are ceilings, not reservations: they
   # keep one runaway game from taking the VM. Measured on 2026-10-17, a 64x32
@@ -76,8 +82,9 @@ class ContainerManager
   # <name>-backup, <name>-config.
   VOLUME_SUFFIXES = %w[data backup config].freeze
 
-  # Where the image reads its config files from.
+  # Where the image reads its config files from, and keeps the world.
   CONFIG_DIR = "/usr/local/etc/empire".freeze
+  DATA_DIR = "/usr/local/var/empire".freeze
 
   # The port Empire listens on inside every game container.
   EMPIRE_PORT = 6665
@@ -85,8 +92,9 @@ class ContainerManager
   # In development, a game's Empire port on 127.0.0.1 is this plus its id.
   DEV_PORT_BASE = 20_000
 
-  def initialize(image: nil)
+  def initialize(image: nil, tools_image: nil)
     @image = image || default_image
+    @tools_image = tools_image || default_tools_image
   end
 
   # [T] How long `docker info` may take before Docker counts as unreachable.
@@ -135,8 +143,7 @@ class ContainerManager
 
   # Create a container for a game. Returns the container id.
   # `env` is the hash from GameOptions#container_env. Write its config files
-  # with `write_config` first: the entrypoint refuses to build a world without
-  # an econfig.
+  # with `write_config`, and build the world with `create_world`, first.
   def create(game_id:, env:)
     name = self.class.container_name(game_id)
     args = %W[
@@ -147,7 +154,7 @@ class ContainerManager
       --memory #{MEMORY_LIMIT}
       --cpus #{CPU_LIMIT}
       -v #{name}-config:#{CONFIG_DIR}:ro
-      -v #{name}-data:/usr/local/var/empire
+      -v #{name}-data:#{DATA_DIR}
       -v #{name}-backup:/backup
     ] + SECURITY_OPTIONS
 
@@ -293,7 +300,7 @@ class ContainerManager
     output, status = run_docker(
       "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, *SECURITY_OPTIONS,
       "-v", "#{container_name}-backup:/backup:ro",
-      @image,
+      @tools_image,
       "sh", "-c", script
     )
     raise Error, "Docker refused to create a reader for #{container_name}: #{truncate(output)}" unless status.success?
@@ -351,13 +358,32 @@ class ContainerManager
     read_volume_file(container_name, "config", file)
   end
 
-  # fairland's newcap_script from the game's data volume, which the image's
-  # entrypoint writes while it builds the world; nil before it has. Its `add`
+  # fairland's newcap_script from the game's data volume, which
+  # `create_world` writes last; nil before it has. Its `add`
   # lines carry fairland's placeholder passwords, never real ones.
   def read_newcap_script(container_name)
     refuse_unless_game_container(container_name, "read the capital plan of")
 
     read_volume_file(container_name, "data", "newcap_script")
+  end
+
+  # Builds a new world in the game's data volume: `files -f` makes empty game
+  # tables, then `fairland` places continents and islands and writes
+  # newcap_script. Each runs in its own short-lived container of the game
+  # image, which has no shell to run a script with. `files -f` starts the
+  # world over, so call this only for a data volume with no newcap_script.
+  # `fairland_args` are fairland's four counts and sizes, from
+  # GameOptions#fairland_args.
+  def create_world(container_name, fairland_args)
+    refuse_unless_game_container(container_name, "create a world for")
+    unless fairland_args.size == 4 && fairland_args.all? { |arg| arg.to_s.match?(/\A\d+\z/) }
+      raise Error, "Refusing fairland arguments #{fairland_args.inspect}"
+    end
+
+    volumes = [ "-v", "#{container_name}-config:#{CONFIG_DIR}:ro", "-v", "#{container_name}-data:#{DATA_DIR}" ]
+    run_task(container_name, @image, volumes, [ "/usr/local/sbin/files", "-f" ])
+    run_task(container_name, @image, volumes,
+             [ "/usr/local/sbin/fairland", "-q", "-s", "#{DATA_DIR}/newcap_script", *fairland_args.map(&:to_s) ])
   end
 
   private
@@ -371,17 +397,24 @@ class ContainerManager
     output.start_with?("F") ? output.delete_prefix("F") : nil
   end
 
-  # Runs `script` in a short-lived container of the game image with one volume
+  # Runs a shell `script` in a short-lived container of the tools image with
+  # one volume mounted, and returns its standard output. A volume to write is
+  # mounted at /volume, which the tools image owns as the server's uid, so a
+  # new volume mounted there starts out writable and the files are the
+  # server's.
+  def run_briefly(container_name, volume, script, env: {})
+    run_task(container_name, @tools_image, [ "-v", volume ], [ "sh", "-c", script ], env: env)
+  end
+
+  # Runs `command` in a short-lived container of `image` with `volume_args`
   # mounted, and returns its standard output. No network, the same memory
   # limit and SECURITY_OPTIONS as a game, and the image's unprivileged user.
-  # A volume to write is mounted at /volume, which the image owns as that
-  # user, so a new volume mounted there starts out writable by it. Raises Error, with the script's standard error, when it
-  # exits non-zero.
-  def run_briefly(container_name, volume, script, env: {})
+  # Raises Error, with the command's standard error, when it exits non-zero.
+  def run_task(container_name, image, volume_args, command, env: {})
     temp_name = "#{container_name}-task-#{SecureRandom.hex(4)}"
-    args = [ "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, *SECURITY_OPTIONS, "-v", volume ]
+    args = [ "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, *SECURITY_OPTIONS, *volume_args ]
     env.each { |k, v| args << "-e" << "#{k}=#{v}" }
-    output, status = run_docker(*args, @image, "sh", "-c", script)
+    output, status = run_docker(*args, image, *command)
     raise Error, "Docker refused to create a task container for #{container_name}: #{truncate(output)}" unless status.success?
 
     begin
@@ -408,6 +441,8 @@ class ContainerManager
 
     raise Error, "Refusing to #{action} #{container_name.inspect}: not an app-created game container"
   end
+
+  def default_tools_image = Rails.env.production? ? PRODUCTION_TOOLS_IMAGE : DEV_TOOLS_IMAGE
 
   def default_image
     Rails.env.production? ? PRODUCTION_IMAGE : DEV_IMAGE

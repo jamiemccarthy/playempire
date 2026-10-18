@@ -80,6 +80,10 @@ Never copy the data directory of a running server: files change during the copy
 - **`pre_update_hook`** (named by econfig) runs before each update. **If it
   exits nonzero, `update.c:196` skips that update**, and the game's clock
   silently stops advancing. A hook that archives should exit 0 whatever happens.
+  Here it is `empire-backup`, a static program in the game image
+  (`empserver-docker`'s `docker/empire-backup.c`). The server runs it through
+  `system()`, which starts `/bin/sh`, and the image has no shell: its
+  `/bin/sh` is `empire-backup` too, and refuses any other command.
   There is no post-update hook; to learn an update finished, poll `xdump game`
   (its `turn` field) or compare against `xdump updates`.
 

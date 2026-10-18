@@ -41,16 +41,11 @@ class GameOptions
     validate!
   end
 
-  # The EMPIRE_* env vars the container needs. The image entrypoint reads the
-  # continent and island counts to generate the world, the backup hook reads
+  # The EMPIRE_* env vars the container needs. The image's empire-backup reads
   # EMPIRE_BACKUP_KEEP, and econfig_content fills the econfig template from
   # the rest.
   def container_env
     {
-      "EMPIRE_CONTINENTS" => num_countries.to_s,
-      "EMPIRE_CONTINENT_SIZE" => CONTINENT_SIZE.to_s,
-      "EMPIRE_ISLANDS" => (num_countries * 2).to_s,
-      "EMPIRE_ISLAND_SIZE" => ISLAND_SIZE.to_s,
       "EMPIRE_WORLD_X" => world_x.to_s,
       "EMPIRE_WORLD_Y" => world_y.to_s,
       "EMPIRE_ETU_PER_UPDATE" => etu_per_update.to_s,
@@ -61,6 +56,13 @@ class GameOptions
       "EMPIRE_PRIVLOG" => PRIVLOG,
       "EMPIRE_BACKUP_KEEP" => BACKUP_KEEP
     }
+  end
+
+  # fairland's arguments: the number of continents, their size, the number of
+  # islands, their size. One continent per country, and the number of islands
+  # must be a multiple of the number of continents.
+  def fairland_args
+    [ num_countries, CONTINENT_SIZE, num_countries * 2, ISLAND_SIZE ].map(&:to_s)
   end
 
   # The rendered econfig file: config/empire/econfig.erb with each EMPIRE_*

@@ -54,7 +54,7 @@ table disagree.
 |---|---|---|---|
 | R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update and BLITZ; `max_btus` reaches all three; the schedule and `Game` carry the same `update_minutes` | automated |
 | R-20 | options with and without `starts_at` / `ends_at` | **render schedule** produces the three shapes; times in `YYYY-MM-DD HH:MM` UTC; Empire's own parser (`empsched`) reads each as intended | automated |
-| R-21 | create-game options | the request writes a `pending` row and queues provisioning with the options; a duplicate name refused with an error the form shows, including one created between the check and the insert; provisioning writes the three config files, creates a labeled container once, runs again until "Listening on", then queues setup | automated |
+| R-21 | create-game options | the request writes a `pending` row and queues provisioning with the options; a duplicate name refused with an error the form shows, including one created between the check and the insert; provisioning writes the config files, builds the world with `files` and `fairland` only when the data volume has no `newcap_script`, creates a labeled container once, runs again until "Listening on", then queues setup | automated |
 | R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running` / `exited`; missing container → `NotFound` | automated |
 | R-23 | a booted world | **set up game** stores the deity password before sending it; creates each missing country with `add` and `newcap`; a question mid-command raises `Interrupted` with the password redacted; logs in as every country; goes `running`, or stays `pending` with start and reminder jobs scheduled; a second run refuses | automated |
 | R-24 | country attributes | name ≤ `Country::NAME_LENGTH`, allowed characters, unique in the game, not `POGO` in any case; number in `Country::NUMBERS`; one country per user per game; password generated on create | automated |
@@ -142,6 +142,7 @@ table disagree.
 | R-78 | every path a password could take | no Empire password appears in an output payload, broadcast, scrollback, journal row, trace, log line, snapshot or decoded record | automated |
 | R-79 | player-facing controllers | read only through the player's own session; deity endpoints refuse non-deity sessions | automated |
 | R-87 | every container `ContainerManager` runs | game containers, the helpers that write and read volume files, and the archive reader all carry `SECURITY_OPTIONS` (no capabilities, no new privileges, read-only filesystem, a process limit, no core dumps); the pinned image's user is not root | automated |
+| R-88 | the pinned game image | its only programs are `/bin/sh` and Empire's `emp_server`, `files`, `fairland`, `empsched`, `pconfig` and `empire-backup`; its `/bin/sh` refuses any command but the backup, printing nothing on standard output | automated |
 | R-85 | the production network layout | game containers join `EMPIRE_CONTAINER_NETWORK`, which is not `kamal`; the gateway role joins it as a second network; no other role or accessory joins it; the pre-app-boot hook creates it as an internal network with no host address on its bridge | automated |
 
 ### Decided, not built
@@ -151,7 +152,7 @@ table disagree.
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
-| R-86 | the game image in production | the pre-app-boot hook pulls `ContainerManager::PRODUCTION_IMAGE` onto each host before anything boots | automated |
+| R-86 | the game images in production | the pre-app-boot hook pulls `ContainerManager::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
 | R-76 | creating a game | provisioning reads `newcap_script` from the game's data volume and stores its capitals once as `planned_capitals`, refusing a count other than `num_countries`; setup reads them from there | automated |
 
 R-69 has not been assigned.

@@ -12,6 +12,24 @@ current should cite them.
 
 ---
 
+### 2026-10-18 — The game image has no shell
+
+The game image (`empserver-docker` da6b8b45) is built on an empty base and
+holds only Empire's programs, the C libraries they load, and `empire-backup`,
+a static C program that replaces the shell-script pre-update hook
+(`config/empire/pre_update_hook`, deleted). Empire runs the hook through
+`system()`, which starts `/bin/sh`, so the image's `/bin/sh` is
+`empire-backup` too and accepts only the command that runs the backup; the
+alternative, patching Empire's `system()` call, would have changed the
+vendored C. With no shell for the image's entrypoint script, the provisioner
+builds a world by running `files -f` and `fairland` directly
+(`ContainerManager#create_world`, `GameOptions#fairland_args`), so the
+world-generation variables left the container environment. The helpers that
+write and read volume files moved to a separate tools image, which the
+pre-app-boot hook also pulls. gVisor and unikernels were considered and set
+aside (RATIONALE, Deliberately left out). New criterion
+R-88; R-21 and R-86 widened. Closes #74.
+
 ### 2026-10-18 — Game containers run unprivileged
 
 The empserver image ran everything as root, and game containers kept

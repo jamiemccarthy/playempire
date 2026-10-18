@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe ContainerManager, type: :service do
-  let(:manager) { described_class.new(image: "empserver:test") }
+  let(:manager) { described_class.new(image: "empserver:test", tools_image: "empserver:tools-test") }
 
   # Runs the example with EMPIRE_CONTAINER_NETWORK set to `value` (nil unsets
   # it), then restores whatever it was.
@@ -105,7 +105,7 @@ RSpec.describe ContainerManager, type: :service do
         "--memory", "64m", *described_class::SECURITY_OPTIONS, "-v", "playempire-game-7-config:/volume",
         "-e", "CONFIG_FILE_0=#{[ "WORLD_X 64\n" ].pack("m0")}",
         "-e", "CONFIG_FILE_1=#{[ "every 10 minutes\n" ].pack("m0")}",
-        "empserver:test", "sh", "-c", a_string_including("chmod 0755 /volume/.schedule.new")
+        "empserver:tools-test", "sh", "-c", a_string_including("chmod 0755 /volume/.schedule.new")
                                        .and(a_string_including("chmod 0644 /volume/.econfig.new"))
       )
       expect(Open3).to have_received(:capture2e).with("docker", "start", "playempire-game-7-task-beef")
@@ -166,7 +166,7 @@ RSpec.describe ContainerManager, type: :service do
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
         "--memory", "64m", *described_class::SECURITY_OPTIONS, "-v", "playempire-game-7-config:/volume:ro",
-        "empserver:test", "sh", "-c", a_string_including("/volume/schedule")
+        "empserver:tools-test", "sh", "-c", a_string_including("/volume/schedule")
       )
       expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
     end
@@ -209,11 +209,11 @@ RSpec.describe ContainerManager, type: :service do
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
         "--memory", "64m", *described_class::SECURITY_OPTIONS, "-v", "playempire-game-7-data:/volume:ro",
-        "empserver:test", "sh", "-c", a_string_including("/volume/newcap_script")
+        "empserver:tools-test", "sh", "-c", a_string_including("/volume/newcap_script")
       )
     end
 
-    it "is nil before the entrypoint has written it" do
+    it "is nil before create_world has written it" do
       allow(Open3).to receive(:capture3).and_return([ "", "", double(success?: true) ])
 
       expect(manager.read_newcap_script("playempire-game-7")).to be_nil
@@ -222,6 +222,43 @@ RSpec.describe ContainerManager, type: :service do
     it "refuses a name that isn't an app-created game container's, without calling Docker" do
       expect { manager.read_newcap_script("playempire-empire-alpha") }
         .to raise_error(ContainerManager::Error, /not an app-created game container/)
+      expect(Open3).not_to have_received(:capture2e)
+    end
+  end
+
+  # R-21
+  describe "#create_world" do
+    def docker_ok(output) = [ output, double(success?: true) ]
+
+    before do
+      allow(SecureRandom).to receive(:hex).with(4).and_return("beef")
+      allow(Open3).to receive(:capture2e).and_return(docker_ok(""))
+      allow(Open3).to receive(:capture2e).with("docker", "wait", anything).and_return(docker_ok("0\n"))
+      allow(Open3).to receive(:capture3).and_return([ "", "", double(success?: true) ])
+    end
+
+    it "runs files -f and then fairland straight from the game image, with no shell" do
+      manager.create_world("playempire-game-7", %w[3 30 6 2])
+
+      volumes = [ "-v", "playempire-game-7-config:/usr/local/etc/empire:ro", "-v", "playempire-game-7-data:/usr/local/var/empire" ]
+      expect(Open3).to have_received(:capture2e).with(
+        "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none", "--memory", "64m",
+        *described_class::SECURITY_OPTIONS, *volumes, "empserver:test", "/usr/local/sbin/files", "-f"
+      ).ordered
+      expect(Open3).to have_received(:capture2e).with(
+        "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none", "--memory", "64m",
+        *described_class::SECURITY_OPTIONS, *volumes, "empserver:test",
+        "/usr/local/sbin/fairland", "-q", "-s", "/usr/local/var/empire/newcap_script", "3", "30", "6", "2"
+      ).ordered
+    end
+
+    it "refuses a bad container name or fairland arguments, without calling Docker" do
+      expect { manager.create_world("other-game-7", %w[3 30 6 2]) }
+        .to raise_error(ContainerManager::Error, /not an app-created game container/)
+      expect { manager.create_world("playempire-game-7", [ "3", "30", "6", "2; rm -rf /" ]) }
+        .to raise_error(ContainerManager::Error, /Refusing fairland arguments/)
+      expect { manager.create_world("playempire-game-7", %w[3 30 6]) }
+        .to raise_error(ContainerManager::Error, /Refusing fairland arguments/)
       expect(Open3).not_to have_received(:capture2e)
     end
   end
@@ -257,14 +294,15 @@ RSpec.describe ContainerManager, type: :service do
       expect(creates).to all(satisfy { |args| restricted?(args) })
     end
 
-    it "applies to the short-lived containers that write and read volume files" do
+    it "applies to the short-lived containers that write and read volume files and build the world" do
       creates = creates_made do
         manager.write_config("playempire-game-7", { "schedule" => "every 10 minutes\n" })
         manager.read_config("playempire-game-7", "schedule")
         manager.read_newcap_script("playempire-game-7")
+        manager.create_world("playempire-game-7", %w[3 30 6 2])
       end
 
-      expect(creates.size).to eq(3)
+      expect(creates.size).to eq(5)
       expect(creates).to all(satisfy { |args| restricted?(args) })
     end
 

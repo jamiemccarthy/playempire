@@ -5,10 +5,11 @@
 # Puts two things on each host that game containers need and nothing in Kamal
 # provides.
 #
-# 1. The game image, ContainerManager::PRODUCTION_IMAGE (R-86). The app
-#    creates game containers through the socket proxy, which refuses pulls,
-#    so the image has to be on the host already. It is public on ghcr.io, so
-#    the host pulls it with no credential of its own.
+# 1. The game image and the helpers' tools image,
+#    ContainerManager::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE (R-86). The
+#    app creates containers through the socket proxy, which refuses pulls, so
+#    the images have to be on the host already. They are public on ghcr.io,
+#    so the host pulls them with no credential of its own.
 #
 # 2. The Docker network that game containers and the gateway share, and
 #    nothing else joins (D-20, R-85). The gateway role names it as a second
@@ -26,22 +27,24 @@
 #    network it is also on.
 set -euo pipefail
 
-# Must match ContainerManager::PRODUCTION_IMAGE; spec/config/game_image_spec.rb
-# checks that it does.
-IMAGE=ghcr.io/jamiemccarthy/empserver:sha-b960abae4e5bd6838ba258a4454cfa67857e91a0
+# Must match ContainerManager::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE;
+# spec/config/game_image_spec.rb checks that they do.
+IMAGES="ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35 ghcr.io/jamiemccarthy/empserver:tools-sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35"
 
 # Must match EMPIRE_CONTAINER_NETWORK and the gateway role's `network:` in
 # config/deploy.yml; spec/config/game_network_spec.rb checks all three agree.
 NETWORK=playempire-games
 
 for HOST in ${KAMAL_HOSTS//,/ }; do
-  ssh "root@$HOST" "IMAGE=$IMAGE NETWORK=$NETWORK bash -s" << 'SETUP'
+  ssh "root@$HOST" "IMAGES='$IMAGES' NETWORK=$NETWORK bash -s" << 'SETUP'
 set -euo pipefail
 
-if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
-  docker pull --quiet "$IMAGE" > /dev/null
-  echo "[pre-app-boot] pulled $IMAGE"
-fi
+for IMAGE in $IMAGES; do
+  if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
+    docker pull --quiet "$IMAGE" > /dev/null
+    echo "[pre-app-boot] pulled $IMAGE"
+  fi
+done
 
 INHIBIT=com.docker.network.bridge.inhibit_ipv4
 if settings=$(docker network inspect --format "{{.Internal}} {{index .Options \"$INHIBIT\"}}" "$NETWORK" 2>/dev/null); then

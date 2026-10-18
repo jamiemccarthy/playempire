@@ -11,6 +11,7 @@ RSpec.describe GameProvisioner, type: :service do
   before do
     allow(container_manager).to receive(:status_for).and_return(nil)
     allow(container_manager).to receive(:write_config)
+    allow(container_manager).to receive(:create_world)
     allow(container_manager).to receive(:create).and_return("container-abc")
     allow(container_manager).to receive(:start)
     allow(container_manager).to receive(:logs).and_return("Listening on 0.0.0.0\n")
@@ -33,15 +34,36 @@ RSpec.describe GameProvisioner, type: :service do
 
   # R-21
   describe "#call" do
-    it "writes the three config files to the game's config volume" do
+    it "writes the config files to the game's config volume" do
       provisioner.call
 
       expect(container_manager).to have_received(:write_config).with(
         container_name,
-        hash_including("econfig" => a_string_including("WORLD_X 64").and(a_string_including("WORLD_Y 32")),
-                       "schedule" => kind_of(String), "pre_update_hook" => kind_of(String)),
-        executable: %w[pre_update_hook]
+        { "econfig" => a_string_including("WORLD_X 64").and(a_string_including("WORLD_Y 32")),
+          "schedule" => kind_of(String) }
       )
+    end
+
+    it "builds the world with the options' fairland arguments when the data volume has none" do
+      allow(container_manager).to receive(:read_newcap_script).and_return(nil, newcap_script)
+
+      provisioner.call
+
+      expect(container_manager).to have_received(:create_world).with(container_name, %w[3 30 6 2])
+    end
+
+    it "builds the world before it creates the server's container" do
+      allow(container_manager).to receive(:read_newcap_script).and_return(nil, newcap_script)
+      expect(container_manager).to receive(:create_world).ordered
+      expect(container_manager).to receive(:create).ordered.and_return("container-abc")
+
+      provisioner.call
+    end
+
+    it "leaves a built world alone: fairland's newcap_script is there" do
+      provisioner.call
+
+      expect(container_manager).not_to have_received(:create_world)
     end
 
     it "creates and starts the container, and records it on the game" do
@@ -58,7 +80,7 @@ RSpec.describe GameProvisioner, type: :service do
     end
 
     it "raises NotReady, and queues no setup, while the container is still booting" do
-      allow(container_manager).to receive(:logs).and_return("entrypoint: no world in /usr/local/var/empire, creating one\n")
+      allow(container_manager).to receive(:logs).and_return("Update schedule read\n")
 
       expect {
         expect { provisioner.call }.to raise_error(GameProvisioner::NotReady)
@@ -85,12 +107,12 @@ RSpec.describe GameProvisioner, type: :service do
         .to eq([ [ 1, 10, 4 ], [ 2, -20, 8 ], [ 3, 30, -6 ] ])
     end
 
-    it "stores the plan once, however many times provisioning runs" do
+    it "stores the plan once, however many times provisioning runs, reading the script once a run" do
       provisioner.call
       described_class.new(game, options, container_manager: container_manager).call
 
       expect(game.planned_capitals.count).to eq(3)
-      expect(container_manager).to have_received(:read_newcap_script).once
+      expect(container_manager).to have_received(:read_newcap_script).twice
     end
 
     it "refuses a world whose capital count isn't the game's country count, and queues no setup" do

@@ -51,7 +51,7 @@ docker run --rm -v playempire-game-3-backup:/backup alpine \
 # Create a throwaway container with a fresh data volume
 docker create --name restore-test \
   -v playempire-restore-data:/usr/local/var/empire \
-  ghcr.io/jamiemccarthy/empserver:sha-b960abae4e5bd6838ba258a4454cfa67857e91a0
+  ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35
 
 # Copy the archive into the data volume
 docker run --rm \

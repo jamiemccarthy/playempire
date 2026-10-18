@@ -225,7 +225,7 @@ file is an Active Storage attachment.
 
 - **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders three things: the container environment, the econfig file, and the `Game` attributes. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` the image's entrypoint writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
-- **Config volume**: `<name>-config`, holding `econfig`, `schedule`, `pre_update_hook`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
+- **Config volume**: `<name>-config`, holding `econfig` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
 
 ### 1.11 Generated reference data
 
@@ -244,7 +244,7 @@ overlays.
 ### 1.12 Game container
 
 *Serves: G-8.* Outside the app. One per game, named `playempire-game-<id>`,
-created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits, and `ContainerManager::SECURITY_OPTIONS`. The image runs as the unprivileged user `empire` (uid 10001), which owns the data and backup directories and `/volume`, where the short-lived helper containers mount a volume. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls; `.kamal/hooks/pre-app-boot` pulls `ContainerManager::PRODUCTION_IMAGE` on every deploy (`R-86`).
+created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits, and `ContainerManager::SECURITY_OPTIONS`. The game image is built on an empty base and holds only Empire's programs, the C libraries they load, and `empire-backup`, which is also its `/bin/sh`; it has no shell and no other tools (`R-88`). It runs as the unprivileged user `empire` (uid 10001), which owns the data and backup directories. The short-lived helpers that write and read volume files run a separate tools image, which has a shell, as the same uid, with the volume at `/volume`. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls; `.kamal/hooks/pre-app-boot` pulls `ContainerManager::PRODUCTION_IMAGE` on every deploy (`R-86`).
 
 ---
 
@@ -264,6 +264,7 @@ Each is checked by the CRITERIA row named.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
 - **In production a game container shares a network with the gateway and nothing else**, and that network has no route off it (G-1). The socket proxy, Rails and kamal-proxy are on the `kamal` network, which game containers never join; `.kamal/hooks/pre-app-boot` creates the games network with `--internal` and with no host address on its bridge. `R-85`.
+- **The game image holds no shell and no program but Empire's own and its backup** (G-1). Its `/bin/sh` runs only the backup. `R-88`.
 - **Every container `ContainerManager` runs, game or helper, runs unprivileged** (G-1): as the image's `empire` user, with no Linux capabilities, no way to gain privileges, a read-only filesystem outside its volumes, a process limit and no core dumps (`ContainerManager::SECURITY_OPTIONS`). `R-87`.
 - **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
 - **Status moves `pending` → `running` → `finished`.** `stopped` is entered from `pending` or `running` when an admin stops the container and left for the same status when they start it (`R-73`).
@@ -478,13 +479,15 @@ Game.create!(options.game_attributes)        # status pending; a name taken mean
 queue GameProvisionJob(game, options.to_h)   # the request returns here
 
 # GameProvisionJob, every step safe to repeat:
-write econfig, schedule, pre_update_hook to the config volume
+write econfig and schedule to the config volume
+unless the data volume has newcap_script:   # fairland writes it last
+  run `files -f`, then `fairland` with options.fairland_args, each in a short-lived container of the game image
 unless a container with the game's name exists:
   ContainerManager.create(label, volumes, limits, network or port, env from options)
 game.container_name = container name; empire_host, empire_port = ContainerManager.endpoint_for(id); start it
 unless "Listening on" is in the container log: run again after READY_WAIT (at most READY_ATTEMPTS times)
 unless the capital plan is stored:
-  read newcap_script from the data volume; refuse unless it has num_countries capitals
+  parse the newcap_script read above; refuse unless it has num_countries capitals
   store them as planned_capitals
 enqueue set up game
 ```
@@ -698,8 +701,11 @@ A turn with no snapshot draws a blank sea frame.
 
 ### 4.7 Backups
 
-**archive** — *Serves: G-8.* `config/empire/pre_update_hook`, run by the
-server before every update: `tar czf` of the data directory into `/backup`,
+**archive** — *Serves: G-8.* `empire-backup`, a static program in the game
+image (`empserver-docker`'s `docker/empire-backup.c`), named by econfig's
+`pre_update_hook` and run by the server before every update through
+`system()`. The image's `/bin/sh` is the same program, and accepts only the
+command that runs the backup. A gzipped tar of the data directory into `/backup`,
 leaving out Empire's `server.log` (its lines also reach stderr); keep the
 newest `EMPIRE_BACKUP_KEEP`; cut `server.log` to its last 1 MB once it passes
 4 MB; print `empire-backup ok` or `empire-backup failed`, and **always exit

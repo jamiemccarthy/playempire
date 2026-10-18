@@ -116,16 +116,18 @@ RSpec.describe GameOptions, type: :service do
     end
   end
 
+  describe "#fairland_args" do
+    it "is one continent per country and two islands per continent, as strings" do
+      expect(GameOptions.new(name: "alpha", num_countries: 6).fairland_args).to eq(%w[6 30 12 2])
+    end
+  end
+
   describe "#container_env" do
     it "returns all EMPIRE_* keys as strings" do
       options = GameOptions.new(name: "alpha")
       env = options.container_env
 
       expect(env).to eq({
-        "EMPIRE_CONTINENTS" => "10",
-        "EMPIRE_CONTINENT_SIZE" => "30",
-        "EMPIRE_ISLANDS" => "20",
-        "EMPIRE_ISLAND_SIZE" => "2",
         "EMPIRE_WORLD_X" => "64",
         "EMPIRE_WORLD_Y" => "32",
         "EMPIRE_ETU_PER_UPDATE" => "60",
@@ -136,14 +138,6 @@ RSpec.describe GameOptions, type: :service do
         "EMPIRE_PRIVLOG" => "deity@mail.playempire.net",
         "EMPIRE_BACKUP_KEEP" => "288"
       })
-    end
-
-    it "derives continents and islands from num_countries" do
-      options = GameOptions.new(name: "alpha", num_countries: 6)
-      env = options.container_env
-
-      expect(env["EMPIRE_CONTINENTS"]).to eq("6")
-      expect(env["EMPIRE_ISLANDS"]).to eq("12")
     end
 
     it "renders blitz as 1 when blitz is true" do

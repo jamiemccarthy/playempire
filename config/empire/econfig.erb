@@ -61,6 +61,8 @@ max_idle 1440
 game_days ""
 game_hours ""
 
-# Runs right before every update, in the data directory. See the script for
-# what it can and cannot back up.
-pre_update_hook "/usr/local/etc/empire/pre_update_hook"
+# Runs right before every update, while the server holds the update lock: the
+# image's backup program (empserver-docker's docker/empire-backup.c) archives
+# the data directory to /backup. The server runs it through system(), and the
+# image's /bin/sh is that same program, which runs nothing but the backup.
+pre_update_hook "/usr/local/sbin/empire-backup"

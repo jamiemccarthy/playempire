@@ -1,15 +1,15 @@
 # Gives a newly created game its Empire container: renders the config files,
-# creates and starts the container, and once it accepts connections stores
-# the capital plan and queues GameSetupJob. Run by GameProvisionJob, never from a request.
+# builds the world, creates and starts the container, and once it accepts
+# connections stores the capital plan and queues GameSetupJob. Run by GameProvisionJob, never from a request.
 #
 # Every step can run again. The job runs this once per readiness check, so a
-# second run finds the files written, the container created and started, and
-# goes straight to asking whether it is ready.
+# second run finds the files written, the world built, the container created
+# and started, and goes straight to asking whether it is ready.
 class GameProvisioner
   class Error < StandardError; end
 
-  # The container is up but not yet accepting connections. Its entrypoint
-  # runs `files -f` and `fairland` on first boot, which takes a few seconds.
+  # The container is up but not yet accepting connections. The server reads
+  # the world's tables before it listens, which takes a moment.
   class NotReady < Error; end
 
   attr_reader :game, :log
@@ -23,6 +23,7 @@ class GameProvisioner
 
   def call
     render_config_files
+    create_world
     create_container
     @container_manager.start(container_id: container_name)
     raise NotReady, "container #{container_name} is not accepting connections yet" unless container_ready?
@@ -42,12 +43,23 @@ class GameProvisioner
       container_name,
       {
         "econfig" => options.econfig_content,
-        "schedule" => ScheduleRenderer.new(options).render,
-        "pre_update_hook" => File.read(Rails.root.join("config/empire/pre_update_hook"))
-      },
-      executable: %w[pre_update_hook]
+        "schedule" => ScheduleRenderer.new(options).render
+      }
     )
     note "wrote config files to #{container_name}-config"
+  end
+
+  # fairland writes newcap_script last, so a data volume that has one holds a
+  # finished world, which `files -f` would wipe. Without one, nothing worth
+  # keeping is there: either nothing ran yet, or a run stopped partway.
+  # Keeps the script it reads, for store_capitals.
+  def create_world
+    @newcap_script = @container_manager.read_newcap_script(container_name)
+    return note "world already built" if @newcap_script
+
+    @container_manager.create_world(container_name, options.fairland_args)
+    note "built the world in #{container_name}-data"
+    @newcap_script = @container_manager.read_newcap_script(container_name)
   end
 
   # A run that created the container and then failed before recording it
@@ -70,7 +82,7 @@ class GameProvisioner
   def store_capitals
     return note "capital plan already stored" if game.planned_capitals.exists?
 
-    capitals = CapitalPlan.parse(@container_manager.read_newcap_script(container_name))
+    capitals = CapitalPlan.parse(@newcap_script)
     if capitals.size != options.num_countries
       raise Error, "#{container_name}'s world has #{capitals.size} capitals; the game expects #{options.num_countries}"
     end
