@@ -50,14 +50,21 @@ class R2BackupUploader
     prune(game.id)
     true
   rescue ContainerManager::Error => e
-    Rails.logger.error("[r2-backup] #{game.name}: #{e.message}")
+    report(e, "[r2-backup] #{game.name}: #{e.message}")
     false
   rescue Aws::S3::Errors::ServiceError => e
-    Rails.logger.error("[r2-backup] #{game.name}: upload failed: #{e.class}: #{e.message}")
+    report(e, "[r2-backup] #{game.name}: upload failed: #{e.class}: #{e.message}")
     false
   end
 
   private
+
+  # Either failure means no copy of this game is leaving the VM, so it goes to
+  # Sentry as well as the log, where nobody would see it in time.
+  def report(error, message)
+    Rails.logger.error(message)
+    Sentry.capture_exception(error, extra: { game: game.name, game_id: game.id }) if defined?(Sentry)
+  end
 
   def already_uploaded?(key)
     client.head_object(bucket: bucket, key: key)

@@ -719,8 +719,10 @@ each running game with a `container_name`, read the newest archive from that
 container's `-backup` volume through the game-containers service, which reads it with a short-lived container, upload to
 `backups/<game.id>/<archive>` unless present, stamp `backup_uploaded_at`,
 prune to the same count.
-Docker unreachable, a running game with no container, an empty volume, and
-a reader Docker refuses are each logged with the reason.
+The game-containers service unreachable, a running game with no container,
+and an empty volume are each logged with the reason. An archive that can't be
+read and an upload R2 refuses are also reported to Sentry, since either means
+no copy of the game is leaving the VM.
 
 **check freshness** — *Serves: G-8.* `BackupFreshnessJob`, every 10 minutes,
 for the same games as **upload to R2**: take the later of `last_update_at` (the update that ran) and a past

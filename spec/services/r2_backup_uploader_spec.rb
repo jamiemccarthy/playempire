@@ -70,14 +70,32 @@ RSpec.describe R2BackupUploader, type: :service do
       expect(Rails.logger).to have_received(:warn).with("[r2-backup] alpha: no archives in playempire-game-3-backup")
     end
 
-    it "logs Docker's reason, and returns false, when the archives can't be read" do
+    it "logs Docker's reason, reports it to Sentry, and returns false, when the archives can't be read" do
       allow(manager).to receive(:read_newest_archive)
         .and_raise(ContainerManager::Error, "Docker refused to create a reader for playempire-game-3: denied")
       allow(Rails.logger).to receive(:error)
+      allow(Sentry).to receive(:capture_exception)
 
       expect(uploader.call).to be false
       expect(Rails.logger).to have_received(:error)
         .with("[r2-backup] alpha: Docker refused to create a reader for playempire-game-3: denied")
+      expect(Sentry).to have_received(:capture_exception)
+        .with(an_instance_of(ContainerManager::Error), extra: { game: "alpha", game_id: game.id })
+    end
+
+    it "logs R2's refusal, reports it to Sentry, and returns false, when the upload fails" do
+      allow(manager).to receive(:read_newest_archive)
+        .and_return(name: "20261018T145800Z.tar.gz", data: "gzip-bytes")
+      allow(s3_client).to receive(:head_object)
+        .and_raise(Aws::S3::Errors::Forbidden.new(Seahorse::Client::RequestContext.new, ""))
+      allow(Rails.logger).to receive(:error)
+      allow(Sentry).to receive(:capture_exception)
+
+      expect(uploader.call).to be false
+      expect(Rails.logger).to have_received(:error).with(/\A\[r2-backup\] alpha: upload failed: Aws::S3::Errors::Forbidden/)
+      expect(Sentry).to have_received(:capture_exception)
+        .with(an_instance_of(Aws::S3::Errors::Forbidden), extra: { game: "alpha", game_id: game.id })
+      expect(game.reload.backup_uploaded_at).to be_nil
     end
 
     it "returns false when the game has no container_name, even with an empire_host" do
