@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — Archives leave out server.log, and the hook trims it
+
+Empire's `server.log` sits in the data directory and nothing trimmed it, so
+it grew by about 2 MB a day per game and every archive carried all of it.
+The hook now excludes it from the archive and cuts it to its last 1 MB once
+it passes 4 MB, rewriting in place because the server holds it open with
+`O_APPEND`. A Kamal accessory picks up the new hook at its next boot. #70.
+
 ### 2026-10-17 — A game container's memory ceiling drops from 512m to 64m
 
 `ContainerManager::MEMORY_LIMIT` was a guess. Measured on a local 64x32 game

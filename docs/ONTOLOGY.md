@@ -677,9 +677,10 @@ A turn with no snapshot draws a blank sea frame.
 
 **archive** — *Serves: G-8.* `config/empire/pre_update_hook`, run by the
 server before every update: `tar czf` of the data directory into `/backup`,
-keep the newest `EMPIRE_BACKUP_KEEP`, print `empire-backup ok` or
-`empire-backup failed`, and **always exit 0** (a non-zero exit makes Empire
-skip the update).
+leaving out Empire's `server.log` (its lines also reach stderr); keep the
+newest `EMPIRE_BACKUP_KEEP`; cut `server.log` to its last 1 MB once it passes
+4 MB; print `empire-backup ok` or `empire-backup failed`, and **always exit
+0** (a non-zero exit makes Empire skip the update).
 
 **upload to R2** — *Serves: G-8.* `BackupUploadJob`, every 10 minutes: for
 each running game with a `Game#backup_container_name` (its `container_name`,

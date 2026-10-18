@@ -28,14 +28,25 @@ backup=/backup
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 keep=${EMPIRE_BACKUP_KEEP:-288}
 
+# server.log isn't needed to restore a game, and every line in it also goes
+# to the container's stderr, so it stays out of the archive.
 {
     mkdir -p "$backup"
-    tar czf "$backup/$stamp.tar.gz" .
+    tar czf "$backup/$stamp.tar.gz" --exclude=./server.log .
 } && echo "empire-backup ok $stamp" \
   || echo "empire-backup failed $stamp" >&2
 
 # Newest first, so everything past the cut is the oldest. Without this,
 # ten-minute backups fill the disk on their own schedule.
 ls -t "$backup"/*.tar.gz 2>/dev/null | tail -n +"$((keep + 1))" | xargs -r rm -f
+
+# Nothing else trims server.log. Rewrite it in place, keeping the tail: the
+# server holds it open with O_APPEND, so its next line lands at the new end.
+log_limit=4194304
+if [ -f server.log ] && [ "$(wc -c < server.log)" -gt "$log_limit" ]; then
+    tail -c 1048576 server.log > "$backup/.server.log.tail" \
+      && cat "$backup/.server.log.tail" > server.log
+    rm -f "$backup/.server.log.tail"
+fi
 
 exit 0
