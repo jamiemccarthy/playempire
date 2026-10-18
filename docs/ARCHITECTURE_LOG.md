@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — A lock keeps a game's deity session to one user at a time
+
+D-9 is built. Every deity session caller now goes through `DeitySession.open`,
+which takes a lock row on `games` (`deity_locked_until`, `deity_lock_token`)
+before opening and releases it after closing; a caller that can't get it
+within its wait gets `DeitySession::Busy`. A lock row rather than an advisory
+lock because of the transaction-mode pooler. The admin dashboard gained an
+anomalies list (R-82), whose first check is a lock that expired without
+being released. R-71 moved from not yet covered to automated. #46; further
+dashboard checks are #65–#69.
+
 ### 2026-10-17 — Destroying a game deletes its record, and its volumes
 
 Destroy removed the container first and then failed on foreign keys for any

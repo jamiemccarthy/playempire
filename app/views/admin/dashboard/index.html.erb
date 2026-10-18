@@ -6,6 +6,21 @@
   <main>
     <h1>Admin</h1>
 
+    <h2 class="pe-games__section">Anomalies</h2>
+    <ul class="pe-games">
+      <% @anomalies.each do |finding| %>
+        <li class="pe-games__game">
+          <div>
+            <h3 class="pe-games__name"><%= link_to finding.game.name, admin_game_path(finding.game) %></h3>
+            <p class="pe-games__detail"><%= finding.message %></p>
+          </div>
+        </li>
+      <% end %>
+      <% if @anomalies.empty? %>
+        <li class="pe-games__game"><p class="pe-games__detail">Nothing odd found.</p></li>
+      <% end %>
+    </ul>
+
     <p><%= link_to "Moderation (#{@pending_moderation})", admin_moderation_path, class: "pe-link-nav" %></p>
     <p><%= link_to "Forum categories", admin_categories_path, class: "pe-link-nav" %></p>
 

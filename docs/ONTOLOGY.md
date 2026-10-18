@@ -89,6 +89,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule |
 | `finished_by_id` | FK to users, nullable | the admin who declared the game finished; nil for an evaluator's ending |
+| `deity_locked_until`, `deity_lock_token` | datetime, string, nullable | the per-game deity session lock (**one deity-session user at a time**); both nil when free |
 | `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
 | `last_update_at` | datetime, nullable | when the latest update ran, set by **refresh status** when the turn advances |
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
@@ -590,11 +591,21 @@ no game, then queues `GameContainerRemovalJob` to remove the container and
 its `-data` and `-backup` volumes. A job queued for the destroyed game
 (start, reminder) is dropped when it runs.
 
-**one deity-session user at a time** — **[D, unbuilt]** (`R-71`). Every
+**one deity-session user at a time** — *Serves: G-8.* (`R-71`, D-9). Every
 caller that opens a game's deity session (setup, status refresh, snapshot
-capture, relations read, ending evaluation, admin pages) takes a per-game
-lock first and releases it after closing. Today callers can share one
-session and one can close it under another.
+capture, relations read, ending evaluation, renames, admin pages) goes
+through `DeitySession.open`:
+```
+take the lock: UPDATE games SET deity_locked_until = now + hold, deity_lock_token = t
+               WHERE id = game AND (deity_locked_until IS NULL OR deity_locked_until < now)
+  no row updated → poll until `wait` runs out, then raise DeitySession::Busy
+open the deity session, run the caller's block
+ensure: close the session; UPDATE games SET both to NULL WHERE id = game AND deity_lock_token = t
+```
+`hold` is `DeitySession::HOLD` (setup asks for longer); `wait` is
+`DeitySession::WAIT` for jobs and `DeitySession::PAGE_WAIT` for pages.
+`Busy` is an `EmpireGateway::Error`, so each caller handles it as it handles
+an unreachable gateway.
 
 ### 4.5 History
 
@@ -737,6 +748,12 @@ outside it.
 **admin gate** — *Serves: G-8.* `Admin::BaseController`: a non-admin gets 404.
 Covers `/admin/*`, including `mission_control-jobs` at `/admin/jobs`.
 
+**admin anomalies** — *Serves: G-8.* (`R-82`). `AdminAnomalies.all`, listed
+first on the admin dashboard, each finding linked to its game. It reads and
+changes nothing. Today it finds one thing: a game whose `deity_locked_until`
+is in the past, which release would have set to nil, so a holder died
+without releasing. More checks are #65, #66 and #67.
+
 ---
 
 ## 5. Background actors
@@ -795,6 +812,8 @@ The code constant is the source. Refer to these by name.
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
 | `WorldSnapshot::FULL_INTERVAL` | 10 | snapshots | full snapshot spacing |
 | `BackupFreshnessJob::GRACE_PERIOD` | 5 | min | after an update before alerting |
+| `DeitySession::HOLD` | 5 | min | a deity lock holder's longest hold (setup asks for 30) |
+| `DeitySession::WAIT` / `PAGE_WAIT` | 30 / 5 | s | waiting for a game's deity lock, from a job / a page |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |

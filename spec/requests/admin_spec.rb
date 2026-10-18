@@ -185,6 +185,28 @@ RSpec.describe "Admin", type: :request do
     end
   end
 
+  # R-82
+  describe "anomalies on the dashboard" do
+    it "lists each finding, linked to its game" do
+      FactoryBot.create(:game, name: "stuck", deity_locked_until: 2.minutes.ago, deity_lock_token: "t")
+      sign_in_as(admin)
+
+      get admin_root_path
+
+      expect(response.body).to include("Anomalies")
+      expect(response.body).to include(%(href="#{admin_game_path("stuck")}"))
+      expect(response.body).to include("deity session lock was never released")
+    end
+
+    it "says when there is nothing to report" do
+      sign_in_as(admin)
+
+      get admin_root_path
+
+      expect(response.body).to include("Nothing odd found.")
+    end
+  end
+
   describe "destroy game" do
     it "returns 404 for a non-admin" do
       game = FactoryBot.create(:game, name: "alpha")

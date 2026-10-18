@@ -21,41 +21,19 @@ class RelationsRead
   # The Countries in @game that @sender is allied with, or [] when the world
   # cannot be read (gateway down, or no relation record for the sender yet).
   def allies
-    session = open_deity_session
-    return [] if session.nil?
+    opened = false
+    DeitySession.open(@game) do |session|
+      opened = true
+      records = EmpireGateway.relations(game: @game.name, session_id: session.fetch("id"))
+      record = records.find { |r| r["uid"] == @sender.number }
+      return [] if record.nil?
 
-    records = EmpireGateway.relations(game: @game.name, session_id: session.fetch("id"))
-    record = records.find { |r| r["uid"] == @sender.number }
-    return [] if record.nil?
-
-    numbers = record["relations"].each_index.select { |i| record["relations"][i] == "allied" } - [ @sender.number ]
-    @game.countries.where(number: numbers)
+      numbers = record["relations"].each_index.select { |i| record["relations"][i] == "allied" } - [ @sender.number ]
+      @game.countries.where(number: numbers)
+    end
   rescue EmpireGateway::Error => error
-    Rails.logger.error("[relations-read] #{@game.name}: #{error.class}: #{error.message}")
+    detail = opened ? "#{error.class}: #{error.message}" : "could not open deity session: #{error.message}"
+    Rails.logger.error("[relations-read] #{@game.name}: #{detail}")
     []
-  ensure
-    close_deity_session(session)
-  end
-
-  private
-
-  def open_deity_session
-    EmpireGateway.open_session(
-      game: @game.name,
-      country: Game::DEITY_NAME,
-      password: @game.deity_login_password,
-      deity: true
-    )
-  rescue EmpireGateway::Error => error
-    Rails.logger.error("[relations-read] #{@game.name}: could not open deity session: #{error.message}")
-    nil
-  end
-
-  def close_deity_session(session)
-    return if session.nil?
-
-    EmpireGateway.close_session(game: @game.name, session_id: session.fetch("id"))
-  rescue EmpireGateway::Error
-    nil
   end
 end

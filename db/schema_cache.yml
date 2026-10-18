@@ -1315,6 +1315,30 @@ columns:
     serial:
     identity:
     generated: ''
+    name: deity_lock_token
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: deity_locked_until
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: deity_password
     cast_type: *9
     sql_type_metadata: *10
@@ -4477,4 +4501,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261017200100
+version: 20261017210000

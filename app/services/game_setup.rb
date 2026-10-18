@@ -37,38 +37,18 @@ class GameSetup
   def call
     raise Error, "#{game.name} has already been set up" if game.set_up?
 
-    open_deity_session
-    rotate_deity_password
-    create_countries
-    verify_countries
-    finalize_status
+    DeitySession.open(game, hold: 30.minutes) do |session|
+      @deity_session_id = session.fetch("id")
+      note "opened the deity session"
+      rotate_deity_password
+      create_countries
+      verify_countries
+      finalize_status
+    end
     game
-  ensure
-    close_deity_session
   end
 
   private
-
-  def open_deity_session
-    session = EmpireGateway.open_session(
-      game: game.name,
-      country: Game::DEITY_NAME,
-      password: game.deity_login_password,
-      deity: true
-    )
-    @deity_session_id = session.fetch("id")
-    note "opened the deity session"
-  end
-
-  def close_deity_session
-    return if @deity_session_id.nil?
-
-    EmpireGateway.close_session(game: game.name, session_id: @deity_session_id)
-    @deity_session_id = nil
-  rescue EmpireGateway::Error
-    # Setup's result does not depend on the goodbye landing.
-    nil
-  end
 
   # A game with a future starts_at stays pending — its schedule file holds
   # back updates until that time. GameStartJob, scheduled for starts_at,

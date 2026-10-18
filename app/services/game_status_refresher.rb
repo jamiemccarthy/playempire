@@ -18,10 +18,9 @@ class GameStatusRefresher
   def call
     return false unless game.running?
 
-    session = open_deity_session
-    return false if session.nil?
-
-    begin
+    opened = false
+    DeitySession.open(game) do |session|
+      opened = true
       turn = read_turn(session)
       next_update = read_next_update(session)
 
@@ -34,12 +33,14 @@ class GameStatusRefresher
       end
       game.update!(attributes)
       true
-    rescue => e
-      Rails.logger.error("[game-status-refresh] #{game.name}: #{e.class}: #{e.message}")
-      false
-    ensure
-      close_deity_session(session)
     end
+  rescue EmpireGateway::Error => e
+    detail = opened ? "#{e.class}: #{e.message}" : "could not open deity session: #{e.message}"
+    Rails.logger.error("[game-status-refresh] #{game.name}: #{detail}")
+    false
+  rescue => e
+    Rails.logger.error("[game-status-refresh] #{game.name}: #{e.class}: #{e.message}")
+    false
   end
 
   private
@@ -81,25 +82,5 @@ class GameStatusRefresher
   def batch_lines(batch)
     return [] if batch.nil?
     (batch["lines"] || []).map { |line| (line["runs"] || []).map { |run| run["text"] }.join }
-  end
-
-  def open_deity_session
-    EmpireGateway.open_session(
-      game: game.name,
-      country: Game::DEITY_NAME,
-      password: game.deity_login_password,
-      deity: true
-    )
-  rescue EmpireGateway::Error => e
-    Rails.logger.error("[game-status-refresh] #{game.name}: could not open deity session: #{e.message}")
-    nil
-  end
-
-  def close_deity_session(session)
-    return if session.nil?
-
-    EmpireGateway.close_session(game: game.name, session_id: session.fetch("id"))
-  rescue EmpireGateway::Error
-    nil
   end
 end

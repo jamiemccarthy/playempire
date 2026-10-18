@@ -15,8 +15,7 @@ RSpec.describe GameStatusRefresher, type: :model do
     it "opens a deity session, reads turn and next_update_at, and writes them to the game" do
       refresher = described_class.new(game)
 
-      allow(refresher).to receive(:open_deity_session).and_return({ "id" => "session-1" })
-      allow(refresher).to receive(:close_deity_session).and_return(nil)
+      allow(DeitySession).to receive(:open).and_yield({ "id" => "session-1" })
       allow(refresher).to receive(:read_turn).with({ "id" => "session-1" }).and_return(42)
       allow(refresher).to receive(:read_next_update).with({ "id" => "session-1" }).and_return(1.hour.from_now.utc)
 
@@ -26,10 +25,8 @@ RSpec.describe GameStatusRefresher, type: :model do
 
     def refresh(turn:)
       refresher = described_class.new(game.reload)
-      allow(refresher).to receive_messages(
-        open_deity_session: { "id" => "session-1" }, close_deity_session: nil,
-        read_turn: turn, read_next_update: 8.minutes.from_now.utc
-      )
+      allow(DeitySession).to receive(:open).and_yield({ "id" => "session-1" })
+      allow(refresher).to receive_messages(read_turn: turn, read_next_update: 8.minutes.from_now.utc)
       refresher.call
     end
 
@@ -53,19 +50,19 @@ RSpec.describe GameStatusRefresher, type: :model do
     it "closes the session even when an error occurs" do
       refresher = described_class.new(game)
 
-      allow(refresher).to receive(:open_deity_session).and_return({ "id" => "session-1" })
-      allow(refresher).to receive(:close_deity_session).and_return(nil)
+      allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "session-1" })
+      allow(EmpireGateway).to receive(:close_session).and_return(true)
       allow(refresher).to receive(:read_turn).and_raise(StandardError, "boom")
 
       refresher.call
 
-      expect(refresher).to have_received(:close_deity_session).with({ "id" => "session-1" })
+      expect(EmpireGateway).to have_received(:close_session).with(game: game.name, session_id: "session-1")
     end
 
     it "returns false when the deity session cannot be opened" do
       refresher = described_class.new(game)
 
-      allow(refresher).to receive(:open_deity_session).and_return(nil)
+      allow(DeitySession).to receive(:open).and_raise(EmpireGateway::Error, "gateway down")
 
       expect(refresher.call).to be false
     end
@@ -73,8 +70,7 @@ RSpec.describe GameStatusRefresher, type: :model do
     it "returns false and logs when reading fails" do
       refresher = described_class.new(game)
 
-      allow(refresher).to receive(:open_deity_session).and_return({ "id" => "session-1" })
-      allow(refresher).to receive(:close_deity_session).and_return(nil)
+      allow(DeitySession).to receive(:open).and_yield({ "id" => "session-1" })
       allow(refresher).to receive(:read_turn).and_raise(StandardError, "parse failed")
 
       expect(refresher.call).to be false
@@ -93,9 +89,6 @@ RSpec.describe GameStatusRefresher, type: :model do
       }
 
       allow(EmpireGateway).to receive(:run_command).and_return(batch)
-      allow(refresher).to receive(:open_deity_session).and_return({ "id" => "s1" })
-      allow(refresher).to receive(:close_deity_session).and_return(nil)
-      allow(EmpireGateway).to receive(:close_session).and_return(true)
 
       turn = refresher.send(:read_turn, { "id" => "s1" })
 
@@ -117,9 +110,6 @@ RSpec.describe GameStatusRefresher, type: :model do
       }
 
       allow(EmpireGateway).to receive(:run_command).and_return(batch)
-      allow(refresher).to receive(:open_deity_session).and_return({ "id" => "s1" })
-      allow(refresher).to receive(:close_deity_session).and_return(nil)
-      allow(EmpireGateway).to receive(:close_session).and_return(true)
 
       result = refresher.send(:read_next_update, { "id" => "s1" })
 
@@ -136,9 +126,6 @@ RSpec.describe GameStatusRefresher, type: :model do
       }
 
       allow(EmpireGateway).to receive(:run_command).and_return(batch)
-      allow(refresher).to receive(:open_deity_session).and_return({ "id" => "s1" })
-      allow(refresher).to receive(:close_deity_session).and_return(nil)
-      allow(EmpireGateway).to receive(:close_session).and_return(true)
 
       result = refresher.send(:read_next_update, { "id" => "s1" })
 

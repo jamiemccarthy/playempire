@@ -42,18 +42,12 @@ module Admin
 
     def nations
       @game = Game.find_by!(name: params[:id])
-      session = EmpireGateway.open_session(
-        game: @game.name,
-        country: Game::DEITY_NAME,
-        password: @game.deity_login_password,
-        deity: true
-      )
-      @nations = EmpireGateway.nations(game: @game.name, session_id: session.fetch("id")).fetch("nations")
+      DeitySession.open(@game, wait: DeitySession::PAGE_WAIT) do |session|
+        @nations = EmpireGateway.nations(game: @game.name, session_id: session.fetch("id")).fetch("nations")
+      end
     rescue EmpireGateway::Error => e
       flash.now[:alert] = e.message
       @nations = []
-    ensure
-      EmpireGateway.close_session(game: @game.name, session_id: session.fetch("id")) if session
     end
 
     def edit_schedule
@@ -156,17 +150,11 @@ module Admin
     end
 
     def reload_and_check
-      session = EmpireGateway.open_session(
-        game: @game.name,
-        country: Game::DEITY_NAME,
-        password: @game.deity_login_password,
-        deity: true
-      )
-      EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "reload")
-      batch = EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "xdump updates")
-      parse_update_info(batch)
-    ensure
-      EmpireGateway.close_session(game: @game.name, session_id: session.fetch("id")) if session
+      DeitySession.open(@game, wait: DeitySession::PAGE_WAIT) do |session|
+        EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "reload")
+        batch = EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "xdump updates")
+        parse_update_info(batch)
+      end
     end
 
     def parse_update_info(batch)

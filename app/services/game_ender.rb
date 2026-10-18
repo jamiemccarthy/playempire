@@ -126,34 +126,13 @@ class GameEnder
   # The decoded world tables, or nil when the deity session can't be opened
   # or the read fails.
   def read_world
-    session = open_deity_session
-    return nil if session.nil?
-
-    EmpireGateway.capture_world(game: game.name, session_id: session.fetch("id"))
+    opened = false
+    DeitySession.open(game) do |session|
+      opened = true
+      EmpireGateway.capture_world(game: game.name, session_id: session.fetch("id"))
+    end
   rescue EmpireGateway::Error => e
-    note "could not read the world: #{e.message}"
-    nil
-  ensure
-    close_deity_session(session)
-  end
-
-  def open_deity_session
-    EmpireGateway.open_session(
-      game: game.name,
-      country: Game::DEITY_NAME,
-      password: game.deity_login_password,
-      deity: true
-    )
-  rescue EmpireGateway::Error => e
-    note "could not open deity session: #{e.message}"
-    nil
-  end
-
-  def close_deity_session(session)
-    return if session.nil?
-
-    EmpireGateway.close_session(game: game.name, session_id: session.fetch("id"))
-  rescue EmpireGateway::Error
+    note(opened ? "could not read the world: #{e.message}" : "could not open deity session: #{e.message}")
     nil
   end
 

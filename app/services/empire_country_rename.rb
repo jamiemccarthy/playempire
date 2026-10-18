@@ -25,11 +25,11 @@ class EmpireCountryRename
   end
 
   def call
-    open_deity_session
-    rename
-    confirm_login
-  ensure
-    close_deity_session
+    DeitySession.open(@game, wait: DeitySession::PAGE_WAIT) do |session|
+      @deity_session_id = session.fetch("id")
+      rename
+      confirm_login
+    end
   end
 
   private
@@ -67,23 +67,5 @@ class EmpireCountryRename
     Array(batch["lines"]).map do |line|
       Array(line["runs"]).map { |run| run["text"] }.join
     end
-  end
-
-  def open_deity_session
-    session = EmpireGateway.open_session(
-      game: @game.name, country: Game::DEITY_NAME,
-      password: @game.deity_login_password, deity: true
-    )
-    @deity_session_id = session.fetch("id")
-  end
-
-  def close_deity_session
-    return if @deity_session_id.nil?
-
-    EmpireGateway.close_session(game: @game.name, session_id: @deity_session_id)
-    @deity_session_id = nil
-  rescue EmpireGateway::Error
-    # The result does not depend on the goodbye landing.
-    nil
   end
 end

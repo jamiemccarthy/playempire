@@ -48,9 +48,9 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** a line sent while a command runs is read as the answer to a question it hasn't asked yet. Waiting (bounded by `wait_timeout`) lets the player's own commands and the map/nation reads share one session. A synchronous read waits for a real command prompt, because sending it at someone else's question gets it read as their answer; when a question is open it's told so at once (423), since only the player can close it.
 - **Evidence:** Checked 2026-09-02: five overlapping rounds of a command, a map read and a nation read, with no refusals and no misrouted output.
 
-### D-9 One user of a game's deity session at a time — *Decided, unbuilt*
-- **Alternatives:** one permanent deity session per game, kept open for the game's life; one per use, shared (today).
-- **Why:** today each job opens the deity session and closes it when done, and because the registry returns an open session to a second caller, one job can close it under another. A per-game lock taken before opening and released after closing removes that. Whether the session should then stay open for the game's life is Q-1. #46.
+### D-9 One user of a game's deity session at a time, under a lock row with an expiry — *Decided*
+- **Alternatives:** one permanent deity session per game, kept open for the game's life; one per use with no lock (the registry hands a second caller the open session, so one could close it under another). For the lock: a Postgres advisory lock; a lease in the gateway; an advisory lock on a separate unpooled connection.
+- **Why:** each caller opens the deity session and closes it when done, so a per-game lock taken before opening and released after closing keeps them apart. The lock is two columns on `games` changed by single conditional UPDATEs, because production reaches the database through a pooler in transaction mode, where a session-level advisory lock can be released on a different backend than took it, and a transaction-level one would hold a pooled connection, and a transaction, open across gateway calls of up to a minute. The expiry bounds how long a crashed holder blocks the game; release clears it, so an expiry in the past is an anomaly the admin dashboard shows. Whether the session should stay open for the game's life is Q-1.
 
 ## Secrets
 
