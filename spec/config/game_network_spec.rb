@@ -3,8 +3,7 @@ require "rails_helper"
 # Guards the production network layout, which nothing else in the suite runs:
 # game containers join EMPIRE_CONTAINER_NETWORK, the gateway joins it as a
 # second network, .kamal/hooks/pre-app-boot creates it with no route off it
-# and no host address on it, and nothing else is on it, the socket proxy least
-# of all.
+# and no host address on it, and nothing else is on it.
 # R-85
 RSpec.describe "The production game network" do
   let(:deploy) { YAML.load_file(Rails.root.join("config/deploy.yml")) }

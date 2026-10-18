@@ -21,7 +21,7 @@ RSpec.describe BackupFreshnessJob, type: :job do
     )
   end
 
-  it "reports that nothing can be checked when Docker is unavailable" do
+  it "reports that nothing can be checked when game containers can't be managed" do
     allow(manager).to receive(:available?).and_return(false)
     allow(Rails.logger).to receive(:warn)
     allow(Sentry).to receive(:capture_message)
@@ -29,8 +29,8 @@ RSpec.describe BackupFreshnessJob, type: :job do
 
     described_class.perform_now
 
-    expect(Rails.logger).to have_received(:warn).with(/Docker is unreachable/)
-    expect(Sentry).to have_received(:capture_message).with(/Docker is unreachable/)
+    expect(Rails.logger).to have_received(:warn).with(/game-containers service or Docker is unreachable/)
+    expect(Sentry).to have_received(:capture_message).with(/game-containers service or Docker is unreachable/)
   end
 
   it "alerts for a running game with no container_name, even one with an empire_host" do

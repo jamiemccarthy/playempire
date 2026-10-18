@@ -13,8 +13,8 @@ never reused).
 
 **Linking specs to rows.** Specs stay in the ordinary Rails layout
 (`spec/models/`, `spec/requests/`, `spec/gateway/` and so on). A spec that
-checks a rule carries a comment naming the row, `# R-24`, on its `describe` or
-`it`. A spec checks exactly one rule; a walkthrough that touches several is an
+checks a rule carries a comment naming the row, `# R-24`, alone on the line
+directly above its `describe`, `context` or `it`. A spec checks exactly one rule; a walkthrough that touches several is an
 integration spec and names none. The individual cases live in the specs, not
 in this table. `spec/docs/criteria_coverage_spec.rb` fails when the comments and this
 table disagree.
@@ -55,6 +55,8 @@ table disagree.
 | R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update and BLITZ; `max_btus` reaches all three; the schedule and `Game` carry the same `update_minutes` | automated |
 | R-20 | options with and without `starts_at` / `ends_at` | **render schedule** produces the three shapes; times in `YYYY-MM-DD HH:MM` UTC; Empire's own parser (`empsched`) reads each as intended | automated |
 | R-21 | create-game options | the request writes a `pending` row and queues provisioning with the options; a duplicate name refused with an error the form shows, including one created between the check and the insert; provisioning writes the config files, builds the world with `files` and `fairland` only when the data volume has no `newcap_script`, creates a labeled container once, runs again until "Listening on", then queues setup | automated |
+| R-76 | creating a game | provisioning reads `newcap_script` from the game's data volume and stores its capitals once as `planned_capitals`, refusing a count other than `num_countries`; setup reads them from there | automated |
+| R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
 | R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running` / `exited`; missing container → `NotFound` | automated |
 | R-23 | a booted world | **set up game** stores the deity password before sending it; creates each missing country with `add` and `newcap`; a question mid-command raises `Interrupted` with the password redacted; logs in as every country; goes `running`, or stays `pending` with start and reminder jobs scheduled; a second run refuses | automated |
 | R-24 | country attributes | name ≤ `Country::NAME_LENGTH`, allowed characters, unique in the game, not `POGO` in any case; number in `Country::NUMBERS`; one country per user per game; password generated on create | automated |
@@ -69,6 +71,7 @@ table disagree.
 | R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing; it runs on a schedule | automated |
 | R-70 | a player wanting a country | countries are taken only by reserving before the start; `/claim` is refused for running, pending and finished games | automated |
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
+| R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |
 
 ### Output, play and history
@@ -104,7 +107,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-52 | container logs after an update was due | no `empire-backup` line, or a `failed` one, raises an alert, as do Docker being unreachable and a running game with no container; a fresh `ok` doesn't | automated |
+| R-52 | container logs after an update was due | no `empire-backup` line, or a `failed` one, raises an alert, as do the game-containers service or Docker being unreachable and a running game with no container; a fresh `ok` doesn't | automated |
 | R-53 | a newest archive | uploaded once to `backups/<game.id>/`, stamping `backup_uploaded_at`; older objects pruned to the keep count; an archive that can't be read or an upload R2 refuses is logged and reported to Sentry, and stamps nothing | automated |
 | R-54 | an update | the hook writes an archive, prints `empire-backup ok`, and the update completes even when archiving fails | manual — after an update, the container log shows `empire-backup ok` and the turn advanced |
 
@@ -132,7 +135,7 @@ table disagree.
 | R-63 | the manual | every `.t` page parses with no unhandled marker; every see-also and inline link resolves to a page or subject page | automated |
 | R-64 | a route string from an origin | the Ruby and JavaScript walks land on the same sectors; `h` stops, `v` and `m` are skipped | automated |
 | R-65 | typing and clicking on the play page | coordinates highlight; a route draws from the last coordinate; a click fills a sector argument only | automated |
-| R-66 | a typed move route | the first step the server would refuse is marked; the mobility estimate matches the server's charge for the same sectors | manual — compare against the server's answer for the same move in the dev game |
+| R-66 | a typed move route | the first step the server would refuse is marked; the mobility estimate matches the server's charge for the same sectors | manual — compare against the server's answer for the same move in a development game |
 | R-67 | Tab in the command field | completes the first word only from the commands this country can see | automated |
 
 ### Invariants
@@ -141,20 +144,17 @@ table disagree.
 |---|---|---|---|
 | R-78 | every path a password could take | no Empire password appears in an output payload, broadcast, scrollback, journal row, trace, log line, snapshot or decoded record | automated |
 | R-79 | player-facing controllers | read only through the player's own session; deity endpoints refuse non-deity sessions | automated |
-| R-87 | every container `ContainerManager` runs | game containers, the helpers that write and read volume files, and the archive reader all carry `SECURITY_OPTIONS` (no capabilities, no new privileges, read-only filesystem, a process limit, no core dumps); the pinned image's user is not root | automated |
+| R-87 | every container the game-containers service runs | game containers, the helpers that write and read volume files, and the archive reader all carry `SECURITY_OPTIONS` (no capabilities, no new privileges, read-only filesystem, a process limit, no core dumps); the pinned image's user is not root | automated |
 | R-89 | Docker access | only the `game-containers` role mounts the Docker socket and no role has `DOCKER_HOST`; only `web` and `game-containers` hold `GAME_CONTAINERS_SECRET`; the service answers only its health check without the secret, and only routes that name a game by id; it refuses an environment other than short `EMPIRE_*` values, config other than a few named text files, fairland arguments other than four whole numbers, and bodies over its limit; nothing it returns carries a container's environment | automated |
 | R-88 | the pinned game image | its only programs are `/bin/sh` and Empire's `emp_server`, `files`, `fairland`, `empsched`, `pconfig` and `empire-backup`; its `/bin/sh` refuses any command but the backup, printing nothing on standard output | automated |
 | R-85 | the production network layout | game containers join `EMPIRE_CONTAINER_NETWORK`, which is not `kamal`; the gateway role joins it as a second network; no other role or accessory joins it; the pre-app-boot hook creates it as an internal network with no host address on its bridge | automated |
+| R-86 | the game images in production | the pre-app-boot hook pulls `GameContainers::Docker::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
 
 ### Decided, not built
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
-| R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
-| R-86 | the game images in production | the pre-app-boot hook pulls `GameContainers::Docker::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
-| R-76 | creating a game | provisioning reads `newcap_script` from the game's data volume and stores its capitals once as `planned_capitals`, refusing a count other than `num_countries`; setup reads them from there | automated |
 
 R-69 has not been assigned.
 
@@ -166,7 +166,7 @@ R-69 has not been assigned.
 |---|---|---|
 | U-1 | The play page fits a 390px-wide screen as one stacked column with nothing cut off | manual — load `/games/:name/play` at 390px |
 | U-2 | While a question is open, the Send area shows the running command, Empire's question, and its plain-English meaning, and the button reads Answer | automated |
-| U-3 | Panes show real data on load, not a stuck "Loading…" | manual — load the play page against the dev game |
+| U-3 | Panes show real data on load, not a stuck "Loading…" | manual — load the play page against a development game |
 | U-4 | New UI uses only `--pe-*` tokens and the patterns in `docs/STYLEGUIDE.md` | manual — review against the styleguide |
 
 ## X — experience
@@ -174,12 +174,12 @@ R-69 has not been assigned.
 | ID | Criterion | Linked | Instrument |
 |---|---|---|---|
 | X-1 | A first-time player gets through the `how-to-play-empire` first-session commands using only the page. Fails if they have to leave it in most of five tries | G-5, D-44, D-45 | not yet covered |
-| X-2 | During play, output and arriving messages show up without a refresh. Fails if any of ten sampled commands needs a reload | G-4, D-4 | manual — play ten commands in the dev game |
+| X-2 | During play, output and arriving messages show up without a refresh. Fails if any of ten sampled commands needs a reload | G-4, D-4 | manual — play ten commands in a development game |
 | X-3 | Someone who wasn't in a finished game can follow what happened from its page and timeline | G-7, D-36 | not yet covered |
 
 ---
 
-## Status (2026-10-17)
+## Status (2026-10-18)
 
 **Not yet covered**: R-75 (#53), X-1, X-3 (no game has finished yet).
 

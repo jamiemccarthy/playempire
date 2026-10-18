@@ -33,7 +33,7 @@ namespace :game do
     puts "\nGame containers: #{manager.availability.to_s.tr('_', ' ')}"
   end
 
-  desc "Show detailed status for a game (GAME_ID=1 or GAME_NAME=alpha)"
+  desc "Show detailed status for a game (GAME_ID=1 or GAME_NAME=<name>)"
   task status: :environment do
     game = find_game
     manager = ContainerManager.new
@@ -65,7 +65,7 @@ namespace :game do
     end
   end
 
-  desc "Start a game's container (GAME_ID=1 or GAME_NAME=alpha)"
+  desc "Start a game's container (GAME_ID=1 or GAME_NAME=<name>)"
   task start: :environment do
     game = find_game
     abort "Game #{game.name} has no container name" unless game.container_name
@@ -73,6 +73,7 @@ namespace :game do
     manager = ContainerManager.new
     begin
       manager.start(container_id: game.container_name)
+      game.record_start!
       puts "Started container #{game.container_name} for game #{game.name}."
     rescue ContainerManager::NotFound
       abort "Container #{game.container_name} not found."
@@ -81,7 +82,7 @@ namespace :game do
     end
   end
 
-  desc "Stop a game's container (GAME_ID=1 or GAME_NAME=alpha)"
+  desc "Stop a game's container (GAME_ID=1 or GAME_NAME=<name>)"
   task stop: :environment do
     game = find_game
     abort "Game #{game.name} has no container name" unless game.container_name
@@ -89,31 +90,12 @@ namespace :game do
     manager = ContainerManager.new
     begin
       manager.stop(container_id: game.container_name)
+      game.record_stop!
       puts "Stopped container #{game.container_name} for game #{game.name}."
     rescue ContainerManager::NotFound
       abort "Container #{game.container_name} not found."
     rescue ContainerManager::Error => e
       abort "Failed to stop: #{e.message}"
-    end
-  end
-
-  desc "Destroy a game's container and volumes (GAME_ID=1 or GAME_NAME=alpha)"
-  task destroy: :environment do
-    game = find_game
-    abort "Game #{game.name} has no container name" unless game.container_name
-
-    print "This will destroy container #{game.container_name} and its volumes. Continue? [y/N] "
-    abort "Cancelled." unless $stdin.gets.chomp.downcase == "y"
-
-    manager = ContainerManager.new
-    begin
-      manager.destroy(container_id: game.container_name)
-      game.update!(container_name: nil, empire_host: nil, empire_port: nil)
-      puts "Destroyed container #{game.container_name} for game #{game.name}."
-    rescue ContainerManager::NotFound
-      abort "Container not found."
-    rescue ContainerManager::Error => e
-      abort "Failed to destroy: #{e.message}"
     end
   end
 
@@ -180,7 +162,7 @@ namespace :game do
     end
   end
 
-  desc "Report command journal sizes and growth (GAME_ID=1 or GAME_NAME=alpha)"
+  desc "Report command journal sizes and growth (GAME_ID=1 or GAME_NAME=<name>)"
   task journal: :environment do
     game = find_game
     commands = Command.where(game: game).order(:issued_at)
@@ -227,7 +209,7 @@ namespace :game do
     end
   end
 
-  desc "Report world snapshot sizes and growth (GAME_ID=1 or GAME_NAME=alpha)"
+  desc "Report world snapshot sizes and growth (GAME_ID=1 or GAME_NAME=<name>)"
   task snapshots: :environment do
     game = find_game
     snapshots = WorldSnapshot.where(game: game).order(:turn)
@@ -278,7 +260,7 @@ namespace :game do
     elsif ENV["GAME_NAME"]
       Game.find_by!(name: ENV["GAME_NAME"])
     else
-      abort "Specify a game with GAME_ID=1 or GAME_NAME=alpha"
+      abort "Specify a game with GAME_ID=1 or GAME_NAME=<name>"
     end
   end
 

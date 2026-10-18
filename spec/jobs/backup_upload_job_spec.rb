@@ -9,14 +9,14 @@ RSpec.describe BackupUploadJob, type: :job do
     allow(R2BackupUploader).to receive(:new).and_return(uploader)
   end
 
-  it "says so, and uploads nothing, when Docker is unavailable" do
+  it "says so, and uploads nothing, when game containers can't be managed" do
     allow(manager).to receive(:available?).and_return(false)
     allow(Rails.logger).to receive(:warn)
     expect(uploader).not_to receive(:call)
 
     described_class.perform_now
 
-    expect(Rails.logger).to have_received(:warn).with(/\[r2-backup\] Docker is unreachable/)
+    expect(Rails.logger).to have_received(:warn).with(/\[r2-backup\] The game-containers service or Docker is unreachable/)
   end
 
   it "says so when a running game has no container to read" do

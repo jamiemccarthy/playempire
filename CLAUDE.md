@@ -64,7 +64,7 @@ because the Dockerfile and CI both assume amd64.
 ## Quick Commands
 
 ```bash
-bin/dev                                              # Start dev server (Puma + dartsass:watch)
+bin/dev                                              # Start dev server (Puma, Sass, jobs, game-containers service; not the gateway)
 bundle exec rake rspec:claude                        # Run all specs (use this, not bare rspec — logs output, captures seed, skips coverage)
 bundle exec rake rspec:claude ARGS="spec/path.rb"    # Run one file
 bundle exec rake rspec:claude ARGS="--seed 1234"     # Replay a specific seed
@@ -191,7 +191,8 @@ are present:
 ## Production topology
 
 Facts specific to this deployment. Credentials live in 1Password and in GitHub
-Actions environment secrets (eleven of them); nothing secret is in the repo.
+Actions environment secrets (`.github/workflows/ci.yml` names each one);
+nothing secret is in the repo.
 
 - **VM**: Hetzner CX23 at 192.0.2.1, Ubuntu 26.04, x86_64. Ports 80 and
   443 accept Cloudflare ranges only; 22 is open to any, because GitHub Actions
@@ -230,8 +231,8 @@ Actions environment secrets (eleven of them); nothing secret is in the repo.
   cannot read. Anything not reapplied here is lost on the next deploy.
 - **`.kamal/hooks/pre-app-boot`** runs before each role boots (deploy,
   rollback, `kamal app boot`) and is where host setup that a container needs
-  at start belongs. It pulls the pinned game image
-  (`GameContainers::Docker::PRODUCTION_IMAGE`), and creates the `playempire-games`
+  at start belongs. It pulls the pinned game and tools images
+  (`GameContainers::Docker::PRODUCTION_IMAGE`, `PRODUCTION_TOOLS_IMAGE`), and creates the `playempire-games`
   network that game containers and the gateway share, with no route off it and
   no host address on it (D-20).
 - **Only the `game-containers` role has Docker access** (`bin/game-containers`,

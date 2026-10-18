@@ -9,7 +9,8 @@ and the world keeps moving whether or not you are watching.
 **Status: pre-launch.** The site is deployed at
 [playempire.net](https://playempire.net/) behind a launch gate — the root path
 serves a coming-soon page and every other path returns 404 until the
-`:f202608_launched` feature flag is turned on. The game itself is not built yet.
+`:f202608_launched` feature flag is turned on. Admins can create and run games
+there meanwhile.
 
 ## Getting started
 
@@ -18,7 +19,7 @@ Requires Ruby 4.0.5 (via rbenv), Docker, and libvips.
 ```bash
 bin/setup                  # bundle, prepare the database, seed
 cp .env.example .env       # then fill in the values (see below)
-bin/dev                    # Puma + dartsass:watch on localhost:3000
+bin/dev                    # Puma on localhost:3000, Sass, jobs, game-containers service
 ```
 
 The development database runs in Docker on **host port 5435**, not the default
@@ -34,6 +35,22 @@ docker run -d --name playempire-postgres-dev \
 development bucket keys and the Sentry DSN. Production values are GitHub
 Actions environment secrets, never files in the repo. `.env.example` lists
 every name.
+
+### Running a game locally
+
+A game needs two Empire images, built from the sibling
+[`empserver-docker`](https://github.com/jamiemccarthy/empserver-docker)
+checkout, and the gateway, which `bin/dev` doesn't start:
+
+```bash
+(cd ../empserver-docker && \
+  docker build -f docker/Dockerfile --target server -t empserver:4.4.1 . && \
+  docker build -f docker/Dockerfile --target tools -t empserver:tools .)
+dotenv bin/gateway         # in another terminal
+```
+
+Then create a game from `/admin`. Each game container publishes its Empire
+port on 127.0.0.1 (`GameContainers::DEV_PORT_BASE` plus the game's id).
 
 ### Common commands
 
@@ -95,9 +112,11 @@ advancing every few seconds absorbs.
 
 ## Running costs
 
+As of 2026-09-14; each provider's console is authoritative.
+
 | Service | Cost | Notes |
 |---|---|---|
-| Hetzner CX23 | $6.49/mo | 2 vCPU, 4 GB, 20 TB transfer |
+| Hetzner CX23 | €6.49/mo (net) | 2 vCPU, 4 GB, 20 TB transfer |
 | Neon | paid tier | The pollers keep the compute awake, so it never idles down |
 | Cloudflare | $0 | DNS, proxy, and R2 within the free tier |
 | Sentry | $0 | Free tier |
@@ -106,9 +125,5 @@ advancing every few seconds absorbs.
 
 ## Claude Code skills
 
-The repo carries its own skills under `.claude/skills/`, loaded on demand:
-`rails-stack` (gems and configuration), `rails-testing`, `rails-turbo`,
-`rails-authentication`, `strong-migrations-pg18`, `r2-upload`,
-`deploy-and-verify`, `ai-features`, and `ruby-lookups-and-grouping`.
-`rails-setup` drove the original bootstrap and is kept because the other skills
-reference its files.
+The repo carries its own skills under `.claude/skills/`, loaded on demand.
+`CLAUDE.md`'s "Gotchas — where to look" table says which one to load for what.

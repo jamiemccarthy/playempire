@@ -12,7 +12,7 @@ class BackupUploadJob < ApplicationJob
   def perform
     manager = ContainerManager.new
     unless manager.available?
-      Rails.logger.warn("[r2-backup] Docker is unreachable; no archives copied")
+      Rails.logger.warn("[r2-backup] The game-containers service or Docker is unreachable; no archives copied")
       return
     end
 

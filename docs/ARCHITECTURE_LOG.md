@@ -12,6 +12,30 @@ current should cite them.
 
 ---
 
+### 2026-10-18 — Design-doc review after the container work
+A review of the whole repo for loose ends after the container changes.
+CRITERIA moved R-73, R-74, R-76 and R-86, all built and automated, out of
+"Decided, not built", and its manual checks name "a development game" in
+place of the removed `alpha`. RATIONALE's D-20 is split into one bullet per
+reason, with the same content. A row for a compromised game server (R-85,
+R-87, R-88) joins the abuse table. `R2BackupUploader` takes its keep count
+from `GameOptions::BACKUP_KEEP`, which ONTOLOGY already named, in place of an
+`EMPIRE_BACKUP_KEEP` lookup nothing set in the web role. `rake game:start` and
+`game:stop` now keep the game's status in step the way the admin buttons do.
+`rake game:destroy`, which removed the container but left the row and volumes,
+is gone: the admin page is the one way to destroy a game (D-55).
+`docs/restore-runbook.md` is rewritten for a game image with no shell and an
+unprivileged server. Jamie decided D-55's proposal that a destroyed game's
+reports are kept with no game.
+
+### 2026-10-18 — The admin anomalies list shows drift and which part is down
+The anomalies list now separates the game-containers service not answering
+from Docker not answering it (`ContainerManager#availability`), and, when both
+answer, lists `GameReconciler`'s drift: a left-over container, a missing one,
+or a state that doesn't match the game's status (R-82). Backup upload failures
+(an archive that can't be read, an upload R2 refuses) go to Sentry as well as
+the log (R-53), after production uploads had failed unseen since August.
+
 ### 2026-10-18 — Only the game-containers service has Docker access
 
 The web role reached Docker through `tecnativa/docker-socket-proxy`, which

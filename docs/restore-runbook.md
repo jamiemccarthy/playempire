@@ -1,140 +1,136 @@
 # Restoring a game from backup
 
-Each game container writes a tar.gz archive of its data directory to
-`/backup` before every update, via the `pre_update_hook`. This is the
-only backup that can restore a game. This runbook covers restoring one
-into a throwaway container to verify the backup works, and restoring
-one in place if a game's data is corrupted.
+Before every update, Empire runs `empire-backup` (its `pre_update_hook`), which
+writes a tar.gz archive of the game's data directory to the game's backup
+volume. `BackupUploadJob` copies the newest one to R2 under
+`backups/<game_id>/`. An archive is the only thing that can restore a game.
+This runbook covers checking that an archive restores, in a throwaway
+container, and restoring one in place when a game's data is damaged.
 
 ## What you need
 
-- SSH access to the VM (`root@192.0.2.1`)
-- The game's container name (from `rake game:list` or the admin UI)
-- The backup volume name: `<container_name>-backup`
+- SSH access to the VM (`root@192.0.2.1`).
+- The game's id. Its container is `playempire-game-<id>` and its volumes are
+  `playempire-game-<id>-config`, `-data` and `-backup` (`GameContainers`).
+- The two image names, `GameContainers::Docker::PRODUCTION_IMAGE` and
+  `PRODUCTION_TOOLS_IMAGE` in `game_containers/lib/game_containers/docker.rb`.
+  The pre-app-boot hook keeps both on the host.
 
-## Before you start
+The game image has no shell, so every step that lists, copies or unpacks files
+runs in the tools image. It runs as the same unprivileged user (uid 10001) as
+the server, so the files it unpacks belong to the server. Don't use another
+image, such as `alpine`, for this: it runs as root, and the server can't write
+the files root unpacks.
 
-Read `xdump updates` from a deity session to find a time when no
-update is running. The `pre_update_hook` holds the update lock while
-it writes, and `shutdwn()` does not wait for the update thread, so
-stopping a container mid-update can corrupt the data.
-
-```bash
-# From a Rails console on the production VM:
-kamal console
-# > EmpireGateway.run_command(game: "alpha", session_id: <deity session id>, line: "xdump updates")
-```
-
-If an update is in progress, wait for it to finish.
-
-## Restoring into a throwaway container (verification)
-
-This creates a fresh container from the same image, copies the archive
-into it, and starts the server. The original game is untouched.
-
-### 1. Stop the game container (if verifying in place)
-
-If you are verifying that a backup can be restored (not doing a real
-restore), skip this step — run the throwaway container on a different
-port.
-
-### 2. Create a throwaway container
+The commands below set these first, with the game's id and the images from
+the file:
 
 ```bash
 ssh root@192.0.2.1
-
-# Find the newest archive
-docker run --rm -v playempire-game-3-backup:/backup alpine \
-  sh -c 'ls -t /backup/*.tar.gz | head -1'
-# Output: /backup/20260913T142300Z.tar.gz
-
-# Create a throwaway container with a fresh data volume
-docker create --name restore-test \
-  -v playempire-restore-data:/usr/local/var/empire \
-  ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35
-
-# Copy the archive into the data volume
-docker run --rm \
-  -v playempire-restore-data:/data \
-  -v playempire-game-3-backup:/backup \
-  alpine \
-  sh -c 'cd /data && tar xzf /backup/20260913T142300Z.tar.gz'
-
-# Start the throwaway container on a different port
-docker start -e EMPIRE_PORT=6670 restore-test
+GAME=playempire-game-7
+IMAGE=ghcr.io/jamiemccarthy/empserver:sha-...
+TOOLS=ghcr.io/jamiemccarthy/empserver:tools-sha-...
 ```
 
-### 3. Verify the restore
+## Before you start
+
+Pick a time well clear of the game's next update, which the game's page shows.
+The hook holds the update lock while it writes, and stopping a server does not
+wait for an update in progress, so stopping one mid-update can damage the data.
+
+## Find the archive
 
 ```bash
-# Check the server started
-docker logs restore-test | tail -20
-# Look for "Listening on 0.0.0.0"
-
-# Connect and check the turn number
-tools/empire-probe.py POGO peter 'version' 'xdump game'
+docker run --rm --network none -v $GAME-backup:/volume:ro $TOOLS \
+  sh -c 'ls -t /volume/*.tar.gz | head -5'
+# /volume/20261018T142300Z.tar.gz
+# ...
+ARCHIVE=20261018T142300Z.tar.gz
 ```
 
-### 4. Clean up
+If the backup volume is gone, download the archive from R2 (`backups/<game
+id>/`) to the host and copy it into a fresh volume through a stopped tools
+container:
 
 ```bash
-docker stop restore-test
-docker rm -v restore-test
-docker volume rm playempire-restore-data
+docker volume create $GAME-backup
+docker create --name restore-copy -v $GAME-backup:/volume $TOOLS
+docker cp /root/$ARCHIVE restore-copy:/volume/
+docker rm restore-copy
+```
+
+## Checking an archive restores (throwaway container)
+
+This unpacks the archive into a fresh volume and starts a server on it, with
+the game's own config and no network. The game itself is untouched.
+
+```bash
+docker volume create restore-test-data
+docker run --rm --network none \
+  -v restore-test-data:/volume -v $GAME-backup:/backup:ro $TOOLS \
+  tar xzf /backup/$ARCHIVE -C /volume
+
+docker run -d --name restore-test --network none \
+  --cap-drop ALL --security-opt no-new-privileges --read-only \
+  -v $GAME-config:/usr/local/etc/empire:ro \
+  -v restore-test-data:/usr/local/var/empire \
+  $IMAGE
+```
+
+Check that it stays up and that its log shows it starting without errors:
+
+```bash
+docker ps --filter name=restore-test
+docker run --rm --network none -v restore-test-data:/volume:ro $TOOLS \
+  tail -20 /volume/server.log
+```
+
+Then clean up:
+
+```bash
+docker rm -f restore-test
+docker volume rm restore-test-data
 ```
 
 ## Restoring in place (real recovery)
 
-If a game's data is corrupted and needs to be restored from archive:
+### 1. Stop the game
 
-### 1. Stop the game container
+Stop it from the game's admin page, so its status stays in step, or with
+`docker stop $GAME`.
 
-```bash
-ssh root@192.0.2.1
-docker stop playempire-game-3
-```
+### 2. Keep a copy of the damaged data on the host
 
-### 2. Replace the data volume contents
-
-```bash
-# Back up the corrupted data first, in case
-docker run --rm \
-  -v playempire-game-3-data:/data:ro \
-  -v playempire-game-3-backup:/backup \
-  alpine \
-  sh -c 'cd /data && tar czf /backup/corrupt-$(date -u +%Y%m%dT%H%M%SZ).tar.gz .'
-
-# Clear the data volume and extract the archive
-docker run --rm \
-  -v playempire-game-3-data:/data \
-  -v playempire-game-3-backup:/backup \
-  alpine \
-  sh -c 'rm -rf /data/* && cd /data && tar xzf /backup/20260913T142300Z.tar.gz'
-```
-
-### 3. Restart the game container
+Keep it on the host, not in the backup volume. Anything named `*.tar.gz`
+there would be counted, uploaded and pruned as an archive.
 
 ```bash
-docker start playempire-game-3
-docker logs -f playempire-game-3
-# Look for "Listening on 0.0.0.0"
+docker run --rm --network none -v $GAME-data:/volume:ro $TOOLS \
+  tar czf - -C /volume . > /root/$GAME-damaged-$(date -u +%Y%m%dT%H%M%SZ).tar.gz
 ```
 
-### 4. Verify
+### 3. Replace the data
 
-Connect as a deity and check the turn number matches the archive's
-timestamp. If the archive was from turn 41, the game should report
-turn 41.
+```bash
+docker run --rm --network none \
+  -v $GAME-data:/volume -v $GAME-backup:/backup:ro $TOOLS \
+  sh -c 'find /volume -mindepth 1 -delete && tar xzf /backup/'"$ARCHIVE"' -C /volume'
+```
+
+### 4. Start the game and check it
+
+Start it from the admin page, or with `docker start $GAME`. Open the game's
+play page and check that the world is as it was at the archive's time.
+`GameStatusRefreshJob` updates the game's `turn` and `next_update_at` columns
+on its next run.
+
+When the game is playing normally again, delete the copy from step 2. It
+holds every country's password.
 
 ## Notes
 
-- Archives contain each country's Empire password and the deity
-  password. These are randomly generated by Playempire, not
-  user-chosen.
-- The `alpine` image used in these commands may not be on the VM. Use
-  any image that has `sh` and `tar`, or pull alpine first:
-  `docker pull alpine`. These commands run on the host directly via
-  SSH; nothing in the app pulls images.
-- After a restore, the game's `turn` and `next_update_at` columns in
-  Postgres may be stale. `GameStatusRefreshJob` runs every minute and
-  will update them on its next pass.
+- Archives hold every country's Empire password and the deity password, all
+  generated by the app. Treat an archive, and the copy from step 2, as a
+  secret.
+- The server's log, `server.log`, isn't in the archive. A restored game starts
+  a new one.

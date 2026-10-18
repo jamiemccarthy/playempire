@@ -29,7 +29,7 @@ RSpec.describe ContainerManager, type: :service do
     end
 
     it "refuses a name that isn't a game container's, without asking" do
-      expect { manager.destroy(container_id: "playempire-docker-socket-proxy") }
+      expect { manager.destroy(container_id: "playempire-game-containers") }
         .to raise_error(ContainerManager::Error, /not an app-created game container/)
       expect { manager.read_config("playempire-game-7", "../passwd") }
         .to raise_error(ContainerManager::Error, /Refusing to read config file/)

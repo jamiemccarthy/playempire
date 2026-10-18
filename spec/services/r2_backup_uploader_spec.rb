@@ -18,7 +18,6 @@ RSpec.describe R2BackupUploader, type: :service do
 
   before do
     allow(Aws::S3::Client).to receive(:new).and_return(s3_client)
-    allow(ENV).to receive(:fetch).with("EMPIRE_BACKUP_KEEP", 288).and_return(288)
     allow(ENV).to receive(:[]).with("AWS_ACCESS_KEY_ID").and_return("key")
     allow(ENV).to receive(:[]).with("AWS_SECRET_ACCESS_KEY").and_return("secret")
     allow(ENV).to receive(:[]).with("CLOUDFLARE_ACCOUNT_ID").and_return("acct")
@@ -105,7 +104,7 @@ RSpec.describe R2BackupUploader, type: :service do
     end
 
     it "prunes old archives past the keep count" do
-      allow(ENV).to receive(:fetch).with("EMPIRE_BACKUP_KEEP", 288).and_return(2)
+      stub_const("GameOptions::BACKUP_KEEP", "2")
       allow(manager).to receive(:read_newest_archive)
         .with(container_name: "playempire-game-3")
         .and_return({ name: "20260913T142300Z.tar.gz", data: "gzip-data" })

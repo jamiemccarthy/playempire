@@ -12,7 +12,7 @@ in bold so they can be cited by name too ("the **claim country** rule").
 
 - **[D]** decided by Jamie.
 - **[P]** proposed by Claude, waiting for review. Never treated as a rule.
-- **[T]** a tunable number. Its value lives in the code constant named in § 6, and the docs refer to it only by that name.
+- **[T]** a tunable number. Its value lives in the code constant named in the Numbers table, and the docs refer to it only by that name.
 - **[D, unbuilt]** decided but not in the code yet. Each has a `not yet covered` row in CRITERIA.
 - **Serves:** which goal (G-n) or quality an entity or rule exists for.
 
@@ -98,7 +98,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `backup_uploaded_at` | datetime, nullable | stamped by **upload to R2** after each upload; read by **admin anomalies** |
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
 | `deity_password` | encrypted text | the replacement for Empire's compiled-in `peter`; nil until setup |
-| `empire_host`, `empire_port` | string, integer | where the gateway connects; defaults from `config.x.empire_default_host` and 6665 |
+| `empire_host`, `empire_port` | string, integer | where the gateway connects; set by `GameProvisionJob` with the container; when empty, `config.x.empire_default_host` (127.0.0.1 in development, none in production) and 6665 |
 | `container_name` | string, nullable | `playempire-game-<id>`; nil until `GameProvisionJob` creates the container |
 
 Has many: countries, game reservations, commands, messages, world snapshots,
@@ -225,8 +225,8 @@ file is an Active Storage attachment.
 
 *Serves: G-8.* Used while creating a game, then not read again.
 
-- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders three things: the container environment, the econfig file, and the `Game` attributes. `update_minutes` reaches the container, the schedule and the `Game` row.
-- **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` the image's entrypoint writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
+- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes. `update_minutes` reaches the container, the schedule and the `Game` row.
+- **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` fairland writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
 - **Config volume**: `<name>-config`, holding `econfig` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
 
 ### 1.11 Generated reference data
@@ -268,7 +268,7 @@ Each is checked by the CRITERIA row named.
 - **In production a game container shares a network with the gateway and nothing else**, and that network has no route off it (G-1). Rails, the game-containers service and kamal-proxy are on the `kamal` network, which game containers never join; `.kamal/hooks/pre-app-boot` creates the games network with `--internal` and with no host address on its bridge. `R-85`.
 - **The game image holds no shell and no program but Empire's own and its backup** (G-1). Its `/bin/sh` runs only the backup. `R-88`.
 - **Only the game-containers service has Docker access**, and it manages game containers and nothing else (G-1). It takes a game id and checked data, never an image, mount, network or capability; only the web role shares its secret; it returns no container's environment. `R-89`.
-- **Every container the game-containers service runs, game or helper, runs unprivileged** (G-1): as the image's `empire` user, with no Linux capabilities, no way to gain privileges, a read-only filesystem outside its volumes, a process limit and no core dumps (`ContainerManager::SECURITY_OPTIONS`). `R-87`.
+- **Every container the game-containers service runs, game or helper, runs unprivileged** (G-1): as the image's `empire` user, with no Linux capabilities, no way to gain privileges, a read-only filesystem outside its volumes, a process limit and no core dumps (`GameContainers::Docker::SECURITY_OPTIONS`). `R-87`.
 - **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
 - **Status moves `pending` → `running` → `finished`.** `stopped` is entered from `pending` or `running` when an admin stops the container and left for the same status when they start it (`R-73`).
 - **A `(game, country, sequence)` journal key is written at most once.** `R-37`.
@@ -486,7 +486,7 @@ write econfig and schedule to the config volume
 unless the data volume has newcap_script:   # fairland writes it last
   run `files -f`, then `fairland` with options.fairland_args, each in a short-lived container of the game image
 unless a container with the game's name exists:
-  ContainerManager.create(label, volumes, limits, network or port, env from options)
+  ContainerManager#create(game id, env from options)   # the service adds label, volumes, limits, network or port
 game.container_name = container name; empire_host, empire_port = ContainerManager.endpoint_for(id); start it
 unless "Listening on" is in the container log: run again after READY_WAIT (at most READY_ATTEMPTS times)
 unless the capital plan is stored:
@@ -616,7 +616,7 @@ run. Jobs that act on running games skip a stopped one. Destroy (D-55) needs the
 the row and everything recorded about the game (countries, messages,
 commands, snapshots, slices, serious matches), keeps the game's reports with
 no game, then queues `GameContainerRemovalJob` to remove the container and
-its `-data` and `-backup` volumes (`remove_volumes` refuses any name but
+its `-config`, `-data` and `-backup` volumes (`remove_volumes` refuses any name but
 `playempire-game-<id>`). A job queued for the destroyed game
 (start, reminder) is dropped when it runs.
 
@@ -682,7 +682,7 @@ can't block yourself.
 Nothing is deleted or hidden because of a report.
 
 **mask** — *Serves: G-6.* `Masking.mask(text, mask_words:)` at render; see
-the moderation lists in § 3.4.
+the moderation lists table.
 
 **record serious match** — *Serves: G-6.* After a Message or ForumPost is
 created, one `SeriousMatch` per distinct serious word in its body.
@@ -710,7 +710,7 @@ image (`empserver-docker`'s `docker/empire-backup.c`), named by econfig's
 `system()`. The image's `/bin/sh` is the same program, and accepts only the
 command that runs the backup. A gzipped tar of the data directory into `/backup`,
 leaving out Empire's `server.log` (its lines also reach stderr); keep the
-newest `EMPIRE_BACKUP_KEEP`; cut `server.log` to its last 1 MB once it passes
+newest `GameOptions::BACKUP_KEEP` (passed in as `EMPIRE_BACKUP_KEEP`); cut `server.log` to its last 1 MB once it passes
 4 MB; print `empire-backup ok` or `empire-backup failed`, and **always exit
 0** (a non-zero exit makes Empire skip the update).
 
@@ -729,8 +729,8 @@ for the same games as **upload to R2**: take the later of `last_update_at` (the 
 `next_update_at` (one that never ran) among those more than
 `BackupFreshnessJob::GRACE_PERIOD` old; read that container's log since just
 before it; no `empire-backup` line, or a `failed` one → warn and report to
-Sentry. Docker unreachable, or a running game with no container to read, is
-reported the same way, since neither lets the check run.
+Sentry. The game-containers service or Docker unreachable, or a running game
+with no container to read, is reported the same way, since neither lets the check run.
 
 ### 4.8 Help
 
@@ -827,14 +827,14 @@ view (G-2).
 
 | Actor | When | Sees | Writes |
 |---|---|---|---|
-| `GameProvisionJob` | after create; again while the container boots | Docker | config files, container, `container_name`, `empire_host` |
+| `GameProvisionJob` | after create; again while the container boots | the game-containers service | config files, container, `container_name`, `empire_host` |
 | `GameSetupJob` | after the container is ready | deity session | countries, game |
 | `GameStartJob` | at `starts_at` | reservations; deity session through claim | countries, game status |
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
-| `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at` |
+| `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at` |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
 | `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity | `ending_checked_turn`, finish |
-| `GameReconciliationJob` | every 10 minutes | Docker | logs, Sentry |
+| `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry |
 | `BackupUploadJob` | every 10 minutes | backup volume | R2 |
 | `BackupFreshnessJob` | every 10 minutes | container logs | logs, Sentry |
 | `ScrollbackSweepJob` | every 2 minutes | scrollbacks | scrollbacks |

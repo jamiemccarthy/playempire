@@ -112,6 +112,20 @@ Cloudflare. Exit 1 means it is directly reachable and every rate limit keyed on
 could not tell, which is not a pass — a missing or rejected token, an
 unreachable VM, or Cloudflare's published ranges being unavailable.
 
+### 7. After a change to game containers — not every deploy
+
+After a deploy that changes `ContainerManager`, `game_containers/`, the pinned
+game images, the games network or `.kamal/hooks/pre-app-boot`, check every
+running game container on the host (D-20):
+
+```bash
+bin/check-game-containers
+```
+
+Exit 0 means each one is unprivileged, has no shell, and reaches only the
+gateway and other games. Exit 1 names a failed check. Exit 2 means it couldn't
+check, which includes there being no running game, and is not a pass.
+
 ## Useful Kamal commands (from laptop)
 
 These all read `.kamal/secrets` for the ghcr.io PAT + SSH key — they

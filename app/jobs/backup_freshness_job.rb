@@ -25,7 +25,7 @@ class BackupFreshnessJob < ApplicationJob
   def perform
     manager = ContainerManager.new
     unless manager.available?
-      warn_and_report("[backup-freshness] Docker is unreachable; no game's backups can be checked")
+      warn_and_report("[backup-freshness] The game-containers service or Docker is unreachable; no game's backups can be checked")
       return
     end
 
