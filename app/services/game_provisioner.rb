@@ -37,31 +37,28 @@ class GameProvisioner
   attr_reader :options
 
   def render_config_files
-    dir = config_dir
-    FileUtils.mkdir_p(dir)
-
-    File.write(dir.join("econfig"), options.econfig_content)
-    File.write(dir.join("schedule"), ScheduleRenderer.new(options).render)
-    FileUtils.cp(Rails.root.join("config/empire/pre_update_hook"), dir.join("pre_update_hook"))
-    FileUtils.chmod(0o755, dir.join("pre_update_hook"))
-
-    note "rendered config files to #{dir}"
+    @container_manager.write_config(
+      container_name,
+      {
+        "econfig" => options.econfig_content,
+        "schedule" => ScheduleRenderer.new(options).render,
+        "pre_update_hook" => File.read(Rails.root.join("config/empire/pre_update_hook"))
+      },
+      executable: %w[pre_update_hook]
+    )
+    note "wrote config files to #{container_name}-config"
   end
 
   # A run that created the container and then failed before recording it
   # finds the container by name rather than creating a second.
   def create_container
     unless @container_manager.status_for(container_name)
-      @container_manager.create(
-        game_id: game.id,
-        name: container_name,
-        env: options.container_env,
-        config_dir: config_dir.to_s
-      )
+      @container_manager.create(game_id: game.id, env: options.container_env)
       note "created container #{container_name}"
     end
 
-    game.update!(container_name: container_name, empire_host: container_name, empire_port: 6665)
+    host, port = ContainerManager.endpoint_for(game.id)
+    game.update!(container_name: container_name, empire_host: host, empire_port: port)
   end
 
   def container_ready?
@@ -70,10 +67,6 @@ class GameProvisioner
 
   def container_name
     ContainerManager.container_name(game.id)
-  end
-
-  def config_dir
-    Rails.root.join("tmp/empire-configs/#{game.name}")
   end
 
   def note(message)

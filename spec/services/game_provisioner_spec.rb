@@ -10,34 +10,32 @@ RSpec.describe GameProvisioner, type: :service do
 
   before do
     allow(container_manager).to receive(:status_for).and_return(nil)
+    allow(container_manager).to receive(:write_config)
     allow(container_manager).to receive(:create).and_return("container-abc")
     allow(container_manager).to receive(:start)
     allow(container_manager).to receive(:logs).and_return("Listening on 0.0.0.0\n")
   end
 
-  after do
-    FileUtils.rm_rf(Rails.root.join("tmp/empire-configs/beta"))
-  end
-
   # R-21
   describe "#call" do
-    it "renders the three config files" do
+    it "writes the three config files to the game's config volume" do
       provisioner.call
 
-      dir = Rails.root.join("tmp/empire-configs/beta")
-      expect(File.read(dir.join("econfig"))).to include("WORLD_X 64").and include("WORLD_Y 32")
-      expect(File.exist?(dir.join("schedule"))).to be(true)
-      expect(File.executable?(dir.join("pre_update_hook"))).to be(true)
+      expect(container_manager).to have_received(:write_config).with(
+        container_name,
+        hash_including("econfig" => a_string_including("WORLD_X 64").and(a_string_including("WORLD_Y 32")),
+                       "schedule" => kind_of(String), "pre_update_hook" => kind_of(String)),
+        executable: %w[pre_update_hook]
+      )
     end
 
     it "creates and starts the container, and records it on the game" do
       provisioner.call
 
-      expect(container_manager).to have_received(:create).with(
-        game_id: game.id, name: container_name, env: options.container_env, config_dir: kind_of(String)
-      )
+      expect(container_manager).to have_received(:create).with(game_id: game.id, env: options.container_env)
       expect(container_manager).to have_received(:start).with(container_id: container_name)
-      expect(game.reload).to have_attributes(container_name: container_name, empire_host: container_name, empire_port: 6665)
+      host, port = ContainerManager.endpoint_for(game.id)
+      expect(game.reload).to have_attributes(container_name: container_name, empire_host: host, empire_port: port)
     end
 
     it "queues GameSetupJob once the container is accepting connections" do

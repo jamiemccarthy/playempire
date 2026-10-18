@@ -86,6 +86,10 @@ env:
     # ContainerManager can create and manage game containers. The proxy
     # allows only CONTAINERS, VOLUMES and INFO; EXEC is denied.
     DOCKER_HOST: tcp://docker-socket-proxy:2375
+    # The network app-created game containers join, so the gateway can reach
+    # each one by its container name. Kamal puts every role and accessory on
+    # this network.
+    EMPIRE_CONTAINER_NETWORK: kamal
   secret:
     # Every name listed here needs a NAME=$NAME line in the committed
     # .kamal/secrets-common, or the deploy stops with "Secret 'NAME' not found".
@@ -114,17 +118,15 @@ env:
     # /internal/... and anything else that can reach the kamal network.
     - EMPIRE_GATEWAY_SECRET
 
-# One accessory per game. Accessories are not touched by `kamal deploy` --
-# they are booted and rebooted on their own, which is what a running game
-# wants: shipping Rails must never restart the world.
+# The first game, alpha, is an accessory, created by hand before the app
+# could create game containers itself. New games are created from /admin
+# (D-20) and appear nowhere in this file. Accessories are not touched by
+# `kamal deploy` -- they are booted and rebooted on their own, which is what a
+# running game wants: shipping Rails must never restart the world.
 #
 #   kamal accessory boot empire-alpha       # first time
 #   kamal accessory reboot empire-alpha     # after changing econfig or files
 #   kamal accessory logs empire-alpha -f
-#
-# Adding a second game means copying this block, changing the name, the
-# volumes and the numbers -- and, until the gateway learns to keep more than
-# one server, a second gateway role to go with it.
 #
 # The Docker socket proxy stands between the Rails process and the host's
 # Docker daemon, so the raw socket is never mounted into the web container.

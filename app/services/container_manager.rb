@@ -17,9 +17,20 @@ require "securerandom"
 # the CLI talks to the local Docker daemon directly.
 #
 # The class is deliberately thin: it creates, starts, stops, destroys, and
-# lists containers. It never takes an image name, command, or bind mount from
-# its caller — those come from the GameOptions rendering, so a compromised
-# caller cannot escape the template.
+# lists containers. It never takes an image name, command, or mount from its
+# caller; the template is fixed here.
+#
+# A game's config files (econfig, schedule, pre_update_hook) live on a named
+# volume, `<name>-config`, which `write_config` fills from a short-lived
+# container. A bind mount would name a path on the Docker host, and in
+# production the web process isn't on the host: it reaches Docker through the
+# socket proxy, so a path inside its own container means nothing there.
+#
+# How the gateway reaches a game depends on where the gateway runs. With
+# EMPIRE_CONTAINER_NETWORK set (production: `kamal`), the container joins that
+# network and the gateway connects to it by name. Without it (development,
+# where the gateway runs on the host), the container publishes port 6665 on
+# 127.0.0.1 at DEV_PORT_BASE + the game's id.
 class ContainerManager
   class Error < StandardError; end
   class NotFound < Error; end
@@ -44,8 +55,18 @@ class ContainerManager
   # The prefix for container and volume names.
   NAME_PREFIX = "playempire-game".freeze
 
-  # Each game container mounts one named volume per suffix: <name>-data, <name>-backup.
-  VOLUME_SUFFIXES = %w[data backup].freeze
+  # Each game container mounts one named volume per suffix: <name>-data,
+  # <name>-backup, <name>-config.
+  VOLUME_SUFFIXES = %w[data backup config].freeze
+
+  # Where the image reads its config files from.
+  CONFIG_DIR = "/usr/local/etc/empire".freeze
+
+  # The port Empire listens on inside every game container.
+  EMPIRE_PORT = 6665
+
+  # In development, a game's Empire port on 127.0.0.1 is this plus its id.
+  DEV_PORT_BASE = 20_000
 
   def initialize(image: nil)
     @image = image || default_image
@@ -77,18 +98,30 @@ class ContainerManager
   end
 
   # The full container name for a game, using its numeric primary key:
-  # playempire-game-<id>. Volumes use the same prefix:
-  # playempire-game-<id>-data, playempire-game-<id>-backup.
+  # playempire-game-<id>. Its volumes add a suffix from VOLUME_SUFFIXES:
+  # playempire-game-<id>-data, and so on.
   def self.container_name(game_id)
     "#{NAME_PREFIX}-#{game_id}"
   end
 
+  # Where the gateway reaches a game's Empire server: [host, port]. See the
+  # class comment for the two cases.
+  def self.endpoint_for(game_id)
+    if container_network
+      [ container_name(game_id), EMPIRE_PORT ]
+    else
+      [ "127.0.0.1", DEV_PORT_BASE + game_id ]
+    end
+  end
+
+  def self.container_network = ENV["EMPIRE_CONTAINER_NETWORK"].presence
+
   # Create a container for a game. Returns the container id.
-  # `env` is the hash from GameOptions#container_env.
-  # `config_dir` is a directory containing rendered econfig, schedule, and
-  # pre_update_hook files to mount read-only into the container.
-  # `name` is the full container name (use ContainerManager.container_name).
-  def create(game_id:, name:, env:, config_dir:, port: nil)
+  # `env` is the hash from GameOptions#container_env. Write its config files
+  # with `write_config` first: the entrypoint refuses to build a world without
+  # an econfig.
+  def create(game_id:, env:)
+    name = self.class.container_name(game_id)
     args = %W[
       create
       --name #{name}
@@ -96,13 +129,17 @@ class ContainerManager
       --restart unless-stopped
       --memory #{MEMORY_LIMIT}
       --cpus #{CPU_LIMIT}
-      -v #{config_dir}:/usr/local/etc/empire:ro
+      -v #{name}-config:#{CONFIG_DIR}:ro
       -v #{name}-data:/usr/local/var/empire
       -v #{name}-backup:/backup
     ]
 
     env.each { |k, v| args << "-e" << "#{k}=#{v}" }
-    args << "-p" << "#{port}:6665" if port
+    if (network = self.class.container_network)
+      args << "--network" << network
+    else
+      args << "-p" << "127.0.0.1:#{DEV_PORT_BASE + game_id}:#{EMPIRE_PORT}"
+    end
 
     args << @image
 
@@ -132,13 +169,9 @@ class ContainerManager
 
   # Remove a game container's named volumes (see `create`). `docker rm -v`
   # removes only anonymous volumes, so these go separately. A volume that is
-  # already gone is not an error. Only a name this class gives a container
-  # (`container_name`) is accepted, so a bug can't reach the volumes of a Kamal
-  # accessory game or anything else on the host.
+  # already gone is not an error.
   def remove_volumes(container_name)
-    unless container_name.to_s.match?(/\A#{NAME_PREFIX}-\d+\z/o)
-      raise Error, "Refusing to remove volumes of #{container_name.inspect}: not an app-created game container"
-    end
+    refuse_unless_game_container(container_name, "remove volumes of")
 
     names = VOLUME_SUFFIXES.map { |suffix| "#{container_name}-#{suffix}" }
     output, status = run_docker("volume", "rm", "--force", *names)
@@ -267,7 +300,79 @@ class ContainerManager
     end
   end
 
+  # Write files onto a game's config volume, creating the volume if needed.
+  # `files` maps a file name to its contents; names in `executable` get mode
+  # 0755, the rest 0644. Each file is written beside its final name and moved
+  # into place, so the server never reads half of one.
+  #
+  # The contents travel to the short-lived container as base64 environment
+  # variables, which needs nothing from Docker but create, start, wait and
+  # logs. They are config, never secrets: the passwords live in Postgres.
+  def write_config(container_name, files, executable: [])
+    refuse_unless_game_container(container_name, "write config for")
+
+    env = {}
+    script = +"set -e\n"
+    files.each_with_index do |(file, content), index|
+      raise Error, "Refusing to write config file #{file.inspect}" unless file.to_s.match?(/\A[a-z_]+\z/)
+
+      env["CONFIG_FILE_#{index}"] = [ content ].pack("m0") # base64, no newlines
+      mode = executable.include?(file) ? "0755" : "0644"
+      script << "printf %s \"$CONFIG_FILE_#{index}\" | base64 -d > /config/.#{file}.new\n"
+      script << "chmod #{mode} /config/.#{file}.new\n"
+      script << "mv /config/.#{file}.new /config/#{file}\n"
+    end
+
+    run_briefly(container_name, "#{container_name}-config:/config", script, env: env)
+  end
+
+  # One config file's contents, or nil when the volume doesn't have it.
+  def read_config(container_name, file)
+    refuse_unless_game_container(container_name, "read config for")
+    raise Error, "Refusing to read config file #{file.inspect}" unless file.to_s.match?(/\A[a-z_]+\z/)
+
+    output = run_briefly(container_name, "#{container_name}-config:/config:ro",
+                         "if [ -e /config/#{file} ]; then printf F; cat /config/#{file}; fi")
+    output.start_with?("F") ? output.delete_prefix("F") : nil
+  end
+
   private
+
+  # Runs `script` in a short-lived container of the game image with one volume
+  # mounted, and returns its standard output. No network, the same memory
+  # limit as a game. Raises Error, with the script's standard error, when it
+  # exits non-zero.
+  def run_briefly(container_name, volume, script, env: {})
+    temp_name = "#{container_name}-task-#{SecureRandom.hex(4)}"
+    args = [ "create", "--name", temp_name, "--network", "none", "--memory", MEMORY_LIMIT, "-v", volume ]
+    env.each { |k, v| args << "-e" << "#{k}=#{v}" }
+    output, status = run_docker(*args, @image, "sh", "-c", script)
+    raise Error, "Docker refused to create a task container for #{container_name}: #{truncate(output)}" unless status.success?
+
+    begin
+      output, status = run_docker("start", temp_name)
+      raise Error, "Docker refused to start a task container for #{container_name}: #{truncate(output)}" unless status.success?
+
+      exit_code, status = run_docker("wait", temp_name)
+      raise Error, "Waiting on a task container for #{container_name} failed: #{truncate(exit_code)}" unless status.success?
+
+      stdout, stderr, = run_docker_separately("logs", temp_name)
+      raise Error, "A task for #{container_name} failed: #{truncate(stderr)}" unless exit_code.strip == "0"
+
+      stdout
+    ensure
+      run_docker("rm", "-f", temp_name)
+    end
+  end
+
+  # Only a name this class gives a container (`container_name`) is accepted,
+  # so a bug can't reach the volumes of a Kamal accessory game or anything
+  # else on the host.
+  def refuse_unless_game_container(container_name, action)
+    return if container_name.to_s.match?(/\A#{NAME_PREFIX}-\d+\z/o)
+
+    raise Error, "Refusing to #{action} #{container_name.inspect}: not an app-created game container"
+  end
 
   def default_image
     Rails.env.production? ? PRODUCTION_IMAGE : DEV_IMAGE

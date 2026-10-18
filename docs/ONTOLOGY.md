@@ -225,7 +225,7 @@ file is an Active Storage attachment.
 
 - **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders three things: the container environment, the econfig file, and the `Game` attributes. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: fairland's `newcap_script`, which the image's entrypoint writes into the game's data directory and nothing else records. Read through the gateway (`EMPIRE_NEWCAP_SCRIPT`, one path per gateway) until the game is set up; after that the capitals are on `countries`.
-- **Rendered config directory**: `tmp/empire-configs/<name>/` holding `econfig`, `schedule`, `pre_update_hook`, bind-mounted read-only into a container the app creates.
+- **Config volume**: `<name>-config`, holding `econfig`, `schedule`, `pre_update_hook`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
 
 ### 1.11 Generated reference data
 
@@ -246,7 +246,7 @@ overlays.
 *Serves: G-8.* Outside the app. Two kinds exist today:
 
 - **Kamal accessory** (`empire-alpha` in `config/deploy.yml`): declared in YAML, booted by hand with `kamal accessory boot`, config rendered by Kamal from `config/empire/*.erb`. Production's one game.
-- **App-created container** (`playempire-game-<id>`): created by `ContainerManager` with label `empire.game_id`, volumes `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits. Works in development. **[D, unbuilt] in production**: the config directory it bind-mounts is a path inside the web container, which doesn't exist on the Docker host.
+- **App-created container** (`playempire-game-<id>`): created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits. With `EMPIRE_CONTAINER_NETWORK` set (production: `kamal`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls.
 
 ---
 
@@ -478,18 +478,17 @@ Game.create!(options.game_attributes)        # status pending; a name taken mean
 queue GameProvisionJob(game, options.to_h)   # the request returns here
 
 # GameProvisionJob, every step safe to repeat:
-write econfig, schedule, pre_update_hook to the config directory
+write econfig, schedule, pre_update_hook to the config volume
 unless a container with the game's name exists:
-  ContainerManager.create(label, volumes, limits, env from options)
-game.container_name = empire_host = container name; start it
+  ContainerManager.create(label, volumes, limits, network or port, env from options)
+game.container_name = container name; empire_host, empire_port = ContainerManager.endpoint_for(id); start it
 unless "Listening on" is in the container log: run again after READY_WAIT (at most READY_ATTEMPTS times)
 enqueue set up game
 ```
 A container that never becomes ready leaves a failed job at `/admin/jobs`
-and the game pending, not set up, with its container in place.
-Production's game is a Kamal accessory created by hand; this rule works only
-in development until the config directory reaches the host (**[D, unbuilt]**,
-`R-74`).
+and the game pending, not set up, with its container in place. Works the
+same in production and development (`R-74`); production's first game,
+`alpha`, is still a Kamal accessory created by hand.
 
 **render schedule** — *Serves: G-8.* `ScheduleRenderer#render`:
 `[starts_at]` then `every <update_minutes> minutes [until <ends_at>]`. A
@@ -588,10 +587,12 @@ only, never fixes. Only games with a `container_name` are compared, since a
 Kamal accessory carries no label. `GameReconciliationJob` runs it on the
 production schedule and sends any drift to the logs and Sentry (`R-33`).
 
-**edit schedule** — *Serves: G-8.* Write the game's schedule file, set
+**edit schedule** — *Serves: G-8.* Write the game's schedule file to its
+config volume, set
 `update_minutes` from its first `every N minutes` / `every N hours` line (nil
 if it has none), then `reload` on a deity session and show `xdump updates`.
-Works only for app-created containers.
+Works only for app-created containers; a Kamal accessory's schedule is in
+`config/deploy.yml`.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the
 container (`R-73`, D-32):
@@ -840,6 +841,7 @@ The code constant is the source. Refer to these by name.
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
 | `Country::NAME_LENGTH` | 19 | characters | Empire's `char[20]` |
 | `ContainerManager::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
+| `ContainerManager::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |
 | `GameProvisionJob::READY_WAIT` × `READY_ATTEMPTS` | 5 s × 24 | | waiting for a new container to accept connections |
 | `GameSetupJob` retry | 30 s × 5 | | gateway unavailable during setup |
 | `EMPIRE_KEEPALIVE_SECONDS` | 300 | s | keepalive interval |

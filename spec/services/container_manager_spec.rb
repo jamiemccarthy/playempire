@@ -1,41 +1,197 @@
 require "rails_helper"
 
-# R-22
 RSpec.describe ContainerManager, type: :service do
   let(:manager) { described_class.new(image: "empserver:test") }
 
-  describe "#create" do
-    it "runs docker create with the right arguments" do
+  # Runs the example with EMPIRE_CONTAINER_NETWORK set to `value` (nil unsets
+  # it), then restores whatever it was.
+  def with_container_network(value)
+    original = ENV["EMPIRE_CONTAINER_NETWORK"]
+    value.nil? ? ENV.delete("EMPIRE_CONTAINER_NETWORK") : ENV["EMPIRE_CONTAINER_NETWORK"] = value
+    yield
+  ensure
+    original.nil? ? ENV.delete("EMPIRE_CONTAINER_NETWORK") : ENV["EMPIRE_CONTAINER_NETWORK"] = original
+  end
+
+  # R-74
+  describe "#create on a network or a published port" do
+    it "publishes the port on 127.0.0.1 when no container network is configured" do
       expect(Open3).to receive(:capture2e)
-        .with("docker", "create", "--name", "empire-beta",
-              "--label", "empire.game_id=1", "--restart", "unless-stopped",
+        .with("docker", "create", "--name", "playempire-game-7",
+              "--label", "empire.game_id=7", "--restart", "unless-stopped",
               "--memory", "64m", "--cpus", "1.0",
-              "-v", "/tmp/config:/usr/local/etc/empire:ro",
-              "-v", "empire-beta-data:/usr/local/var/empire",
-              "-v", "empire-beta-backup:/backup",
+              "-v", "playempire-game-7-config:/usr/local/etc/empire:ro",
+              "-v", "playempire-game-7-data:/usr/local/var/empire",
+              "-v", "playempire-game-7-backup:/backup",
               "-e", "EMPIRE_WORLD_X=64",
+              "-p", "127.0.0.1:20007:6665",
               "empserver:test")
         .and_return([ "  abc123\n", double(success?: true) ])
 
-      id = manager.create(
-        game_id: 1, name: "empire-beta",
-        env: { "EMPIRE_WORLD_X" => "64" },
-        config_dir: "/tmp/config"
-      )
+      id = with_container_network(nil) do
+        manager.create(game_id: 7, env: { "EMPIRE_WORLD_X" => "64" })
+      end
 
       expect(id).to eq("abc123")
     end
 
+    it "joins the configured network, and publishes no port, when one is set" do
+      expect(Open3).to receive(:capture2e) do |_docker, *args|
+        expect(args).to include("--network", "kamal")
+        expect(args).not_to include("-p")
+        [ "abc123\n", double(success?: true) ]
+      end
+
+      with_container_network("kamal") { manager.create(game_id: 7, env: {}) }
+    end
+
+    it "mounts only named volumes, never a path on the host" do
+      expect(Open3).to receive(:capture2e) do |_docker, *args|
+        mounts = args.each_cons(2).select { |flag, _| flag == "-v" }.map(&:last)
+        expect(mounts.length).to eq(3)
+        expect(mounts).to all(satisfy { |mount| !mount.start_with?("/") })
+        [ "abc123\n", double(success?: true) ]
+      end
+
+      manager.create(game_id: 7, env: {})
+    end
+  end
+
+  # R-22
+  describe "#create" do
     it "raises on failure" do
       expect(Open3).to receive(:capture2e)
         .and_return([ "Error: conflict\n", double(success?: false) ])
 
       expect {
-        manager.create(game_id: 1, name: "dup", env: {}, config_dir: "/tmp")
+        manager.create(game_id: 1, env: {})
       }.to raise_error(ContainerManager::Error)
     end
   end
 
+  # R-74
+  describe ".endpoint_for" do
+    it "is the container's name and Empire's port when a container network is configured" do
+      with_container_network("kamal") do
+        expect(described_class.endpoint_for(7)).to eq([ "playempire-game-7", 6665 ])
+      end
+    end
+
+    it "is localhost and the game's published port when none is" do
+      with_container_network(nil) do
+        expect(described_class.endpoint_for(7)).to eq([ "127.0.0.1", 20_007 ])
+      end
+    end
+  end
+
+  # R-74
+  describe "#write_config" do
+    def docker_ok(output) = [ output, double(success?: true) ]
+
+    before do
+      allow(SecureRandom).to receive(:hex).with(4).and_return("beef")
+      allow(Open3).to receive(:capture2e).and_return(docker_ok(""))
+      allow(Open3).to receive(:capture2e).with("docker", "wait", anything).and_return(docker_ok("0\n"))
+      allow(Open3).to receive(:capture3).and_return([ "", "", double(success?: true) ])
+    end
+
+    it "runs a short-lived container with the config volume, no network, and the content as base64" do
+      manager.write_config("playempire-game-7", { "econfig" => "WORLD_X 64\n", "schedule" => "every 10 minutes\n" },
+                           executable: %w[schedule])
+
+      expect(Open3).to have_received(:capture2e).with(
+        "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
+        "--memory", "64m", "-v", "playempire-game-7-config:/config",
+        "-e", "CONFIG_FILE_0=#{[ "WORLD_X 64\n" ].pack("m0")}",
+        "-e", "CONFIG_FILE_1=#{[ "every 10 minutes\n" ].pack("m0")}",
+        "empserver:test", "sh", "-c", a_string_including("chmod 0755 /config/.schedule.new")
+                                       .and(a_string_including("chmod 0644 /config/.econfig.new"))
+      )
+      expect(Open3).to have_received(:capture2e).with("docker", "start", "playempire-game-7-task-beef")
+      expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
+    end
+
+    it "passes content that decodes back to exactly what was given" do
+      content = "WORLD_X 64\nquote ' \" $HOME \\ \u00e9\n"
+      env_value = nil
+      allow(Open3).to receive(:capture2e).with("docker", "create", any_args) do |*args|
+        env_value = args.find { |arg| arg.start_with?("CONFIG_FILE_0=") }
+        docker_ok("id\n")
+      end
+
+      manager.write_config("playempire-game-7", { "econfig" => content })
+
+      expect(env_value.delete_prefix("CONFIG_FILE_0=").unpack1("m").force_encoding("UTF-8")).to eq(content)
+    end
+
+    it "removes the task container even when the script exits non-zero" do
+      allow(Open3).to receive(:capture2e).with("docker", "wait", anything).and_return(docker_ok("1\n"))
+      allow(Open3).to receive(:capture3).and_return([ "", "mv: disk full", double(success?: true) ])
+
+      expect { manager.write_config("playempire-game-7", { "econfig" => "x" }) }
+        .to raise_error(ContainerManager::Error, /mv: disk full/)
+      expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
+    end
+
+    it "refuses a container name that isn't an app-created game's, without calling Docker" do
+      expect { manager.write_config("playempire-game-7-data", { "econfig" => "x" }) }
+        .to raise_error(ContainerManager::Error, /not an app-created game container/)
+      expect(Open3).not_to have_received(:capture2e)
+    end
+
+    it "refuses a file name that isn't lowercase letters and underscores, without calling Docker" do
+      [ "../econfig", "econfig; rm", "Econfig", "a.b", "" ].each do |file|
+        expect { manager.write_config("playempire-game-7", { file => "x" }) }
+          .to raise_error(ContainerManager::Error, /Refusing to write config file/), "accepted #{file.inspect}"
+      end
+      expect(Open3).not_to have_received(:capture2e)
+    end
+  end
+
+  # R-74
+  describe "#read_config" do
+    def docker_ok(output) = [ output, double(success?: true) ]
+
+    before do
+      allow(SecureRandom).to receive(:hex).with(4).and_return("beef")
+      allow(Open3).to receive(:capture2e).and_return(docker_ok(""))
+      allow(Open3).to receive(:capture2e).with("docker", "wait", anything).and_return(docker_ok("0\n"))
+    end
+
+    it "returns the file's contents" do
+      allow(Open3).to receive(:capture3).and_return([ "Fevery 10 minutes\n", "", double(success?: true) ])
+
+      expect(manager.read_config("playempire-game-7", "schedule")).to eq("every 10 minutes\n")
+      expect(Open3).to have_received(:capture2e).with(
+        "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none",
+        "--memory", "64m", "-v", "playempire-game-7-config:/config:ro",
+        "empserver:test", "sh", "-c", a_string_including("/config/schedule")
+      )
+      expect(Open3).to have_received(:capture2e).with("docker", "rm", "-f", "playempire-game-7-task-beef")
+    end
+
+    it "returns an empty string, not nil, for a file that exists but is empty" do
+      allow(Open3).to receive(:capture3).and_return([ "F", "", double(success?: true) ])
+
+      expect(manager.read_config("playempire-game-7", "schedule")).to eq("")
+    end
+
+    it "is nil when the volume doesn't have the file" do
+      allow(Open3).to receive(:capture3).and_return([ "", "", double(success?: true) ])
+
+      expect(manager.read_config("playempire-game-7", "schedule")).to be_nil
+    end
+
+    it "refuses a bad container name or file name, without calling Docker" do
+      expect { manager.read_config("other-game-7", "schedule") }
+        .to raise_error(ContainerManager::Error, /not an app-created game container/)
+      expect { manager.read_config("playempire-game-7", "../secrets") }
+        .to raise_error(ContainerManager::Error, /Refusing to read config file/)
+      expect(Open3).not_to have_received(:capture2e)
+    end
+  end
+
+  # R-22
   describe "#start" do
     it "runs docker start" do
       expect(Open3).to receive(:capture2e)
@@ -46,6 +202,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#stop" do
     it "runs docker stop" do
       expect(Open3).to receive(:capture2e)
@@ -63,6 +220,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#destroy" do
     it "runs docker rm -f -v" do
       expect(Open3).to receive(:capture2e)
@@ -73,6 +231,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#available?" do
     def spawning(*command)
       allow(Process).to receive(:spawn).with("docker", "info", out: File::NULL, err: File::NULL)
@@ -99,10 +258,12 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#remove_volumes" do
-    it "removes the container's named data and backup volumes" do
+    it "removes the container's named data, backup and config volumes" do
       expect(Open3).to receive(:capture2e)
-        .with("docker", "volume", "rm", "--force", "playempire-game-3-data", "playempire-game-3-backup")
+        .with("docker", "volume", "rm", "--force", "playempire-game-3-data", "playempire-game-3-backup",
+              "playempire-game-3-config")
         .and_return([ "", double(success?: true) ])
 
       manager.remove_volumes("playempire-game-3")
@@ -125,6 +286,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#read_newest_archive" do
     def docker_ok(output) = [ output, double(success?: true) ]
     def docker_failed(output) = [ output, double(success?: false) ]
@@ -171,6 +333,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#list" do
     it "returns containers with id, name, the game label, and status" do
       expect(Open3).to receive(:capture2e)
@@ -214,6 +377,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#status_for" do
     it "returns Docker's status for a named container" do
       expect(Open3).to receive(:capture2e)
@@ -231,6 +395,7 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "#list_archives" do
     it "lists archives sorted newest-first with parsed timestamps" do
       expect(Open3).to receive(:capture2e)
@@ -262,12 +427,14 @@ RSpec.describe ContainerManager, type: :service do
     end
   end
 
+  # R-22
   describe "container naming" do
     it "uses the game id" do
       expect(ContainerManager.container_name(42)).to eq("playempire-game-42")
     end
   end
 
+  # R-22
   describe "default image" do
     it "uses the dev image in development" do
       allow(Rails.env).to receive(:production?).and_return(false)
@@ -277,7 +444,7 @@ RSpec.describe ContainerManager, type: :service do
           expect(args).to include("empserver:4.4.1")
           [ "  id\n", double(success?: true) ]
         end
-      manager.create(game_id: 1, name: "x", env: {}, config_dir: "/tmp")
+      manager.create(game_id: 1, env: {})
     end
 
     it "uses the production image in production" do
@@ -287,7 +454,7 @@ RSpec.describe ContainerManager, type: :service do
         expect(args).to include(ContainerManager::PRODUCTION_IMAGE)
         [ "  id\n", double(success?: true) ]
       end
-      manager.create(game_id: 1, name: "x", env: {}, config_dir: "/tmp")
+      manager.create(game_id: 1, env: {})
     end
   end
 end

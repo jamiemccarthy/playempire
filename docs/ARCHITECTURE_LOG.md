@@ -12,6 +12,18 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — App-created game containers work in production
+
+A game's config files moved from `tmp/empire-configs/<name>/`, bind-mounted
+into its container, to a named volume `<name>-config` that
+`ContainerManager#write_config` fills from a short-lived container. The bind
+mount named a path inside the web container, which the Docker host doesn't
+have. Containers join `EMPIRE_CONTAINER_NETWORK` (production: `kamal`) so the
+gateway reaches them by name, or publish a localhost port in development,
+where the gateway runs on the host and couldn't resolve a container name.
+**Edit schedule** reads and writes the volume. D-20 is built; R-74 is
+automated. #50.
+
 ### 2026-10-17 — Creating a game no longer waits for its container
 
 `GameOrchestrator#call` ran the whole creation inside the admin's request,

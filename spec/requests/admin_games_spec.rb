@@ -153,12 +153,22 @@ RSpec.describe "Admin game actions", type: :request do
   end
 
   describe "schedule edit" do
+    it "shows the schedule the game's config volume holds" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
+      allow(container_manager).to receive(:read_config).with("playempire-game-1", "schedule")
+        .and_return("every 37 minutes\n")
+
+      get schedule_admin_game_path(game)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("every 37 minutes")
+    end
+
     it "writes the schedule file, then sends reload on a deity session, then closes it" do
-      game = FactoryBot.create(:game, name: "alpha")
+      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
       calls = []
-      allow(File).to receive(:write).and_call_original
-      allow(File).to receive(:write).with(Rails.root.join("tmp/empire-configs/alpha/schedule"), anything) do |*args|
-        calls << [ :write, args.last ]
+      allow(container_manager).to receive(:write_config) do |name, files|
+        calls << [ :write, name, files ]
       end
       allow(EmpireGateway).to receive(:open_session) do |**kwargs|
         calls << [ :open_session, kwargs[:country], kwargs[:deity] ]
@@ -174,7 +184,7 @@ RSpec.describe "Admin game actions", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(calls).to eq([
-        [ :write, "every 10 minutes\n" ],
+        [ :write, "playempire-game-1", { "schedule" => "every 10 minutes\n" } ],
         [ :open_session, Game::DEITY_NAME, true ],
         [ :run_command, "reload" ],
         [ :run_command, "xdump updates" ],
@@ -183,9 +193,8 @@ RSpec.describe "Admin game actions", type: :request do
     end
 
     it "keeps the game's update interval in step with the schedule it writes" do
-      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10)
-      allow(File).to receive(:write).and_call_original
-      allow(File).to receive(:write).with(Rails.root.join("tmp/empire-configs/alpha/schedule"), anything)
+      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10, container_name: "playempire-game-1")
+      allow(container_manager).to receive(:write_config)
       allow(EmpireGateway).to receive_messages(open_session: { "id" => "s1" }, run_command: { "lines" => [] },
                                                close_session: nil)
 
@@ -196,17 +205,30 @@ RSpec.describe "Admin game actions", type: :request do
       expect(game.reload.update_minutes).to be_nil
     end
 
-    it "says why, rather than failing, when the game has no config directory to write to" do
-      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10)
-      allow(File).to receive(:write).and_call_original
-      allow(File).to receive(:write).with(Rails.root.join("tmp/empire-configs/alpha/schedule"), anything)
-        .and_raise(Errno::ENOENT)
+    it "says why, and writes nothing, when the game has no container the app created" do
+      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10, container_name: nil)
+      allow(container_manager).to receive(:write_config)
+      allow(EmpireGateway).to receive(:open_session)
+
+      patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 5 minutes\n" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Kamal accessory")
+      expect(container_manager).not_to have_received(:write_config)
+      expect(EmpireGateway).not_to have_received(:open_session)
+      expect(game.reload.update_minutes).to eq(10)
+    end
+
+    it "says why, rather than failing, when the config can't be written" do
+      game = FactoryBot.create(:game, name: "alpha", update_minutes: 10, container_name: "playempire-game-1")
+      allow(container_manager).to receive(:write_config).and_raise(ContainerManager::Error, "docker is down")
       allow(EmpireGateway).to receive(:open_session)
 
       patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 10 minutes\n" } }
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("Couldn&#39;t write the schedule")
+      expect(response.body).to include("docker is down")
       expect(EmpireGateway).not_to have_received(:open_session)
       expect(game.reload.update_minutes).to eq(10)
     end
