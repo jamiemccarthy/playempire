@@ -33,7 +33,13 @@ servers:
     cmd: bin/gateway
     proxy: false
     options:
+      # Kamal puts every role on the kamal network first, and this alias
+      # belongs to that first network, which is where Rails looks for it.
       network-alias: playempire-gateway
+      # A second network, shared only with game containers, so the gateway
+      # can reach each game by its container name. .kamal/hooks/pre-app-boot
+      # creates it. Must match EMPIRE_CONTAINER_NETWORK below (D-20, R-85).
+      network: playempire-games
       # No core dumps: the gateway holds Empire passwords in memory, the
       # deity password among them. Same reasoning as the web role above.
       ulimit: core=0
@@ -75,10 +81,10 @@ env:
     # ContainerManager can create and manage game containers. The proxy
     # allows only CONTAINERS, VOLUMES and INFO; EXEC is denied.
     DOCKER_HOST: tcp://docker-socket-proxy:2375
-    # The network app-created game containers join, so the gateway can reach
-    # each one by its container name. Kamal puts every role and accessory on
-    # this network.
-    EMPIRE_CONTAINER_NETWORK: kamal
+    # The network game containers join: theirs alone, shared with the gateway
+    # and nothing else, and with no route off it. They stay off the kamal
+    # network, where the socket proxy answers anyone (D-20, R-85).
+    EMPIRE_CONTAINER_NETWORK: playempire-games
   secret:
     # Every name listed here needs a NAME=$NAME line in the committed
     # .kamal/secrets-common, or the deploy stops with "Secret 'NAME' not found".

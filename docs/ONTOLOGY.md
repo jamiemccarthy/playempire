@@ -244,7 +244,7 @@ overlays.
 ### 1.12 Game container
 
 *Serves: G-8.* Outside the app. One per game, named `playempire-game-<id>`,
-created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits. With `EMPIRE_CONTAINER_NETWORK` set (production: `kamal`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls.
+created by `ContainerManager` with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `ContainerManager::DEV_PORT_BASE` + the game's id. The image must already be on the host, since the socket proxy refuses pulls.
 
 ---
 
@@ -263,6 +263,7 @@ Each is checked by the CRITERIA row named.
 - **A message's recipient set is fixed when it's sent, and never includes a country whose player is blocked either way with the sender's.** `R-43`.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
+- **In production a game container shares a network with the gateway and nothing else**, and that network has no route off it (G-1). The socket proxy, Rails and kamal-proxy are on the `kamal` network, which game containers never join; `.kamal/hooks/pre-app-boot` creates the games network with `--internal` and with no host address on its bridge. `R-85`.
 - **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
 - **Status moves `pending` → `running` → `finished`.** `stopped` is entered from `pending` or `running` when an admin stops the container and left for the same status when they start it (`R-73`).
 - **A `(game, country, sequence)` journal key is written at most once.** `R-37`.

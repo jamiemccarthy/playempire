@@ -12,6 +12,19 @@ current should cite them.
 
 ---
 
+### 2026-10-18 — Game containers get a network of their own
+
+Game containers joined the `kamal` network, which every role and accessory is
+on, including the socket proxy, which answers anyone who can reach it. Code
+running inside a game container could therefore create containers, and so get
+root on the host. They now join `playempire-games` instead
+(`EMPIRE_CONTAINER_NETWORK`), which the gateway role joins as a second network
+and nothing else does. `.kamal/hooks/pre-app-boot` creates it with
+`--internal` and with no host address on its bridge
+(`com.docker.network.bridge.inhibit_ipv4`), so game containers also reach
+neither the host nor the internet. New invariant and criterion R-85; D-20 records the layouts
+considered. Closes #71.
+
 ### 2026-10-18 — The `alpha` accessory is gone; every game is app-created
 
 Production's first game, `alpha`, ran as the Kamal accessory `empire-alpha`,

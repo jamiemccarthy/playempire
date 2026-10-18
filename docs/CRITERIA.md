@@ -141,6 +141,7 @@ table disagree.
 |---|---|---|---|
 | R-78 | every path a password could take | no Empire password appears in an output payload, broadcast, scrollback, journal row, trace, log line, snapshot or decoded record | automated |
 | R-79 | player-facing controllers | read only through the player's own session; deity endpoints refuse non-deity sessions | automated |
+| R-85 | the production network layout | game containers join `EMPIRE_CONTAINER_NETWORK`, which is not `kamal`; the gateway role joins it as a second network; no other role or accessory joins it; the pre-app-boot hook creates it as an internal network with no host address on its bridge | automated |
 
 ### Decided, not built
 

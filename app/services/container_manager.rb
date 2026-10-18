@@ -27,8 +27,9 @@ require "securerandom"
 # socket proxy, so a path inside its own container means nothing there.
 #
 # How the gateway reaches a game depends on where the gateway runs. With
-# EMPIRE_CONTAINER_NETWORK set (production: `kamal`), the container joins that
-# network and the gateway connects to it by name. Without it (development,
+# EMPIRE_CONTAINER_NETWORK set (production: `playempire-games`, which only the
+# gateway shares), the container joins that network and the gateway connects
+# to it by name. Without it (development,
 # where the gateway runs on the host), the container publishes port 6665 on
 # 127.0.0.1 at DEV_PORT_BASE + the game's id.
 class ContainerManager

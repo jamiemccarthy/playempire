@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs before Kamal boots a role: on every deploy, redeploy, rollback and
+# `kamal app boot`. Idempotent.
+#
+# Creates the Docker network that game containers and the gateway share, and
+# nothing else joins (D-20, R-85). The gateway role names it as a second
+# network in config/deploy.yml, and Docker refuses to start a container on a
+# network that doesn't exist, so it has to be here before the gateway boots.
+#
+# Two options together keep a game container to the gateway and other game
+# containers:
+#   --internal       no route off the network, so nothing on the internet and
+#                    no other Docker network.
+#   inhibit_ipv4     no host address on the network's bridge. Without it the
+#                    host answers on the bridge's gateway address, and anything
+#                    listening on all interfaces (sshd) is reachable from a
+#                    game container.
+# The gateway still reaches Rails, and the internet, over the kamal network it
+# is also on.
+set -euo pipefail
+
+# Must match EMPIRE_CONTAINER_NETWORK and the gateway role's `network:` in
+# config/deploy.yml; spec/config/game_network_spec.rb checks all three agree.
+NETWORK=playempire-games
+
+for HOST in ${KAMAL_HOSTS//,/ }; do
+  ssh "root@$HOST" "NETWORK=$NETWORK bash -s" << 'SETUP'
+set -euo pipefail
+INHIBIT=com.docker.network.bridge.inhibit_ipv4
+if settings=$(docker network inspect --format "{{.Internal}} {{index .Options \"$INHIBIT\"}}" "$NETWORK" 2>/dev/null); then
+  if [ "$settings" != "true true" ]; then
+    echo "[pre-app-boot] network $NETWORK exists without --internal and $INHIBIT=true." >&2
+    echo "[pre-app-boot] Stop what is attached to it, run 'docker network rm $NETWORK', and deploy again." >&2
+    exit 1
+  fi
+else
+  docker network create --internal --opt "$INHIBIT=true" "$NETWORK" > /dev/null
+  echo "[pre-app-boot] created internal network $NETWORK"
+fi
+SETUP
+done
