@@ -30,7 +30,7 @@ namespace :game do
              game.id, game.name, game.status, container_name, docker_status, set_up
     end
 
-    puts "\nDocker: #{docker_available ? 'reachable' : 'unreachable'}"
+    puts "\nGame containers: #{manager.availability.to_s.tr('_', ' ')}"
   end
 
   desc "Show detailed status for a game (GAME_ID=1 or GAME_NAME=alpha)"
@@ -61,7 +61,7 @@ namespace :game do
         puts "Docker status: no container name on game row"
       end
     else
-      puts "Docker: unreachable"
+      puts "Game containers: #{manager.availability.to_s.tr('_', ' ')}"
     end
   end
 
@@ -136,7 +136,7 @@ namespace :game do
       container_name = game.container_name
       if !docker_available
         printf "%-4s %-12s %-10s %-20s %-10s %s\n",
-               game.id, game.name, game.status, "(docker unreachable)", "-", "-"
+               game.id, game.name, game.status, "(unreachable)", "-", "-"
         next
       elsif container_name.nil?
         printf "%-4s %-12s %-10s %-20s %-10s %s\n",
@@ -156,14 +156,14 @@ namespace :game do
       end
     end
 
-    puts "\nDocker: #{docker_available ? 'reachable' : 'unreachable'}"
+    puts "\nGame containers: #{manager.availability.to_s.tr('_', ' ')}"
   end
 
   desc "Check for drift between games and Docker containers"
   task reconcile: :environment do
     manager = ContainerManager.new
     unless manager.available?
-      abort "Docker is not reachable."
+      abort "Game containers: #{manager.availability.to_s.tr('_', ' ')}"
     end
 
     reconciler = GameReconciler.new(container_lister: manager)

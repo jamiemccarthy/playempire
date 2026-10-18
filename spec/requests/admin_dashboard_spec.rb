@@ -10,7 +10,7 @@ RSpec.describe "Admin dashboard", type: :request do
 
   # The dashboard checks Docker and the gateway (AdminAnomalies); both are up here.
   before do
-    allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, available?: true))
+    allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, availability: :available))
     allow(EmpireGateway).to receive(:up?).and_return(true)
   end
 

@@ -2,7 +2,7 @@ require "rails_helper"
 
 # R-82
 RSpec.describe AdminAnomalies, type: :service do
-  let(:container_manager) { instance_double(ContainerManager, available?: true) }
+  let(:container_manager) { instance_double(ContainerManager, availability: :available) }
 
   before do
     allow(ContainerManager).to receive(:new).and_return(container_manager)
@@ -10,10 +10,18 @@ RSpec.describe AdminAnomalies, type: :service do
   end
 
   describe "services the site depends on" do
-    it "reports Docker unreachable, with no game" do
-      allow(container_manager).to receive(:available?).and_return(false)
+    it "reports the game-containers service unreachable, with no game" do
+      allow(container_manager).to receive(:availability).and_return(:service_unreachable)
 
-      expect(AdminAnomalies.all).to contain_exactly(have_attributes(game: nil, message: /Docker is unreachable/))
+      expect(AdminAnomalies.all)
+        .to contain_exactly(have_attributes(game: nil, message: /\Athe game-containers service is unreachable, so no game can be created/))
+    end
+
+    it "reports Docker not answering the game-containers service, with no game" do
+      allow(container_manager).to receive(:availability).and_return(:docker_unreachable)
+
+      expect(AdminAnomalies.all)
+        .to contain_exactly(have_attributes(game: nil, message: /\Athe game-containers service can't reach Docker/))
     end
 
     it "reports the gateway unreachable, with no game" do

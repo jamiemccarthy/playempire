@@ -28,9 +28,12 @@ class AdminAnomalies
   # seconds rather than hanging it.
   def unreachable_services
     findings = []
-    unless ContainerManager.new.available?
-      findings << Finding.new(game: nil, message: "Docker is unreachable, so no game container can be checked, " \
-                                                  "started or backed up")
+    consequence = "so no game can be created, and no game container checked, started or backed up"
+    case ContainerManager.new.availability
+    when :service_unreachable
+      findings << Finding.new(game: nil, message: "the game-containers service is unreachable, #{consequence}")
+    when :docker_unreachable
+      findings << Finding.new(game: nil, message: "the game-containers service can't reach Docker, #{consequence}")
     end
     findings << Finding.new(game: nil, message: "the gateway is unreachable, so nobody can play") unless EmpireGateway.up?
     findings

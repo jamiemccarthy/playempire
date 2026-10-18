@@ -8,7 +8,7 @@ RSpec.describe "Admin", type: :request do
   # here, and the game page finds no container.
   before do
     allow(ContainerManager).to receive(:new)
-      .and_return(instance_double(ContainerManager, available?: true, status_for: nil))
+      .and_return(instance_double(ContainerManager, availability: :available, status_for: nil))
     allow(EmpireGateway).to receive(:up?).and_return(true)
   end
 
@@ -145,7 +145,7 @@ RSpec.describe "Admin", type: :request do
 
     it "offers the form on a running game's page" do
       sign_in_as(admin)
-      allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, available?: false))
+      allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, availability: :service_unreachable))
 
       get admin_game_path(game)
 

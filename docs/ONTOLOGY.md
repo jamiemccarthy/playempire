@@ -784,8 +784,10 @@ Covers `/admin/*`, including `mission_control-jobs` at `/admin/jobs`.
 **admin anomalies** — *Serves: G-8.* (`R-82`). `AdminAnomalies.all`, listed
 first on the admin dashboard, each finding linked to its game. It reads and
 changes nothing. It finds:
-- Docker not answering `docker info` within
-  `ContainerManager::AVAILABILITY_TIMEOUT`, or the gateway not answering
+- the game-containers service not answering within
+  `ContainerManager::AVAILABILITY_TIMEOUT`, or answering that Docker doesn't
+  (`ContainerManager#availability`, one finding for each case), or the
+  gateway not answering
   `GET /up` within `EmpireGateway::UP_READ_TIMEOUT` (findings with no game,
   shown as "Site");
 - a game whose `deity_locked_until` is in the past, which release would have

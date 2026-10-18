@@ -36,15 +36,22 @@ class ContainerManager
     @secret = secret.to_s
   end
 
-  # Whether the service is up and can reach Docker.
-  def available?
-    return false if @url.empty?
+  # Whether game containers can be managed: :available,
+  # :service_unreachable (no service configured, or it doesn't answer within
+  # AVAILABILITY_TIMEOUT), or :docker_unreachable (the service answers but
+  # Docker doesn't answer it).
+  def availability
+    return :service_unreachable if @url.empty?
 
     response = request(Net::HTTP::Get, "/docker", read_timeout: AVAILABILITY_TIMEOUT, open_timeout: AVAILABILITY_TIMEOUT)
-    response.code == "200" && JSON.parse(response.body)["available"] == true
+    return :service_unreachable unless response.code == "200"
+
+    JSON.parse(response.body)["available"] == true ? :available : :docker_unreachable
   rescue Error, JSON::ParserError
-    false
+    :service_unreachable
   end
+
+  def available? = availability == :available
 
   # Creates a game's container from the service's fixed template. Returns the
   # container id. `env` is GameOptions#container_env.

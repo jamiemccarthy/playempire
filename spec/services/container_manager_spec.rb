@@ -86,6 +86,22 @@ RSpec.describe ContainerManager, type: :service do
       expect(manager.available?).to be(false)
     end
 
+    it "says which part is down: the service, or Docker behind it" do
+      expect(described_class.new(url: nil, secret: "s").availability).to eq(:service_unreachable)
+
+      stub_service(:get, "/docker").to_return(
+        { status: 200, body: { available: true }.to_json },
+        { status: 200, body: { available: false }.to_json },
+        { status: 401, body: { error: "unauthorised" }.to_json }
+      )
+      expect(manager.availability).to eq(:available)
+      expect(manager.availability).to eq(:docker_unreachable)
+      expect(manager.availability).to eq(:service_unreachable)
+
+      WebMock.stub_request(:get, "#{url}/docker").to_timeout
+      expect(manager.availability).to eq(:service_unreachable)
+    end
+
     it "returns empty logs when they can't be read, and passes the window on" do
       stub_service(:get, "/games/7/logs?since=20m").to_return(status: 200, body: "empire-backup ok\n")
       stub_service(:get, "/games/8/logs").to_return(status: 502, body: { error: "no" }.to_json)

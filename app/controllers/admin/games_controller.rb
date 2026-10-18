@@ -150,7 +150,10 @@ module Admin
 
     def container_status_for(game)
       manager = ContainerManager.new
-      return "docker unreachable" unless manager.available?
+      case manager.availability
+      when :service_unreachable then return "game-containers service unreachable"
+      when :docker_unreachable then return "Docker unreachable"
+      end
       return "no container" unless game.container_name
 
       # Match by the name the Game row stores, not a label: the name is set at

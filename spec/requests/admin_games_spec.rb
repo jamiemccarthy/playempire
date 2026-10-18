@@ -122,7 +122,7 @@ RSpec.describe "Admin game actions", type: :request do
 
     it "offers the destroy form on the game's page, behind the typed name" do
       game = FactoryBot.create(:game, name: "alpha", container_name: nil)
-      allow(container_manager).to receive(:available?).and_return(false)
+      allow(container_manager).to receive(:availability).and_return(:service_unreachable)
 
       get admin_game_path(game)
 

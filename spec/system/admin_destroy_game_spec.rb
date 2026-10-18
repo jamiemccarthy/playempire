@@ -7,7 +7,7 @@ RSpec.describe "Destroying a game from its admin page", type: :system do
   let!(:game) { FactoryBot.create(:game, name: "alpha", container_name: nil) }
 
   before do
-    allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, available?: false))
+    allow(ContainerManager).to receive(:new).and_return(instance_double(ContainerManager, availability: :service_unreachable))
   end
 
   it "keeps the destroy button disabled until the game's name is typed" do
