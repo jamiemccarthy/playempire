@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The admin anomalies list names a game with no recent backup in R2
+
+`games.backup_uploaded_at` is new, stamped by `R2BackupUploader` after each
+upload, so the dashboard reads a column rather than listing R2 per page
+view. A running game with no upload for `STALLED_INTERVALS` update
+intervals (at least `BACKUP_MINIMUM_WAIT`) is flagged. R-53 and R-82 grew.
+#66.
+
 ### 2026-10-17 — The admin dashboard shows each game's players and sign-ups
 
 New criterion R-84, with `Game#waiting_reservations` for sign-ups that hold

@@ -6,13 +6,18 @@ class AdminAnomalies
   # [T] How far past next_update_at a running game may be before it counts
   # as stopped. The status refresh moves next_update_at on once an update runs.
   UPDATE_GRACE = 5.minutes
-  # [T] How many update intervals may pass with no update.
+  # [T] How many update intervals may pass with no update, or no backup in R2.
   STALLED_INTERVALS = 3
+  # [T] The shortest wait for a backup: archives reach R2 on BackupUploadJob's
+  # 10-minute cycle, however often the game updates.
+  BACKUP_MINIMUM_WAIT = 30.minutes
+  # [T] The interval assumed for a game that doesn't record its own.
+  DEFAULT_UPDATE_INTERVAL = 1.day
 
   def self.all = new.all
 
   def all
-    unreleased_deity_locks + stopped_turns
+    unreleased_deity_locks + stopped_turns + stale_backups
   end
 
   private
@@ -39,6 +44,25 @@ class AdminAnomalies
         Finding.new(game: game, message: "no update since #{game.last_update_at.utc.iso8601}, " \
                                          "though it updates every #{game.update_minutes} minutes")
       end
+    end
+  end
+
+  # R2BackupUploader stamps backup_uploaded_at after each upload. A running
+  # game that hasn't had one for several update intervals (or since it was set
+  # up) has no recent copy of its world off the VM.
+  def stale_backups
+    Game.where(status: "running").order(:name).filter_map do |game|
+      interval = game.update_minutes&.minutes || DEFAULT_UPDATE_INTERVAL
+      wait = [ interval * STALLED_INTERVALS, BACKUP_MINIMUM_WAIT ].max
+      since = game.backup_uploaded_at || game.set_up_at || game.created_at
+      next if since > wait.ago
+
+      message = if game.backup_uploaded_at
+        "no backup reached R2 since #{game.backup_uploaded_at.utc.iso8601}"
+      else
+        "no backup has reached R2"
+      end
+      Finding.new(game: game, message: message)
     end
   end
 end

@@ -46,6 +46,7 @@ class R2BackupUploader
       content_type: "application/gzip",
       metadata: { "game" => game.name }
     )
+    game.update_column(:backup_uploaded_at, Time.current)
     prune(game.id)
     true
   rescue ContainerManager::Error => e

@@ -39,6 +39,7 @@ RSpec.describe R2BackupUploader, type: :service do
       )
 
       expect(uploader.call).to be true
+      expect(game.reload.backup_uploaded_at).to be_within(1.second).of(Time.current)
       expect(s3_client).to have_received(:put_object).with(
         bucket: "bucket",
         key: "backups/#{game.id}/20260913T142300Z.tar.gz",
@@ -55,6 +56,7 @@ RSpec.describe R2BackupUploader, type: :service do
       allow(s3_client).to receive(:head_object).and_return(double(etag: "abc"))
 
       expect(uploader.call).to be false
+      expect(game.reload.backup_uploaded_at).to be_nil
       expect(s3_client).not_to receive(:put_object)
     end
 

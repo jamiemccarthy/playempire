@@ -44,4 +44,37 @@ RSpec.describe AdminAnomalies, type: :service do
       expect(AdminAnomalies.all).to be_empty
     end
   end
+
+  describe "backups that haven't reached R2" do
+    def running(**attrs) = FactoryBot.create(:game, status: "running", next_update_at: 5.minutes.from_now, **attrs)
+
+    it "names a running game whose last upload is older than several update intervals" do
+      stale = running(name: "stale", update_minutes: 10, last_update_at: 5.minutes.ago,
+                      backup_uploaded_at: (10 * AdminAnomalies::STALLED_INTERVALS + 1).minutes.ago)
+
+      expect(AdminAnomalies.all.map(&:game)).to eq([ stale ])
+      expect(AdminAnomalies.all.first.message).to include("no backup reached R2 since")
+    end
+
+    it "names a running game set up long enough ago that has never uploaded" do
+      never = running(name: "never", update_minutes: 10, last_update_at: 5.minutes.ago, set_up_at: 2.hours.ago)
+
+      expect(AdminAnomalies.all.map(&:game)).to eq([ never ])
+      expect(AdminAnomalies.all.first.message).to eq("no backup has reached R2")
+    end
+
+    it "waits at least the minimum, however often the game updates" do
+      running(name: "fast", update_minutes: 1, last_update_at: 30.seconds.ago,
+              backup_uploaded_at: (AdminAnomalies::BACKUP_MINIMUM_WAIT - 1.minute).ago)
+
+      expect(AdminAnomalies.all).to be_empty
+    end
+
+    it "assumes a daily interval for a game that doesn't record one" do
+      running(name: "daily", update_minutes: nil, backup_uploaded_at: 2.days.ago)
+      late = running(name: "late", update_minutes: nil, backup_uploaded_at: 4.days.ago)
+
+      expect(AdminAnomalies.all.map(&:game)).to eq([ late ])
+    end
+  end
 end

@@ -92,6 +92,7 @@ Rails never speaks the line protocol and never reads a game's data volume.
 | `deity_locked_until`, `deity_lock_token` | datetime, string, nullable | the per-game deity session lock (**one deity-session user at a time**); both nil when free |
 | `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
 | `last_update_at` | datetime, nullable | when the latest update ran, set by **refresh status** when the turn advances |
+| `backup_uploaded_at` | datetime, nullable | stamped by **upload to R2** after each upload; read by **admin anomalies** |
 | `set_up_at` | datetime | stamped when the **set up game** rule completes |
 | `deity_password` | encrypted text | the replacement for Empire's compiled-in `peter`; nil until setup |
 | `empire_host`, `empire_port` | string, integer | where the gateway connects; defaults from `config.x.empire_default_host` and 6665 |
@@ -689,7 +690,8 @@ or for a Kamal accessory its `empire_host`, which names the accessory's
 container), read the newest archive from that container's `-backup` volume
 through a
 one-shot container (EXEC is denied by the proxy), upload to
-`backups/<game.id>/<archive>` unless present, prune to the same count.
+`backups/<game.id>/<archive>` unless present, stamp `backup_uploaded_at`,
+prune to the same count.
 Docker unreachable, a running game with no container, an empty volume, and
 a reader Docker refuses are each logged with the reason.
 
@@ -757,9 +759,14 @@ changes nothing. It finds:
   set to nil, so a holder died without releasing;
 - a running game whose `next_update_at` is more than
   `AdminAnomalies::UPDATE_GRACE` past, or whose `last_update_at` is older than
-  `AdminAnomalies::STALLED_INTERVALS` times its `update_minutes`.
+  `AdminAnomalies::STALLED_INTERVALS` times its `update_minutes`;
+- a running game whose `backup_uploaded_at` (or, before its first upload,
+  `set_up_at`) is older than `STALLED_INTERVALS` update intervals, at least
+  `AdminAnomalies::BACKUP_MINIMUM_WAIT`, with
+  `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` for a game with no
+  `update_minutes`.
 
-More checks are #66 and #67.
+More checks are #67.
 
 **admin recent players** — *Serves: G-8.* (`R-83`). The admin dashboard lists
 every user with a session used within
@@ -836,6 +843,8 @@ The code constant is the source. Refer to these by name.
 | `AdminAnomalies::UPDATE_GRACE` | 5 | min | past `next_update_at` before a game counts as stopped |
 | `AdminAnomalies::STALLED_INTERVALS` | 3 | update intervals | with no update before a game counts as stopped |
 | `Admin::DashboardController::RECENT_PLAYERS_WINDOW` | 7 | days | how far back the recent-players list looks |
+| `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
+| `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |
