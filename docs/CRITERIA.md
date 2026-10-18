@@ -115,7 +115,7 @@ table disagree.
 | R-55 | requests while the launch flag is off, and to `/admin` | non-admins: `/` is the coming-soon page and other paths 404; admins and development pass; `/admin/*` and `/admin/jobs` 404 for non-admins | automated |
 | R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy needs the typed name, deletes the row and its history (keeping reports), then a job removes the container and its volumes; nations shows no `passwd`; schedule edit writes, keeps `update_minutes` in step, then reloads | automated |
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
-| R-82 | the admin dashboard | lists anomalies first, each linked to its game: a game whose deity lock expired without being released; says so when there are none | automated |
+| R-82 | the admin dashboard | lists anomalies first, each linked to its game: a game whose deity lock expired without being released; a running game whose update is overdue or that hasn't updated for several intervals; says so when there are none | automated |
 
 ### Help
 

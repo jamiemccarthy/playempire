@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-10-17 — The admin anomalies list names a game whose turns stopped
+
+`AdminAnomalies` now also flags a running game whose `next_update_at` is
+overdue past `UPDATE_GRACE`, or whose `last_update_at` is older than
+`STALLED_INTERVALS` update intervals. R-82 grew to cover it. #65.
+
 ### 2026-10-17 — Archives leave out server.log, and the hook trims it
 
 Empire's `server.log` sits in the data directory and nothing trimmed it, so

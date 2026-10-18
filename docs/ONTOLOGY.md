@@ -752,9 +752,14 @@ Covers `/admin/*`, including `mission_control-jobs` at `/admin/jobs`.
 
 **admin anomalies** — *Serves: G-8.* (`R-82`). `AdminAnomalies.all`, listed
 first on the admin dashboard, each finding linked to its game. It reads and
-changes nothing. Today it finds one thing: a game whose `deity_locked_until`
-is in the past, which release would have set to nil, so a holder died
-without releasing. More checks are #65, #66 and #67.
+changes nothing. It finds:
+- a game whose `deity_locked_until` is in the past, which release would have
+  set to nil, so a holder died without releasing;
+- a running game whose `next_update_at` is more than
+  `AdminAnomalies::UPDATE_GRACE` past, or whose `last_update_at` is older than
+  `AdminAnomalies::STALLED_INTERVALS` times its `update_minutes`.
+
+More checks are #66 and #67.
 
 ---
 
@@ -816,6 +821,8 @@ The code constant is the source. Refer to these by name.
 | `BackupFreshnessJob::GRACE_PERIOD` | 5 | min | after an update before alerting |
 | `DeitySession::HOLD` | 5 | min | a deity lock holder's longest hold (setup asks for 30) |
 | `DeitySession::WAIT` / `PAGE_WAIT` | 30 / 5 | s | waiting for a game's deity lock, from a job / a page |
+| `AdminAnomalies::UPDATE_GRACE` | 5 | min | past `next_update_at` before a game counts as stopped |
+| `AdminAnomalies::STALLED_INTERVALS` | 3 | update intervals | with no update before a game counts as stopped |
 | `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
 | `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |
