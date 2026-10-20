@@ -49,17 +49,17 @@
 
       <% if @game.starts_at %>
         <dt>Starts at</dt>
-        <dd><%= @game.starts_at.utc.iso8601 %></dd>
+        <dd><%= local_time_tag(@game.starts_at) %></dd>
       <% end %>
 
       <% if @game.ends_at %>
         <dt>Ends at</dt>
-        <dd><%= @game.ends_at.utc.iso8601 %></dd>
+        <dd><%= local_time_tag(@game.ends_at) %></dd>
       <% end %>
 
       <% if @game.finished_at %>
         <dt>Finished at</dt>
-        <dd><%= @game.finished_at.utc.iso8601 %></dd>
+        <dd><%= local_time_tag(@game.finished_at) %></dd>
 
         <dt>Ending reason</dt>
         <dd><%= @game.ending_reason || "—" %></dd>

@@ -11,7 +11,8 @@
   <main>
     <h1>New game</h1>
 
-    <%= form_with url: admin_games_path, method: :post, scope: :game, local: true do |form| %>
+    <%= form_with url: admin_games_path, method: :post, scope: :game, local: true,
+          data: { controller: "browser-time-zone" } do |form| %>
       <div>
         <%= form.label :name, "Name" %>
         <%= form.text_field :name, value: val.call(:name, nil), required: true, pattern: "[a-z0-9][a-z0-9-]*",
@@ -61,16 +62,20 @@
       </div>
 
       <div>
-        <%= form.label :starts_at, "Starts at (UTC)" %>
-        <%= form.datetime_local_field :starts_at, value: p[:starts_at] %>
-        <p class="pe-field-hint">Leave blank to start immediately.</p>
+        <%= form.label :starts_at do %>Starts at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= p[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
+        <%= form.datetime_local_field :starts_at, value: p[:starts_at],
+              data: { action: "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release" } %>
+        <p class="pe-field-hint">Leave blank to start as soon as setup finishes. A time in the past is refused.</p>
       </div>
 
       <div>
-        <%= form.label :ends_at, "Ends at (UTC)" %>
-        <%= form.datetime_local_field :ends_at, value: p[:ends_at] %>
+        <%= form.label :ends_at do %>Ends at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= p[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
+        <%= form.datetime_local_field :ends_at, value: p[:ends_at],
+              data: { action: "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release" } %>
         <p class="pe-field-hint">Leave blank for no scheduled end.</p>
       </div>
+
+      <%= form.hidden_field :time_zone, value: p[:time_zone], data: { browser_time_zone_target: "field" } %>
 
       <div>
         <%= form.label :ending_rule, "Ending rule" %>

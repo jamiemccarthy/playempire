@@ -20,6 +20,9 @@ class GameOptions
   BACKUP_KEEP = "288"
   CONTINENT_SIZE = 30
   ISLAND_SIZE = 2
+  # How far in the past a start time may be and still count as "now": covers
+  # the minute an admin spends filling in the form.
+  START_GRACE = 1.minute
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
               :blitz, :update_minutes, :starts_at, :ends_at,
@@ -143,6 +146,11 @@ class GameOptions
 
     unless ends_at.nil? || ends_at.respond_to?(:iso8601)
       errors << "ends_at must be a Time or nil (got: #{ends_at.inspect})"
+    end
+
+    if starts_at.respond_to?(:iso8601) && starts_at < Time.current - START_GRACE
+      errors << "starts_at #{starts_at.utc.iso8601} is in the past; " \
+                "leave it blank to start as soon as setup finishes, or pick a later time"
     end
 
     if starts_at && ends_at && ends_at <= starts_at

@@ -12,6 +12,9 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — Game start and end times are entered in the admin's own time zone; a past start is refused
+The new-game form labelled its times UTC while the field looks like local time, so an admin in US Eastern typed 19:00 and got a start four hours in the past; setup then finished and the game began at once with no reservations. The form now reads the times in the browser's time zone (a Stimulus controller sends the zone name; the server resolves the offset for the chosen date), refuses a missing or unknown zone, and `GameOptions` refuses a start more than `START_GRACE` (one minute) in the past (R-107). Each time field's label names the zone, and focusing an empty one fills in the current local time rounded up to 5 minutes (R-108); it fills on focus rather than at page load so an untouched field stays blank, which still means "start at once", and the value is fresh. The admin game page shows times in the viewer's zone. Blank `starts_at` behaves as before: the game goes running when setup finishes.
+
 ### 2026-10-20 — The inspector's Move and Build make the player pick; bin/dev starts the gateway
 Jamie decided that `move` and `build` get no default argument. The sector
 inspector's `move c`, `move f` and `build s` buttons became a Move and a Build

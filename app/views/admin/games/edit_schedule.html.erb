@@ -14,7 +14,7 @@
         <%= form.text_area :schedule_content, value: @schedule_content, rows: 10, cols: 60,
               autocomplete: "off", autocapitalize: "off", spellcheck: false %>
         <p class="pe-field-hint">
-          Lines: <code>every N minutes</code>, <code>YYYY-MM-DDTHH:MM:SSZ</code> (single update),
+          Lines: <code>every N minutes</code>, <code>YYYY-MM-DDTHH:MM:SSZ</code> (single update, always UTC),
           <code>until T</code> (stop repeating at T), <code>skip T</code> (skip one update).
         </p>
       </div>

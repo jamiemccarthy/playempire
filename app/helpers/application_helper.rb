@@ -19,4 +19,11 @@ module ApplicationHelper
       .visible_commands(deity: false, sanctuary: !broke, active: !!broke)
       .map(&:name)
   end
+
+  # A time shown as UTC text that the `local-time` Stimulus controller
+  # rewrites into the viewer's own zone; without JavaScript the UTC text stays.
+  def local_time_tag(time)
+    tag.time(time.utc.strftime("%Y-%m-%d %H:%M UTC"),
+             datetime: time.utc.iso8601, data: { controller: "local-time" })
+  end
 end

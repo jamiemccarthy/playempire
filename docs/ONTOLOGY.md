@@ -476,7 +476,7 @@ strict (`apropos`, `announce`, `name`) or relaxed (`telegram`, `flash`,
 **create game** — *Serves: G-8.* `GameOrchestrator#call` in the request,
 then `GameProvisioner#call` in `GameProvisionJob`.
 ```
-options = GameOptions.new(...)               # validates or raises
+options = GameOptions.new(...)               # validates or raises; a starts_at more than START_GRACE in the past is refused
 refuse if a game with that name exists
 Game.create!(options.game_attributes)        # status pending; a name taken meanwhile is refused the same way
 queue GameProvisionJob(game, options.to_h)   # the request returns here
@@ -494,6 +494,18 @@ unless the capital plan is stored:
   store them as planned_capitals
 enqueue set up game
 ```
+The admin form reads `starts_at` and `ends_at` as local time in the browser's
+IANA zone, which a Stimulus controller writes into a hidden `time_zone` field.
+The controller turns each into a UTC instant with that zone, so the offset in
+force on the chosen date applies. A time with a missing or unknown zone is
+refused, never read as UTC (`R-107`). [D] Each time field's label names the
+browser's zone. [D] An empty time field is filled with the current local time
+rounded up to the next 5 minutes when it gains focus, so the native picker
+opens there; a field left alone stays blank, and a fill the admin did not
+change is cleared when focus leaves (`R-108`). [P] A blank `starts_at` is the way to
+start at once, and the form says so. [P] The admin show page renders its times
+in the viewer's zone, with UTC as the text without JavaScript.
+
 A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
 same in production and development (`R-74`).
@@ -1027,6 +1039,7 @@ The code constant is the source. Refer to these by name.
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
 | `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, 10 min updates, 10 countries, 1440 min reminder | | a new game's defaults |
+| `GameOptions::START_GRACE` | 1 minute | time | how far in the past a start time may be and still be accepted [P] |
 | `GameOptions::CONTINENT_SIZE` / `ISLAND_SIZE` | 30 / 2 | sectors | fairland |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |

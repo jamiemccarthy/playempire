@@ -215,6 +215,9 @@ label {
   color: var(--pe-text-secondary);
 }
 
+// A time zone name inside an uppercase label keeps its own capitals.
+.pe-zone-name { text-transform: none; }
+
 input[type="text"],
 input[type="email"],
 input[type="password"],

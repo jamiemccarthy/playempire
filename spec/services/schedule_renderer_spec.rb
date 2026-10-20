@@ -19,52 +19,52 @@ RSpec.describe ScheduleRenderer, type: :service do
 
     context "when starts_at is set (daily shape)" do
       it "produces the start time followed by the repeating line" do
-        starts_at = Time.utc(2026, 9, 12, 20, 0, 0)
+        starts_at = Time.utc(2030, 9, 12, 20, 0, 0)
         options = GameOptions.new(name: "alpha", starts_at: starts_at)
 
         expect(ScheduleRenderer.new(options).render)
-          .to eq("2026-09-12 20:00\nevery 10 minutes")
+          .to eq("2030-09-12 20:00\nevery 10 minutes")
       end
 
       it "renders the starts_at time in Empire's expected format" do
-        starts_at = Time.utc(2026, 9, 12, 20, 0, 0)
+        starts_at = Time.utc(2030, 9, 12, 20, 0, 0)
         options = GameOptions.new(name: "alpha", starts_at: starts_at)
 
         rendered = ScheduleRenderer.new(options).render
         first_line = rendered.split("\n").first
 
-        expect(first_line).to eq("2026-09-12 20:00")
+        expect(first_line).to eq("2030-09-12 20:00")
       end
     end
 
     context "when ends_at is set (scheduled end shape)" do
       it "produces the repeating line with until on the same line" do
-        ends_at = Time.utc(2026, 9, 19, 20, 0, 0)
+        ends_at = Time.utc(2030, 9, 19, 20, 0, 0)
         options = GameOptions.new(name: "alpha", ends_at: ends_at)
 
         expect(ScheduleRenderer.new(options).render)
-          .to eq("every 10 minutes until 2026-09-19 20:00")
+          .to eq("every 10 minutes until 2030-09-19 20:00")
       end
 
       it "renders the ends_at time in Empire's expected format" do
-        ends_at = Time.utc(2026, 9, 19, 20, 0, 0)
+        ends_at = Time.utc(2030, 9, 19, 20, 0, 0)
         options = GameOptions.new(name: "alpha", ends_at: ends_at)
 
         rendered = ScheduleRenderer.new(options).render
         last_line = rendered.split("\n").last
 
-        expect(last_line).to eq("every 10 minutes until 2026-09-19 20:00")
+        expect(last_line).to eq("every 10 minutes until 2030-09-19 20:00")
       end
     end
 
     context "when both starts_at and ends_at are set" do
       it "produces the start time, then the repeating line with until" do
-        starts_at = Time.utc(2026, 9, 12, 20, 0, 0)
-        ends_at = Time.utc(2026, 9, 19, 20, 0, 0)
+        starts_at = Time.utc(2030, 9, 12, 20, 0, 0)
+        ends_at = Time.utc(2030, 9, 19, 20, 0, 0)
         options = GameOptions.new(name: "alpha", starts_at: starts_at, ends_at: ends_at)
 
         expect(ScheduleRenderer.new(options).render)
-          .to eq("2026-09-12 20:00\nevery 10 minutes until 2026-09-19 20:00")
+          .to eq("2030-09-12 20:00\nevery 10 minutes until 2030-09-19 20:00")
       end
     end
   end
