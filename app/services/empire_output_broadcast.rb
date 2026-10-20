@@ -8,8 +8,11 @@ class EmpireOutputBroadcast
   # Everything the gateway sends, plus the player's own input, which Empire
   # never sends back: "echo" for a command line, "answer" for the answer to a
   # question a running command asked (with that question, so the transcript
-  # can show the two on one line, as a terminal would).
-  KINDS = %w[batch flash inform exit refused echo answer].freeze
+  # can show the two on one line, as a terminal would). "turn" is the app's own
+  # divider line when the game's turn advances (R-91).
+  KINDS = %w[batch flash inform exit refused echo answer turn].freeze
+
+  CLOCK = "game-clock".freeze
 
   TRANSCRIPT = "empire-transcript".freeze
   PROMPT = "empire-prompt".freeze
@@ -32,6 +35,23 @@ class EmpireOutputBroadcast
 
   def self.answer(game:, country:, question:, line:)
     deliver(game: game, country: country, payload: { kind: "answer", question: question, text: line })
+  end
+
+  def self.turn_divider(game:, country:, turn:)
+    deliver(game: game, country: country, payload: { kind: "turn", text: "── Turn #{turn} ──" })
+  end
+
+  # Swaps the sidebar game clock for a freshly rendered one on the country's page.
+  def self.clock(game:, country:)
+    record = Game.find_by(name: game)
+    return unless record
+
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream_name(game: game, country: country),
+      target: CLOCK,
+      partial: "plays/clock",
+      locals: { game: record }
+    )
   end
 
   def self.deliver(game:, country:, payload:)

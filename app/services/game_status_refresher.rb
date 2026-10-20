@@ -31,7 +31,10 @@ class GameStatusRefresher
       if game.turn && turn && turn > game.turn
         attributes[:last_update_at] = game.next_update_at || Time.current
       end
+      previous_turn = game.turn
+      previous_next_update = game.next_update_at
       game.update!(attributes)
+      announce_changes(previous_turn, previous_next_update)
       true
     end
   rescue EmpireGateway::Error => e
@@ -44,6 +47,25 @@ class GameStatusRefresher
   end
 
   private
+
+  # Once a turn has been seen before, a changed turn puts a divider in every
+  # country's transcript (R-91), and a changed turn or next update time swaps
+  # the clock pane on every country's page (R-90). Runs after the transaction
+  # commits, if there is one.
+  def announce_changes(previous_turn, previous_next_update)
+    return if previous_turn.nil?
+
+    turn_changed = game.turn != previous_turn
+    return unless turn_changed || game.next_update_at != previous_next_update
+
+    names = game.countries.pluck(:name)
+    ActiveRecord.after_all_transactions_commit do
+      names.each do |name|
+        EmpireOutputBroadcast.turn_divider(game: game.name, country: name, turn: game.turn) if turn_changed && game.turn
+        EmpireOutputBroadcast.clock(game: game.name, country: name)
+      end
+    end
+  end
 
   def read_turn(session)
     batch = EmpireGateway.run_command(

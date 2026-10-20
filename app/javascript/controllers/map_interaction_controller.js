@@ -14,6 +14,10 @@ import { routeMobility } from "empire_mobility"
 //    current argument is a sector-coordinate type (SECT, DESTINATION,
 //    etc.) — derived from the command help endpoint, not hardcoded per
 //    command.
+// 4. Linked coordinates: a coordinate button in the transcript (which lives
+//    outside this element) scrolls the map to that sector and then does what
+//    a click on its cell does. A document-level click listener catches it,
+//    since the transcript and the map share no ancestor but the page.
 //
 // The controller lives on the map's container (outside the turbo-frame
 // that reloads the map), so the SVG overlay and click handlers survive
@@ -42,6 +46,8 @@ export default class extends Controller {
     document.addEventListener("command:input", this.onInput)
     document.addEventListener("command:asking", this.onAsking)
     this.element.addEventListener("click", this.onClick)
+    this.onCoordinateLink = this.onCoordinateLink.bind(this)
+    document.addEventListener("click", this.onCoordinateLink)
 
     // Re-attach highlight and path after the map turbo-frame reloads.
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
@@ -52,6 +58,7 @@ export default class extends Controller {
     document.removeEventListener("command:input", this.onInput)
     document.removeEventListener("command:asking", this.onAsking)
     this.element.removeEventListener("click", this.onClick)
+    document.removeEventListener("click", this.onCoordinateLink)
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
     if (frame) frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.clearHighlight()
@@ -364,10 +371,27 @@ export default class extends Controller {
   // ── Click-to-fill ─────────────────────────────────────────────────────
 
   onClick(event) {
-    if (this.asking) return
-
     const cell = event.target.closest("td[data-x]")
+    if (cell) this.activateCell(cell)
+  }
+
+  // A click on a coordinate in the transcript. A sector the map has no cell
+  // for (not yet loaded, or not one the player can see) does nothing.
+  onCoordinateLink(event) {
+    const link = event.target.closest("[data-coordinate-x]")
+    if (!link) return
+
+    const cell = this.cellAt(link.dataset.coordinateX, link.dataset.coordinateY)
     if (!cell) return
+
+    cell.scrollIntoView({ block: "nearest", inline: "nearest" })
+    this.activateCell(cell)
+  }
+
+  // What choosing a cell does, whether the player clicked it or a coordinate
+  // link pointed at it.
+  activateCell(cell) {
+    if (this.asking) return
 
     // Only fill if the current argument is a coordinate type.
     if (!this.acceptsCoordinate()) return

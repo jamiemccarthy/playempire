@@ -35,6 +35,62 @@ RSpec.describe "Plays", type: :request do
       expect(response.body).to include('id="empire-transcript"')
     end
 
+    describe "command history" do
+      def command_row(country, sequence, line)
+        Command.create!(game: country.game, country: country, sequence: sequence,
+                        issued_at: Time.utc(2026, 9, 23, 10, 0, 0) + sequence.minutes, command: line,
+                        output: Command.gzip(JSON.generate([])))
+      end
+
+      def embedded_history
+        attribute = Nokogiri::HTML(response.body).at_css("[data-controller~=command]")["data-command-history-value"]
+        JSON.parse(attribute)
+      end
+
+      before do
+        sign_in
+        allow(EmpireGateway).to receive(:open_session).and_return(session)
+      end
+
+      # R-92
+      it "embeds this country's command lines in this game, oldest first, and no one else's" do
+        sylvania = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
+        other_game = FactoryBot.create(:game, name: "beta")
+        elsewhere = FactoryBot.create(:country, game: other_game, user: user, number: 1, name: "Freedonia")
+        command_row(country, 1, "census")
+        command_row(sylvania, 1, "attack secret")
+        command_row(elsewhere, 1, "other game")
+        command_row(country, 2, "move 5 5")
+
+        get game_play_path(game)
+
+        expect(embedded_history).to eq([ "census", "move 5 5" ])
+      end
+
+      # R-92
+      it "drops a line identical to the one before it" do
+        command_row(country, 1, "census")
+        command_row(country, 2, "census")
+        command_row(country, 3, "nation")
+        command_row(country, 4, "census")
+
+        get game_play_path(game)
+
+        expect(embedded_history).to eq([ "census", "nation", "census" ])
+      end
+
+      # R-92
+      it "keeps only the most recent lines, up to Command::HISTORY_LIMIT" do
+        (1..(Command::HISTORY_LIMIT + 5)).each { |n| command_row(country, n, "line #{n}") }
+
+        get game_play_path(game)
+
+        expect(embedded_history.length).to eq(Command::HISTORY_LIMIT)
+        expect(embedded_history.last).to eq("line #{Command::HISTORY_LIMIT + 5}")
+        expect(embedded_history.first).to eq("line 6")
+      end
+    end
+
     it "restores the country's scrollback into the transcript" do
       Scrollback.create!(country: country, archive: Scrollback.gzip("old command\n"), recent: "new command\n")
       allow(EmpireGateway).to receive(:open_session).and_return(session)

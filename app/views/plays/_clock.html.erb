@@ -1,0 +1,27 @@
+<%# Replaced in place by GameStatusRefresher over each country's stream. Reads
+    the Game row only; it never contacts Empire (D-28). %>
+<section id="game-clock" class="pe-shell__clock">
+  <h4 class="pe-shell__pane-title">Game clock</h4>
+  <dl class="pe-shell__pane-body pe-clock">
+    <div>
+      <dt class="pe-label">Turn</dt>
+      <dd><%= game.turn || "—" %></dd>
+    </div>
+    <div>
+      <dt class="pe-label">Next update</dt>
+      <% if game.next_update_at %>
+        <dd data-controller="countdown"
+            data-countdown-starts-at-value="<%= game.next_update_at.utc.iso8601 %>"
+            data-countdown-done-text-value="updating…">
+          <span data-countdown-target="label">—</span>
+        </dd>
+      <% else %>
+        <dd>—</dd>
+      <% end %>
+    </div>
+    <div>
+      <dt class="pe-label">Updates</dt>
+      <dd><%= game.update_frequency %></dd>
+    </div>
+  </dl>
+</section>

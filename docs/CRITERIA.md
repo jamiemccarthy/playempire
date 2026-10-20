@@ -156,10 +156,10 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
-| R-90 | a running game's play page | the clock pane shows `games.turn`, a countdown to `next_update_at` and the update frequency without contacting Empire; it is replaced on every country stream when the turn changes | not yet covered |
-| R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | not yet covered |
-| R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | not yet covered |
-| R-93 | a coordinate in Empire's output | renders as a link; a click scrolls the map to the sector and does what a click on that map cell does; a range is not linked; output text is escaped before any link is added | not yet covered |
+| R-90 | a running game's play page | the clock pane shows `games.turn`, a countdown to `next_update_at` and the update frequency without contacting Empire; it is replaced on every country stream when the turn changes | automated |
+| R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | automated |
+| R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | automated |
+| R-93 | a coordinate in Empire's output | renders as a link; a click scrolls the map to the sector and does what a click on that map cell does; a range is not linked; output text is escaped before any link is added | automated |
 | R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on | not yet covered |
 | R-95 | a click on an owned sector | a card shows the map pane's data for that sector, and its buttons fill the command field without sending | not yet covered |
 | R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | not yet covered |
@@ -171,7 +171,7 @@ table disagree.
 | R-102 | a player returning after missed updates | the summary names the updates missed, messages since, and headlines naming their country since | not yet covered |
 | R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | not yet covered |
 | R-104 | the first-session checklist | each step ticks from the player's own `commands` rows; once dismissed it stays dismissed | not yet covered |
-| R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | not yet covered |
+| R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | automated |
 
 R-69 has not been assigned.
 
@@ -199,11 +199,14 @@ R-69 has not been assigned.
 ## Status (2026-10-20)
 
 **Not yet covered**: R-75 (#53), X-1, X-3 (no game has finished yet).
-R-90 to R-104, the play-page aids (D-56), and R-106, the command field
-keeping the keyboard (D-59), have no issues filed yet (2026-10-20). R-105 holds today (`map`, `bmap`, `xdump` and `version` cost
+R-94 to R-104, the play-page aids still to build (D-56), have no issues filed
+yet (2026-10-20). R-105 holds today (`map`, `bmap`, `xdump` and `version` cost
 no BTUs) but has no spec.
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
-**Partial coverage**: none known.
+**Partial coverage**: R-90 — the specs check the clock's markup and its
+replacement on a turn change, but nothing runs the countdown in a browser.
+R-93 — a click on a link is checked in a browser; Enter on a focused link is
+not (it is a native `<button>`, so Enter fires the same click).
 

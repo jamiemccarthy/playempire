@@ -705,6 +705,25 @@ textarea {
   font-style: normal;
 }
 
+// A sector coordinate in Empire's output. A button reset to inline text so it
+// takes exactly the width of the characters (no padding, border or margin) and
+// the character grid stays aligned; underlined, since color alone is not an
+// affordance (see Links in the styleguide).
+.pe-transcript__coord {
+  all: unset;
+  cursor: pointer;
+  color: var(--pe-text-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+
+  &:hover { color: var(--pe-palette-paper); }
+  &:focus-visible {
+    outline: 1px solid var(--pe-text-accent);
+    outline-offset: 1px;
+  }
+}
+
 .pe-transcript__line--echo {
   color: var(--pe-text-secondary);
   margin-top: var(--pe-space-2);
@@ -1897,4 +1916,24 @@ textarea {
       display: none;
     }
   }
+}
+
+// The game clock: label and value pairs stacked in the sidebar.
+.pe-clock {
+  margin: 0;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--pe-space-2);
+  }
+
+  dd { margin: 0; }
+}
+
+// The line marking where one turn's output ends and the next begins.
+.pe-transcript__line--turn {
+  color: var(--pe-text-secondary);
+  text-align: center;
+  margin: var(--pe-space-2) 0;
 }

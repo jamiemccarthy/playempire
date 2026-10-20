@@ -41,7 +41,7 @@ RSpec.describe "Playing a game", type: :system do
     expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
   end
 
-  it "moves focus to the command line with a slash, without typing it" do
+  it "types a slash into the command line when nothing is selected" do
     sign_in_as(user)
     visit game_play_path(game)
     expect(page).to have_field("command_line")
@@ -50,7 +50,7 @@ RSpec.describe "Playing a game", type: :system do
     page.send_keys("/")
 
     expect(page.evaluate_script("document.activeElement && document.activeElement.id")).to eq("command_line")
-    expect(page).to have_field("command_line", with: "")
+    expect(page).to have_field("command_line", with: "/")
   end
 
   it "sends a command, echoes it into the transcript, and clears the field" do

@@ -373,6 +373,62 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
+  describe "coordinate links in the transcript" do
+    # The transcript line is built the way a broadcast batch is.
+    def put_transcript_line(text)
+      html = ApplicationController.helpers.empire_output({ kind: "batch", lines: [ { runs: [ { text: text } ] } ] })
+      page.execute_script("document.querySelector('#empire-transcript').insertAdjacentHTML('beforeend', arguments[0])", html)
+    end
+
+    def wait_for_map_arg_type(type)
+      js = <<~JS
+        window.Stimulus.getControllerForElementAndIdentifier(
+          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
+        ).currentArgType
+      JS
+      Timeout.timeout(Capybara.default_max_wait_time) do
+        sleep 0.05 until page.evaluate_script(js) == type
+      end
+    end
+
+    # R-93
+    it "acts on the command field exactly as clicking the map cell does" do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => ".", "tier" => "sighted", "sect" => nil }
+      ])
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='2'][data-y='0']")
+      put_transcript_line("Sector 2,0 sighted")
+
+      type_command("move c ")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+      wait_for_map_arg_type("SECT")
+
+      page.find("#empire-transcript button.pe-transcript__coord", text: "2,0").click
+
+      expect(page).to have_field("command_line", with: /2,0/)
+      expect(page).to have_css("td[data-x='2'][data-y='0'].pe-map__cell--highlight")
+    end
+
+    # R-93
+    it "does nothing when the map has no cell for the coordinate" do
+      stub_map([ { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil } ])
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+      put_transcript_line("Sector 8,2 sighted")
+
+      type_command("move c ")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+      wait_for_map_arg_type("SECT")
+      page.find("#empire-transcript button.pe-transcript__coord", text: "8,2").click
+
+      expect(page).to have_field("command_line", with: "move c ")
+    end
+  end
+
   describe "data attributes on map cells" do
     it "renders data-x and data-y on every cell" do
       stub_map([

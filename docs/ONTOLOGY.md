@@ -748,20 +748,22 @@ else → the command's arguments from its form, the next one marked, each glosse
 `PrefixResolver.visible_commands` for this country, embedded in the page;
 deity and testing commands are never in it.
 
-**command field keeps the keyboard** — **[D, unbuilt]** *Serves: G-5.*
+**command field keeps the keyboard** — **[D]** *Serves: G-5.*
 (`R-106`, D-59). On the play page, typing goes to the command field wherever
 the player last clicked, so clicking the map, a pane or a button never means
 clicking back into the field before typing.
 ```
-a key pressed on the play page:
-  a modal (<dialog>) is open, or another text field has focus → the key goes there
-  [P] Ctrl, Cmd or Alt held; or Tab, Enter or Space on a focused button or link
-      → the browser's own meaning (copy, find, keyboard navigation)
-  a printable character, Backspace, or an arrow → into the command field:
-    up / down step through **command history**; left / right move the cursor
+a key pressed on the play page (command_controller.js):
+  a modal dialog is open (dialog:modal; the inline Map and Nation panes are not modal),
+    or another text field has focus → the key goes there
+  Ctrl, Cmd or Alt held, or Shift with an arrow; or Tab, Enter or Space on a focused
+      button, link, checkbox or radio → the browser's own meaning (copy, find, selection,
+      keyboard navigation)
+  a printable character ("/" included), Backspace, or an arrow → into the command field
+    at its cursor: up / down step through **command history**; left / right move the cursor
+  Tab with nothing focused → focus the command field
+  anything else (Page Up/Down, Home, End, Escape) → its ordinary meaning
 ```
-Built today: Tab and `/`, pressed while nothing has focus, move to the field
-(`command_controller.js`).
 
 **translate question** — *Serves: G-5.* `PromptTranslator` matches the open
 question exactly and returns its meaning and a hint; no match shows Empire's
@@ -835,7 +837,8 @@ the number of games.
 
 ### 4.10 Play-page aids
 
-All **[D, unbuilt]** (D-56). Each one shows, suggests or prefills; the player
+**[D]** (D-56). Built: **game clock**, **turn divider**, **command history** and
+**linked coordinates**; the rest are **[D, unbuilt]**. Each one shows, suggests or prefills; the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
 session can see (G-2), and any that asks Empire for data goes through a
@@ -846,32 +849,56 @@ Mechanisms marked [P] are proposals for when each is built.
 **game clock** — *Serves: G-4, G-5.* (`R-90`). A pane showing the turn, a
 live countdown to the next update, and how often updates come.
 ```
-render from games.turn, next_update_at, update_frequency   (no Empire call; D-28)
-the browser counts down to next_update_at; past it: "updating…"
-when GameStatusRefreshJob sees the turn change → replace the pane on every country stream of the game
+render plays/_clock from games.turn, next_update_at, update_frequency   (no Empire call; D-28)
+the browser counts down to next_update_at (countdown controller); past it: "updating…"
+GameStatusRefresher reads a turn or next_update_at different from the last reading, after commit
+  → replace the pane (EmpireOutputBroadcast::CLOCK) on every country stream of the game
+the first reading, when there was no turn before, announces nothing
 ```
 
 **turn divider** — *Serves: G-4.* (`R-91`). A line in the transcript, such as
 "── Turn 42 ──", when an update lands, so output before and after it can be
 told apart.
 ```
-when GameStatusRefreshJob sees the turn change → append the divider on every country stream
-[P] also written to each country's scrollback, so a reload shows it
+GameStatusRefresher reads a new turn, after commit
+  → EmpireOutputBroadcast.turn_divider on every country stream: a "turn" payload through deliver,
+    so the line is appended to the transcript and saved to scrollback in one step
+a reload restores it with the divider's own style (EmpireHelper::SCROLLBACK_TURN_DIVIDER)
 ```
 
 **command history** — *Serves: G-5.* (`R-92`). Up and down arrows in the
 command field step through the player's earlier command lines, as a terminal
 does; down past the newest returns to the line they were typing. Answers to
-questions aren't included. [P] Taken from the player's own
-`commands` rows, so it follows them between devices.
+questions aren't included.
+```
+at render: Command.history_lines(country) → the country's newest Command::HISTORY_LIMIT
+  commands rows in this game, oldest first, a line identical to the one before it dropped
+  (answers to questions are never stored as commands rows)
+a line sent during the session is added in the browser, if it was a command, not an answer
+stepping puts the cursor at the end of the recalled line; the first step keeps the typed line
+```
 
 **linked coordinates** — *Serves: G-5.* (`R-93`). A sector coordinate in
 Empire's output becomes a link. A click scrolls the map to that sector and
 then acts exactly as a click on its map cell would: it highlights it, opens
 the **sector inspector**, and fills a sector argument as the **map and command
-line** rule says. A range such as `-5:5,-3:3` is not linked. The text is
+line** rule says. Until the **sector inspector** is built, a cell click only
+fills a sector argument when the open argument is a sector (the highlight comes
+from that filled text), so that is all a link click does too; selecting and
+highlighting the sector on any click arrives with the inspector, on the same
+path. A range such as `-5:5,-3:3` is not linked. The text is
 escaped before any link is added (`rails-html-safety`). Display only: nothing
 is learned or stored from the match (D-17).
+```
+link x,y (optional minus signs, x+y even: every Empire sector has an even sum)
+  in: batch lines (highlighted runs too), flash, inform, message, refused, exit, restored scrollback
+  not in: the player's echoed command, a question and its answer, a coordinate split across runs
+  not when part of a range, a list or a decimal: preceded by a letter, digit, ":", ",", "." or "-";
+    followed by a letter, digit or ":", or by ".digit", ",digit" or ",-"
+each link is a <button> carrying the coordinate; a click finds the map cell, scrolls it into view,
+  and runs the same activateCell path as a click on the cell (map_interaction_controller.js)
+no map cell at that coordinate → nothing happens
+```
 
 **hidden-tab alerts** — *Serves: G-4.* (`R-94`). While the page is hidden, the
 tab title counts unread messages and `flash` / `inform` payloads ("(2)
@@ -985,6 +1012,7 @@ The code constant is the source. Refer to these by name.
 | `command_controller.js` `paneReloadInterval` | 6000 | ms | pane refresh throttle |
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
+| `Command::HISTORY_LIMIT` (mirrored as `HISTORY_LIMIT` in `command_controller.js`) | 100 | lines | **command history** kept for the up arrow |
 | `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
 | `WorldSnapshot::FULL_INTERVAL` | 10 | snapshots | full snapshot spacing |

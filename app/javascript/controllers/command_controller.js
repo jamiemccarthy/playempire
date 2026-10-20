@@ -6,6 +6,10 @@ import { Controller } from "@hotwired/stimulus"
 // it before they have seen it.
 const EMPTY_ANSWER_DELAY_MS = 800
 
+// How many command lines the field remembers; the server embeds the same
+// number (Command::HISTORY_LIMIT).
+const HISTORY_LIMIT = 100
+
 // The command input, and the transcript it feeds.
 //
 // Output never comes back in the response to a submission — it arrives over
@@ -23,7 +27,11 @@ export default class extends Controller {
     // The command names this player can see, embedded at render. Tab completes
     // against the same vocabulary the help pane uses, not the bare 183-name
     // table — deity and testing commands never leak to a player's autocomplete.
-    commands: { type: Array, default: [] }
+    commands: { type: Array, default: [] },
+    // This player's recent command lines in this game, oldest first, embedded
+    // at render. Up and down in the field step through them; lines sent during
+    // the page's life are appended as they go.
+    history: { type: Array, default: [] }
   }
 
   // Runs once, before Stimulus fires connected callbacks for targets already
@@ -32,6 +40,8 @@ export default class extends Controller {
   initialize() {
     this.paneLoadChain = Promise.resolve()
     this.asking = this.askingValue
+    this.history = [...this.historyValue]
+    this.resetHistoryStepping()
   }
 
   connect() {
@@ -53,16 +63,136 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.shortcutToFocus)
   }
 
-  // When nothing on the page is focused (the cursor is on <body>), Tab and "/"
-  // move it to the command line. The listener is on document rather than the
-  // shell element, because that state lives on <body>, which is outside the
-  // shell. Once any control holds focus, both keys keep their ordinary meaning
-  // — Tab steps through focusable elements and "/" types into the field.
+  // On the play page the keyboard belongs to the command field. A key pressed
+  // while focus is anywhere else goes into the field: a printable character or
+  // Backspace edits it at its cursor, up and down step through the command
+  // history, left and right move the cursor. The listener is on document so it
+  // sees keys pressed after a click on the map, a pane or a button.
+  //
+  // The key is left alone when:
+  //  - a modal dialog is open (showModal; the inline Nation and Map panes are
+  //    not modal), or another text field holds focus;
+  //  - Ctrl, Cmd or Alt is held, so copy, find and browser shortcuts work;
+  //  - Tab, Enter or Space is pressed on a focused button, link or checkbox,
+  //    so the page can be used from the keyboard alone;
+  //  - it is anything else: Page Up and Page Down, Home and End, Escape.
+  // The one exception to "focus elsewhere" is Tab with nothing focused (the
+  // cursor is on <body>), which moves to the field.
+  //
+  // The key is inserted explicitly, with the browser's own handling cancelled,
+  // so the character is neither lost nor typed twice whichever browser decides
+  // whether focusing during keydown carries the keystroke.
   shortcutToFocus(event) {
-    if (document.activeElement !== document.body) return
-    if (event.key !== "Tab" && event.key !== "/") return
+    if (event.defaultPrevented || event.isComposing) return
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (document.querySelector("dialog:modal")) return
+
+    const active = document.activeElement
+    if (active === this.inputTarget) return
+
+    if (active === document.body && event.key === "Tab") {
+      event.preventDefault()
+      this.inputTarget.focus()
+      return
+    }
+
+    if (this.isTextEntry(active)) return
+    if (["Tab", "Enter", " "].includes(event.key) && this.isActivatable(active)) return
+
+    const typed = event.key.length === 1
+    const arrow = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)
+    if (!typed && event.key !== "Backspace" && !(arrow && !event.shiftKey)) return
+
     event.preventDefault()
-    this.inputTarget.focus()
+    const field = this.inputTarget
+    field.focus()
+
+    switch (event.key) {
+      case "ArrowUp":
+        this.historyBack()
+        break
+      case "ArrowDown":
+        this.historyForward()
+        break
+      case "ArrowLeft":
+        this.moveCursor(field, field.selectionStart === field.selectionEnd ? field.selectionStart - 1 : field.selectionStart)
+        break
+      case "ArrowRight":
+        this.moveCursor(field, field.selectionStart === field.selectionEnd ? field.selectionEnd + 1 : field.selectionEnd)
+        break
+      case "Backspace":
+        this.backspace(field)
+        break
+      default:
+        field.setRangeText(event.key, field.selectionStart, field.selectionEnd, "end")
+        field.dispatchEvent(new Event("input", { bubbles: true }))
+    }
+  }
+
+  isTextEntry(element) {
+    if (!element) return false
+    if (element.isContentEditable || ["TEXTAREA", "SELECT"].includes(element.tagName)) return true
+
+    return element.tagName === "INPUT" && !/^(button|submit|reset|image|checkbox|radio|range|file|color)$/i.test(element.type)
+  }
+
+  isActivatable(element) {
+    return Boolean(element?.closest("button, a[href], summary, input"))
+  }
+
+  moveCursor(field, position) {
+    const clamped = Math.max(0, Math.min(field.value.length, position))
+    field.setSelectionRange(clamped, clamped)
+  }
+
+  backspace(field) {
+    const start = field.selectionStart
+    const end = field.selectionEnd
+    if (start === end && start === 0) return
+
+    field.setRangeText("", start === end ? start - 1 : start, end, "end")
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+
+  // Up in the field recalls the previous command line; the first step saves
+  // what was being typed so that down past the newest can bring it back.
+  historyBack(event) {
+    event?.preventDefault()
+    if (this.history.length === 0) return
+
+    if (this.historyIndex === null) {
+      this.draft = this.inputTarget.value
+      this.historyIndex = this.history.length
+    }
+    if (this.historyIndex === 0) return
+
+    this.historyIndex -= 1
+    this.showHistoryLine(this.history[this.historyIndex])
+  }
+
+  historyForward(event) {
+    event?.preventDefault()
+    if (this.historyIndex === null) return
+
+    this.historyIndex += 1
+    if (this.historyIndex >= this.history.length) {
+      const draft = this.draft
+      this.resetHistoryStepping()
+      this.showHistoryLine(draft)
+    } else {
+      this.showHistoryLine(this.history[this.historyIndex])
+    }
+  }
+
+  showHistoryLine(text) {
+    this.inputTarget.value = text
+    this.moveCursor(this.inputTarget, text.length)
+    this.inputChanged()
+  }
+
+  resetHistoryStepping() {
+    this.historyIndex = null
+    this.draft = ""
   }
 
   // Frames carry their URL in data-pane-url rather than src, so Turbo doesn't
@@ -112,8 +242,13 @@ export default class extends Controller {
   // time to be read (see EMPTY_ANSWER_DELAY_MS). The server checks again that
   // Empire is really waiting for an answer before passing it on.
   submitting(event) {
-    if (this.inputTarget.value.trim() !== "") return
-    if (this.asking && this.askedAt && Date.now() - this.askedAt >= EMPTY_ANSWER_DELAY_MS) return
+    if (this.inputTarget.value.trim() !== "" ||
+        (this.asking && this.askedAt && Date.now() - this.askedAt >= EMPTY_ANSWER_DELAY_MS)) {
+      // Remember what kind of line this was now: the next prompt may arrive
+      // before the response to this submission does.
+      this.submission = { line: this.inputTarget.value.trim(), answer: this.asking }
+      return
+    }
 
     event.preventDefault()
   }
@@ -121,10 +256,24 @@ export default class extends Controller {
   sent(event) {
     if (!event.detail?.success) return
 
+    this.rememberSubmission()
     this.inputTarget.value = ""
     this.inputTarget.focus()
     // Clear the help pane when the command is sent.
     this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: "" }, bubbles: true }))
+  }
+
+  // A command line joins the history; an answer to a question does not. A line
+  // identical to the newest one is not added twice.
+  rememberSubmission() {
+    const { line, answer } = this.submission || {}
+    this.submission = null
+    this.resetHistoryStepping()
+    if (answer || !line) return
+    if (this.history[this.history.length - 1] === line) return
+
+    this.history.push(line)
+    if (this.history.length > HISTORY_LIMIT) this.history.shift()
   }
 
   // Forward input events to the help pane via a custom event, so the help

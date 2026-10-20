@@ -1,12 +1,45 @@
 module EmpireHelper
+  # A sector coordinate in Empire's output: "12,-4". It is not preceded by a
+  # word character, digit, colon, comma, period or minus sign, and not followed
+  # by a word character, colon, period-digit, or a comma and more number, so
+  # neither a range ("-5:5,-3:3"), a list ("1,2,3,4") nor part of a longer
+  # number run ("1.5,2") matches.
+  EMPIRE_COORDINATE = /(?<![\w:,.\-])(-?\d{1,5}),(-?\d{1,5})(?![\w:]|\.\d|,[\d-])/
+
   # Empire sends a line as runs of text, some of them highlighted. Building the
   # tags here rather than in ERB keeps stray whitespace out of the transcript,
   # which renders in a monospace element where one spurious space is visible
   # and misaligns a map.
   def empire_runs(runs)
     safe_join(Array(runs).map { |run|
-      run[:highlight] ? tag.em(run[:text].to_s, class: "pe-transcript__own") : run[:text].to_s
+      text = empire_linked_coordinates(run[:text].to_s)
+      run[:highlight] ? tag.em(text, class: "pe-transcript__own") : text
     })
+  end
+
+  # Text with each sector coordinate turned into a button that the map pane
+  # answers (map_interaction_controller.js). Empire's sectors always have x + y
+  # even, so a pair with odd parity is left as text. The match only changes how
+  # the text is shown: nothing is read, stored or sent from it (D-17). Text
+  # is escaped by safe_join and tag, never marked safe.
+  def empire_linked_coordinates(text)
+    pieces = []
+    position = 0
+    text.scan(EMPIRE_COORDINATE) do
+      match = Regexp.last_match
+      x = match[1].to_i
+      y = match[2].to_i
+      next unless (x + y).even?
+
+      pieces << text[position...match.begin(0)]
+      pieces << tag.button(match[0], type: "button", class: "pe-transcript__coord",
+                                     data: { coordinate_x: x, coordinate_y: y })
+      position = match.end(0)
+    end
+    return text if pieces.empty?
+
+    pieces << text[position..]
+    safe_join(pieces)
   end
 
   # One chunk of output as it appears in the transcript: a command's worth of
@@ -22,7 +55,7 @@ module EmpireHelper
         safe_join([ "#{payload[:question].to_s.rstrip} ", tag.span(payload[:text].to_s, class: "pe-transcript__answer") ])
       end
     else
-      empire_message(payload[:text].presence || payload[:detail], payload[:kind])
+      empire_message(empire_linked_coordinates((payload[:text].presence || payload[:detail]).to_s), payload[:kind])
     end
   end
 
@@ -32,8 +65,22 @@ module EmpireHelper
   def empire_scrollback(text)
     return "" if text.blank?
 
-    safe_join(text.each_line.map { |line| tag.div(line.chomp, class: "pe-transcript__line") })
+    safe_join(text.each_line.map { |line|
+      line = line.chomp
+      if line.match?(SCROLLBACK_TURN_DIVIDER)
+        tag.div(line, class: "pe-transcript__line pe-transcript__line--turn")
+      elsif line.start_with?("> ")
+        # The player's own echoed command ("> move ...") is not Empire's output.
+        tag.div(line, class: "pe-transcript__line")
+      else
+        tag.div(empire_linked_coordinates(line), class: "pe-transcript__line")
+      end
+    })
   end
+
+  # The saved form of EmpireOutputBroadcast.turn_divider. Scrollback keeps only
+  # text, so this is how a reloaded divider gets its styling back.
+  SCROLLBACK_TURN_DIVIDER = /\A── Turn \d+ ──\z/
 
   # The heading shown while Empire waits for an answer: "Move in progress".
   # `word` is the command as the player typed it, perhaps abbreviated, so it

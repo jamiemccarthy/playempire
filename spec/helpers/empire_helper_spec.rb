@@ -1,0 +1,84 @@
+require "rails_helper"
+
+RSpec.describe EmpireHelper, type: :helper do
+  def linked(html)
+    Capybara.string(html.to_s).all("button.pe-transcript__coord").map { |b| [ b[:"data-coordinate-x"], b[:"data-coordinate-y"], b.text ] }
+  end
+
+  def batch(*texts)
+    { kind: "batch", lines: texts.map { |t| { runs: [ { text: t } ] } } }
+  end
+
+  # R-93
+  describe "linking sector coordinates in Empire's output" do
+    it "links a coordinate in a batch line" do
+      html = helper.empire_output(batch("Sector 12,-4 is yours"))
+
+      expect(linked(html)).to eq([ [ "12", "-4", "12,-4" ] ])
+      expect(Capybara.string(html).find(".pe-transcript__line").text).to eq("Sector 12,-4 is yours")
+    end
+
+    it "links negative coordinates, and a coordinate before sentence punctuation" do
+      expect(linked(helper.empire_output(batch("-3,-1 and (2,0), then -2,2.")))).to eq(
+        [ [ "-3", "-1", "-3,-1" ], [ "2", "0", "2,0" ], [ "-2", "2", "-2,2" ] ]
+      )
+    end
+
+    it "links coordinates in a message line and in restored scrollback" do
+      message = helper.empire_output({ kind: "flash", text: "Fleet sighted at 4,2" })
+      restored = helper.empire_scrollback("Fleet at 4,2\nnothing here\n")
+
+      expect(linked(message)).to eq([ [ "4", "2", "4,2" ] ])
+      expect(linked(restored)).to eq([ [ "4", "2", "4,2" ] ])
+    end
+
+    it "does not link inside the player's echoed command" do
+      expect(linked(helper.empire_output({ kind: "echo", text: "move c 2,0 5" }))).to eq([])
+      expect(linked(helper.empire_scrollback("> move c 2,0 5\n"))).to eq([])
+    end
+
+    it "does not link a range" do
+      expect(linked(helper.empire_output(batch("Map -5:5,-3:3", "5,-3:3", "-5:5,3")))).to eq([])
+    end
+
+    it "does not link part of a longer run of numbers" do
+      expect(linked(helper.empire_output(batch("1,2,3,4", "10,2,-4", "1.5,2", "3,2.5", "ab1,1", "1,1x")))).to eq([])
+    end
+
+    it "does not link a pair whose x + y is odd" do
+      expect(linked(helper.empire_output(batch("1,2", "-3,2")))).to eq([])
+    end
+
+    it "escapes HTML in Empire's text next to a coordinate" do
+      html = helper.empire_output(batch("<script>alert(1)</script> 2,0 <b>"))
+
+      expect(html).not_to include("<script>")
+      expect(html).not_to include("<b>")
+      expect(html).to include("&lt;script&gt;")
+      expect(linked(html)).to eq([ [ "2", "0", "2,0" ] ])
+    end
+
+    it "escapes HTML in restored scrollback and message lines" do
+      expect(helper.empire_scrollback("<img src=x> 2,0\n")).not_to include("<img")
+      expect(helper.empire_output({ kind: "inform", text: "<img src=x> 2,0" })).not_to include("<img")
+    end
+
+    it "keeps highlighted runs, including a coordinate inside one" do
+      html = helper.empire_runs([ { text: "mine " }, { text: "2,0", highlight: true }, { text: " here" } ])
+      doc = Capybara.string(html)
+
+      expect(doc).to have_css("em.pe-transcript__own button.pe-transcript__coord", text: "2,0")
+      expect(doc.text).to eq("mine 2,0 here")
+    end
+  end
+
+  # R-91
+  describe "a turn divider restored from scrollback" do
+    it "keeps the divider styling, and only for a line that is exactly a divider" do
+      doc = Capybara.string(helper.empire_scrollback("── Turn 42 ──\nnews of ── Turn 42 ── here\n"))
+
+      expect(doc).to have_css("div.pe-transcript__line--turn", text: "── Turn 42 ──", count: 1)
+      expect(doc).to have_css("div.pe-transcript__line", count: 2)
+    end
+  end
+end

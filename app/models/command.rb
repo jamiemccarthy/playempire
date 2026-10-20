@@ -15,6 +15,10 @@ require "json"
 # game turn at ingest, stamped from the Game row; `kind` distinguishes a command
 # forwarded to Empire from one the gateway intercepted and answered itself.
 class Command < ApplicationRecord
+  # How many of a country's most recent command lines the play page embeds for
+  # the command field's up/down history.
+  HISTORY_LIMIT = 100
+
   enum :kind, { command: 0, intercepted: 1 }, scopes: true
 
   belongs_to :game
@@ -24,6 +28,16 @@ class Command < ApplicationRecord
   validates :issued_at, presence: true
   validates :command, presence: true
   validates :output, presence: true
+
+  # The country's most recent command lines, oldest first, for the command
+  # field's history. Answers to questions are never stored here, so every row
+  # is a command line. A line identical to the one before it is dropped, as
+  # most shells do.
+  def self.history_lines(country)
+    lines = where(game_id: country.game_id, country_id: country.id)
+      .order(sequence: :desc).limit(HISTORY_LIMIT).pluck(:command).reverse
+    lines.chunk_while { |earlier, later| earlier == later }.map(&:first)
+  end
 
   def parsed_output
     JSON.parse(self.class.gunzip(output))

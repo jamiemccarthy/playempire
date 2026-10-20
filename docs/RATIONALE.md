@@ -231,7 +231,7 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** three hand-written copies; a plain-Ruby file shared by `lib/` and `gateway/`; generating the gateway's table from `PrefixResolver`.
 - **Why:** a minimum abbreviation corrected in one copy stays wrong in the others. `EmpireCommandLimit` computes its numbers from `PrefixResolver.minimum_abbreviation`. The gateway can't load `lib/`, so `Empire::Interceptions` keeps literal numbers and a spec fails when one differs from what `PrefixResolver` computes; that is less machinery than a shared file or a generator for a table of a dozen entries.
 
-### D-56 The play page gains aids that bring a text game up to date without hiding it — *Decided, unbuilt*
+### D-56 The play page gains aids that bring a text game up to date without hiding it — *Decided, partly built*
 - **What:** the fifteen rules under Play-page aids in ONTOLOGY (R-90 to R-104): a game clock, a turn divider, command history, linked coordinates, hidden-tab alerts, a sector inspector, map layers, units on the map, map navigation, a sector table, a warnings pane, news and relations, a "while you were away" summary, buttons for a question's answers, and a first-session checklist. Route preview (D-46, R-75) belongs with them.
 - **Why:** a player shouldn't have to guess when the next update comes, retype a command, or read three columns of `census` output to see that their mines are failing (G-4, G-5). Each aid presents what Empire already says to that country, so the game stays the real one (G-3) and fog of war holds (G-2). All of them are wanted; only the order is open.
 - **Alternatives:** a new client that replaces the command line with menus. That hides Empire's commands, which is what makes it Empire.
@@ -245,9 +245,9 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** BTUs are the player's to spend. A pane or aid that ran `budget` (one BTU) after every update would quietly drain them in a game with BLITZ off. So the page runs only free commands itself, and output from a costly one appears only after the player types it, labeled with its turn (the **warnings pane** rule).
 - **Evidence:** Read: `empmod.c` gives `map`, `bmap`, `xdump`, `version` and `starvation` a cost of 0 and `budget` a cost of 1.
 
-### D-59 On the play page, the keyboard belongs to the command field — *Decided, unbuilt*
+### D-59 On the play page, the keyboard belongs to the command field — *Decided*
 - **Why:** Empire is played by typing. A player who clicks a map cell, a pane or a button to look at something should be able to type the next command at once, as at a terminal whose cursor is always ready (G-5). Up and down step through earlier commands and left and right move the cursor, as in a shell, whatever was clicked last.
-- **Scope:** an open modal and any other text field keep their own keys. [P] So do keys held with Ctrl, Cmd or Alt, so copying text from the transcript still works, and Tab, Enter and Space on a focused button or link, so the page can still be used from the keyboard alone. The cost is that arrow keys no longer scroll the page or transcript; the scroll wheel and Page Up and Page Down still do.
+- **Scope:** an open modal and any other text field keep their own keys. So do keys held with Ctrl, Cmd or Alt and Shift with an arrow, so copying and selecting text still work, and Tab, Enter and Space on a focused button, link, checkbox or radio, so the page can still be used from the keyboard alone. "/" is an ordinary character and types itself. The cost is that arrow keys no longer scroll the page or transcript; the scroll wheel and Page Up and Page Down still do.
 - **Alternatives:** ordinary browser focus, where keys go to whatever was clicked last and the player clicks back into the field. Single-letter shortcuts for aids (say `m` for the map) don't fit either: on this page a letter is the start of a command.
 
 ## Site
@@ -309,7 +309,7 @@ finishes, and its history becomes public.
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
 | Offensive ship or unit names | `name` refused when masked | R-48 |
-| Smuggling markup through game text into linked coordinates (D-56, unbuilt) | output escaped before any link is added | R-93 |
+| Smuggling markup through game text into linked coordinates (D-56) | output escaped before any link is added | R-93 |
 | Forum spam | per-player thread and reply limits; per-address `forum/ip` throttle | R-80 |
 | Calling internal endpoints without the secret | 401; the rack-attack exemption requires the secret | R-13 |
 | Bypassing Cloudflare to forge client addresses | origin firewall, checked by `bin/check-origin-firewall` (CLAUDE.md) | manual |

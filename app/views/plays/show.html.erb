@@ -8,7 +8,8 @@
     to fetch something the server cannot answer until the player replies. %>
 <div class="pe-shell" data-controller="command"
      data-command-asking-value="<%= @session.awaiting_argument? %>"
-     data-command-commands-value="<%= command_names_for(@country).to_json %>">
+     data-command-commands-value="<%= command_names_for(@country).to_json %>"
+     data-command-history-value="<%= Command.history_lines(@country).to_json %>">
   <%= render "shared/masthead" %>
 
   <aside class="pe-shell__sidebar">
@@ -22,6 +23,8 @@
         <% end %>
       </p>
     </div>
+
+    <%= render "plays/clock", game: @game %>
 
     <%# Manual links in the pane (command-help:manual) open the manual modal at
         that page; Open starts it at the index. %>
@@ -159,7 +162,7 @@
             spellcheck: false,
             autofocus: true,
             data: { command_target: "input",
-                    action: "input->command#inputChanged keydown.tab->command#autocomplete" } %>
+                    action: "input->command#inputChanged keydown.tab->command#autocomplete keydown.up->command#historyBack keydown.down->command#historyForward" } %>
       <%= form.submit asking ? "Answer" : "Send", class: "pe-btn pe-btn-primary",
                       data: { command_target: "sendButton" } %>
     <% end %>

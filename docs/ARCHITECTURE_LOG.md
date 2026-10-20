@@ -12,6 +12,28 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — First four play-page aids built, and the keyboard rule
+Built the **game clock** (R-90), **turn divider** (R-91), **command history**
+(R-92), **linked coordinates** (R-93) and **command field keeps the keyboard**
+(R-106); all five rows are now `automated`, D-59 is built, and D-56 is partly
+built.
+- `GameStatusRefresher`, after commit, replaces the new `plays/_clock` pane
+  (`EmpireOutputBroadcast::CLOCK`) on every country stream when the turn or
+  next update time changes, and on a new turn sends the divider as a new
+  `"turn"` payload kind through `EmpireOutputBroadcast.deliver`, so it is saved
+  to scrollback too. The first reading of a turn announces nothing.
+- History comes from `Command.history_lines`, capped at the new
+  `Command::HISTORY_LIMIT`; this settles the proposal to take it from the
+  player's `commands` rows.
+- Coordinates are linked when x+y is even and they aren't part of a range,
+  list or decimal; a link click goes through the map's own cell-click path
+  (`activateCell`). Cell clicks don't yet select or highlight a sector, so
+  neither do link clicks; that arrives with the sector inspector.
+- `/` now types itself rather than only moving to the field. Jamie accepted
+  the keyboard exceptions that were proposed with D-59 and built here
+  (modifier keys, Shift with an arrow, Tab, Enter and Space on focused
+  controls), and up and down stepping history while an answer is typed.
+
 ### 2026-10-20 — On the play page, typing goes to the command field
 Jamie decided D-59: with no modal open and no other text field focused, keys
 typed on the play page go to the command field wherever the player clicked,
