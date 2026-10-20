@@ -78,6 +78,10 @@ module EmpireHelper
     })
   end
 
+  # The kinds of line that count as an alert while the tab is hidden (R-94).
+  # Marked with data-alert so tab_alerts_controller.js never reads the text.
+  ALERT_KINDS = %w[flash inform].freeze
+
   # The saved form of EmpireOutputBroadcast.turn_divider. Scrollback keeps only
   # text, so this is how a reloaded divider gets its styling back.
   SCROLLBACK_TURN_DIVIDER = /\A── Turn \d+ ──\z/
@@ -100,6 +104,7 @@ module EmpireHelper
   end
 
   def empire_message(text, kind)
-    tag.div(text.to_s, class: "pe-transcript__line pe-transcript__line--#{kind}")
+    data = ALERT_KINDS.include?(kind.to_s) ? { alert: kind } : {}
+    tag.div(text.to_s, class: "pe-transcript__line pe-transcript__line--#{kind}", data: data)
   end
 end

@@ -195,6 +195,15 @@ export default class extends Controller {
     this.draft = ""
   }
 
+  // An aid's button fills the field and leaves sending to the player (D-57):
+  // data-action="command#prefill" data-command-text-param="designate 2,0 ".
+  // It replaces whatever was typed, the way picking a history line does.
+  prefill({ params: { text } }) {
+    this.resetHistoryStepping()
+    this.showHistoryLine(String(text ?? ""))
+    this.inputTarget.focus()
+  }
+
   // Frames carry their URL in data-pane-url rather than src, so Turbo doesn't
   // fetch them the instant they connect — this queues each one instead,
   // which keeps the very first page load serialized too.

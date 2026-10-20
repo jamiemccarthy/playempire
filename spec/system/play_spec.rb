@@ -161,6 +161,25 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_no_css("#empire-open-question")
     end
 
+    # R-103
+    it "fills the answer field from a choice button and sends nothing" do
+      allow(EmpireGateway).to receive(:open_session)
+        .and_return({ "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" })
+      allow(EmpireGateway).to receive(:send_line)
+      sign_in_as(user)
+      visit game_play_path(game)
+      wait_for_subscription
+
+      ask("Really scrap 2 ships [n]? ", command: "scrap")
+      fill_in "command_line", with: "something typed"
+      within("#empire-prompt") { click_button "Yes" }
+
+      expect(page).to have_field("command_line", with: "y")
+      expect(page.evaluate_script("document.activeElement.id")).to eq("command_line")
+      sleep 0.3
+      expect(EmpireGateway).not_to have_received(:send_line)
+    end
+
     it "sends an empty answer only once the question has been on screen a moment" do
       allow(EmpireGateway).to receive(:open_session)
         .and_return({ "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" })

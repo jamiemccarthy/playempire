@@ -1937,3 +1937,81 @@ textarea {
   text-align: center;
   margin: var(--pe-space-2) 0;
 }
+
+// The browser-notifications opt-in in the Messages pane.
+.pe-tab-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pe-space-1);
+}
+
+// ── The sector inspector (R-95) ─────────────────────────────────────────────
+//
+// The card for the selected sector sits in a corner of the map section, over
+// the map pane's edge rather than in the flow, so the map never shifts when it
+// opens. The controller adds --left when the selected cell would be under it.
+
+.pe-shell__map { position: relative; }
+
+.pe-map__cell--selected {
+  background-color: var(--pe-surface-overlay);
+  text-decoration: underline;
+}
+
+.pe-inspector {
+  position: absolute;
+  top: var(--pe-space-8);
+  right: var(--pe-space-4);
+  z-index: 6;
+  width: 16rem;
+  max-height: calc(100% - var(--pe-space-8) - var(--pe-space-4));
+  overflow-y: auto;
+  padding: var(--pe-space-2) var(--pe-space-3);
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-strong);
+  border-radius: var(--pe-radius-sm);
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+
+  &[hidden] { display: none; }
+}
+
+.pe-inspector--left {
+  right: auto;
+  left: var(--pe-space-4);
+}
+
+.pe-inspector__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pe-space-2);
+}
+
+.pe-inspector__title { margin: 0; }
+
+.pe-inspector__stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--pe-space-1) var(--pe-space-3);
+  margin: var(--pe-space-2) 0;
+
+  dt { color: var(--pe-text-secondary); }
+  dd { margin: 0; text-align: right; }
+}
+
+.pe-inspector__commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pe-space-1);
+}
+
+// ── Question choices ──────────────────────────────────────────────────────
+// Buttons under an open question that fill the answer field (R-103).
+
+.pe-prompt__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pe-space-2);
+  margin-top: var(--pe-space-2);
+}

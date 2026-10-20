@@ -746,7 +746,10 @@ else → the command's arguments from its form, the next one marked, each glosse
 
 **autocomplete** — *Serves: G-5.* Tab completes the first word against
 `PrefixResolver.visible_commands` for this country, embedded in the page;
-deity and testing commands are never in it.
+deity and testing commands are never in it. In the command field Tab belongs to
+completion (D-59): it never moves focus to the next control, even when there is
+nothing to complete. Shift-Tab keeps the browser's meaning, so a keyboard
+user can still leave the field.
 
 **command field keeps the keyboard** — **[D]** *Serves: G-5.*
 (`R-106`, D-59). On the play page, typing goes to the command field wherever
@@ -837,8 +840,9 @@ the number of games.
 
 ### 4.10 Play-page aids
 
-**[D]** (D-56). Built: **game clock**, **turn divider**, **command history** and
-**linked coordinates**; the rest are **[D, unbuilt]**. Each one shows, suggests or prefills; the player
+**[D]** (D-56). Built: **game clock**, **turn divider**, **command history**,
+**linked coordinates**, **hidden-tab alerts**, **sector inspector** and
+**question choices**; the rest are **[D, unbuilt]**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
 session can see (G-2), and any that asks Empire for data goes through a
@@ -882,11 +886,7 @@ stepping puts the cursor at the end of the recalled line; the first step keeps t
 Empire's output becomes a link. A click scrolls the map to that sector and
 then acts exactly as a click on its map cell would: it highlights it, opens
 the **sector inspector**, and fills a sector argument as the **map and command
-line** rule says. Until the **sector inspector** is built, a cell click only
-fills a sector argument when the open argument is a sector (the highlight comes
-from that filled text), so that is all a link click does too; selecting and
-highlighting the sector on any click arrives with the inspector, on the same
-path. A range such as `-5:5,-3:3` is not linked. The text is
+line** rule says. A range such as `-5:5,-3:3` is not linked. The text is
 escaped before any link is added (`rails-html-safety`). Display only: nothing
 is learned or stored from the match (D-17).
 ```
@@ -904,12 +904,34 @@ no map cell at that coordinate → nothing happens
 tab title counts unread messages and `flash` / `inform` payloads ("(2)
 Playempire"), cleared when the page is visible again. Browser notifications
 for the same events, only after the player turns them on.
+```
+the server marks flash and inform lines data-alert (EmpireHelper::ALERT_KINDS); a message
+  from another player arrives as an inform; restored scrollback is never marked
+page hidden + a marked line appended → count + 1, title "(N) <title>" (tab_alerts_controller.js)
+page visible → count cleared, title restored
+notifications: a checkbox in the Messages pane, kept in this browser's localStorage
+  (pe-browser-notifications); when on, permission granted and the page hidden, each counted
+  line raises one titled with the game name and a fixed body by kind, never Empire's text
+```
 
 **sector inspector** — *Serves: G-5.* (`R-95`). A click on a sector the player
 owns pins a card with what the map pane already carries for it (designation,
 efficiency, mobility, people, food, goods). Its buttons prefill commands about
 that sector (`designate x,y`, `move … x,y`, `build … x,y` and so on). No new
 Empire call.
+```
+a cell click or a coordinate-link click (activateCell) → select that cell, one at a time,
+  even while a question is open; re-applied after each map reload
+  then fill a sector argument as before, if the open argument is a sector
+selected cell owned by the player → a card, inside the map dialog so it shows inline and
+  full-size: coordinates, designation, efficiency, mobility, civilians, military, food, and
+  any other item above 0, all from the cell's data-sector; no request
+selected cell not owned → selected, no card
+close button, or Escape in the card → card closed, selection cleared
+buttons (MapsHelper::SECTOR_COMMANDS) prefill through command#prefill, never send, and are
+  disabled while a question is open: designate x,y · move c x,y · move f x,y · build s x,y ·
+  distribute x,y · census x,y
+```
 
 **map layers** — *Serves: G-5.* (`R-96`). The map can be coloured by
 designation, efficiency, mobility, civilians or food, from the sector data the
@@ -950,6 +972,16 @@ records the turn they last had the page open.
 fixed set of answers (yes/no, or one of a list), they show as buttons next to
 its plain-English meaning. A button fills the answer field; the player sends
 it.
+```
+choices come from the PromptTranslator rule that matched: each lists, as label and exact
+  text, the answers the C code reading the answer accepts, not what the wording suggests
+  (a question that accepts only a lowercase letter gets lowercase)
+no list on the rule → no buttons; an empty answer is never offered as a button
+each button: command#prefill with the choice text (fills and focuses the field, never sends)
+```
+Covered so far: yes/no confirmations, the per-unit attack and move-in question
+(y, n, Y, N, q), and short one-letter lists such as relations, bombing kind,
+loan replies and ship/land/plane.
 
 **first-session checklist** — *Serves: G-5.* (`R-104`). A pane listing the
 opening moves from the `how-to-play-empire` skill, each ticked once the

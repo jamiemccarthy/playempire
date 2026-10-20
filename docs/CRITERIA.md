@@ -136,7 +136,7 @@ table disagree.
 | R-64 | a route string from an origin | the Ruby and JavaScript walks land on the same sectors; `h` stops, `v` and `m` are skipped | automated |
 | R-65 | typing and clicking on the play page | coordinates highlight; a route draws from the last coordinate; a click fills a sector argument only | automated |
 | R-66 | a typed move route | the first step the server would refuse is marked; the mobility estimate matches the server's charge for the same sectors | manual — compare against the server's answer for the same move in a development game |
-| R-67 | Tab in the command field | completes the first word only from the commands this country can see | automated |
+| R-67 | Tab in the command field | completes the first word only from the commands this country can see; focus stays in the field whether or not anything completes | automated |
 
 ### Invariants
 
@@ -160,8 +160,8 @@ table disagree.
 | R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | automated |
 | R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | automated |
 | R-93 | a coordinate in Empire's output | renders as a link; a click scrolls the map to the sector and does what a click on that map cell does; a range is not linked; output text is escaped before any link is added | automated |
-| R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on | not yet covered |
-| R-95 | a click on an owned sector | a card shows the map pane's data for that sector, and its buttons fill the command field without sending | not yet covered |
+| R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on | automated |
+| R-95 | a click on an owned sector | a card shows the map pane's data for that sector, and its buttons fill the command field without sending | automated |
 | R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | not yet covered |
 | R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | not yet covered |
 | R-98 | zoom, pan and "centre on my capital" | change only the view; no Empire call | not yet covered |
@@ -169,7 +169,7 @@ table disagree.
 | R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | not yet covered |
 | R-101 | the news and relations pane | reads only the player's own `xdump news` and `xdump relat`, never a deity session | not yet covered |
 | R-102 | a player returning after missed updates | the summary names the updates missed, messages since, and headlines naming their country since | not yet covered |
-| R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | not yet covered |
+| R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | automated |
 | R-104 | the first-session checklist | each step ticks from the player's own `commands` rows; once dismissed it stays dismissed | not yet covered |
 | R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | automated |
 
@@ -199,8 +199,8 @@ R-69 has not been assigned.
 ## Status (2026-10-20)
 
 **Not yet covered**: R-75 (#53), X-1, X-3 (no game has finished yet).
-R-94 to R-104, the play-page aids still to build (D-56), have no issues filed
-yet (2026-10-20). R-105 holds today (`map`, `bmap`, `xdump` and `version` cost
+R-96 to R-102 and R-104, the play-page aids still to build (D-56), have no
+issues filed yet (2026-10-20). R-105 holds today (`map`, `bmap`, `xdump` and `version` cost
 no BTUs) but has no spec.
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.

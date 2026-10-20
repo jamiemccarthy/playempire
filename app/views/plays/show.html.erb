@@ -54,7 +54,8 @@
       </dialog>
     </section>
 
-    <section data-controller="modal" data-modal-url-value="<%= game_messages_path(@game) %>">
+    <section data-controller="modal tab-alerts" data-modal-url-value="<%= game_messages_path(@game) %>"
+             data-tab-alerts-game-value="<%= @game.name %>">
       <h4 class="pe-shell__pane-title">
         Messages
         <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
@@ -63,6 +64,13 @@
         <p>
           <%= render "messages/unread_count", count: @unread_messages %>
           <span class="pe-text-secondary">unread</span>
+        </p>
+        <p class="pe-tab-alerts">
+          <label>
+            <input type="checkbox" data-tab-alerts-target="toggle" data-action="tab-alerts#toggle">
+            Browser notifications
+          </label>
+          <span class="pe-text-secondary" data-tab-alerts-target="status" role="status"></span>
         </p>
       </div>
 
@@ -122,6 +130,9 @@
               <p class="pe-shell__pane-loading">Loading…</p>
             <% end %>
           </div>
+          <%# Inside the dialog so it stays above the map when the dialog is a
+              modal (the top layer covers everything outside it). %>
+          <%= render "maps/inspector" %>
           <form method="dialog" class="pe-modal__actions">
             <button class="pe-btn pe-btn-quiet">Close</button>
           </form>

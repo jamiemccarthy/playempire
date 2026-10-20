@@ -74,6 +74,21 @@ module MapsHelper
     }.to_json
   end
 
+  # The sector inspector's buttons: a label and the command line it fills in,
+  # with %s standing for the selected sector's "x,y". Each follows the form in
+  # lib/empire_commands/command_table.rb (`designate <SECTS> <type>`,
+  # `move <COMM> <SECT> ...`, `build <s|l|b|p|n|t> <SECTS> ...`,
+  # `census <SECTS>`, `distribute <SECTS> ...`); the player finishes and sends
+  # the line (D-57).
+  SECTOR_COMMANDS = [
+    [ "Designate", "designate %s " ],
+    [ "Move civilians", "move c %s " ],
+    [ "Move food", "move f %s " ],
+    [ "Build ship", "build s %s " ],
+    [ "Distribute", "distribute %s " ],
+    [ "Census", "census %s" ]
+  ].freeze
+
   private
 
   def map_cell_sect_lines(sect)

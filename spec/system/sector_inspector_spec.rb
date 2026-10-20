@@ -1,0 +1,178 @@
+require "rails_helper"
+
+RSpec.describe "Sector inspector", type: :system do
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha") }
+  let!(:country) do
+    FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                 broke_sanctuary_at: Time.current)
+  end
+
+  let(:cells) do
+    [
+      { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned",
+        "sect" => { "effic" => 80, "road" => 10, "mobil" => 55, "civil" => 400, "milit" => 12,
+                    "food" => 90, "uw" => 0, "iron" => 7 } },
+      { "x" => 2, "y" => 0, "char" => "m", "tier" => "owned",
+        "sect" => { "effic" => 30, "road" => 0, "mobil" => 9, "civil" => 50, "milit" => 0, "food" => 3 } },
+      { "x" => 4, "y" => 0, "char" => "-", "tier" => "sighted", "sect" => nil }
+    ]
+  end
+
+  before do
+    allow(EmpireGateway).to receive(:open_session)
+      .and_return({ "id" => "sess-1", "phase" => "playing" })
+    allow(EmpireGateway).to receive(:send_line)
+    allow(EmpireGateway).to receive(:nation).and_return({ "country" => {}, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })
+    allow(EmpireGateway).to receive(:close_session)
+    allow(EmpireGateway).to receive(:sector_map).and_return(cells)
+
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_css("td[data-x='0'][data-y='0']")
+  end
+
+  def cell(x, y)
+    page.find("td[data-x='#{x}'][data-y='#{y}']")
+  end
+
+  # R-95
+  it "selects a clicked owned sector and shows its figures in a card" do
+    cell(0, 0).click
+
+    expect(page).to have_css("td[data-x='0'][data-y='0'].pe-map__cell--selected")
+    within("#sector-inspector") do
+      expect(page).to have_css("h4", text: /sector 0,0/i)
+      expect(page).to have_css("dt", text: "Efficiency")
+      expect(page).to have_css("dd", text: "80%")
+      expect(page).to have_css("dd", text: "55")
+      expect(page).to have_css("dt", text: "Civilians")
+      expect(page).to have_css("dd", text: "400")
+      expect(page).to have_css("dt", text: "Iron ore")
+    end
+  end
+
+  # R-95
+  it "moves the selection and the card to the next clicked sector" do
+    cell(0, 0).click
+    cell(2, 0).click
+
+    expect(page).to have_css(".pe-map__cell--selected", count: 1)
+    expect(page).to have_css("td[data-x='2'][data-y='0'].pe-map__cell--selected")
+    expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
+    expect(page).to have_css("#sector-inspector dd", text: "30%")
+  end
+
+  # R-95
+  it "selects a sector that is not the player's but shows no card for it" do
+    cell(0, 0).click
+    expect(page).to have_css("#sector-inspector")
+    cell(4, 0).click
+
+    expect(page).to have_css("td[data-x='4'][data-y='0'].pe-map__cell--selected")
+    expect(page).to have_no_css("#sector-inspector")
+  end
+
+  # R-95
+  it "fills the command field from a card button without sending it" do
+    cell(0, 0).click
+    click_button "Designate"
+
+    expect(page).to have_field("command_line", with: "designate 0,0 ")
+    expect(page).to have_css("#command_line:focus")
+    # A submit would reach the gateway after the request round trip; give it
+    # time to, so the absence below can fail.
+    sleep 0.5
+    expect(EmpireGateway).not_to have_received(:send_line)
+  end
+
+  # R-95
+  it "disables the card's buttons while the server is asking a question" do
+    cell(0, 0).click
+    page.execute_script(
+      "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
+      "new CustomEvent('command:asking', { detail: { asking: true }, bubbles: true }))"
+    )
+
+    expect(page).to have_button("Designate", disabled: true)
+
+    page.execute_script(
+      "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
+      "new CustomEvent('command:asking', { detail: { asking: false }, bubbles: true }))"
+    )
+    expect(page).to have_button("Designate", disabled: false)
+  end
+
+  # R-95
+  it "selects the same sector from a coordinate link in the transcript" do
+    html = ApplicationController.helpers.empire_output({ kind: "batch", lines: [ { runs: [ { text: "Sector 2,0 sighted" } ] } ] })
+    page.execute_script("document.querySelector('#empire-transcript').insertAdjacentHTML('beforeend', arguments[0])", html)
+
+    page.find("#empire-transcript button.pe-transcript__coord", text: "2,0").click
+
+    expect(page).to have_css("td[data-x='2'][data-y='0'].pe-map__cell--selected")
+    expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
+  end
+
+  # R-95
+  it "keeps the selection and refreshes the card when the map reloads" do
+    cell(0, 0).click
+    expect(page).to have_css("#sector-inspector dd", text: "80%")
+
+    changed = cells.deep_dup
+    changed[0]["sect"]["effic"] = 95
+    allow(EmpireGateway).to receive(:sector_map).and_return(changed)
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+
+    expect(page).to have_css("#sector-inspector dd", text: "95%")
+    expect(page).to have_css("td[data-x='0'][data-y='0'].pe-map__cell--selected")
+  end
+
+  # R-95
+  it "closes the card and clears the selection with the Close button and with Escape" do
+    cell(0, 0).click
+    within("#sector-inspector") { click_button "Close" }
+    expect(page).to have_no_css("#sector-inspector")
+    expect(page).to have_no_css(".pe-map__cell--selected")
+
+    cell(2, 0).click
+    page.find("#sector-inspector button", text: /census/i).send_keys(:escape)
+    expect(page).to have_no_css("#sector-inspector")
+    expect(page).to have_no_css(".pe-map__cell--selected")
+  end
+
+  describe "with the map opened as a modal" do
+    before do
+      within(".pe-shell__map") { click_button "Open" }
+      expect(page).to have_css("dialog[aria-label='World map']:modal")
+    end
+
+    # R-95
+    it "shows the card above the map and still fills the command field from a button" do
+      cell(0, 0).click
+
+      expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+      on_top = page.evaluate_script(<<~JS)
+        (() => {
+          const card = document.querySelector("#sector-inspector")
+          const r = card.getBoundingClientRect()
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          return card.contains(hit)
+        })()
+      JS
+      expect(on_top).to be(true)
+
+      click_button "Designate"
+      expect(page).to have_field("command_line", with: "designate 0,0 ", visible: :all)
+    end
+
+    # R-95
+    it "closes only the card on Escape inside it, leaving the dialog open" do
+      cell(2, 0).click
+      page.find("#sector-inspector button", text: /census/i).send_keys(:escape)
+
+      expect(page).to have_no_css("#sector-inspector")
+      expect(page).to have_css("dialog[aria-label='World map']:modal")
+    end
+  end
+end

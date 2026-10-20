@@ -82,3 +82,17 @@ RSpec.describe EmpireHelper, type: :helper do
     end
   end
 end
+
+RSpec.describe EmpireHelper, "alert marker", type: :helper do
+  def marked(html) = Nokogiri::HTML.fragment(html).css("[data-alert]").map { |node| node["data-alert"] }
+
+  # R-94
+  it "marks a flash and an inform, and nothing else, as an alert" do
+    expect(marked(helper.empire_output({ kind: "flash", text: "x" }))).to eq([ "flash" ])
+    expect(marked(helper.empire_output({ kind: "inform", text: "x" }))).to eq([ "inform" ])
+    expect(marked(helper.empire_output({ kind: "echo", text: "x" }))).to eq([])
+    expect(marked(helper.empire_output({ kind: "turn", text: "x" }))).to eq([])
+    expect(marked(helper.empire_output({ kind: "batch", lines: [ { runs: [ { text: "x" } ] } ] }))).to eq([])
+    expect(marked(helper.empire_scrollback("a flash line\n"))).to eq([])
+  end
+end

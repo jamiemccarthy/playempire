@@ -12,6 +12,29 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — Sector inspector, hidden-tab alerts and question choices built
+Built the **hidden-tab alerts** (R-94), **sector inspector** (R-95) and
+**question choices** (R-103); all three rows are now `automated`.
+- A new `command#prefill` action fills the command field without sending; the
+  inspector's buttons and the answer buttons both use it (D-57).
+- Every cell click and coordinate-link click now selects the sector, so link
+  clicks now select and highlight as the linked coordinates rule asked. Owned
+  sectors get a card built from the map pane's own `data-sector`; its buttons
+  are `MapsHelper::SECTOR_COMMANDS`.
+- The server marks flash and inform lines `data-alert`
+  (`EmpireHelper::ALERT_KINDS`), and `tab_alerts_controller.js` counts only
+  those while the page is hidden, so the browser never reads Empire's text
+  (D-17). Notifications are opt-in per browser.
+- `PromptTranslator` rules may carry a list of choices, each checked against
+  the C that reads the answer; an empty answer is never offered.
+
+### 2026-10-20 — Tab in the command field is reserved for completion
+Jamie decided, as part of D-59, that Tab in the command field belongs to
+completion and never moves focus to the next control. The code already
+behaved this way (R-67's specs check focus stays put); ONTOLOGY's
+**autocomplete** rule, R-67's Expect and D-59's scope now say so, along with
+Shift-Tab still leaving the field, which Jamie also accepted.
+
 ### 2026-10-20 — First four play-page aids built, and the keyboard rule
 Built the **game clock** (R-90), **turn divider** (R-91), **command history**
 (R-92), **linked coordinates** (R-93) and **command field keeps the keyboard**

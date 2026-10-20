@@ -19,6 +19,11 @@ import { routeMobility } from "empire_mobility"
 //    a click on its cell does. A document-level click listener catches it,
 //    since the transcript and the map share no ancestor but the page.
 //
+// 5. Sector inspector: a click on a cell (or coordinate link) also selects it.
+//    When the player owns the selected sector, a card (maps/_inspector.html.erb,
+//    outside the reloading frame) shows the figures the cell already carries,
+//    and its buttons prefill commands about the sector through command#prefill.
+//
 // The controller lives on the map's container (outside the turbo-frame
 // that reloads the map), so the SVG overlay and click handlers survive
 // pane refreshes. On each frame reload, the controller re-scans for map
@@ -33,6 +38,8 @@ export default class extends Controller {
     this.highlightedCells = []
     this.svgOverlay = null
     this.currentArgType = null
+    this.selected = null
+    this.card = this.element.closest(".pe-shell__map")?.querySelector(".pe-inspector") || null
     this.lastHelpText = ""
     // The full name of the command being typed, from the help endpoint. The
     // route check applies different rules per command.
@@ -42,12 +49,18 @@ export default class extends Controller {
     this.onAsking = this.onAsking.bind(this)
     this.onClick = this.onClick.bind(this)
     this.onFrameLoad = this.onFrameLoad.bind(this)
+    this.onCardClick = this.onCardClick.bind(this)
+    this.onCardKeydown = this.onCardKeydown.bind(this)
 
     document.addEventListener("command:input", this.onInput)
     document.addEventListener("command:asking", this.onAsking)
     this.element.addEventListener("click", this.onClick)
     this.onCoordinateLink = this.onCoordinateLink.bind(this)
     document.addEventListener("click", this.onCoordinateLink)
+    if (this.card) {
+      this.card.addEventListener("click", this.onCardClick)
+      this.card.addEventListener("keydown", this.onCardKeydown)
+    }
 
     // Re-attach highlight and path after the map turbo-frame reloads.
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
@@ -59,6 +72,10 @@ export default class extends Controller {
     document.removeEventListener("command:asking", this.onAsking)
     this.element.removeEventListener("click", this.onClick)
     document.removeEventListener("click", this.onCoordinateLink)
+    if (this.card) {
+      this.card.removeEventListener("click", this.onCardClick)
+      this.card.removeEventListener("keydown", this.onCardKeydown)
+    }
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
     if (frame) frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.clearHighlight()
@@ -67,6 +84,7 @@ export default class extends Controller {
 
   onAsking(event) {
     this.asking = event.detail.asking
+    this.updateCardButtons()
     if (this.asking) {
       this.clearHighlight()
       this.removeSvg()
@@ -81,7 +99,8 @@ export default class extends Controller {
   }
 
   onFrameLoad() {
-    // After the map reloads, re-apply any active highlight or path.
+    // After the map reloads, re-apply the selection, any highlight and path.
+    this.applySelection()
     if (this.lastText) this.update(this.lastText)
   }
 
@@ -391,6 +410,7 @@ export default class extends Controller {
   // What choosing a cell does, whether the player clicked it or a coordinate
   // link pointed at it.
   activateCell(cell) {
+    this.select(cell)
     if (this.asking) return
 
     // Only fill if the current argument is a coordinate type.
@@ -470,6 +490,107 @@ export default class extends Controller {
     if (command === this.routeCommand) return
     this.routeCommand = command || null
     if (this.lastText) this.update(this.lastText)
+  }
+
+  // ── Sector inspector ──────────────────────────────────────────────────
+
+  static ITEM_NAMES = {
+    c: "Civilians", m: "Military", u: "Uncompensated workers", f: "Food",
+    s: "Shells", g: "Guns", p: "Petrol", i: "Iron ore", d: "Gold dust",
+    b: "Gold bars", o: "Oil", l: "Light construction materials",
+    h: "Heavy construction materials", r: "Radioactive materials"
+  }
+
+  select(cell) {
+    this.selected = { x: cell.dataset.x, y: cell.dataset.y }
+    this.applySelection()
+  }
+
+  // Marks the selected sector's cell (clearing any other) and fills the card.
+  // Called on a click and again after each map reload, since the reload
+  // replaces the cells.
+  applySelection() {
+    for (const old of this.element.querySelectorAll(".pe-map__cell--selected")) {
+      old.classList.remove("pe-map__cell--selected")
+    }
+    const cell = this.selected && this.cellAt(this.selected.x, this.selected.y)
+    if (cell) cell.classList.add("pe-map__cell--selected")
+    this.renderCard(cell)
+  }
+
+  // The card shows only for a sector the player owns, from the cell's own
+  // data-sector (maps_helper.rb, map_cell_sector_json); no request is made.
+  renderCard(cell) {
+    if (!this.card) return
+    const sector = cell?.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
+    if (!sector) {
+      this.card.hidden = true
+      return
+    }
+
+    const coords = `${cell.dataset.x},${cell.dataset.y}`
+    this.card.querySelector("[data-inspector-field='coords']").textContent = coords
+
+    const rows = [
+      ["Designation", cell.textContent.trim()],
+      ["Efficiency", `${sector.effic ?? 0}%`],
+      ["Mobility", String(sector.mobil ?? 0)]
+    ]
+    const items = sector.items || {}
+    const names = this.constructor.ITEM_NAMES
+    for (const letter of ["c", "m", "f"]) rows.push([names[letter], String(items[letter] ?? 0)])
+    for (const [letter, name] of Object.entries(names)) {
+      if (["c", "m", "f"].includes(letter)) continue
+      if (items[letter]) rows.push([name, String(items[letter])])
+    }
+    const list = this.card.querySelector("[data-inspector-field='stats']")
+    list.replaceChildren(...rows.flatMap(([label, value]) => {
+      const dt = document.createElement("dt")
+      dt.textContent = label
+      const dd = document.createElement("dd")
+      dd.textContent = value
+      return [dt, dd]
+    }))
+
+    for (const button of this.card.querySelectorAll("[data-inspector-text]")) {
+      button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
+    }
+    this.updateCardButtons()
+    this.card.hidden = false
+    this.placeCard(cell)
+  }
+
+  // While the server is asking, the command field is an answer field, so the
+  // buttons that fill a command into it are unavailable.
+  updateCardButtons() {
+    if (!this.card) return
+    for (const button of this.card.querySelectorAll("[data-inspector-text]")) button.disabled = this.asking
+  }
+
+  // The card sits at the pane's right; if the selected cell is under it, it
+  // moves to the left side.
+  placeCard(cell) {
+    this.card.classList.remove("pe-inspector--left")
+    const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+    if (overlap(this.card.getBoundingClientRect(), cell.getBoundingClientRect())) {
+      this.card.classList.add("pe-inspector--left")
+    }
+  }
+
+  onCardClick(event) {
+    if (event.target.closest("[data-inspector-close]")) this.closeCard()
+  }
+
+  onCardKeydown(event) {
+    if (event.key !== "Escape") return
+    event.preventDefault()
+    this.closeCard()
+  }
+
+  closeCard() {
+    this.selected = null
+    this.applySelection()
+    document.querySelector("#command_line")?.focus()
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────

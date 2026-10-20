@@ -27,6 +27,15 @@
           <% if translation %>
             <%= translation.meaning %>
             <span class="pe-prompt__hint">Type <%= translation.hint %>.</span>
+            <% if translation.choices.any? %>
+              <span class="pe-prompt__choices" role="group" aria-label="Answers you can fill in">
+                <% translation.choices.each do |choice| %>
+                  <button type="button" class="pe-btn pe-btn-quiet pe-prompt__choice"
+                          data-action="command#prefill"
+                          data-command-text-param="<%= choice.text %>"><%= choice.label %></button>
+                <% end %>
+              </span>
+            <% end %>
           <% else %>
             No plain-English version of this question yet.
             <span class="pe-prompt__hint">An empty answer usually means no, or stop.</span>

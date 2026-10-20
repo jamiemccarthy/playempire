@@ -102,6 +102,64 @@ RSpec.describe EmpireCommands::PromptTranslator do
       .to eq("This would leave 2,0 empty, and you would lose it. Go ahead?")
   end
 
+  def choices(question, command: nil)
+    described_class.translate(question, command: command).choices.map { |choice| [ choice.label, choice.text ] }
+  end
+
+  describe "question choices" do
+    # R-103
+    it "offers yes and no for the confirmations that go ahead only on y" do
+      yes_no = [ [ "Yes", "y" ], [ "No", "n" ] ]
+
+      expect(choices("Really scrap 2 ships [n]? ")).to eq(yes_no)
+      expect(choices("Really scuttle 1 ship [n]? ")).to eq(yes_no)
+      expect(choices("Are you sure that you want to build 25 of them? ")).to eq(yes_no)
+      expect(choices("Are you sure you want to revert your bmap? ")).to eq(yes_no)
+      expect(choices("Use fort support? ")).to eq(yes_no)
+      expect(choices("New civilians on active reserve? (y/n) ")).to eq(yes_no)
+    end
+
+    # R-103
+    it "offers yes and no for the question that asks again until it gets one" do
+      expect(choices("Do you really want to abandon 3,1 [yn]? ")).to eq([ [ "Yes", "y" ], [ "No", "n" ] ])
+    end
+
+    # R-103
+    it "offers the whole-army answers and quit when asked about a unit joining an attack" do
+      question = "attack with Cavalry 3 in 2,2 (a 100%) [ynYNq?] "
+
+      expect(choices(question).map(&:last)).to eq(%w[y n Y N q])
+    end
+
+    # R-103
+    it "offers the answers a list question accepts, as the C code reads them" do
+      expect(choices("alliance, friendly, neutrality, hostility, or war? ").map(&:last)).to eq(%w[a f n h w])
+      expect(choices("pinpoint, or strategic? ").map(&:last)).to eq(%w[p s])
+      expect(choices("Want update? [Yes|No|Check] ").map(&:last)).to eq(%w[y n c])
+      expect(choices("Ship, land, or plane? ", command: "scrap").map(&:last)).to eq(%w[s l p])
+      expect(choices("Ship, land, or plane? ", command: "upgrade").map(&:last)).to eq(%w[s l p])
+      expect(choices("reject or accept? ").map(&:last)).to eq(%w[r a])
+    end
+
+    # R-103
+    it "never offers an empty answer, for any question in the catalog" do
+      offered = EmpireCommands::PromptCatalog.load.flat_map do |entry|
+        entry.samples.flat_map do |sample|
+          described_class.translate(sample, command: entry.translate_with)&.choices.to_a
+        end
+      end
+
+      expect(offered).not_to be_empty
+      expect(offered).to all(satisfy { |choice| choice.label.present? && choice.text.present? })
+    end
+
+    # R-103
+    it "has none for a free-form question, translated or not" do
+      expect(described_class.translate("Which lot to buy: ").choices).to eq([])
+      expect(described_class.translate("<127.0: c 0,0> ", command: "move").choices).to eq([])
+    end
+  end
+
   it "returns nil for a question it has no rule for" do
     expect(described_class.translate("Country #: ")).to be_nil
   end

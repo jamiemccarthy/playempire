@@ -23,7 +23,20 @@ module EmpireCommands
   # command name before the rules see it, and only changes the wording where
   # one prompt serves several commands.
   class PromptTranslator
-    Translation = Data.define(:meaning, :hint)
+    # One button under a question: `label` is what the player reads, `text`
+    # is exactly what goes into the answer field.
+    Choice = Data.define(:label, :text)
+
+    # `choices` is empty for a question whose answer is free-form. Otherwise
+    # it lists every answer worth offering, taken from what the C code that
+    # reads the answer accepts. An answer that would be empty is never
+    # offered: the button would put nothing in the field, and an empty answer
+    # means different things to different questions.
+    Translation = Data.define(:meaning, :hint, :choices) do
+      def initialize(meaning:, hint:, choices: [])
+        super
+      end
+    end
 
     # dchr[] mnemonics and names, from src/lib/global/sect.config.
     DESIGNATIONS = {
@@ -60,6 +73,24 @@ module EmpireCommands
     CONFIRM_HINT = "y to go ahead; anything else, including an empty answer, cancels"
     COUNTRY_HINT = "a country name or number"
 
+    # askyn() in src/lib/subs/askyn.c accepts y, Y, n and N and asks again on
+    # anything else, an empty answer included. confirm() and the questions
+    # that read only the first letter themselves go ahead on y and treat every
+    # other answer as no, so "n" is a plain refusal for all of them. A few
+    # (build's "of them", demobilize's reserve) read a lowercase letter only,
+    # so the buttons send lowercase.
+    YES_NO = [ Choice.new("Yes", "y"), Choice.new("No", "n") ].freeze
+    # att_prompt() in src/lib/subs/attsub.c: an uppercase Y or N answers for
+    # the unit's whole army, q calls the attack off, an empty answer is n.
+    ATTACK_UNIT_CHOICES = [
+      Choice.new("Yes", "y"), Choice.new("No", "n"),
+      Choice.new("Yes, whole army", "Y"), Choice.new("No, whole army", "N"),
+      Choice.new("Quit", "q")
+    ].freeze
+    SHIP_LAND_PLANE = [
+      Choice.new("Ships", "s"), Choice.new("Land units", "l"), Choice.new("Planes", "p")
+    ].freeze
+
     class << self
       # Returns a Translation, or nil for a question with no rule.
       def translate(question, command: nil)
@@ -74,15 +105,15 @@ module EmpireCommands
 
       private
 
-      def say(meaning, hint) = Translation.new(meaning: meaning, hint: hint)
+      def say(meaning, hint, choices = []) = Translation.new(meaning: meaning, hint: hint, choices: choices)
 
       # A rule for a question asked in exactly these words.
-      def fixed(text, meaning, hint)
-        [ text, ->(_match, _command) { say(meaning, hint) } ]
+      def fixed(text, meaning, hint, choices = [])
+        [ text, ->(_match, _command) { say(meaning, hint, choices) } ]
       end
 
       # A rule for a question several commands ask in the same words:
-      # `answers` maps a full command name to [meaning, hint], with
+      # `answers` maps a full command name to [meaning, hint, choices], with
       # :default for any other.
       def per_command(text, answers)
         [ text, ->(_match, command) { say(*answers.fetch(command) { answers.fetch(:default) }) } ]
@@ -154,19 +185,20 @@ module EmpireCommands
       [ /\A(?:move what\?|deliver what\?|What commodity\?)\z/, lambda do |_m, _command|
         say("Which commodity?", COMMODITY_HINT)
       end ],
-      fixed("explore with what? (civ/mil)", "Explore with civilians or military?", "c or m"),
+      fixed("explore with what? (civ/mil)", "Explore with civilians or military?", "c or m",
+            [ Choice.new("Civilians", "c"), Choice.new("Military", "m") ]),
 
       # subs/control.c: asked before a move would leave a sector with no one
       # in it. askyn() asks again until the answer starts with y or n.
       [ /\ADo you really want to abandon (#{COORD}) \[yn\]\?\z/o, lambda do |m, _command|
-        say("This would leave #{m[1]} empty, and you would lose it. Go ahead?", "y or n")
+        say("This would leave #{m[1]} empty, and you would lose it. Go ahead?", "y or n", YES_NO)
       end ],
 
       # subs/maps.c: `bmap revert`. The bmap is the map you can draw on with
       # bdes; reverting copies what your country has actually seen over it.
       fixed("Are you sure you want to revert your bmap?",
             "Replace your bmap with what your country has actually seen, losing any changes made with bdes?",
-            CONFIRM_HINT),
+            CONFIRM_HINT, YES_NO),
 
       # subs/plnsub.c: shared by the plane commands.
       fixed("escort(s)?", "Which planes fly along as escorts?",
@@ -181,7 +213,7 @@ module EmpireCommands
       # subs/attsub.c: attack, assault, board, lboard and paradrop.
       [ /\AUse (fort|ship|land|plane) support\?\z/, lambda do |m, _command|
         who = { "fort" => "forts", "ship" => "ships", "land" => "land units", "plane" => "planes" }.fetch(m[1])
-        say("Should your #{who} support this attack?", "y yes; anything else no")
+        say("Should your #{who} support this attack?", "y yes; anything else no", YES_NO)
       end ],
       [ /\ANumber of mil from (.+?)(?: at (#{COORD}))? \(max (\d+)\) :\z/o, lambda do |m, _command|
         from = m[2] ? "#{m[1]} at #{m[2]}" : m[1]
@@ -191,11 +223,12 @@ module EmpireCommands
         action = { "lboard" => "boarding", "board" => "boarding" }.fetch(m[1], m[1])
         army = m[4] == "~" ? "in no army" : "army #{m[4]}"
         say("Should #{m[2]} (#{m[5]}% efficient, #{army}) join the #{action} from #{m[3]}?",
-            "y yes, n no, Y or N for its whole army, q to call off the whole attack")
+            "y yes, n no, Y or N for its whole army, q to call off the whole attack",
+            ATTACK_UNIT_CHOICES)
       end ],
       [ /\AMove in with (.+) \((.) (\d+)%\) \[ynYNq\?\]\z/, lambda do |m, _command|
         say("Should #{m[1]} move into the sector you attacked?",
-            "y yes, n no, Y or N for its whole army, q to quit")
+            "y yes, n no, Y or N for its whole army, q to quit", ATTACK_UNIT_CHOICES)
       end ],
       [ /\AHow many mil to move in from (#{COORD}) \((\d+) max\)\?\z/o, lambda do |m, _command|
         say("The sector is yours. How many military from #{m[1]} should move in?",
@@ -209,7 +242,8 @@ module EmpireCommands
         say("Which nuclear warhead should #{m[1]} carry?", "the warhead's number (the nuke command lists yours)")
       end ],
       fixed("Airburst [n]?", "Should the warhead burst in the air rather than on the ground?",
-            "y for an airburst; anything else sets a groundburst"),
+            "y for an airburst; anything else sets a groundburst",
+            [ Choice.new("Airburst", "y"), Choice.new("Groundburst", "n") ]),
 
       # army.c, flee.c, wing.c, stoc.c: group letters.
       fixed("army?", "Which army should these land units join?", "one letter, or ~ to take them out of any army"),
@@ -241,7 +275,7 @@ module EmpireCommands
       # bomb.c
       fixed("pinpoint, or strategic?",
             "Pinpoint bombing, which aims at particular targets, or strategic bombing of the sector itself?",
-            "p or s"),
+            "p or s", [ Choice.new("Pinpoint", "p"), Choice.new("Strategic", "s") ]),
       fixed("Bomb what? (ship, plane, land unit, efficiency, commodities)", "What should the bombers aim at?",
             "s ship, p plane, l land unit, e efficiency, or c commodities"),
       fixed("commodity to bomb?", "Which commodity in the sector to bomb?", COMMODITY_HINT),
@@ -258,7 +292,7 @@ module EmpireCommands
         say("Which type of #{kind}?", "a type name; `show #{kind.split.first} build` lists them")
       end ],
       [ /\AAre you sure that you want to build (\d+) of them\?\z/, lambda do |m, _command|
-        say("Really build #{m[1]} of them?", "y to go ahead; anything else cancels")
+        say("Really build #{m[1]} of them?", "y to go ahead; anything else cancels", YES_NO)
       end ],
       [ /\Abuild (span|tower) in what direction\?\z/, lambda do |m, _command|
         say("Which way should the bridge #{m[1]} go?", "a direction letter (y u g j b n)")
@@ -283,7 +317,8 @@ module EmpireCommands
       [ /\A(\w+) number\?\z/, lambda do |m, _command|
         say("Which #{m[1].downcase} offer to consider?", "its number")
       end ],
-      fixed("Accept, decline or postpone?", "What to do with this loan offer?", "a accept, d decline, or p postpone"),
+      fixed("Accept, decline or postpone?", "What to do with this loan offer?", "a accept, d decline, or p postpone",
+            [ Choice.new("Accept", "a"), Choice.new("Decline", "d"), Choice.new("Postpone", "p") ]),
 
       # conv.c
       fixed("Number to convert:",
@@ -291,7 +326,9 @@ module EmpireCommands
 
       # decl.c
       fixed("alliance, friendly, neutrality, hostility, or war?", "What relation to declare?",
-            "a alliance, f friendly, n neutrality, h hostility, or w war"),
+            "a alliance, f friendly, n neutrality, h hostility, or w war",
+            [ Choice.new("Alliance", "a"), Choice.new("Friendly", "f"), Choice.new("Neutrality", "n"),
+              Choice.new("Hostility", "h"), Choice.new("War", "w") ]),
 
       # deli.c: the amount kept is rounded down to a multiple of 8.
       [ /\A(#{COORD}) (.+) threshold or direction or 'query'\?\z/o, lambda do |m, _command|
@@ -307,7 +344,7 @@ module EmpireCommands
       fixed("Number to demobilize :", "How many military in each sector should become civilians? It costs $5 each.",
             "a number; -N leaves N military in each sector"),
       fixed("New civilians on active reserve? (y/n)",
-            "Should the new civilians join your military reserve, ready to be enlisted again?", "y or n"),
+            "Should the new civilians join your military reserve, ready to be enlisted again?", "y or n", YES_NO),
 
       # desi.c
       [ /\A(#{COORD}) (\d+)% (.+?)  desig\?\z/o, lambda do |m, _command|
@@ -367,7 +404,8 @@ module EmpireCommands
       fixed("Target ship?", "Which ship should the missile hit?", "a ship number"),
       fixed("Target sector?", "Which sector should it head for?", "x,y"),
       fixed("Geostationary orbit?", "Should the satellite stay over one spot instead of circling the world?",
-            "y to stay put; n or an empty answer to orbit"),
+            "y to stay put; n or an empty answer to orbit",
+            [ Choice.new("Stay put", "y"), Choice.new("Orbit", "n") ]),
 
       # load.c: what to load, onto which ships or units, then how much.
       [ /\AWhat commodity \(or 'plane' or 'land'\)\?\z/, lambda do |_m, command|
@@ -469,8 +507,10 @@ module EmpireCommands
             "a number"),
 
       # reje.c
-      fixed("reject or accept?", "Start refusing, or accept again?", "r reject or a accept"),
-      fixed("mail, loans, or announcements?", "Which kind of message?", "m mail, l loans, or a announcements"),
+      fixed("reject or accept?", "Start refusing, or accept again?", "r reject or a accept",
+            [ Choice.new("Reject", "r"), Choice.new("Accept", "a") ]),
+      fixed("mail, loans, or announcements?", "Which kind of message?", "m mail, l loans, or a announcements",
+            [ Choice.new("Mail", "m"), Choice.new("Loans", "l"), Choice.new("Announcements", "a") ]),
 
       # repa.c, shark.c
       fixed("Repay loan #?", "Which loan to repay?", "a loan number (the ledger command lists them)"),
@@ -493,18 +533,18 @@ module EmpireCommands
 
       # scra.c, scut.c, upgr.c
       per_command("Ship, land, or plane?",
-                  "scuttle" => [ "What to scuttle: ships, land units, or planes?", "s, l, or p" ],
-                  "upgrade" => [ "What to upgrade: ships, land units, or planes?", "s, l, or p" ],
-                  default: [ "What to scrap: ships, land units, or planes?", "s, l, or p" ]),
+                  "scuttle" => [ "What to scuttle: ships, land units, or planes?", "s, l, or p", SHIP_LAND_PLANE ],
+                  "upgrade" => [ "What to upgrade: ships, land units, or planes?", "s, l, or p", SHIP_LAND_PLANE ],
+                  default: [ "What to scrap: ships, land units, or planes?", "s, l, or p", SHIP_LAND_PLANE ]),
       [ /\AReally (scrap|scuttle) (\d+) (ship|plane|land)s? \[n\]\?\z/, lambda do |m, _command|
-        say("Really #{m[1]} #{m[2]} of your #{table(m[3])}? This can't be undone.", CONFIRM_HINT)
+        say("Really #{m[1]} #{m[2]} of your #{table(m[3])}? This can't be undone.", CONFIRM_HINT, YES_NO)
       end ],
       [ /\AAre you really sure that you want to scrap (.+) \(n\)\?\z/, lambda do |m, _command|
         say("#{m[1]} is a trade ship, and only scuttling a trade ship earns money. Scrap it anyway?",
-            CONFIRM_HINT)
+            CONFIRM_HINT, YES_NO)
       end ],
       [ /\AAre you sure you want to scuttle (.+)\?\z/, lambda do |m, _command|
-        say("Scuttling #{m[1]} here earns nothing. Scuttle it anyway?", CONFIRM_HINT)
+        say("Scuttling #{m[1]} here earns nothing. Scuttle it anyway?", CONFIRM_HINT, YES_NO)
       end ],
 
       # sell.c: sold from a warehouse or harbor.
@@ -523,7 +563,8 @@ module EmpireCommands
       fixed("Share bmap with which country?", "Which friendly country gets a copy of your bmap?", COUNTRY_HINT),
 
       # shoo.c
-      fixed("Shoot what <civ or uw>", "Shoot civilians or uncompensated workers?", "c or u"),
+      fixed("Shoot what <civ or uw>", "Shoot civilians or uncompensated workers?", "c or u",
+            [ Choice.new("Civilians", "c"), Choice.new("Uncompensated workers", "u") ]),
       [ /\Anumber of (.+) to shoot\?\z/, lambda do |m, _command|
         say("How many #{m[1]} to shoot in each sector?", "a number")
       end ],
@@ -568,7 +609,8 @@ module EmpireCommands
             "an amount in dollars"),
 
       # tran.c
-      fixed("transport what (nuke or plane):", "Move nukes or planes?", "n or p"),
+      fixed("transport what (nuke or plane):", "Move nukes or planes?", "n or p",
+            [ Choice.new("Nukes", "n"), Choice.new("Planes", "p") ]),
 
       # xdump.c
       fixed("Table name, or meta?", "Which table to dump? meta describes a table's columns instead.",
@@ -577,7 +619,8 @@ module EmpireCommands
 
       # zdon.c: updates on demand.
       fixed("Want update? [Yes|No|Check]", "Are you ready for the next update? It runs when enough countries say yes.",
-            "y yes, n no, or c to check your current answer")
+            "y yes, n no, or c to check your current answer",
+            [ Choice.new("Yes", "y"), Choice.new("No", "n"), Choice.new("Check my answer", "c") ])
     ].freeze
   end
 end
