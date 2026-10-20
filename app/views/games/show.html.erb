@@ -54,8 +54,8 @@
           <%= button_to "Cancel reservation", game_game_reservation_path(@game),
                 method: :delete, class: "pe-btn pe-btn-secondary" %>
         <% elsif @game.seats_available? %>
-          <%= form_with url: game_game_reservation_path(@game), method: :post, class: "pe-reserve-form",
-                local: true do |f| %>
+          <%= form_with url: game_game_reservation_path(@game), method: :post, scope: :reservation,
+                class: "pe-reserve-form", local: true do |f| %>
             <%= f.text_field :country_name, required: true, pattern: "[A-Za-z0-9][A-Za-z0-9_-]*",
                   maxlength: 19, placeholder: "country name", autocomplete: "off",
                   autocapitalize: "off", spellcheck: false %>

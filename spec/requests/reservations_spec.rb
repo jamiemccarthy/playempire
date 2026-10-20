@@ -24,6 +24,35 @@ RSpec.describe "Reservations", type: :request do
   end
 
   describe "POST create" do
+    # R-27
+    describe "the reserve form as each page renders it" do
+      # Submits the form's own field names, so a form whose names don't match
+      # what the controller expects fails here rather than only in a browser.
+      def submit_rendered_form(page_path)
+        get page_path
+        form = Nokogiri::HTML(response.body).at_css("form.pe-reserve-form")
+        field = form.at_css("input[type=text]")
+        params = form.css("input[type=hidden]").to_h { |input| [ input["name"], input["value"] ] }
+        post form["action"], params: params.merge(field["name"] => "Freedonia")
+      end
+
+      it "is accepted from the games list" do
+        sign_in
+        submit_rendered_form(games_path)
+
+        expect(response).to redirect_to(games_path)
+        expect(GameReservation.last).to have_attributes(game: game, user: user, country_name: "Freedonia")
+      end
+
+      it "is accepted from the game's own page" do
+        sign_in
+        submit_rendered_form(game_path(game))
+
+        expect(response).to redirect_to(games_path)
+        expect(GameReservation.last).to have_attributes(game: game, user: user, country_name: "Freedonia")
+      end
+    end
+
     it "sends someone who is not signed in to sign in" do
       reserve
       expect(response).to redirect_to(new_session_path)
