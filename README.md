@@ -40,13 +40,13 @@ every name.
 
 A game needs two Empire images, built from the sibling
 [`empserver-docker`](https://github.com/jamiemccarthy/empserver-docker)
-checkout, and the gateway, which `bin/dev` doesn't start:
+checkout. `bin/dev` starts the gateway alongside the app, listening on
+127.0.0.1 only.
 
 ```bash
 (cd ../empserver-docker && \
   docker build -f docker/Dockerfile --target server -t empserver:4.4.1 . && \
   docker build -f docker/Dockerfile --target tools -t empserver:tools .)
-dotenv bin/gateway         # in another terminal
 ```
 
 Then create a game from `/admin`. Each game container publishes its Empire

@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — The inspector's Move and Build make the player pick; bin/dev starts the gateway
+Jamie decided that `move` and `build` get no default argument. The sector
+inspector's `move c`, `move f` and `build s` buttons became a Move and a Build
+button that each open a row of choices (the sector's commodities above 0, or
+`MapsHelper::SECTOR_BUILD_KINDS`), and nothing is filled until the player
+picks (R-95). Separately, `Procfile.dev` now starts the gateway, bound to
+127.0.0.1, so a game created in development can finish setup without a second
+terminal.
+
 ### 2026-10-20 — Sector inspector, hidden-tab alerts and question choices built
 Built the **hidden-tab alerts** (R-94), **sector inspector** (R-95) and
 **question choices** (R-103); all three rows are now `automated`.

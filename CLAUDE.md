@@ -64,7 +64,7 @@ because the Dockerfile and CI both assume amd64.
 ## Quick Commands
 
 ```bash
-bin/dev                                              # Start dev server (Puma, Sass, jobs, game-containers service; not the gateway)
+bin/dev                                              # Start dev server (Puma, Sass, jobs, game-containers service, gateway)
 bundle exec rake rspec:claude                        # Run all specs (use this, not bare rspec — logs output, captures seed, skips coverage)
 bundle exec rake rspec:claude ARGS="spec/path.rb"    # Run one file
 bundle exec rake rspec:claude ARGS="--seed 1234"     # Replay a specific seed

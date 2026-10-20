@@ -552,6 +552,8 @@ export default class extends Controller {
       return [dt, dd]
     }))
 
+    this.closeChoices()
+    this.fillMoveChoices(items, coords)
     for (const button of this.card.querySelectorAll("[data-inspector-text]")) {
       button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
     }
@@ -564,7 +566,42 @@ export default class extends Controller {
   // buttons that fill a command into it are unavailable.
   updateCardButtons() {
     if (!this.card) return
-    for (const button of this.card.querySelectorAll("[data-inspector-text]")) button.disabled = this.asking
+    const buttons = this.card.querySelectorAll("[data-inspector-text], [data-inspector-picker], [data-inspector-choice]")
+    for (const button of buttons) button.disabled = this.asking
+    if (this.asking) this.closeChoices()
+  }
+
+  // The Move row offers each commodity the sector holds, labelled with its
+  // Empire letter; picking one prefills "move <letter> x,y ".
+  fillMoveChoices(items, coords) {
+    const row = this.card.querySelector("[data-inspector-choices='move']")
+    const names = this.constructor.ITEM_NAMES
+    row.replaceChildren(...Object.entries(names).filter(([letter]) => items[letter] > 0).map(([letter, name]) => {
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = "pe-btn pe-btn-quiet"
+      button.dataset.action = "command#prefill"
+      button.dataset.inspectorChoice = ""
+      button.dataset.commandTextParam = `move ${letter} ${coords} `
+      button.textContent = `${name.toLowerCase()} (${letter})`
+      return button
+    }))
+  }
+
+  // Opens the named choice row (closing the other); a second press closes it.
+  toggleChoices(picker) {
+    const open = picker.getAttribute("aria-expanded") !== "true"
+    this.closeChoices()
+    if (!open) return
+    picker.setAttribute("aria-expanded", "true")
+    const row = this.card.querySelector(`[data-inspector-choices='${picker.dataset.inspectorPicker}']`)
+    row.hidden = false
+    row.querySelector("button")?.focus()
+  }
+
+  closeChoices() {
+    for (const picker of this.card.querySelectorAll("[data-inspector-picker]")) picker.setAttribute("aria-expanded", "false")
+    for (const row of this.card.querySelectorAll("[data-inspector-choices]")) row.hidden = true
   }
 
   // The card sits at the pane's right; if the selected cell is under it, it
@@ -579,11 +616,21 @@ export default class extends Controller {
 
   onCardClick(event) {
     if (event.target.closest("[data-inspector-close]")) this.closeCard()
+    const picker = event.target.closest("[data-inspector-picker]")
+    if (picker) this.toggleChoices(picker)
+    if (event.target.closest("[data-inspector-choice]")) this.closeChoices()
   }
 
+  // Escape closes an open choice row first; with none open it closes the card.
   onCardKeydown(event) {
     if (event.key !== "Escape") return
     event.preventDefault()
+    const open = this.card.querySelector("[data-inspector-picker][aria-expanded='true']")
+    if (open) {
+      this.closeChoices()
+      open.focus()
+      return
+    }
     this.closeCard()
   }
 

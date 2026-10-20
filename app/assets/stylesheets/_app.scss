@@ -2006,6 +2006,15 @@ textarea {
   gap: var(--pe-space-1);
 }
 
+.pe-inspector__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pe-space-1);
+  margin-top: var(--pe-space-2);
+
+  &[hidden] { display: none; }
+}
+
 // ── Question choices ──────────────────────────────────────────────────────
 // Buttons under an open question that fill the answer field (R-103).
 

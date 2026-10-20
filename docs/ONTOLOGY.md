@@ -928,9 +928,14 @@ selected cell owned by the player → a card, inside the map dialog so it shows 
   any other item above 0, all from the cell's data-sector; no request
 selected cell not owned → selected, no card
 close button, or Escape in the card → card closed, selection cleared
-buttons (MapsHelper::SECTOR_COMMANDS) prefill through command#prefill, never send, and are
-  disabled while a question is open: designate x,y · move c x,y · move f x,y · build s x,y ·
-  distribute x,y · census x,y
+buttons never send, and are disabled while a question is open (an open choice row closes):
+  designate x,y · distribute x,y · census x,y prefill directly (MapsHelper::SECTOR_COMMANDS)
+  Move and Build have no default; each opens a row of choices in the card and the player picks:
+    Move → each commodity the sector holds above 0, in words with its Empire letter
+           ("civilians (c)") → prefill move <letter> x,y
+    Build → ship s, land unit l, plane p, bridge span b, nuke n, tower t
+           (MapsHelper::SECTOR_BUILD_KINDS) → prefill build <letter> x,y
+  a pick, a second press, or Escape closes the row; Escape with no row open closes the card
 ```
 
 **map layers** — *Serves: G-5.* (`R-96`). The map can be coloured by

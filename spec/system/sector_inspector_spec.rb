@@ -87,6 +87,77 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
+  it "shows the commodities the sector holds when Move is pressed, and fills nothing" do
+    cell(0, 0).click
+    click_button "Move"
+
+    within("#inspector-move-choices") do
+      expect(page).to have_button("civilians (c)")
+      expect(page).to have_button("military (m)")
+      expect(page).to have_button("food (f)")
+      expect(page).to have_no_button("uncompensated workers (u)")
+      expect(page).to have_no_button("shells (s)")
+    end
+    expect(page).to have_field("command_line", with: "")
+    sleep 0.5
+    expect(EmpireGateway).not_to have_received(:send_line)
+  end
+
+  # R-95
+  it "fills move <letter> x,y from a picked commodity, closes the row and sends nothing" do
+    cell(2, 0).click
+    click_button "Move"
+    within("#inspector-move-choices") { expect(page).to have_no_button("military (m)") }
+    click_button "food (f)"
+
+    expect(page).to have_field("command_line", with: "move f 2,0 ")
+    expect(page).to have_no_css("#inspector-move-choices", visible: :visible)
+    sleep 0.5
+    expect(EmpireGateway).not_to have_received(:send_line)
+  end
+
+  # R-95
+  it "offers the build kinds when Build is pressed and fills build <letter> x,y from a pick" do
+    cell(0, 0).click
+    click_button "Build"
+
+    within("#inspector-build-choices") do
+      %w[ship land\ unit plane bridge\ span nuke tower].each { |kind| expect(page).to have_button(kind) }
+    end
+    expect(page).to have_field("command_line", with: "")
+    click_button "plane"
+
+    expect(page).to have_field("command_line", with: "build p 0,0 ")
+    expect(page).to have_no_css("#inspector-build-choices", visible: :visible)
+    sleep 0.5
+    expect(EmpireGateway).not_to have_received(:send_line)
+  end
+
+  # R-95
+  it "closes the choice row on a second press of Move and on Escape, and disables the choices while a question is open" do
+    cell(0, 0).click
+    click_button "Move"
+    expect(page).to have_css("#inspector-move-choices", visible: :visible)
+    click_button "Move"
+    expect(page).to have_no_css("#inspector-move-choices", visible: :visible)
+
+    click_button "Build"
+    expect(page).to have_css("#inspector-build-choices", visible: :visible)
+    page.find("#inspector-build-choices button", text: /ship/i).send_keys(:escape)
+    expect(page).to have_no_css("#inspector-build-choices", visible: :visible)
+    expect(page).to have_css("#sector-inspector")
+
+    click_button "Move"
+    page.execute_script(
+      "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
+      "new CustomEvent('command:asking', { detail: { asking: true }, bubbles: true }))"
+    )
+    expect(page).to have_button("Move", disabled: true)
+    expect(page).to have_button("Build", disabled: true)
+    expect(page).to have_no_css("#inspector-move-choices", visible: :visible)
+  end
+
+  # R-95
   it "disables the card's buttons while the server is asking a question" do
     cell(0, 0).click
     page.execute_script(

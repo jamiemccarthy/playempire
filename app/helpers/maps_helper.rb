@@ -82,11 +82,21 @@ module MapsHelper
   # the line (D-57).
   SECTOR_COMMANDS = [
     [ "Designate", "designate %s " ],
-    [ "Move civilians", "move c %s " ],
-    [ "Move food", "move f %s " ],
-    [ "Build ship", "build s %s " ],
     [ "Distribute", "distribute %s " ],
     [ "Census", "census %s" ]
+  ].freeze
+
+  # The two commands whose first argument the player picks from a row of
+  # choices on the card rather than from a default. "move" offers the
+  # commodities the sector holds (the controller builds that row); "build"
+  # offers these, the letters `build` reads as its first argument (buil.c).
+  SECTOR_BUILD_KINDS = [
+    [ "ship", "s" ],
+    [ "land unit", "l" ],
+    [ "plane", "p" ],
+    [ "bridge span", "b" ],
+    [ "nuke", "n" ],
+    [ "tower", "t" ]
   ].freeze
 
   private
