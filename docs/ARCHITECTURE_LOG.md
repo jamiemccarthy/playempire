@@ -12,6 +12,31 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — On the play page, typing goes to the command field
+Jamie decided D-59: with no modal open and no other text field focused, keys
+typed on the play page go to the command field wherever the player clicked,
+with up and down stepping through command history and left and right moving
+the cursor. Until now only Tab and `/`, pressed while nothing had focus, moved
+there. New rule **command field keeps the keyboard** (R-106, not yet covered);
+**command history** (R-92) now also says down past the newest returns to the
+line being typed. The exceptions for modifier keys and for Tab, Enter and
+Space on a focused button are proposed, not decided.
+
+### 2026-10-20 — Play-page aids decided, not yet built
+Jamie decided fifteen additions to the play page, all wanted, with only their
+order open: D-56, the Play-page aids rules in ONTOLOGY, and R-90 to R-104 in
+CRITERIA, all `not yet covered`. Route preview (R-75) joins them. Jamie also
+decided D-57 (every aid prefills rather than sends) and D-58 (the app never
+runs a command that costs BTUs on its own, with R-105 to check it), which
+settles Q-7, raised the same day: the warnings pane shows `starvation` and
+`budget` output as Empire printed it, labeled with its turn, and `budget`
+output appears only after the player types the command. Jamie settled Q-8,
+also raised that day, by narrowing D-17 from "command output isn't parsed" to
+"never parsed to learn game state", so linking coordinates in output is
+allowed; a click on one acts as a click on that map cell. Issues will be
+filed later; none exist yet. Routes and stream targets for each aid go into the
+interface section when it is built.
+
 ### 2026-10-18 — Design-doc review after the container work
 A review of the whole repo for loose ends after the container changes.
 CRITERIA moved R-73, R-74, R-76 and R-86, all built and automated, out of

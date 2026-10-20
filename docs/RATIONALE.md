@@ -85,8 +85,9 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** 51 tables, one piece of code. A table is a symbol table if its own layout is exactly an int then a string; that test lets one decoder turn `nat.stat` into a name and leave `sect.des` as an id. A player's records omit deity-only fields, so the decoder detects which shape it got.
 - **Evidence:** Checked 2026-08-23: all 1024 sectors of the dev world decoded; a deity `map` window and `xdump sect` of the same window agree on all 59 sectors.
 
-### D-17 Command output isn't parsed — *Decided*
-- **Why:** Empire's commands are actions whose results can be read from the tables afterwards. The only server text the app matches is a few fixed lines: the sanctuary-break confirmation, `edit`'s usage line on a refused rename, and the sanctuary refusal of `xdump`/`map`. Each is specific to 4.4.1, which is pinned.
+### D-17 Command output is never parsed to learn game state — *Decided*
+- **Why:** Empire's commands are actions whose results can be read from the tables afterwards. The only server text the app matches to act on is a few fixed lines: the sanctuary-break confirmation, `edit`'s usage line on a refused rename, and the sanctuary refusal of `xdump`/`map`. Each is specific to 4.4.1, which is pinned.
+- **Decorating output is allowed.** Turning sector coordinates in the output into links (the **linked coordinates** rule, unbuilt) matches text only to change how it's shown. The app learns nothing from the match and stores nothing, so a coordinate it misreads costs a wrong highlight, not wrong state.
 
 ### D-18 The map is three tiers composited in the gateway, and never polled on a timer — *Decided*
 - **Why:** ownership is narrower than knowledge, and explored-but-unowned terrain exists only in Empire's `map` and `bmap` memory. Running `map` writes that memory to disk, so reads happen on demand, limited per country, and the panes reload one at a time after output lands, throttled by `paneReloadInterval` (G-4 without hammering the server).
@@ -230,6 +231,25 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** three hand-written copies; a plain-Ruby file shared by `lib/` and `gateway/`; generating the gateway's table from `PrefixResolver`.
 - **Why:** a minimum abbreviation corrected in one copy stays wrong in the others. `EmpireCommandLimit` computes its numbers from `PrefixResolver.minimum_abbreviation`. The gateway can't load `lib/`, so `Empire::Interceptions` keeps literal numbers and a spec fails when one differs from what `PrefixResolver` computes; that is less machinery than a shared file or a generator for a table of a dozen entries.
 
+### D-56 The play page gains aids that bring a text game up to date without hiding it — *Decided, unbuilt*
+- **What:** the fifteen rules under Play-page aids in ONTOLOGY (R-90 to R-104): a game clock, a turn divider, command history, linked coordinates, hidden-tab alerts, a sector inspector, map layers, units on the map, map navigation, a sector table, a warnings pane, news and relations, a "while you were away" summary, buttons for a question's answers, and a first-session checklist. Route preview (D-46, R-75) belongs with them.
+- **Why:** a player shouldn't have to guess when the next update comes, retype a command, or read three columns of `census` output to see that their mines are failing (G-4, G-5). Each aid presents what Empire already says to that country, so the game stays the real one (G-3) and fog of war holds (G-2). All of them are wanted; only the order is open.
+- **Alternatives:** a new client that replaces the command line with menus. That hides Empire's commands, which is what makes it Empire.
+
+### D-57 Aids prefill commands; the player sends every one — *Decided*
+- **Alternatives:** buttons that run a command directly, such as "Designate as mine" sending `designate` at once.
+- **Why:** sending is what keeps the game hands-on, and a filled-in command line also shows the player the command they'd have typed, so they learn it (G-5). It also means no aid can spend BTUs or change the world without the player seeing the line first.
+- **Scope:** few aids may be able to fill in a whole command; filling the command word or one argument counts. Which prefills turn out useful is found while building them.
+
+### D-58 The app never runs a command that costs BTUs on its own — *Decided*
+- **Why:** BTUs are the player's to spend. A pane or aid that ran `budget` (one BTU) after every update would quietly drain them in a game with BLITZ off. So the page runs only free commands itself, and output from a costly one appears only after the player types it, labeled with its turn (the **warnings pane** rule).
+- **Evidence:** Read: `empmod.c` gives `map`, `bmap`, `xdump`, `version` and `starvation` a cost of 0 and `budget` a cost of 1.
+
+### D-59 On the play page, the keyboard belongs to the command field — *Decided, unbuilt*
+- **Why:** Empire is played by typing. A player who clicks a map cell, a pane or a button to look at something should be able to type the next command at once, as at a terminal whose cursor is always ready (G-5). Up and down step through earlier commands and left and right move the cursor, as in a shell, whatever was clicked last.
+- **Scope:** an open modal and any other text field keep their own keys. [P] So do keys held with Ctrl, Cmd or Alt, so copying text from the transcript still works, and Tab, Enter and Space on a focused button or link, so the page can still be used from the keyboard alone. The cost is that arrow keys no longer scroll the page or transcript; the scroll wheel and Page Up and Page Down still do.
+- **Alternatives:** ordinary browser focus, where keys go to whatever was clicked last and the player clicks back into the field. Single-letter shortcuts for aids (say `m` for the map) don't fit either: on this page a letter is the start of a command.
+
 ## Site
 
 ### D-49 One admin flag; non-admins get 404 — *Decided*
@@ -289,6 +309,7 @@ finishes, and its history becomes public.
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
 | Offensive ship or unit names | `name` refused when masked | R-48 |
+| Smuggling markup through game text into linked coordinates (D-56, unbuilt) | output escaped before any link is added | R-93 |
 | Forum spam | per-player thread and reply limits; per-address `forum/ip` throttle | R-80 |
 | Calling internal endpoints without the secret | 401; the rack-attack exemption requires the secret | R-13 |
 | Bypassing Cloudflare to forge client addresses | origin firewall, checked by `bin/check-origin-firewall` (CLAUDE.md) | manual |

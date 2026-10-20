@@ -748,6 +748,21 @@ else → the command's arguments from its form, the next one marked, each glosse
 `PrefixResolver.visible_commands` for this country, embedded in the page;
 deity and testing commands are never in it.
 
+**command field keeps the keyboard** — **[D, unbuilt]** *Serves: G-5.*
+(`R-106`, D-59). On the play page, typing goes to the command field wherever
+the player last clicked, so clicking the map, a pane or a button never means
+clicking back into the field before typing.
+```
+a key pressed on the play page:
+  a modal (<dialog>) is open, or another text field has focus → the key goes there
+  [P] Ctrl, Cmd or Alt held; or Tab, Enter or Space on a focused button or link
+      → the browser's own meaning (copy, find, keyboard navigation)
+  a printable character, Backspace, or an arrow → into the command field:
+    up / down step through **command history**; left / right move the cursor
+```
+Built today: Tab and `/`, pressed while nothing has focus, move to the field
+(`command_controller.js`).
+
 **translate question** — *Serves: G-5.* `PromptTranslator` matches the open
 question exactly and returns its meaning and a hint; no match shows Empire's
 text alone.
@@ -817,6 +832,102 @@ dashboard lists shows its countries' players and, separately, its
 country there (every sign-up before the start; any the start couldn't turn
 into a country after it). Preloaded, so the page's queries don't grow with
 the number of games.
+
+### 4.10 Play-page aids
+
+All **[D, unbuilt]** (D-56). Each one shows, suggests or prefills; the player
+still sends every command (D-57). None runs a command that costs BTUs (D-58,
+`R-105`). They read only what the player's own
+session can see (G-2), and any that asks Empire for data goes through a
+per-country limited route like **map view** and refreshes after output or an
+update lands, never on a timer (D-18). The order they're built in is open.
+Mechanisms marked [P] are proposals for when each is built.
+
+**game clock** — *Serves: G-4, G-5.* (`R-90`). A pane showing the turn, a
+live countdown to the next update, and how often updates come.
+```
+render from games.turn, next_update_at, update_frequency   (no Empire call; D-28)
+the browser counts down to next_update_at; past it: "updating…"
+when GameStatusRefreshJob sees the turn change → replace the pane on every country stream of the game
+```
+
+**turn divider** — *Serves: G-4.* (`R-91`). A line in the transcript, such as
+"── Turn 42 ──", when an update lands, so output before and after it can be
+told apart.
+```
+when GameStatusRefreshJob sees the turn change → append the divider on every country stream
+[P] also written to each country's scrollback, so a reload shows it
+```
+
+**command history** — *Serves: G-5.* (`R-92`). Up and down arrows in the
+command field step through the player's earlier command lines, as a terminal
+does; down past the newest returns to the line they were typing. Answers to
+questions aren't included. [P] Taken from the player's own
+`commands` rows, so it follows them between devices.
+
+**linked coordinates** — *Serves: G-5.* (`R-93`). A sector coordinate in
+Empire's output becomes a link. A click scrolls the map to that sector and
+then acts exactly as a click on its map cell would: it highlights it, opens
+the **sector inspector**, and fills a sector argument as the **map and command
+line** rule says. A range such as `-5:5,-3:3` is not linked. The text is
+escaped before any link is added (`rails-html-safety`). Display only: nothing
+is learned or stored from the match (D-17).
+
+**hidden-tab alerts** — *Serves: G-4.* (`R-94`). While the page is hidden, the
+tab title counts unread messages and `flash` / `inform` payloads ("(2)
+Playempire"), cleared when the page is visible again. Browser notifications
+for the same events, only after the player turns them on.
+
+**sector inspector** — *Serves: G-5.* (`R-95`). A click on a sector the player
+owns pins a card with what the map pane already carries for it (designation,
+efficiency, mobility, people, food, goods). Its buttons prefill commands about
+that sector (`designate x,y`, `move … x,y`, `build … x,y` and so on). No new
+Empire call.
+
+**map layers** — *Serves: G-5.* (`R-96`). The map can be coloured by
+designation, efficiency, mobility, civilians or food, from the sector data the
+map pane already carries. The choice is kept in the browser.
+
+**units on the map** — *Serves: G-5.* (`R-97`). The player's ships, planes and
+land units are drawn as markers at their location, from the same `xdump` data
+as **nation view**; a unit in the Nation pane's tables links to its marker.
+
+**map navigation** — *Serves: G-5.* (`R-98`). Zoom, pan, and a "centre on my
+capital" control, done in the browser.
+
+**sector table** — *Serves: G-5.* (`R-99`). A sortable, filterable table of the
+player's own sectors, from their own `xdump sect`, in place of reading
+`census`, `commodity` and `resource` output side by side.
+
+**warnings pane** — *Serves: G-5.* (`R-100`). Empire's own `starvation` and
+`budget` output, shown as Empire printed it (G-3: Empire does the calculation;
+D-17: nothing is parsed). Each section names the turn its output is from, so
+old output reads as old.
+```
+starvation (costs no BTUs): runs on the player's session after each update
+budget (costs a BTU, so never run by the page; D-58):
+  the batch of the player's own latest `budget`, from their `commands` rows
+  the player typing `budget` → refresh the section
+```
+
+**news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
+headlines from the player's own `xdump news`, and the relations the player's
+own `xdump relat` shows, which Empire masks the way it would for that country.
+
+**while you were away** — *Serves: G-4, G-5.* (`R-102`). When a player opens
+the play page after missing updates: how many, messages that arrived, and
+headlines naming their country since. [P] A `last_seen_turn` on the country
+records the turn they last had the page open.
+
+**question choices** — *Serves: G-5.* (`R-103`). When the open question has a
+fixed set of answers (yes/no, or one of a list), they show as buttons next to
+its plain-English meaning. A button fills the answer field; the player sends
+it.
+
+**first-session checklist** — *Serves: G-5.* (`R-104`). A pane listing the
+opening moves from the `how-to-play-empire` skill, each ticked once the
+player's own `commands` rows show it done. The player can dismiss it. [P] A
+dismissal time on the country keeps it dismissed.
 
 ---
 
