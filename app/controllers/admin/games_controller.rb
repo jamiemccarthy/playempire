@@ -101,7 +101,7 @@ module Admin
       end
 
       GameEnder.new(game).declare(reason: reason, by: current_user)
-      redirect_to admin_game_path(game.name), notice: "#{game.name} is finished."
+      redirect_to admin_game_path(game.name), notice: "#{game.name} is finished, and its container is being stopped."
     rescue ArgumentError => e
       redirect_to admin_game_path(game.name), alert: e.message
     end

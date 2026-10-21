@@ -15,8 +15,8 @@
 # game's update pace (D-31). It reads the world through the
 # same decoded deity read snapshot capture uses (EmpireGateway.capture_world),
 # so the passwd field is stripped in the gateway and never reaches Rails
-# (D-13). It never stops the container — that is a separate admin action, and
-# the data is kept until the admin destroys it.
+# (D-13). Game#finish! queues stopping the container (D-30); its volumes are
+# kept until an admin destroys the game.
 class GameEnder
   # Nation-table statuses that are not a country in play: empty slots and the
   # deity.

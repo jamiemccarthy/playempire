@@ -142,7 +142,7 @@ C source (`~/Projects/empserver-docker`).
 - **Evidence:** Read `src/server/update.c` (the "Missed the update!" branch).
 
 ### D-30 Endings are chosen when the game is created and recorded when they happen — *Decided*
-- **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. Finishing writes when, which rule, and the standings together. The container keeps running until an admin destroys it.
+- **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. Finishing writes when, which rule, and the standings together, then stops the container (`GameContainerStopJob`). Nothing reads a finished game's world: backups, snapshots, status refreshes and ending checks run only for running games. A running container would keep advancing turns away from the final standings and the last backup, and keep its memory. The volumes stay until an admin destroys the game, and an admin can start the container again to look at the world; the game stays finished.
 
 ### D-31 Endings are evaluated once per update interval — *Decided*
 - **Alternatives:** run the job at the default update pace (a faster game is checked less than once per update); evaluate right after each world snapshot (ties two jobs together).

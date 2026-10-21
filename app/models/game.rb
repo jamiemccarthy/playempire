@@ -182,8 +182,9 @@ class Game < ApplicationRecord
   end
 
   # Record that this game has finished, capturing when, why, and the standings
-  # at that moment. The caller is responsible for deciding that the ending
-  # rule's condition has been met; this method writes the result.
+  # at that moment, and queue stopping its container (D-30). The caller is
+  # responsible for deciding that the ending rule's condition has been met;
+  # this method writes the result.
   def finish!(reason:, standings: nil, by: nil)
     raise ArgumentError, "#{name} is already finished" if finished?
 
@@ -194,6 +195,7 @@ class Game < ApplicationRecord
       standings: standings,
       finished_by: by
     )
+    GameContainerStopJob.perform_later(self) if container_name
   end
 
   private
@@ -212,7 +214,7 @@ class Game < ApplicationRecord
   end
 
   def distance_of_time_in_words(from, to)
-    mins = ((to - from) / 60).round
+    mins = ((to - from).abs / 60).round
     if mins < 60
       "#{mins} minute#{mins == 1 ? "" : "s"}"
     elsif mins < 1440

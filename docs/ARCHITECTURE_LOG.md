@@ -12,6 +12,9 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — Finishing a game stops its container
+D-30 said a finished game's container kept running until the game was destroyed, while the admin warnings list (`GameReconciler`) reported a finished game with a running container as drift, so every finished game showed there. Nothing reads a finished game's world, and a running container kept advancing turns past the final standings, so D-30 now has `Game#finish!` queue `GameContainerStopJob`, which stops the container and keeps its volumes (R-32). The reconciler is unchanged; it now reports a finished game's running container only when the stop failed or an admin started it again.
+
 ### 2026-10-20 — Game start and end times are entered in the admin's own time zone; a past start is refused
 The new-game form labelled its times UTC while the field looks like local time, so an admin in US Eastern typed 19:00 and got a start four hours in the past; setup then finished and the game began at once with no reservations. The form now reads the times in the browser's time zone (a Stimulus controller sends the zone name; the server resolves the offset for the chosen date), refuses a missing or unknown zone, and `GameOptions` refuses a start more than `START_GRACE` (one minute) in the past (R-107). Each time field's label names the zone, and focusing an empty one fills in the current local time rounded up to 5 minutes (R-108); it fills on focus rather than at page load so an untouched field stays blank, which still means "start at once", and the value is fresh. The admin game page shows times in the viewer's zone. Blank `starts_at` behaves as before: the game goes running when setup finishes.
 

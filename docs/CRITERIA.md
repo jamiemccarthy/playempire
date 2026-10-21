@@ -69,7 +69,7 @@ table disagree.
 | R-29 | `starts_at` reached | **start game** claims a country for each active reservation, skips failures, sets `running`; does nothing for a game that isn't pending or isn't due | automated |
 | R-30 | deity `xdump game` and `xdump updates` output | **refresh status** writes `turn` and `next_update_at`, and `last_update_at` when the turn advances; skips games that aren't running | automated |
 | R-31 | a running game with an ending rule | `scheduled` finishes after `ends_at` and not before; `last_standing` finishes when at most one country holds sectors, never for a one-country game, reading the decoded tables; the standings recorded name each country in play with its sector count, most first, and carry no password; `admin_declared` is never finished by the evaluator | automated |
-| R-32 | `finish!` | sets status, time, reason and standings together; raises if already finished | automated |
+| R-32 | `finish!` | sets status, time, reason and standings together; raises if already finished; queues stopping the container, which is retried while Docker refuses | automated |
 | R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing; it runs on a schedule | automated |
 | R-70 | a player wanting a country | countries are taken only by reserving before the start; `/claim` is refused for running, pending and finished games | automated |
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |

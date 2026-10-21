@@ -587,8 +587,9 @@ can't be read, with no standings.
 
 **finish game** — *Serves: G-7.* `Game#finish!(reason:, standings:, by:)`:
 refuse if already finished; write `status = finished`, `finished_at`,
-`ending_reason`, `standings` and `finished_by` together. The container is left
-running.
+`ending_reason`, `standings` and `finished_by` together, then queue
+`GameContainerStopJob`, which stops the container and is retried while Docker
+refuses (D-30). The volumes stay.
 
 **admin declares finished** — *Serves: G-7, G-8.* `Admin::GamesController#finish`
 → `GameEnder#declare`, from the admin game page, for a running game under any

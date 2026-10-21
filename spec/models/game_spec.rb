@@ -146,6 +146,22 @@ RSpec.describe Game, type: :model do
       expect { game.finish!(reason: "again") }.to raise_error(ArgumentError)
     end
 
+    it "queues stopping its container" do
+      game = FactoryBot.create(:game, status: "running", container_name: "playempire-game-7")
+
+      expect {
+        game.finish!(reason: "Over")
+      }.to have_enqueued_job(GameContainerStopJob).with(game)
+    end
+
+    it "queues nothing for a game that never got a container" do
+      game = FactoryBot.create(:game, status: "running", container_name: nil)
+
+      expect {
+        game.finish!(reason: "Over")
+      }.not_to have_enqueued_job(GameContainerStopJob)
+    end
+
     it "works without standings" do
       game = FactoryBot.create(:game, status: "running")
 
@@ -177,9 +193,19 @@ RSpec.describe Game, type: :model do
       expect(game.status_in_words).to eq("running")
     end
 
-    it "describes a finished game" do
+    it "describes a finished game in days" do
       game = FactoryBot.build(:game, status: "finished", finished_at: 2.days.ago)
-      expect(game.status_in_words).to start_with("finished")
+      expect(game.status_in_words).to eq("finished 2 days ago")
+    end
+
+    it "describes a game finished hours ago in hours" do
+      game = FactoryBot.build(:game, status: "finished", finished_at: 170.minutes.ago)
+      expect(game.status_in_words).to eq("finished 2 hours ago")
+    end
+
+    it "describes a game finished minutes ago in minutes" do
+      game = FactoryBot.build(:game, status: "finished", finished_at: 5.minutes.ago)
+      expect(game.status_in_words).to eq("finished 5 minutes ago")
     end
   end
 
