@@ -18,6 +18,7 @@ module Empire
     NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
     NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
     RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/relations\z}
+    OWN_RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/own-relations\z}
     NEWS     = %r{\A/games/([^/]+)/sessions/([^/]+)/news\z}
     WORLD    = %r{\A/games/([^/]+)/sessions/([^/]+)/world\z}
 
@@ -76,6 +77,8 @@ module Empire
         nations(match[2])
       elsif method == "GET" && (match = RELATIONS.match(path))
         relations(match[2])
+      elsif method == "GET" && (match = OWN_RELATIONS.match(path))
+        own_relations(match[2])
       elsif method == "GET" && (match = NEWS.match(path))
         news(match[2])
       elsif method == "GET" && (match = WORLD.match(path))
@@ -168,6 +171,13 @@ module Empire
       return json(403, error: "relations requires a deity session") unless entry.deity?
 
       json(200, relations: Empire::RelationsView.fetch(entry.session))
+    end
+
+    # The relations table as the session's own country may read it, with
+    # Empire's masking applied. Any session may call it; it is the player read,
+    # where /relations is the deity-only read. See PlayerRelationsView.
+    def own_relations(id)
+      json(200, relations: Empire::PlayerRelationsView.fetch(@registry.find(id).session))
     end
 
     # The world's news with each item's headline wording, from the player's own

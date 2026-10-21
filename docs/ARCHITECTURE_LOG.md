@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-21 — Sector table, news and relations, first-session checklist and route preview built; every play-page aid done
+R-75, R-99, R-101, R-104 and R-105 are now `automated`, which finishes D-56 and closes #53.
+- Sector table: under the map, from the map's own `xdump sect` read; sorting and filtering are in the browser and survive map refreshes through `sessionStorage`.
+- News and relations: one pane request on the player's own session. The gateway gained `GET …/own-relations` (`PlayerRelationsView`), Empire-masked for that country; the deity-only `/relations` is unchanged.
+- First-session checklist: steps tick from the country's `commands` rows by Empire's prefix rule, refreshed by `CommandJournal`. Jamie decided the dismissal lives on the country (`checklist_dismissed_at`), not in the browser.
+- Route preview: a clicked destination for `move`/`explore` runs `bestpath` on the player's own session through `RoutePreviewsController`, and the direction letters go into the command line; any failure inserts the coordinate. Before this, a click at that argument inserted nothing.
+- R-105's spec lists every command word the code sends on its own and checks each player-session one costs 0 BTUs in the generated command table.
+
 ### 2026-10-20 — Map layers, units on the map, map navigation, warnings pane and "while you were away" built
 R-96, R-97, R-98, R-100 and R-102 are now `automated`.
 - The map aids run in the browser in `map_interaction_controller.js`, from data already on the page: each cell's `data-sector` for the layers, and the Nation pane's rows for unit markers and the capital. Their controls sit in the map dialog, so they work in the sidebar and the modal. The play page grid's main column became `minmax(0, 1fr)` so a wide map scrolls inside its pane instead of widening the page.

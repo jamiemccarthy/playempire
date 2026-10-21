@@ -136,6 +136,15 @@ class EmpireGateway
         .fetch("relations")
     end
 
+    # Relations as the session's own country may read them (`xdump relat` with
+    # Empire's masking; "unknown" where the country has no contact). Same shape
+    # as #relations, but from a player session: the gateway's /relations
+    # endpoint refuses anything but a deity.
+    def own_relations(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/own-relations", read_timeout: VIEW_READ_TIMEOUT)
+        .fetch("relations")
+    end
+
     # All world tables (sect, nat, ship, plane, land, nuke) from a deity
     # session, decoded by the gateway with the passwd field stripped from nat
     # records. Returns {"tables" => {"sect" => [...], "nat" => [...], ...}}.

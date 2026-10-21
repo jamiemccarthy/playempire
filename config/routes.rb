@@ -60,7 +60,9 @@ Rails.application.routes.draw do
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
     post "play/seen",  to: "seen#create",  as: :play_seen
+    post "play/checklist_dismissal", to: "checklist_dismissals#create", as: :play_checklist_dismissal
     get  "away_headlines", to: "away_headlines#show", as: :away_headlines
+    post "route_preview", to: "route_previews#create", as: :route_preview
 
     # Messages between countries, stored and moderated in Rails (D-40).
     get  "messages",          to: "messages#index",       as: :messages
@@ -83,6 +85,7 @@ Rails.application.routes.draw do
 
     get  "map",        to: "maps#show",    as: :map
     get  "nation",     to: "nations#show", as: :nation
+    get  "news_relations", to: "news_relations#show", as: :news_relations
 
     get  "snapshots",     to: "snapshots#index", as: :snapshots
     get  "snapshots/:turn", to: "snapshots#show", as: :snapshot

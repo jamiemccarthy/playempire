@@ -1,0 +1,31 @@
+<%= turbo_frame_tag "news-relations-pane" do %>
+  <p class="pe-away__label">Headlines</p>
+  <% if @headlines == :sanctuary %>
+    <p class="pe-text-secondary">Headlines appear once you leave sanctuary (<code>break</code>).</p>
+  <% elsif @headlines.nil? %>
+    <p class="pe-text-secondary">Headlines could not be read just now.</p>
+  <% elsif @headlines.empty? %>
+    <p class="pe-text-secondary">No news yet.</p>
+  <% else %>
+    <ul class="pe-away__headlines">
+      <% @headlines.each do |headline| %>
+        <li><%= headline %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <p class="pe-away__label">Relations</p>
+  <% if @relations == :sanctuary %>
+    <p class="pe-text-secondary">Relations appear once you leave sanctuary (<code>break</code>).</p>
+  <% elsif @relations.nil? %>
+    <p class="pe-text-secondary">Relations could not be read just now.</p>
+  <% elsif @relations.empty? %>
+    <p class="pe-text-secondary">No other countries yet.</p>
+  <% else %>
+    <ul class="pe-away__headlines">
+      <% @relations.each do |row| %>
+        <li><%= row.name %>: you <%= row.ours %>, they <%= row.theirs %></li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

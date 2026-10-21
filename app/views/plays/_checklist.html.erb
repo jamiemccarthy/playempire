@@ -1,0 +1,32 @@
+<%# The first-session checklist (R-104). Replaced in place over the country's
+    stream when a command is journaled; reads only this country's stored rows
+    and never contacts Empire. A step's button fills the command field and the
+    player sends it (D-57). Renders an empty placeholder once finished or
+    dismissed, so the stream always has something to replace. %>
+<% checklist = FirstSessionChecklist.new(country) %>
+<% if checklist.visible? %>
+  <section id="checklist-pane" class="pe-shell__checklist">
+    <h4 class="pe-shell__pane-title">
+      First steps
+      <%= button_to "Dismiss", game_play_checklist_dismissal_path(country.game), method: :post,
+            class: "pe-btn pe-btn-quiet", form_class: "pe-checklist__dismiss" %>
+    </h4>
+    <ul class="pe-checklist">
+      <% checklist.steps.each do |step, done| %>
+        <li class="pe-checklist__step<%= " pe-checklist__step--done" if done %>">
+          <span class="pe-checklist__mark" role="img" aria-label="<%= done ? "done" : "not yet done" %>"><%= done ? "[x]" : "[ ]" %></span>
+          <span class="pe-checklist__text">
+            <code><%= step.command %></code>
+            <span class="pe-text-secondary"><%= step.explanation %></span>
+          </span>
+          <% unless done %>
+            <button type="button" class="pe-btn pe-btn-quiet"
+                    data-action="command#prefill" data-command-text-param="<%= step.command %> ">Fill in</button>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% else %>
+  <div id="checklist-pane" hidden></div>
+<% end %>

@@ -14,6 +14,7 @@ class EmpireOutputBroadcast
 
   CLOCK = "game-clock".freeze
   WARNINGS = "warnings-pane".freeze
+  CHECKLIST = "checklist-pane".freeze
 
   TRANSCRIPT = "empire-transcript".freeze
   PROMPT = "empire-prompt".freeze
@@ -64,6 +65,19 @@ class EmpireOutputBroadcast
       stream_name(game: game, country: country),
       target: WARNINGS,
       partial: "plays/warnings",
+      locals: { country: record }
+    )
+  end
+
+  # Swaps the first-session checklist for a freshly rendered one (R-104).
+  def self.checklist(game:, country:)
+    record = Country.joins(:game).find_by(games: { name: game }, name: country)
+    return unless record
+
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream_name(game: game, country: country),
+      target: CHECKLIST,
+      partial: "plays/checklist",
       locals: { country: record }
     )
   end

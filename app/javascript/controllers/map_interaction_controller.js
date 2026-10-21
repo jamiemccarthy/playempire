@@ -40,7 +40,8 @@ import { routeMobility } from "empire_mobility"
 export default class extends Controller {
   static targets = ["layer", "layerKey"]
   static values = {
-    helpUrl: String
+    helpUrl: String,
+    routePreviewUrl: String
   }
 
   static ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3]
@@ -449,6 +450,14 @@ export default class extends Controller {
     this.select(cell)
     if (this.asking) return
 
+    // `move`/`explore` with the amount typed: the click names the destination,
+    // and Empire's own bestpath supplies the route.
+    const destination = this.routeDestinationTarget()
+    if (destination) {
+      this.previewRoute(destination.from, cell, destination.tailStart)
+      return
+    }
+
     // Only fill if the current argument is a coordinate type.
     if (!this.acceptsCoordinate()) return
 
@@ -476,6 +485,54 @@ export default class extends Controller {
 
     input.focus()
     // Trigger the input event so the help pane and highlight update.
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+
+  // When the command line is `move|explore <item> <x,y> <amount>` plus at
+  // most a destination or route already typed, returns where the route starts
+  // and where the text after the amount begins; otherwise null.
+  routeDestinationTarget() {
+    if (!["move", "explore"].includes(this.routeCommand)) return null
+
+    const text = document.querySelector("#command_line")?.value || ""
+    const match = /^\s*\S+\s+\S+\s+(-?\d+)\s*,\s*(-?\d+)\s+\d+(?=\s|$)/.exec(text)
+    if (!match) return null
+
+    return { from: { x: match[1], y: match[2] }, tailStart: match[0].length }
+  }
+
+  // Asks the server for Empire's bestpath from `from` to the clicked cell and
+  // puts the direction letters on the command line after the amount. When no
+  // route comes back, the clicked coordinate goes there instead, as a
+  // destination for Empire to route when the command runs.
+  async previewRoute(from, cell, tailStart) {
+    const input = document.querySelector("#command_line")
+    if (!input) return
+
+    const typed = input.value
+    const coord = `${cell.dataset.x},${cell.dataset.y}`
+    let replacement = coord
+
+    try {
+      const token = document.querySelector("meta[name='csrf-token']")?.content
+      const response = await fetch(this.routePreviewUrlValue, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": token || "" },
+        body: JSON.stringify({ from_x: from.x, from_y: from.y, to_x: cell.dataset.x, to_y: cell.dataset.y })
+      })
+      if (response.ok) {
+        const data = await response.json()
+        if (data && data.path) replacement = data.path
+      }
+    } catch {
+      // Keep the coordinate.
+    }
+
+    // The player may have kept typing while Empire answered; their text wins.
+    if (input.value !== typed) return
+
+    input.value = `${typed.slice(0, tailStart)} ${replacement}`
+    input.focus()
     input.dispatchEvent(new Event("input", { bubbles: true }))
   }
 

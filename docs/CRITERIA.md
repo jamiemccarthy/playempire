@@ -150,14 +150,14 @@ table disagree.
 | R-89 | Docker access | only the `game-containers` role mounts the Docker socket and no role has `DOCKER_HOST`; only `web` and `game-containers` hold `GAME_CONTAINERS_SECRET`; the service answers only its health check without the secret, and only routes that name a game by id; it refuses an environment other than short `EMPIRE_*` values, config other than a few named text files, fairland arguments other than four whole numbers, and bodies over its limit; nothing it returns carries a container's environment | automated |
 | R-88 | the pinned game image | its only programs are `/bin/sh` and Empire's `emp_server`, `files`, `fairland`, `empsched`, `pconfig` and `empire-backup`; its `/bin/sh` refuses any command but the backup, printing nothing on standard output | automated |
 | R-85 | the production network layout | game containers join `EMPIRE_CONTAINER_NETWORK`, which is not `kamal`; the gateway role joins it as a second network; no other role or accessory joins it; the pre-app-boot hook creates it as an internal network with no host address on its bridge | automated |
-| R-105 | every command the app sends without the player typing it (pane reads, keepalive, play-page aids) | each costs no BTUs in the command table | not yet covered |
+| R-105 | every command the app sends without the player typing it (pane reads, keepalive, play-page aids) | each costs no BTUs in the command table | automated |
 | R-86 | the game images in production | the pre-app-boot hook pulls `GameContainers::Docker::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
 
 ### Decided, not built
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | not yet covered |
+| R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | automated |
 | R-90 | a running game's play page | the clock pane shows `games.turn`, a countdown to `next_update_at` and the update frequency without contacting Empire; it is replaced on every country stream when the turn changes | automated |
 | R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | automated |
 | R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | automated |
@@ -167,12 +167,12 @@ table disagree.
 | R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | automated |
 | R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | automated |
 | R-98 | zoom, pan and "centre on my capital" | change only the view; no Empire call | automated |
-| R-99 | the sector table | lists only the player's own sectors, from their own `xdump sect`; sorting and filtering contact nothing | not yet covered |
+| R-99 | the sector table | lists only the player's own sectors, from their own `xdump sect`; sorting and filtering contact nothing | automated |
 | R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | automated |
-| R-101 | the news and relations pane | reads only the player's own `xdump news` and `xdump relat`, never a deity session | not yet covered |
+| R-101 | the news and relations pane | reads only the player's own `xdump news` and `xdump relat`, never a deity session | automated |
 | R-102 | a player returning after missed updates | the summary names the updates missed, messages since, and headlines naming their country since | automated |
 | R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | automated |
-| R-104 | the first-session checklist | each step ticks from the player's own `commands` rows; once dismissed it stays dismissed | not yet covered |
+| R-104 | the first-session checklist | each step ticks from the player's own `commands` rows; once dismissed it stays dismissed | automated |
 | R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | automated |
 
 R-69 has not been assigned.
@@ -198,12 +198,9 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-10-20)
+## Status (2026-10-21)
 
-**Not yet covered**: R-75 (#53), X-1, X-3 (no game has finished yet).
-R-99, R-101 and R-104, the play-page aids still to build (D-56), have no
-issues filed yet (2026-10-20). R-105 holds today (`map`, `bmap`, `xdump` and `version` cost
-no BTUs) but has no spec.
+**Not yet covered**: X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
@@ -215,4 +212,9 @@ R-98 — the specs give the capital `xcap`/`ycap` stubbed values; the field
 names are checked against a captured `xdump` header, not a live capital.
 R-102 — the headline specs read a hand-written `xdump news` fixture, because
 no development country had left sanctuary to capture one.
+R-75 — the `bestpath` replies the parser spec reads are written from
+`best.c`, not captured from a running game.
+R-101 — the masked `xdump relat` fixture is a captured deity dump with one
+country's values set to -1 by hand, since capturing a player's needs that
+player's password.
 

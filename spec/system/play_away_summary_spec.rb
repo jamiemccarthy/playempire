@@ -35,7 +35,7 @@ RSpec.describe "The while-you-were-away summary", type: :system do
     visit game_play_path(game)
     expect(page).to have_css(".pe-away")
 
-    click_button "Dismiss"
+    within(".pe-away") { click_button "Dismiss" }
     expect(page).to have_no_css(".pe-away")
 
     visit game_play_path(game)

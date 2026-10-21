@@ -1417,6 +1417,39 @@ textarea {
   }
 }
 
+// ── Sector table ──────────────────────────────────────────────────────────
+
+.pe-sectors {
+  margin-top: var(--pe-space-4);
+}
+
+.pe-sectors__title {
+  cursor: pointer;
+  color: var(--pe-text-secondary);
+}
+
+.pe-sectors__filter {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-3);
+  margin: var(--pe-space-3) 0;
+}
+
+.pe-sectors__sort {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--pe-text-accent);
+  }
+}
+
+.pe-sectors__table tr[hidden] {
+  display: none;
+}
+
 // ── Manual pages ──────────────────────────────────────────────────────────
 //
 // The Empire player manual, generated from the empserver .t sources. Same
@@ -2113,4 +2146,36 @@ textarea {
 .pe-away__headlines {
   margin: var(--pe-space-1) 0 0;
   padding-left: var(--pe-space-4);
+}
+
+// First-session checklist in the sidebar (R-104).
+.pe-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pe-text-sm);
+}
+
+.pe-checklist__step {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pe-space-2);
+  padding: var(--pe-space-1) 0;
+}
+
+.pe-checklist__mark {
+  flex: none;
+  font-family: var(--pe-font-mono, monospace);
+}
+
+.pe-checklist__text {
+  flex: 1;
+}
+
+.pe-checklist__step--done .pe-checklist__text {
+  color: var(--pe-text-secondary);
+}
+
+.pe-checklist__dismiss {
+  display: inline;
 }

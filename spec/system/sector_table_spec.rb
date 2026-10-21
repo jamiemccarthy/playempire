@@ -1,0 +1,94 @@
+require "rails_helper"
+
+RSpec.describe "Sector table", type: :system do
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha") }
+  let!(:country) do
+    FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                 broke_sanctuary_at: Time.current)
+  end
+
+  let(:cells) do
+    [
+      { "x" => 0, "y" => 0, "char" => "m", "tier" => "owned",
+        "sect" => { "effic" => 80, "mobil" => 100, "civil" => 400, "milit" => 5, "food" => 20, "iron" => 0,
+                    "gold" => 0, "oil" => 0, "min" => 10, "fert" => 0, "ocontent" => 0, "uran" => 0 } },
+      { "x" => 2, "y" => 0, "char" => "a", "tier" => "owned",
+        "sect" => { "effic" => 20, "mobil" => 10, "civil" => 100, "milit" => 0, "food" => 40, "iron" => 0,
+                    "gold" => 0, "oil" => 0, "min" => 0, "fert" => 90, "ocontent" => 0, "uran" => 0 } },
+      { "x" => 4, "y" => 0, "char" => "c", "tier" => "owned",
+        "sect" => { "effic" => 100, "mobil" => 127, "civil" => 10, "milit" => 0, "food" => 0, "iron" => 0,
+                    "gold" => 0, "oil" => 0, "min" => 0, "fert" => 0, "ocontent" => 0, "uran" => 0 } },
+      { "x" => 6, "y" => 0, "char" => ".", "tier" => "sighted", "sect" => nil },
+      { "x" => 8, "y" => 0, "char" => "a", "tier" => "remembered", "sect" => nil }
+    ]
+  end
+
+  before do
+    allow(EmpireGateway).to receive(:open_session)
+      .and_return({ "id" => "sess-1", "phase" => "playing" })
+    @gateway_calls = Hash.new(0)
+    allow(EmpireGateway).to receive(:send_line) { @gateway_calls[:send_line] += 1 }
+    allow(EmpireGateway).to receive(:nation) do
+      @gateway_calls[:nation] += 1
+      { "country" => { "xcap" => 0, "ycap" => 0 }, "ships" => [], "planes" => [], "land" => [], "nukes" => [] }
+    end
+    allow(EmpireGateway).to receive(:close_session)
+    allow(EmpireGateway).to receive(:sector_map) { (@gateway_calls[:sector_map] += 1) && cells }
+
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_css(".pe-sectors tbody tr", count: 3)
+    expect(page).to have_css("#nation-pane .pe-nation__stats", visible: :all)
+  end
+
+  def sectors_in_order
+    page.all(".pe-sectors tbody tr td:first-child", visible: :all).map(&:text)
+  end
+
+  # R-99
+  it "lists only the player's own sectors" do
+    expect(sectors_in_order).to eq(%w[0,0 2,0 4,0])
+  end
+
+  # R-99
+  it "sorts by a clicked column and filters by text without contacting Empire" do
+    calls_before = @gateway_calls.dup
+
+    click_button "Eff"
+    expect(sectors_in_order).to eq(%w[2,0 0,0 4,0])
+    click_button "Eff"
+    expect(sectors_in_order).to eq(%w[4,0 0,0 2,0])
+
+    fill_in "Filter", with: "m"
+    expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
+    expect(page).to have_css(".pe-sectors tbody tr:not([hidden]) td:first-child", text: "0,0")
+
+    expect(@gateway_calls).to eq(calls_before)
+  end
+
+  # R-99
+  it "selects the sector on the map when its coordinates are clicked" do
+    page.find(".pe-sectors button", text: "2,0").click
+    expect(page).to have_css("td[data-x='2'][data-y='0'].pe-map__cell--selected")
+  end
+
+  # R-99
+  it "keeps the chosen sort and filter when the map pane refreshes" do
+    click_button "Eff"
+    click_button "Eff"
+    fill_in "Filter", with: "a c"
+    fill_in "Filter", with: "c"
+    expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
+
+    page.execute_script("document.querySelector('.pe-sectors').dataset.stale = 'true'")
+    page.execute_script("document.querySelector('#map-pane').reload()")
+    expect(page).to have_css(".pe-sectors")
+    expect(page).to have_no_css(".pe-sectors[data-stale]")
+
+    expect(page).to have_field("Filter", with: "c")
+    expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
+    page.find_field("Filter").fill_in(with: "")
+    expect(sectors_in_order).to eq(%w[4,0 0,0 2,0])
+  end
+end

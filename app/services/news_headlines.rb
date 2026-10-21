@@ -15,6 +15,16 @@ class NewsHeadlines
       .filter_map { |item| headline(item, names) }
   end
 
+  # The newest `limit` headlines in the world, whoever they name, oldest first.
+  def self.recent(game:, items:, limit:)
+    names = game.countries.pluck(:number, :name).to_h
+
+    items
+      .sort_by { |item| item["time"].to_i }
+      .filter_map { |item| headline(item, names) }
+      .last(limit)
+  end
+
   def self.headline(item, names)
     wording = Array(item["story"]).first
     return nil if wording.blank?

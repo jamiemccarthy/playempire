@@ -61,6 +61,6 @@ RSpec.describe "Warnings pane", type: :request do
   it "leaves the pane alone when some other command is typed" do
     journal(1, "census", "x")
 
-    expect(broadcasts(stream)).to be_empty
+    expect(broadcasts(stream).join).not_to include("warnings-pane")
   end
 end

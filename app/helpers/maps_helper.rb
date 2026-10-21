@@ -84,6 +84,29 @@ module MapsHelper
     }.to_json
   end
 
+  # The sector table's columns after the coordinates and designation (R-99):
+  # a heading, and the `xdump sect` field it shows. The first group is what
+  # the sector holds or is doing; the last five are what is in the ground.
+  SECTOR_TABLE_COLUMNS = [
+    [ "Eff", "effic" ], [ "Mob", "mobil" ], [ "Civ", "civil" ], [ "Mil", "milit" ],
+    [ "Food", "food" ], [ "Iron", "iron" ], [ "Dust", "dust" ], [ "Oil", "oil" ],
+    [ "Ore", "min" ], [ "Gold", "gold" ], [ "Fert", "fert" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
+  ].freeze
+
+  # The player's own sectors, taken from the cells the map already read: only
+  # an owned cell carries `xdump sect` data, so this lists nothing else.
+  def sector_table_cells(cells)
+    cells.select { |cell| cell["tier"] == "owned" && cell["sect"] }
+         .sort_by { |cell| [ cell["y"], cell["x"] ] }
+  end
+
+  # A sector's coordinates as the same button the transcript uses, so a click
+  # selects the sector on the map.
+  def sector_coordinate_button(cell)
+    tag.button("#{cell['x']},#{cell['y']}", type: "button", class: "pe-transcript__coord",
+                                            data: { coordinate_x: cell["x"], coordinate_y: cell["y"] })
+  end
+
   # The sector inspector's buttons: a label and the command line it fills in,
   # with %s standing for the selected sector's "x,y". Each follows the form in
   # lib/empire_commands/command_table.rb (`designate <SECTS> <type>`,

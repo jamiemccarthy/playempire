@@ -887,6 +887,18 @@ columns:
     serial:
     identity:
     generated: ''
+    name: checklist_dismissed_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: claimed_at
     cast_type: *7
     sql_type_metadata: *8
@@ -4646,4 +4658,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261020130000
+version: 20261021100000

@@ -125,6 +125,7 @@ exists from setup, before anyone takes it.
 | `starvation_read_at` | datetime, nullable | when it was read |
 | `last_seen_turn` | integer, nullable | the game turn when the player last had the play page open (**while you were away**) |
 | `last_seen_at` | datetime, nullable | when that was; messages and news are compared against it |
+| `checklist_dismissed_at` | datetime, nullable | when the player dismissed the **first-session checklist**; set once |
 
 ### 1.4 GameReservation
 
@@ -798,9 +799,23 @@ says. For move, test and explore the route is checked against the map and
 the first step the server would refuse is marked; the mobility estimate
 reproduces the server's costs (`empire_mobility.js`). Warnings only.
 
-**path from Empire** — **[D, unbuilt]** (`R-75`). A route for a clicked
-destination comes from Empire's own `bestpath` on the player's session.
+**path from Empire** — **[D]** *Serves: G-5.* (`R-75`, D-46). A route for a
+clicked destination comes from Empire's own `bestpath` on the player's session.
 Rails doesn't compute paths.
+```
+map click while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
+  POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
+    each coordinate an integer within bounds, else 400 and no Empire call
+    run "bestpath fx,fy tx,ty" on the player's own session (EmpireGateway.run_command)
+    path = EmpireCommands::BestpathOutput.path(output)   # "<letters>h", or nil
+    nil when: no owned path, a sector not owned (Empire prints nothing), a path cut short ("..."),
+              a question open, a timeout, a refusal
+  browser: write path after the amount, else the clicked "x,y"; the route overlay draws it
+  typing while the request is out wins; the player sends the command (D-57)
+```
+`bestpath` costs no BTUs (D-58, R-105) and needs both sectors owned, so a
+preview works only inside the player's own territory; elsewhere the
+coordinate goes in and Empire routes when the command runs.
 
 **manual** — *Serves: G-5.* Pages generated from the `.t` sources plus
 hand-written overlays; see-also lists and inline `info <topic>` become links;
@@ -858,16 +873,16 @@ the number of games.
 
 ### 4.10 Play-page aids
 
-**[D]** (D-56). Built: **game clock**, **turn divider**, **command history**,
+**[D]** (D-56). All built: **game clock**, **turn divider**, **command history**,
 **linked coordinates**, **hidden-tab alerts**, **sector inspector**,
-**map layers**, **units on the map**, **map navigation**, **warnings pane**,
-**while you were away** and **question choices**; the rest are **[D, unbuilt]**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
+**map layers**, **units on the map**, **map navigation**, **sector table**,
+**warnings pane**, **news and relations**, **while you were away**,
+**question choices** and **first-session checklist**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
 session can see (G-2), and any that asks Empire for data goes through a
 per-country limited route like **map view** and refreshes after output or an
-update lands, never on a timer (D-18). The order they're built in is open.
-Mechanisms marked [P] are proposals for when each is built.
+update lands, never on a timer (D-18).
 
 **game clock** — *Serves: G-4, G-5.* (`R-90`). A pane showing the turn, a
 live countdown to the next update, and how often updates come.
@@ -980,8 +995,14 @@ only the view, in the browser, in both the sidebar map and the modal. No
 keyboard shortcuts (D-59).
 
 **sector table** — *Serves: G-5.* (`R-99`). A sortable, filterable table of the
-player's own sectors, from their own `xdump sect`, in place of reading
-`census`, `commodity` and `resource` output side by side.
+player's own sectors, in place of reading `census`, `commodity` and `resource`
+output side by side. It sits under the map inside the map pane and is drawn
+from the same `xdump sect` read the map makes, so it adds no Empire read and
+refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`; the
+coordinate is a linked coordinate. A column heading sorts (again to reverse)
+and a text box filters by designation or coordinates, both in the browser
+(`sector_table_controller.js`), contacting nothing. The sort and filter are
+kept in `sessionStorage` and re-applied after each map refresh.
 
 **warnings pane** — *Serves: G-5.* (`R-100`). Empire's own `starvation` and
 `budget` output, shown as Empire printed it (G-3: Empire does the calculation;
@@ -1006,6 +1027,15 @@ both sections: Empire's text, escaped, one line per row; sector coordinates beco
 **news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
 headlines from the player's own `xdump news`, and the relations the player's
 own `xdump relat` shows, which Empire masks the way it would for that country.
+```
+NewsRelationsController (one request, the player's own session, rate limited per country):
+  news: NewsHeadlines.recent — the newest HEADLINE_LIMIT world headlines, newest first, worded with country names
+  relations: `xdump relat` via the gateway's own-relations read (PlayerRelationsView);
+    RelationsSummary gives, per other country, the stance held toward them and back;
+    a value Empire masks (-1 under the HIDDEN option) reads "unknown"
+  each half on its own: sanctuary → "appears once you leave sanctuary"; a failed read blanks only its half
+refreshes with the other panes after output or an update, never on a timer (D-18)
+```
 
 **while you were away** — *Serves: G-4, G-5.* (`R-102`). When a player opens
 the play page after missing updates: how many, messages that arrived, and
@@ -1044,10 +1074,20 @@ Covered so far: yes/no confirmations, the per-unit attack and move-in question
 (y, n, Y, N, q), and short one-letter lists such as relations, bombing kind,
 loan replies and ship/land/plane.
 
-**first-session checklist** — *Serves: G-5.* (`R-104`). A pane listing the
-opening moves from the `how-to-play-empire` skill, each ticked once the
-player's own `commands` rows show it done. The player can dismiss it. [P] A
-dismissal time on the country keeps it dismissed.
+**first-session checklist** — *Serves: G-5.* (`R-104`). A sidebar pane
+listing the opening moves from the `how-to-play-empire` skill
+(`FirstSessionChecklist::STEPS`), each ticked once the player's own `commands`
+rows show it done. **[D]** A dismissal time on the country
+(`checklist_dismissed_at`) keeps it dismissed on every device.
+```
+step done ⇔ a commands row for this country whose first word w has
+            len(w) >= PrefixResolver.minimum_abbreviation(step.command) and step.command starts with w
+visible   ⇔ checklist_dismissed_at is nil and some step is not done
+CommandJournal.record, unless dismissed → replace #checklist-pane over the country's stream
+each step not done: a button → command#prefill "<command> " (fills, never sends)
+Dismiss → ChecklistDismissalsController sets checklist_dismissed_at on the signed-in player's own country
+never contacts Empire
+```
 
 ---
 
@@ -1107,6 +1147,7 @@ The code constant is the source. Refer to these by name.
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
 | `StarvationReadJob::MIN_INTERVAL` | 30 | s | shortest gap between one country's automatic `starvation` reads (**warnings pane**) |
+| `NewsRelationsController::HEADLINE_LIMIT` | 8 | headlines | how many recent headlines **news and relations** shows |
 | `Command::HISTORY_LIMIT` (mirrored as `HISTORY_LIMIT` in `command_controller.js`) | 100 | lines | **command history** kept for the up arrow |
 | `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
@@ -1142,7 +1183,10 @@ The code constant is the source. Refer to these by name.
 | `POST /games/:name/play/input` | owner | **play input** → 204 |
 | `GET /games/:name/map`, `/nation` | owner | **map view**, **nation view** (Turbo frames `map-pane`, `nation-pane`) |
 | `POST /games/:name/play/seen` | owner | the play page's heartbeat for **while you were away** → 204 |
+| `POST /games/:name/play/checklist_dismissal` | owner | dismiss the **first-session checklist** (Turbo Stream) |
 | `GET /games/:name/away_headlines?since=` | owner | headlines for **while you were away** (Turbo frame `away-headlines`) |
+| `GET /games/:name/news_relations` | owner | **news and relations** (Turbo frame `news-relations-pane`) |
+| `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
 | `GET /games/:name/command_help?input=` | owner | **command help** (JSON) |
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/mute`, `…/mask` | owner | inbox, **send message**, mark read, toggle mute, toggle mask |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
@@ -1174,6 +1218,7 @@ edit; forum categories;
 | `POST …/sessions/:id/input` `{line}` | **send line** → 202; output arrives by **receive output** | 404, 422 refused |
 | `POST …/sessions/:id/command` `{line, timeout}` | **run** → the batch | 423 question open, 504 timeout |
 | `GET …/sessions/:id/map`, `/nation`, `/news` | **map view**, **nation view**, the headlines of **while you were away** (`NewsView`) | 409 sanctuary |
+| `GET …/sessions/:id/own-relations` | **news and relations**: the session's own `xdump relat`, as Empire masks it (`PlayerRelationsView`) | 409 sanctuary |
 | `GET …/sessions/:id/nations`, `/relations`, `/world` | **deity table reads** | 403 non-deity |
 | `DELETE …/sessions/:id` | close → 204 | |
 

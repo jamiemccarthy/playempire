@@ -393,6 +393,33 @@ RSpec.describe Empire::API do
     end
   end
 
+  describe "GET /games/:game/sessions/:id/own-relations" do
+    # R-101
+    it "reads the relations through the player's own session, not a deity's" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      records = [ { uid: 1, relations: [ "allied", nil ] } ]
+      allow(Empire::PlayerRelationsView).to receive(:fetch).with(registry.find(session["id"]).session).and_return(records)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/own-relations")
+
+      expect(status).to eq(200)
+      expect(body).to eq("relations" => [ { "uid" => 1, "relations" => [ "allied", nil ] } ])
+    end
+
+    it "answers 409 when the country has not broken sanctuary" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      allow(Empire::PlayerRelationsView).to receive(:fetch).and_raise(Empire::SanctuaryBlocked)
+
+      status, = call("GET", "/games/alpha/sessions/#{session['id']}/own-relations")
+
+      expect(status).to eq(409)
+    end
+  end
+
   describe "GET /games/:game/sessions/:id/relations" do
     it "returns what RelationsView gathers for a deity session" do
       _status, body = call("POST", "/games/alpha/sessions",

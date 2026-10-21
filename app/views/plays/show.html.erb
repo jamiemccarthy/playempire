@@ -111,6 +111,17 @@
       </div>
     </section>
 
+    <section class="pe-shell__news-relations">
+      <h4 class="pe-shell__pane-title">News and relations</h4>
+      <div class="pe-shell__pane-body">
+        <%= turbo_frame_tag "news-relations-pane", data: { command_target: "pane",
+                pane_url: game_news_relations_path(@game) } do %>
+          <p class="pe-shell__pane-loading">Loading…</p>
+        <% end %>
+      </div>
+    </section>
+
+    <%= render "plays/checklist", country: @country %>
     <%= render "plays/warnings", country: @country %>
   </aside>
 
@@ -124,7 +135,8 @@
       </h4>
       <div class="pe-shell__map-body"
            data-controller="map-interaction"
-           data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>">
+           data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>"
+           data-map-interaction-route-preview-url-value="<%= game_route_preview_path(@game) %>">
         <dialog open class="pe-modal" data-modal-target="dialog" aria-label="World map"
                 data-action="click->modal#clickout close->modal#closed">
           <%= render "maps/controls" %>
