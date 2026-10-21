@@ -13,6 +13,7 @@ class EmpireOutputBroadcast
   KINDS = %w[batch flash inform exit refused echo answer turn].freeze
 
   CLOCK = "game-clock".freeze
+  WARNINGS = "warnings-pane".freeze
 
   TRANSCRIPT = "empire-transcript".freeze
   PROMPT = "empire-prompt".freeze
@@ -51,6 +52,19 @@ class EmpireOutputBroadcast
       target: CLOCK,
       partial: "plays/clock",
       locals: { game: record }
+    )
+  end
+
+  # Swaps the warnings pane for a freshly rendered one on the country's page.
+  def self.warnings(game:, country:)
+    record = Country.joins(:game).find_by(games: { name: game }, name: country)
+    return unless record
+
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream_name(game: game, country: country),
+      target: WARNINGS,
+      partial: "plays/warnings",
+      locals: { country: record }
     )
   end
 

@@ -925,6 +925,30 @@ columns:
     serial:
     identity:
     generated: ''
+    name: last_seen_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: last_seen_turn
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: name
     cast_type: &21 !ruby/object:ActiveModel::Type::String
       true: t
@@ -965,6 +989,42 @@ columns:
     name: renamed_at
     cast_type: *7
     sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: starvation_output
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: starvation_read_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: starvation_turn
+    cast_type: *16
+    sql_type_metadata: *17
     'null': true
     default:
     default_function:
@@ -4586,4 +4646,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261017235000
+version: 20261020130000

@@ -6,7 +6,7 @@ require "rails_helper"
 # mentions EmpireGateway, so a new one has to be classified here.
 RSpec.describe "Gateway sessions by controller", type: :request do
   # Controllers that read the game through the player's own country session.
-  def player_controllers = %w[nations_controller plays_controller maps_controller]
+  def player_controllers = %w[nations_controller plays_controller maps_controller away_headlines_controller]
   # Controllers under Admin::BaseController, which answers 404 to non-admins.
   def admin_controllers = %w[admin/games_controller]
   # Controllers that only rescue EmpireGateway::Error; the gateway calls are

@@ -1,0 +1,88 @@
+require "rails_helper"
+
+RSpec.describe StarvationReadJob, type: :job do
+  include ActionCable::TestHelper
+
+  let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: Time.current, turn: 42) }
+  let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia", number: 1) }
+  let(:batch) { { "lines" => [ { "runs" => [ { "text" => "Famine at 4,2 <b>" } ] } ] } }
+
+  before do
+    allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "sess-1" })
+    allow(EmpireGateway).to receive(:run_command).and_return(batch)
+  end
+
+  # R-100
+  it "runs starvation on the player's own session and keeps the output with the turn" do
+    described_class.perform_now(country)
+
+    expect(EmpireGateway).to have_received(:open_session)
+      .with(game: "alpha", country: "Freedonia", password: country.empire_password)
+    expect(EmpireGateway).to have_received(:run_command)
+      .with(game: "alpha", session_id: "sess-1", line: "starvation")
+    expect(country.reload).to have_attributes(starvation_output: "Famine at 4,2 <b>", starvation_turn: 42)
+  end
+
+  # R-100
+  it "never opens a deity session and never runs budget" do
+    described_class.perform_now(country)
+
+    expect(EmpireGateway).not_to have_received(:open_session).with(hash_including(deity: true))
+    expect(EmpireGateway).not_to have_received(:run_command).with(hash_including(line: a_string_matching(/\Abud/)))
+  end
+
+  # R-100
+  it "stays within the read limit: a second read inside the minimum interval does nothing" do
+    described_class.perform_now(country)
+    described_class.perform_now(country)
+
+    expect(EmpireGateway).to have_received(:run_command).once
+
+    country.update!(starvation_read_at: (described_class::MIN_INTERVAL + 1.second).ago)
+    described_class.perform_now(country)
+
+    expect(EmpireGateway).to have_received(:run_command).twice
+  end
+
+  # R-100
+  it "reads nothing for a country nobody has claimed" do
+    country.update!(user: nil)
+
+    described_class.perform_now(country)
+
+    expect(EmpireGateway).not_to have_received(:run_command)
+  end
+
+  # R-100
+  it "keeps the earlier output when the gateway refuses" do
+    country.update!(starvation_output: "old", starvation_turn: 41, starvation_read_at: 1.hour.ago)
+    allow(EmpireGateway).to receive(:run_command).and_raise(EmpireGateway::AwaitingAnswer)
+
+    described_class.perform_now(country)
+
+    expect(country.reload).to have_attributes(starvation_output: "old", starvation_turn: 41)
+  end
+
+  # R-100
+  it "refreshes the warnings pane on the country's stream, escaping the output" do
+    described_class.perform_now(country)
+
+    message = broadcasts(EmpireOutputBroadcast.stream_name(game: "alpha", country: "Freedonia")).join
+    expect(message).to include("warnings-pane").and include("as of turn 42").and include("\\u0026lt;b\\u0026gt;")
+  end
+
+  # R-100
+  it "is enqueued once per playing country when the turn advances, and not for unclaimed ones" do
+    other = FactoryBot.create(:country, game: game, name: "Sylvania", number: 2)
+    FactoryBot.create(:country, game: game, name: "Spare", number: 3, user: nil)
+    game.update!(next_update_at: 1.minute.ago.change(usec: 0))
+    refresher = GameStatusRefresher.new(game.reload)
+    allow(DeitySession).to receive(:open).and_yield({ "id" => "d" })
+    allow(refresher).to receive_messages(read_turn: 43, read_next_update: 8.minutes.from_now.utc)
+    country
+
+    expect { refresher.call }.to have_enqueued_job(described_class).exactly(2).times
+    expect { refresher.call }.not_to have_enqueued_job(described_class)
+    expect(other).to be_persisted
+  end
+end

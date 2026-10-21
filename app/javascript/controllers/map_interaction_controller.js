@@ -24,14 +24,28 @@ import { routeMobility } from "empire_mobility"
 //    outside the reloading frame) shows the figures the cell already carries,
 //    and its buttons prefill commands about the sector through command#prefill.
 //
+// 6. Map layers: the picker colours each owned cell by one figure from its
+//    data-sector (efficiency, mobility, civilians, food). No request.
+// 7. Units on the map: the player's ships, planes and land units are drawn as
+//    corner markers in their cells, read from the Nation pane's rows (the
+//    same xdump data, so no extra Empire call). A unit's location link in that
+//    pane also highlights its marker.
+// 8. Map navigation: zoom, pan and "centre on my capital" change only the
+//    view, in the browser.
+//
 // The controller lives on the map's container (outside the turbo-frame
 // that reloads the map), so the SVG overlay and click handlers survive
 // pane refreshes. On each frame reload, the controller re-scans for map
 // cells and redraws any active highlight/path.
 export default class extends Controller {
+  static targets = ["layer", "layerKey"]
   static values = {
     helpUrl: String
   }
+
+  static ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3]
+  static LAYER_STORAGE_KEY = "pe-map-layer"
+  static UNIT_KINDS = { ships: "ship", planes: "plane", land: "land unit" }
 
   connect() {
     this.asking = false
@@ -41,6 +55,8 @@ export default class extends Controller {
     this.selected = null
     this.card = this.element.closest(".pe-shell__map")?.querySelector(".pe-inspector") || null
     this.lastHelpText = ""
+    this.zoomIndex = 2
+    this.selectedUnit = null
     // The full name of the command being typed, from the help endpoint. The
     // route check applies different rules per command.
     this.routeCommand = null
@@ -51,7 +67,17 @@ export default class extends Controller {
     this.onFrameLoad = this.onFrameLoad.bind(this)
     this.onCardClick = this.onCardClick.bind(this)
     this.onCardKeydown = this.onCardKeydown.bind(this)
+    this.onNationLoad = this.onNationLoad.bind(this)
+    this.onUnitLink = this.onUnitLink.bind(this)
+    this.onDragStart = this.onDragStart.bind(this)
+    this.onDragMove = this.onDragMove.bind(this)
+    this.onDragEnd = this.onDragEnd.bind(this)
+    this.suppressDragClick = this.suppressDragClick.bind(this)
 
+    document.addEventListener("turbo:frame-load", this.onNationLoad)
+    document.addEventListener("click", this.onUnitLink)
+    this.element.addEventListener("pointerdown", this.onDragStart)
+    this.element.addEventListener("click", this.suppressDragClick, true)
     document.addEventListener("command:input", this.onInput)
     document.addEventListener("command:asking", this.onAsking)
     this.element.addEventListener("click", this.onClick)
@@ -65,9 +91,17 @@ export default class extends Controller {
     // Re-attach highlight and path after the map turbo-frame reloads.
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
     if (frame) frame.addEventListener("turbo:frame-load", this.onFrameLoad)
+
+    this.restoreLayer()
+    this.applyView()
   }
 
   disconnect() {
+    document.removeEventListener("turbo:frame-load", this.onNationLoad)
+    document.removeEventListener("click", this.onUnitLink)
+    this.element.removeEventListener("pointerdown", this.onDragStart)
+    this.element.removeEventListener("click", this.suppressDragClick, true)
+    this.onDragEnd()
     document.removeEventListener("command:input", this.onInput)
     document.removeEventListener("command:asking", this.onAsking)
     this.element.removeEventListener("click", this.onClick)
@@ -100,6 +134,8 @@ export default class extends Controller {
 
   onFrameLoad() {
     // After the map reloads, re-apply the selection, any highlight and path.
+    this.applyLayer()
+    this.drawUnits()
     this.applySelection()
     if (this.lastText) this.update(this.lastText)
   }
@@ -638,6 +674,248 @@ export default class extends Controller {
     this.selected = null
     this.applySelection()
     document.querySelector("#command_line")?.focus()
+  }
+
+  // ── Map layers ────────────────────────────────────────────────────────
+
+  // Each layer reads one figure off an owned cell's data-sector and the figure
+  // is shown as the strength of a fill. Efficiency and mobility have fixed
+  // ceilings; civilians and food scale to the largest owned sector, since a
+  // sector's stock has no ceiling worth shading against.
+  static LAYERS = {
+    efficiency: { label: "Efficiency", read: sector => sector.effic, max: () => 100 },
+    mobility: { label: "Mobility", read: sector => sector.mobil, max: () => 127 },
+    civilians: { label: "Civilians", read: sector => sector.items?.c, max: null },
+    food: { label: "Food", read: sector => sector.items?.f, max: null }
+  }
+
+  restoreLayer() {
+    let stored = null
+    try {
+      stored = window.localStorage.getItem(this.constructor.LAYER_STORAGE_KEY)
+    } catch {
+      stored = null
+    }
+    this.layer = stored in this.constructor.LAYERS ? stored : "designation"
+    if (this.hasLayerTarget) this.layerTarget.value = this.layer
+    this.applyLayer()
+  }
+
+  chooseLayer() {
+    this.layer = this.layerTarget.value
+    try {
+      window.localStorage.setItem(this.constructor.LAYER_STORAGE_KEY, this.layer)
+    } catch {
+      // The choice just isn't kept for next time.
+    }
+    this.applyLayer()
+  }
+
+  applyLayer() {
+    const spec = this.constructor.LAYERS[this.layer]
+    const owned = this.mapCells().map(cell => ({ cell, sector: this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector }))
+    for (const { cell } of owned) {
+      cell.removeAttribute("data-layer-fill")
+      cell.style.removeProperty("--pe-layer-fill")
+    }
+    this.element.dataset.mapLayer = spec ? this.layer : "designation"
+    if (this.hasLayerKeyTarget) {
+      this.layerKeyTarget.textContent = spec ? `${spec.label}: stronger fill, higher figure` : ""
+    }
+    if (!spec) return
+
+    const readings = owned.filter(o => o.sector).map(o => ({ ...o, value: Number(spec.read(o.sector)) || 0 }))
+    const ceiling = spec.max ? spec.max() : Math.max(1, ...readings.map(r => r.value))
+    for (const { cell, value } of readings) {
+      const fill = Math.round(Math.min(1, value / ceiling) * 100)
+      cell.dataset.layerFill = String(fill)
+      cell.style.setProperty("--pe-layer-fill", `${fill}%`)
+    }
+  }
+
+  // ── Units on the map ──────────────────────────────────────────────────
+
+  onNationLoad(event) {
+    if (event.target.id === "nation-pane") this.drawUnits()
+  }
+
+  // One marker per kind per sector, a corner badge in the cell whose title
+  // names the units there. Only what the Nation pane lists is drawn, and that
+  // is the player's own units from the player's own session. A unit in a
+  // sector the map has no cell for is not drawn.
+  drawUnits() {
+    for (const old of this.element.querySelectorAll(".pe-map__unit")) old.remove()
+
+    const groups = new Map()
+    for (const row of document.querySelectorAll("#nation-pane tr[data-unit-kind]")) {
+      const kind = row.dataset.unitKind
+      if (!(kind in this.constructor.UNIT_KINDS)) continue
+      const key = `${kind}:${row.dataset.unitX},${row.dataset.unitY}`
+      if (!groups.has(key)) groups.set(key, { kind, x: row.dataset.unitX, y: row.dataset.unitY, labels: [] })
+      groups.get(key).labels.push(row.dataset.unitLabel)
+    }
+
+    for (const { kind, x, y, labels } of groups.values()) {
+      const cell = this.cellAt(x, y)
+      if (!cell) continue
+      const marker = document.createElement("span")
+      marker.className = `pe-map__unit pe-map__unit--${kind}`
+      marker.dataset.unitKind = kind
+      const description = `${this.constructor.UNIT_KINDS[kind]}${labels.length > 1 ? "s" : ""}: ${labels.join(", ")}`
+      marker.setAttribute("role", "img")
+      marker.setAttribute("aria-label", description)
+      marker.title = description
+      cell.appendChild(marker)
+    }
+    this.applyUnitSelection()
+  }
+
+  // A click on a unit's location in the Nation pane. The shared coordinate-link
+  // handler has already scrolled to and selected the sector; this marks the
+  // unit kind's marker there.
+  onUnitLink(event) {
+    const link = event.target.closest("[data-unit-link]")
+    if (!link) return
+    this.selectedUnit = {
+      kind: link.dataset.unitLink, x: link.dataset.coordinateX, y: link.dataset.coordinateY
+    }
+    this.applyUnitSelection()
+  }
+
+  applyUnitSelection() {
+    for (const old of this.element.querySelectorAll(".pe-map__unit--selected")) {
+      old.classList.remove("pe-map__unit--selected")
+    }
+    if (!this.selectedUnit) return
+    const { kind, x, y } = this.selectedUnit
+    this.cellAt(x, y)?.querySelector(`.pe-map__unit[data-unit-kind="${kind}"]`)?.classList.add("pe-map__unit--selected")
+  }
+
+  // ── Map navigation ────────────────────────────────────────────────────
+
+  zoomIn() { this.zoomTo(this.zoomIndex + 1) }
+  zoomOut() { this.zoomTo(this.zoomIndex - 1) }
+
+  // The scroll position is scaled with the zoom so the part of the map in the
+  // middle of the view stays there.
+  zoomTo(index) {
+    const steps = this.constructor.ZOOM_STEPS
+    const next = Math.max(0, Math.min(steps.length - 1, index))
+    if (next === this.zoomIndex) return
+
+    const ratio = steps[next] / steps[this.zoomIndex]
+    const before = ["x", "y"].map(axis => this.scrollerFor(axis))
+    const positions = before.map((scroller, i) => scroller && this.axisState(scroller, i === 0 ? "x" : "y"))
+    this.zoomIndex = next
+    this.applyView()
+    positions.forEach((state, i) => {
+      if (!state) return
+      const centre = state.position + state.size / 2
+      this.setScroll(before[i], i === 0 ? "x" : "y", centre * ratio - state.size / 2)
+    })
+    if (this.lastText) this.update(this.lastText)
+  }
+
+  applyView() {
+    this.element.style.setProperty("--pe-map-zoom", String(this.constructor.ZOOM_STEPS[this.zoomIndex]))
+  }
+
+  // Scrolls by half the visible size per press.
+  pan({ params }) {
+    for (const [axis, direction] of [["x", params.dx], ["y", params.dy]]) {
+      if (!direction) continue
+      const scroller = this.scrollerFor(axis)
+      if (!scroller) continue
+      const { position, size } = this.axisState(scroller, axis)
+      this.setScroll(scroller, axis, position + direction * size / 2)
+    }
+    if (this.lastText) this.update(this.lastText)
+  }
+
+  // The capital as the Nation pane's own xdump country record gives it, or
+  // failing that the first sector the map shows as a capital.
+  centreCapital() {
+    const stats = document.querySelector("#nation-pane [data-capital-x]")
+    let cell = stats && stats.dataset.capitalX !== "" ? this.cellAt(stats.dataset.capitalX, stats.dataset.capitalY) : null
+    cell ||= this.mapCells().find(c => c.classList.contains("pe-map__cell--own") && c.textContent.trim() === "c")
+    if (cell) this.centreOn(cell)
+  }
+
+  centreOn(cell) {
+    const rect = cell.getBoundingClientRect()
+    for (const axis of ["x", "y"]) {
+      const scroller = this.scrollerFor(axis)
+      if (!scroller) continue
+      const box = scroller.getBoundingClientRect()
+      const delta = axis === "x"
+        ? (rect.left + rect.width / 2) - (box.left + box.width / 2)
+        : (rect.top + rect.height / 2) - (box.top + box.height / 2)
+      this.setScroll(scroller, axis, this.axisState(scroller, axis).position + delta)
+    }
+    if (this.lastText) this.update(this.lastText)
+  }
+
+  axisState(scroller, axis) {
+    return axis === "x"
+      ? { position: scroller.scrollLeft, size: scroller.clientWidth }
+      : { position: scroller.scrollTop, size: scroller.clientHeight }
+  }
+
+  setScroll(scroller, axis, value) {
+    if (axis === "x") scroller.scrollLeft = value
+    else scroller.scrollTop = value
+  }
+
+  // The nearest ancestor of the map that can scroll along an axis: the map's
+  // pane in the sidebar, the dialog's scroll area when it is open as a modal.
+  scrollerFor(axis) {
+    let node = this.element.querySelector("table.pe-map")
+    while (node && node !== document.body) {
+      const style = window.getComputedStyle(node)
+      const overflow = axis === "x" ? style.overflowX : style.overflowY
+      const room = axis === "x" ? node.scrollWidth > node.clientWidth : node.scrollHeight > node.clientHeight
+      if (["auto", "scroll"].includes(overflow) && room) return node
+      node = node.parentElement
+    }
+    return null
+  }
+
+  // Dragging the map with a mouse pans it. A drag that moved is not a click on
+  // the cell it ended over. Touch already scrolls natively.
+  onDragStart(event) {
+    if (event.pointerType !== "mouse" || event.button !== 0 || !event.target.closest("table.pe-map")) return
+    this.drag = { x: event.clientX, y: event.clientY, moved: false,
+                  sx: this.scrollerFor("x"), sy: this.scrollerFor("y") }
+    document.addEventListener("pointermove", this.onDragMove)
+    document.addEventListener("pointerup", this.onDragEnd)
+  }
+
+  onDragMove(event) {
+    const drag = this.drag
+    if (!drag) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return
+    drag.moved = true
+    if (drag.sx) drag.sx.scrollLeft -= event.clientX - (drag.lastX ?? drag.x)
+    if (drag.sy) drag.sy.scrollTop -= event.clientY - (drag.lastY ?? drag.y)
+    drag.lastX = event.clientX
+    drag.lastY = event.clientY
+  }
+
+  onDragEnd() {
+    document.removeEventListener("pointermove", this.onDragMove)
+    document.removeEventListener("pointerup", this.onDragEnd)
+    if (this.drag?.moved) this.justDragged = true
+    this.drag = null
+    if (this.justDragged) setTimeout(() => { this.justDragged = false }, 0)
+  }
+
+  suppressDragClick(event) {
+    if (!this.justDragged) return
+    event.stopPropagation()
+    event.preventDefault()
+    this.justDragged = false
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────

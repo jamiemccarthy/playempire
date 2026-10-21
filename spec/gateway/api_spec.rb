@@ -364,6 +364,35 @@ RSpec.describe Empire::API do
     end
   end
 
+  describe "GET /games/:game/sessions/:id/news" do
+    # NewsView's gathering and decoding is covered in news_view_spec.rb; this
+    # proves the route finds the session and turns the result into JSON.
+    it "returns what NewsView gathers for that session" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      items = [ { actor: 1, action: 28, victim: 2, times: 1, duration: 0, time: 1_792_540_000,
+                  story: [ "declares TOTAL WAR on %s", "x" ] } ]
+      allow(Empire::NewsView).to receive(:fetch).with(registry.find(session["id"]).session).and_return(items)
+
+      status, body = call("GET", "/games/alpha/sessions/#{session['id']}/news")
+
+      expect(status).to eq(200)
+      expect(body["news"].first).to include("actor" => 1, "victim" => 2, "story" => [ "declares TOTAL WAR on %s", "x" ])
+    end
+
+    it "answers 409 when the country has not broken sanctuary" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      allow(Empire::NewsView).to receive(:fetch).and_raise(Empire::SanctuaryBlocked)
+
+      status, = call("GET", "/games/alpha/sessions/#{session['id']}/news")
+
+      expect(status).to eq(409)
+    end
+  end
+
   describe "GET /games/:game/sessions/:id/relations" do
     it "returns what RelationsView gathers for a deity session" do
       _status, body = call("POST", "/games/alpha/sessions",

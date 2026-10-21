@@ -471,7 +471,9 @@ textarea {
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(220px, 300px) 1fr;
+  // minmax(0, 1fr), not 1fr: a wide map must scroll inside its pane (R-98)
+  // rather than widen the main column and the page.
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   grid-template-areas:
     "header header"
@@ -1056,7 +1058,9 @@ textarea {
 .pe-map {
   border-collapse: collapse;
   font-family: var(--pe-font-mono);
-  font-size: var(--pe-text-sm);
+  // --pe-map-zoom is set on the map's container by map_interaction_controller.js
+  // (R-98); the cell size is in ch/em, so it follows the font size.
+  font-size: calc(var(--pe-text-sm) * var(--pe-map-zoom, 1));
 }
 
 // pointer-events: none so it never itself becomes the mouseout target that
@@ -1083,6 +1087,14 @@ textarea {
   height: 1.5em;
   text-align: center;
   color: var(--pe-text-primary);
+}
+
+.pe-map__cell { position: relative; }
+
+// A map layer's fill (R-96): the controller sets --pe-layer-fill on an owned
+// cell. The selected cell keeps its own background.
+.pe-map__cell[data-layer-fill]:not(.pe-map__cell--selected) {
+  background-color: color-mix(in srgb, var(--pe-text-accent) var(--pe-layer-fill), transparent);
 }
 
 .pe-map__cell--own { color: var(--pe-allegiance-own); font-weight: bold; }
@@ -2026,4 +2038,79 @@ textarea {
   flex-wrap: wrap;
   gap: var(--pe-space-2);
   margin-top: var(--pe-space-2);
+}
+
+// ── Map layers, units and navigation (R-96, R-97, R-98) ─────────────────────
+//
+// Unit markers are letters set in a cell's corners by ::before, so the cell's
+// own text (its designation) is untouched. Each kind has its own corner and
+// letter, not only its own colour.
+
+.pe-map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pe-space-2) var(--pe-space-3);
+  margin-bottom: var(--pe-space-2);
+  font-size: var(--pe-text-sm);
+}
+
+.pe-map-controls__layer {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-2);
+}
+
+.pe-map-controls__key { color: var(--pe-text-secondary); }
+
+.pe-map-controls__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pe-space-1);
+  margin-left: auto;
+}
+
+.pe-map__unit {
+  position: absolute;
+  font-size: 0.55em;
+  line-height: 1;
+  font-weight: bold;
+  color: var(--pe-text-accent);
+}
+
+.pe-map__unit--ships { top: 0; left: 0; &::before { content: "s"; } }
+.pe-map__unit--planes { top: 0; right: 0; &::before { content: "p"; } }
+.pe-map__unit--land { bottom: 0; left: 0; &::before { content: "l"; } }
+
+.pe-map__unit--selected {
+  outline: 1px solid var(--pe-text-accent);
+  background-color: var(--pe-surface-overlay);
+}
+
+// "While you were away" summary above the transcript (R-102).
+.pe-away {
+  flex: none;
+  margin-bottom: var(--pe-space-4);
+  padding: var(--pe-space-3) var(--pe-space-4);
+  background: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+  border-radius: 2px;
+  font-size: var(--pe-text-sm);
+}
+
+.pe-away__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pe-space-4);
+}
+
+.pe-away__label {
+  margin: var(--pe-space-2) 0 0;
+  color: var(--pe-text-secondary);
+}
+
+.pe-away__headlines {
+  margin: var(--pe-space-1) 0 0;
+  padding-left: var(--pe-space-4);
 }

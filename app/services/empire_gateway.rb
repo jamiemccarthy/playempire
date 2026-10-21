@@ -111,6 +111,15 @@ class EmpireGateway
       get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nation", read_timeout: VIEW_READ_TIMEOUT)
     end
 
+    # The world's news from the session's own `xdump news`, each item with its
+    # headline wording. Returns an array of {"actor", "action", "victim",
+    # "times", "duration", "time", "story" => [wording, wording]}, where the
+    # country fields are Empire country numbers and `time` is epoch seconds.
+    def news(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/news", read_timeout: VIEW_READ_TIMEOUT)
+        .fetch("news")
+    end
+
     # All nations from a deity session, decoded by the gateway with the
     # passwd field stripped. Returns {"nations" => [{:cnum, :stat, ...}, ...]}.
     def nations(game:, session_id:)

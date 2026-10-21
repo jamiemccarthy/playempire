@@ -51,6 +51,16 @@ module MapsHelper
     lines.join("\n")
   end
 
+  # The layers the map can be coloured by (R-96), in the order the picker
+  # lists them. The value is what map_interaction_controller.js switches on.
+  MAP_LAYERS = [
+    [ "designation", "Designation" ],
+    [ "efficiency", "Efficiency" ],
+    [ "mobility", "Mobility" ],
+    [ "civilians", "Civilians" ],
+    [ "food", "Food" ]
+  ].freeze
+
   # Item letters (src/lib/global/item.config) and the `xdump sect` field that
   # holds each one's stock.
   ITEM_FIELDS = {

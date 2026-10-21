@@ -59,6 +59,8 @@ Rails.application.routes.draw do
 
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
+    post "play/seen",  to: "seen#create",  as: :play_seen
+    get  "away_headlines", to: "away_headlines#show", as: :away_headlines
 
     # Messages between countries, stored and moderated in Rails (D-40).
     get  "messages",          to: "messages#index",       as: :messages

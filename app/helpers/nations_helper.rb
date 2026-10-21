@@ -30,4 +30,19 @@ module NationsHelper
   def unit_label(unit)
     unit["name"].presence || unit["type_name"]
   end
+
+  # The unit kinds the map draws as markers (R-97); nukes stay in the table only.
+  MAPPED_UNIT_KINDS = %w[ships planes land].freeze
+
+  # A unit's location as a button that points the map at it: the same
+  # data-coordinate attributes a transcript coordinate carries (so the map
+  # scrolls to and selects the sector), plus the unit kind so the map can
+  # highlight that kind's marker. Plain text for a kind the map doesn't draw.
+  def unit_location_link(kind, unit)
+    text = "#{unit['xloc']},#{unit['yloc']}"
+    return text unless MAPPED_UNIT_KINDS.include?(kind)
+
+    tag.button(text, type: "button", class: "pe-transcript__coord",
+                     data: { coordinate_x: unit["xloc"], coordinate_y: unit["yloc"], unit_link: kind })
+  end
 end

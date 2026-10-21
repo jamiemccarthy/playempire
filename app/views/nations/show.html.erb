@@ -18,7 +18,7 @@
     <%# The same frame the play page's sidebar embeds — see plays/show.html.erb.
         Standalone here, the frame just wraps content already on the page. %>
     <%= turbo_frame_tag "nation-pane" do %>
-      <dl class="pe-nation__stats">
+      <dl class="pe-nation__stats" data-capital-x="<%= @nation["country"]["xcap"] %>" data-capital-y="<%= @nation["country"]["ycap"] %>">
         <% nation_stats(@nation["country"]).each do |label, value| %>
           <div class="pe-nation__stat">
             <dt><%= label %></dt>
@@ -47,10 +47,11 @@
                 </thead>
                 <tbody>
                   <% units.each do |unit| %>
-                    <tr>
+                    <tr data-unit-kind="<%= key %>" data-unit-x="<%= unit["xloc"] %>" data-unit-y="<%= unit["yloc"] %>"
+                        data-unit-label="<%= unit_label(unit) %>">
                       <td><%= unit_label(unit) %></td>
                       <td><%= unit["type_name"] %></td>
-                      <td><%= unit["xloc"] %>,<%= unit["yloc"] %></td>
+                      <td><%= unit_location_link(key, unit) %></td>
                       <td><%= unit["effic"] %>%</td>
                       <td><%= unit["mobil"] %></td>
                     </tr>

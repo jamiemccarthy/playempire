@@ -1,0 +1,26 @@
+<%# The "while you were away" summary (R-102). The update and message counts
+    come straight from the database; the headlines frame is filled in by
+    command_controller once, after the other panes, because reading the news is
+    an Empire command (data-pane-once). Dismissing only hides it: the next page
+    load records the visit, so it stays gone until more updates are missed. %>
+<section class="pe-away" aria-label="While you were away" data-controller="dismiss">
+  <div class="pe-away__header">
+    <strong>
+      <%= pluralize(away.missed, "update") %> since you were last here
+      (<%= away.missed == 1 ? "turn #{away.last_turn}" : "turns #{away.first_turn}–#{away.last_turn}" %>)
+    </strong>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="dismiss#dismiss">Dismiss</button>
+  </div>
+  <p class="pe-away__label">
+    <% if away.message_count.zero? %>
+      No messages arrived.
+    <% else %>
+      <%= pluralize(away.message_count, "message") %> arrived. Open Messages to read
+      <%= away.message_count == 1 ? "it" : "them" %>.
+    <% end %>
+  </p>
+  <%= turbo_frame_tag "away-headlines", data: { command_target: "pane", pane_once: "",
+          pane_url: game_away_headlines_path(game, since: away.since.to_i) } do %>
+    <p class="pe-text-secondary">Reading the news…</p>
+  <% end %>
+</section>

@@ -364,6 +364,9 @@ export default class extends Controller {
   }
 
   loadPane(frame) {
+    // A pane marked data-pane-once is read a single time, not on every refresh.
+    if (frame.dataset.paneOnce !== undefined && frame.src) return Promise.resolve()
+
     return new Promise((resolve) => {
       let settled = false
       // A frame that errors out (gateway refusal, network trouble) may never

@@ -18,6 +18,7 @@ module Empire
     NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
     NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
     RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/relations\z}
+    NEWS     = %r{\A/games/([^/]+)/sessions/([^/]+)/news\z}
     WORLD    = %r{\A/games/([^/]+)/sessions/([^/]+)/world\z}
 
     JSON_HEADERS = { "content-type" => "application/json" }.freeze
@@ -75,6 +76,8 @@ module Empire
         nations(match[2])
       elsif method == "GET" && (match = RELATIONS.match(path))
         relations(match[2])
+      elsif method == "GET" && (match = NEWS.match(path))
+        news(match[2])
       elsif method == "GET" && (match = WORLD.match(path))
         world(match[2])
       elsif method == "DELETE" && (match = SESSION.match(path))
@@ -165,6 +168,12 @@ module Empire
       return json(403, error: "relations requires a deity session") unless entry.deity?
 
       json(200, relations: Empire::RelationsView.fetch(entry.session))
+    end
+
+    # The world's news with each item's headline wording, from the player's own
+    # session. See NewsView for why it is never a deity's.
+    def news(id)
+      json(200, news: NewsView.fetch(@registry.find(id).session))
     end
 
     # All world tables from a deity session, for snapshot capture. Decodes each

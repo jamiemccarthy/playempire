@@ -30,6 +30,10 @@ class PlaysController < ApplicationController
     )
     @scrollback_text = @country.scrollback&.full_text
     @unread_messages = @country.received_deliveries.unread.count
+
+    # Summarize what was missed from the stored visit, then record this one.
+    @away = AwaySummary.for(country: @country, game: @game)
+    @country.mark_seen!(turn: @game.turn)
   end
 
   def create

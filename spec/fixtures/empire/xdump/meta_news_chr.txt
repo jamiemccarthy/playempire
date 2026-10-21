@@ -1,0 +1,6 @@
+XDUMP meta news-chr 1792549942
+"uid" 1 0 0 26
+"newstory" 3 0 2 -1
+"good_will" 1 0 0 -1
+"newspage" 1 0 0 44
+/4

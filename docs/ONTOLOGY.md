@@ -120,6 +120,11 @@ exists from setup, before anyone takes it.
 | `capital_x`, `capital_y` | integer | from fairland's capital plan |
 | `renamed_at` | datetime | set when the one free rename is used |
 | `broke_sanctuary_at` | datetime | set the first time the server confirms `break` |
+| `starvation_output` | text, nullable | what Empire printed for the country's last automatic `starvation` read (**warnings pane**) |
+| `starvation_turn` | integer, nullable | the game turn that read was taken on |
+| `starvation_read_at` | datetime, nullable | when it was read |
+| `last_seen_turn` | integer, nullable | the game turn when the player last had the play page open (**while you were away**) |
+| `last_seen_at` | datetime, nullable | when that was; messages and news are compared against it |
 
 ### 1.4 GameReservation
 
@@ -854,8 +859,9 @@ the number of games.
 ### 4.10 Play-page aids
 
 **[D]** (D-56). Built: **game clock**, **turn divider**, **command history**,
-**linked coordinates**, **hidden-tab alerts**, **sector inspector** and
-**question choices**; the rest are **[D, unbuilt]**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
+**linked coordinates**, **hidden-tab alerts**, **sector inspector**,
+**map layers**, **units on the map**, **map navigation**, **warnings pane**,
+**while you were away** and **question choices**; the rest are **[D, unbuilt]**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
 session can see (G-2), and any that asks Empire for data goes through a
@@ -951,16 +957,27 @@ buttons never send, and are disabled while a question is open (an open choice ro
   a pick, a second press, or Escape closes the row; Escape with no row open closes the card
 ```
 
-**map layers** — *Serves: G-5.* (`R-96`). The map can be coloured by
-designation, efficiency, mobility, civilians or food, from the sector data the
-map pane already carries. The choice is kept in the browser.
+**map layers** — *Serves: G-5.* (`R-96`). A picker above the map
+(`MapsHelper::MAP_LAYERS`) colours each owned sector by designation (the
+default), efficiency, mobility, civilians or food, from the cell's own
+`data-sector`. Efficiency shades against 100 and mobility against 127;
+civilians and food against the largest owned sector. The choice is kept in the
+browser (localStorage `pe-map-layer`). No request is made.
 
-**units on the map** — *Serves: G-5.* (`R-97`). The player's ships, planes and
-land units are drawn as markers at their location, from the same `xdump` data
-as **nation view**; a unit in the Nation pane's tables links to its marker.
+**units on the map** — *Serves: G-5.* (`R-97`). The ships, planes and land
+units in the Nation pane's tables (the player's own `xdump` rows, as **nation
+view** reads them) are drawn as one corner marker per kind per sector (`s`,
+`p`, `l`), labelled with the units there. Nukes are not drawn, and neither is a
+unit in a sector the map has no cell for. A unit's location in the Nation pane
+is a linked coordinate that also highlights its kind's marker. Markers appear
+once the Nation pane has loaded. No request is made.
 
-**map navigation** — *Serves: G-5.* (`R-98`). Zoom, pan, and a "centre on my
-capital" control, done in the browser.
+**map navigation** — *Serves: G-5.* (`R-98`). Buttons zoom in and out
+(`ZOOM_STEPS` in `map_interaction_controller.js`), pan, and centre on the
+capital (the Nation pane's `xcap`/`ycap`, else the first owned `c` sector); a
+mouse drag also pans, and a drag never counts as a click on a cell. They change
+only the view, in the browser, in both the sidebar map and the modal. No
+keyboard shortcuts (D-59).
 
 **sector table** — *Serves: G-5.* (`R-99`). A sortable, filterable table of the
 player's own sectors, from their own `xdump sect`, in place of reading
@@ -971,10 +988,19 @@ player's own sectors, from their own `xdump sect`, in place of reading
 D-17: nothing is parsed). Each section names the turn its output is from, so
 old output reads as old.
 ```
-starvation (costs no BTUs): runs on the player's session after each update
+starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued by
+  GameStatusRefresher when the turn advances
+  skipped if this country was read within StarvationReadJob::MIN_INTERVAL
+  runs `starvation` on the country's own session (never a deity session)
+  stores output, game turn and time on the country, then replaces the pane over the country's stream
+  a refused read (player mid-question, gateway down) keeps the earlier output, labelled with its own turn
 budget (costs a BTU, so never run by the page; D-58):
-  the batch of the player's own latest `budget`, from their `commands` rows
-  the player typing `budget` → refresh the section
+  shown from the country's latest `commands` row whose first word is a prefix of `budget`
+    (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
+  CommandJournal.record of such a row → replace the pane over the country's stream
+both sections: Empire's text, escaped, one line per row; sector coordinates become the
+  buttons of linked coordinates (R-93); each section heads "as of turn N", "turn unknown"
+  or "not run yet"
 ```
 
 **news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
@@ -983,8 +1009,25 @@ own `xdump relat` shows, which Empire masks the way it would for that country.
 
 **while you were away** — *Serves: G-4, G-5.* (`R-102`). When a player opens
 the play page after missing updates: how many, messages that arrived, and
-headlines naming their country since. [P] A `last_seen_turn` on the country
-records the turn they last had the page open.
+headlines naming their country since. **[D]** `last_seen_turn` and
+`last_seen_at` on the country record the turn and the moment the player last
+had the page open.
+```
+play page load:
+  summary = AwaySummary.for(country, game)   # from the stored last_seen_*
+  country.mark_seen!(turn: game.turn)        # then record this visit
+  no summary when last_seen_turn or game.turn is nil, or game.turn <= last_seen_turn
+missed: turns last_seen_turn + 1 through game.turn
+messages: deliveries to this country created after last_seen_at, sent by another country, read or not
+headlines: read once, after the other panes (data-pane-once), by AwayHeadlinesController:
+  `xdump news` and `news-chr` on the player's own session (0 BTUs, never a deity session)
+  keep items whose actor or victim is this country and whose time + duration >= last_seen_at
+  word each with its first news-chr wording, %s = the victim's name
+  sanctuary refusal → "appear once you leave sanctuary"; other refusal → "could not be read"
+page open: seen_controller.js posts to SeenController every minute and on pagehide → mark_seen!,
+  so a player watching an update live has not missed it
+Dismiss hides the section; the load already recorded the visit, so it stays gone
+```
 
 **question choices** — *Serves: G-5.* (`R-103`). When the open question has a
 fixed set of answers (yes/no, or one of a list), they show as buttons next to
@@ -1063,6 +1106,7 @@ The code constant is the source. Refer to these by name.
 | `command_controller.js` `paneReloadInterval` | 6000 | ms | pane refresh throttle |
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
+| `StarvationReadJob::MIN_INTERVAL` | 30 | s | shortest gap between one country's automatic `starvation` reads (**warnings pane**) |
 | `Command::HISTORY_LIMIT` (mirrored as `HISTORY_LIMIT` in `command_controller.js`) | 100 | lines | **command history** kept for the up arrow |
 | `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
@@ -1097,6 +1141,8 @@ The code constant is the source. Refer to these by name.
 | `GET /games/:name/play` | owner | the play page; opens the session |
 | `POST /games/:name/play/input` | owner | **play input** → 204 |
 | `GET /games/:name/map`, `/nation` | owner | **map view**, **nation view** (Turbo frames `map-pane`, `nation-pane`) |
+| `POST /games/:name/play/seen` | owner | the play page's heartbeat for **while you were away** → 204 |
+| `GET /games/:name/away_headlines?since=` | owner | headlines for **while you were away** (Turbo frame `away-headlines`) |
 | `GET /games/:name/command_help?input=` | owner | **command help** (JSON) |
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/mute`, `…/mask` | owner | inbox, **send message**, mark read, toggle mute, toggle mask |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
@@ -1127,7 +1173,7 @@ edit; forum categories;
 | `POST /games/:g/sessions` `{country, password, deity}` | **open session** → 201 | 400, 502 bad login |
 | `POST …/sessions/:id/input` `{line}` | **send line** → 202; output arrives by **receive output** | 404, 422 refused |
 | `POST …/sessions/:id/command` `{line, timeout}` | **run** → the batch | 423 question open, 504 timeout |
-| `GET …/sessions/:id/map`, `/nation` | **map view**, **nation view** | 409 sanctuary |
+| `GET …/sessions/:id/map`, `/nation`, `/news` | **map view**, **nation view**, the headlines of **while you were away** (`NewsView`) | 409 sanctuary |
 | `GET …/sessions/:id/nations`, `/relations`, `/world` | **deity table reads** | 403 non-deity |
 | `DELETE …/sessions/:id` | close → 204 | |
 

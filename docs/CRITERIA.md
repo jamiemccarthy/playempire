@@ -164,13 +164,13 @@ table disagree.
 | R-93 | a coordinate in Empire's output | renders as a link; a click scrolls the map to the sector and does what a click on that map cell does; a range is not linked; output text is escaped before any link is added | automated |
 | R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on | automated |
 | R-95 | a click on an owned sector | a card shows the map pane's data for that sector, and its buttons fill the command field without sending | automated |
-| R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | not yet covered |
-| R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | not yet covered |
-| R-98 | zoom, pan and "centre on my capital" | change only the view; no Empire call | not yet covered |
+| R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | automated |
+| R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | automated |
+| R-98 | zoom, pan and "centre on my capital" | change only the view; no Empire call | automated |
 | R-99 | the sector table | lists only the player's own sectors, from their own `xdump sect`; sorting and filtering contact nothing | not yet covered |
-| R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | not yet covered |
+| R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | automated |
 | R-101 | the news and relations pane | reads only the player's own `xdump news` and `xdump relat`, never a deity session | not yet covered |
-| R-102 | a player returning after missed updates | the summary names the updates missed, messages since, and headlines naming their country since | not yet covered |
+| R-102 | a player returning after missed updates | the summary names the updates missed, messages since, and headlines naming their country since | automated |
 | R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | automated |
 | R-104 | the first-session checklist | each step ticks from the player's own `commands` rows; once dismissed it stays dismissed | not yet covered |
 | R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | automated |
@@ -201,7 +201,7 @@ R-69 has not been assigned.
 ## Status (2026-10-20)
 
 **Not yet covered**: R-75 (#53), X-1, X-3 (no game has finished yet).
-R-96 to R-102 and R-104, the play-page aids still to build (D-56), have no
+R-99, R-101 and R-104, the play-page aids still to build (D-56), have no
 issues filed yet (2026-10-20). R-105 holds today (`map`, `bmap`, `xdump` and `version` cost
 no BTUs) but has no spec.
 
@@ -211,4 +211,8 @@ no BTUs) but has no spec.
 replacement on a turn change, but nothing runs the countdown in a browser.
 R-93 — a click on a link is checked in a browser; Enter on a focused link is
 not (it is a native `<button>`, so Enter fires the same click).
+R-98 — the specs give the capital `xcap`/`ycap` stubbed values; the field
+names are checked against a captured `xdump` header, not a live capital.
+R-102 — the headline specs read a hand-written `xdump news` fixture, because
+no development country had left sanctuary to capture one.
 

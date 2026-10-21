@@ -6,7 +6,7 @@
 
 <%# asking-value: reloading the page mid-question must not send the panes off
     to fetch something the server cannot answer until the player replies. %>
-<div class="pe-shell" data-controller="command"
+<div class="pe-shell" data-controller="command seen" data-seen-url-value="<%= game_play_seen_path(@game) %>"
      data-command-asking-value="<%= @session.awaiting_argument? %>"
      data-command-commands-value="<%= command_names_for(@country).to_json %>"
      data-command-history-value="<%= Command.history_lines(@country).to_json %>">
@@ -110,9 +110,12 @@
         </dialog>
       </div>
     </section>
+
+    <%= render "plays/warnings", country: @country %>
   </aside>
 
   <main class="pe-shell__main">
+    <%= render "plays/away", away: @away, game: @game if @away %>
     <section class="pe-shell__map" data-controller="modal" data-modal-url-value="<%= game_map_path(@game) %>"
              data-modal-inline-value="true">
       <h4 class="pe-shell__pane-title">
@@ -124,6 +127,7 @@
            data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>">
         <dialog open class="pe-modal" data-modal-target="dialog" aria-label="World map"
                 data-action="click->modal#clickout close->modal#closed">
+          <%= render "maps/controls" %>
           <div class="pe-modal__scroll">
             <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
                     pane_url: game_map_path(@game), modal_target: "frame" } do %>

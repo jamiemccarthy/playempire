@@ -19,7 +19,7 @@ class CommandJournal
     existing = Command.find_by(game: game, country: country, sequence: sequence)
     return existing if existing
 
-    Command.create!(
+    command_row = Command.create!(
       game: game,
       country: country,
       sequence: sequence,
@@ -29,6 +29,9 @@ class CommandJournal
       command: command,
       output: Command.gzip(JSON.generate(output))
     )
+    # Typing `budget` is what fills the warnings pane's budget section (R-100).
+    EmpireOutputBroadcast.warnings(game: game.name, country: country.gateway_name) if Command.budget?(command)
+    command_row
   rescue ActiveRecord::RecordNotUnique
     # Two gateway posts racing on the same key: the loser re-finds the row the
     # winner wrote.

@@ -44,7 +44,7 @@ class PrintingHandler < Empire::Session::Handler
 
   def clear_prompt = @last_prompt = nil
 
-  def batch(lines:, prompt:)
+  def batch(lines:, prompt:, journal: nil)
     lines.each { |line| puts render(line[:runs]) }
     @last_prompt = prompt
   end

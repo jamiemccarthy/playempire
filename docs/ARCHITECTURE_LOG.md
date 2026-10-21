@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-10-20 — Map layers, units on the map, map navigation, warnings pane and "while you were away" built
+R-96, R-97, R-98, R-100 and R-102 are now `automated`.
+- The map aids run in the browser in `map_interaction_controller.js`, from data already on the page: each cell's `data-sector` for the layers, and the Nation pane's rows for unit markers and the capital. Their controls sit in the map dialog, so they work in the sidebar and the modal. The play page grid's main column became `minmax(0, 1fr)` so a wide map scrolls inside its pane instead of widening the page.
+- The warnings pane: `GameStatusRefresher` enqueues a `StarvationReadJob` per claimed country when the turn advances; it runs `starvation` on the country's own session, at most once per `StarvationReadJob::MIN_INTERVAL`, and stores the output on three new `countries` columns. The budget section shows the country's latest `budget` from `commands`, and `CommandJournal` refreshes the pane when the player types one. The page never runs `budget` (D-58).
+- "While you were away": Jamie decided `last_seen_turn`; `last_seen_at` was added beside it because messages and news carry times. A heartbeat (`SeenController`) keeps both current while the page is open. Headlines come through a new gateway read, `NewsView` (`GET …/news`), loaded once after the other panes (`data-pane-once`).
+
 ### 2026-10-20 — Finishing a game stops its container
 D-30 said a finished game's container kept running until the game was destroyed, while the admin warnings list (`GameReconciler`) reported a finished game with a running container as drift, so every finished game showed there. Nothing reads a finished game's world, and a running container kept advancing turns past the final standings, so D-30 now has `Game#finish!` queue `GameContainerStopJob`, which stops the container and keeps its volumes (R-32). The reconciler is unchanged; it now reports a finished game's running container only when the stop failed or an admin started it again.
 

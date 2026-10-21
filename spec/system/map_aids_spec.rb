@@ -1,0 +1,197 @@
+require "rails_helper"
+
+RSpec.describe "Map layers, units and navigation", type: :system do
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha") }
+  let!(:country) do
+    FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
+                                 broke_sanctuary_at: Time.current)
+  end
+
+  # A wide strip, so the map has to scroll, with the capital at the far end.
+  let(:cells) do
+    wide = (0..150).map do |i|
+      { "x" => i * 2, "y" => 0, "char" => "-", "tier" => "sighted", "sect" => nil }
+    end
+    wide.map! do |cell|
+      case cell["x"]
+      when 0
+        cell.merge("char" => "m", "tier" => "owned",
+                   "sect" => { "effic" => 80, "mobil" => 100, "civil" => 400, "food" => 20 })
+      when 2
+        cell.merge("char" => "a", "tier" => "owned",
+                   "sect" => { "effic" => 20, "mobil" => 10, "civil" => 100, "food" => 40 })
+      when 300
+        cell.merge("char" => "c", "tier" => "owned",
+                   "sect" => { "effic" => 100, "mobil" => 127, "civil" => 10, "food" => 0 })
+      else cell
+      end
+    end
+  end
+
+  let(:nation) do
+    {
+      "country" => { "xcap" => 300, "ycap" => 0 },
+      "ships" => [
+        { "uid" => 1, "name" => "Ariadne", "type_name" => "destroyer", "xloc" => 2, "yloc" => 0, "effic" => 100, "mobil" => 30 }
+      ],
+      "planes" => [
+        { "uid" => 2, "name" => "", "type_name" => "fighter 1", "xloc" => 2, "yloc" => 0, "effic" => 100, "mobil" => 30 }
+      ],
+      "land" => [
+        { "uid" => 3, "name" => "", "type_name" => "infantry", "xloc" => 0, "yloc" => 0, "effic" => 100, "mobil" => 30 }
+      ],
+      "nukes" => []
+    }
+  end
+
+  before do
+    allow(EmpireGateway).to receive(:open_session)
+      .and_return({ "id" => "sess-1", "phase" => "playing" })
+    @gateway_calls = Hash.new(0)
+    allow(EmpireGateway).to receive(:send_line) { @gateway_calls[:send_line] += 1 }
+    allow(EmpireGateway).to receive(:nation) { (@gateway_calls[:nation] += 1) && nation }
+    allow(EmpireGateway).to receive(:close_session)
+    allow(EmpireGateway).to receive(:sector_map) { (@gateway_calls[:sector_map] += 1) && cells }
+
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_css("td[data-x='0'][data-y='0']")
+    # The Nation pane loads after the map; its rows hold the unit data.
+    expect(page).to have_css("#nation-pane tr[data-unit-kind]", visible: :all)
+    expect(page).to have_css(".pe-map__unit", visible: :all)
+  end
+
+  def cell(x, y)
+    page.find("td[data-x='#{x}'][data-y='#{y}']")
+  end
+
+  def gateway_calls
+    @gateway_calls.dup
+  end
+
+  def scroll_left
+    page.evaluate_script(<<~JS)
+      (function () {
+        var node = document.querySelector("table.pe-map");
+        while (node) {
+          if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== "visible") return node.scrollLeft;
+          node = node.parentElement;
+        }
+        return -1;
+      })()
+    JS
+  end
+
+  def on_screen?(x)
+    page.evaluate_script(<<~JS)
+      (function () {
+        var rect = document.querySelector("td[data-x='#{x}']").getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= window.innerWidth;
+      })()
+    JS
+  end
+
+  # R-96
+  describe "map layers" do
+    it "colours owned sectors by the chosen figure, from the cells' own data" do
+      select "Efficiency", from: "Colour by"
+
+      expect(cell(0, 0)["data-layer-fill"]).to eq("80")
+      expect(cell(2, 0)["data-layer-fill"]).to eq("20")
+      expect(page).to have_no_css("td[data-x='4'][data-layer-fill]")
+
+      select "Civilians", from: "Colour by"
+      expect(cell(0, 0)["data-layer-fill"]).to eq("100")
+      expect(cell(2, 0)["data-layer-fill"]).to eq("25")
+
+      select "Designation", from: "Colour by"
+      expect(page).to have_no_css("td[data-layer-fill]")
+    end
+
+    it "keeps the choice in the browser across a reload" do
+      select "Food", from: "Colour by"
+      visit game_play_path(game)
+
+      expect(page).to have_select("Colour by", selected: "Food")
+      expect(page).to have_css("td[data-x='2'][data-y='0'][data-layer-fill='100']")
+    end
+
+    it "makes no Empire call when the layer changes" do
+      before_calls = gateway_calls
+      select "Mobility", from: "Colour by"
+      expect(page).to have_css("td[data-x='0'][data-y='0'][data-layer-fill='79']")
+      sleep 0.5 # a request the page wrongly sent would be in flight by now
+
+      expect(gateway_calls).to eq(before_calls)
+    end
+  end
+
+  # R-97
+  describe "units on the map" do
+    it "draws the player's ships, planes and land units in their sectors" do
+      expect(cell(2, 0)).to have_css(".pe-map__unit--ships[aria-label='ship: Ariadne']", visible: :all)
+      expect(cell(2, 0)).to have_css(".pe-map__unit--planes[aria-label='plane: fighter 1']", visible: :all)
+      expect(cell(0, 0)).to have_css(".pe-map__unit--land[aria-label='land unit: infantry']", visible: :all)
+      expect(page).to have_css(".pe-map__unit", count: 3, visible: :all)
+    end
+
+    it "leaves the sector's own designation text alone" do
+      expect(cell(2, 0).text).to eq("a")
+    end
+
+    it "highlights a unit's marker when its row's location is clicked in the Nation pane" do
+      find("h4", text: /\ANation/i).click_button("Open")
+      within("#nation-pane") { click_button "2,0", match: :first }
+
+      expect(page).to have_css(".pe-map__unit--selected", count: 1, visible: :all)
+      expect(cell(2, 0)).to have_css(".pe-map__unit--selected", visible: :all)
+    end
+  end
+
+  # R-98
+  describe "map navigation" do
+    def zoom
+      page.evaluate_script("getComputedStyle(document.querySelector('.pe-shell__map-body')).getPropertyValue('--pe-map-zoom')").to_f
+    end
+
+    it "zooms in and out" do
+      expect(zoom).to eq(1.0).or eq(0.0)
+      width = cell(0, 0).native.size.width
+      click_button "Zoom in"
+      expect(zoom).to be > 1
+      expect(cell(0, 0).native.size.width).to be > width
+      click_button "Zoom out"
+      click_button "Zoom out"
+      expect(zoom).to be < 1
+    end
+
+    it "pans with the arrow buttons" do
+      3.times { click_button "Zoom in" }
+      before = scroll_left
+      click_button "Pan right"
+      expect(scroll_left).to be > before
+      click_button "Pan left"
+      expect(scroll_left).to be_within(1).of(before)
+    end
+
+    it "centres on the capital" do
+      expect(on_screen?(300)).to be(false)
+
+      click_button "Centre on my capital"
+
+      expect(on_screen?(300)).to be(true)
+    end
+
+    it "makes no Empire call when the view changes" do
+      before_calls = gateway_calls
+      click_button "Zoom in"
+      click_button "Pan right"
+      click_button "Centre on my capital"
+      expect(page).to have_css("td[data-x='300']")
+      sleep 0.5 # a request the page wrongly sent would be in flight by now
+
+      expect(gateway_calls).to eq(before_calls)
+    end
+  end
+end

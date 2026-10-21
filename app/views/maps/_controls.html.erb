@@ -1,0 +1,24 @@
+<%# Map layers (R-96) and navigation (R-98): worked by map_interaction_controller.js
+    in the browser, from the cells already on the page. Outside the reloading
+    frame, so the choice and the view survive each refresh. Buttons only; the
+    keyboard stays with the command field (D-59). %>
+<div class="pe-map-controls" role="group" aria-label="Map view">
+  <label class="pe-map-controls__layer">
+    <span class="pe-label">Colour by</span>
+    <select data-map-interaction-target="layer" data-action="change->map-interaction#chooseLayer">
+      <% MapsHelper::MAP_LAYERS.each do |value, label| %>
+        <option value="<%= value %>"><%= label %></option>
+      <% end %>
+    </select>
+  </label>
+  <span class="pe-map-controls__key" data-map-interaction-target="layerKey"></span>
+  <span class="pe-map-controls__nav">
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#pan" data-map-interaction-dx-param="-1" data-map-interaction-dy-param="0" aria-label="Pan left" title="Pan left">←</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#pan" data-map-interaction-dx-param="0" data-map-interaction-dy-param="-1" aria-label="Pan up" title="Pan up">↑</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#pan" data-map-interaction-dx-param="0" data-map-interaction-dy-param="1" aria-label="Pan down" title="Pan down">↓</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#pan" data-map-interaction-dx-param="1" data-map-interaction-dy-param="0" aria-label="Pan right" title="Pan right">→</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#centreCapital">Centre on my capital</button>
+  </span>
+</div>

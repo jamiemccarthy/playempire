@@ -52,6 +52,13 @@ class Country < ApplicationRecord
   def renamed? = renamed_at.present?
   def broke_sanctuary? = broke_sanctuary_at.present?
 
+  # Records that the player has the play page open at `turn`. Skips validations
+  # and callbacks on purpose: this runs every minute a page is open, and
+  # nothing about the country's name or owner is being changed.
+  def mark_seen!(turn:)
+    update_columns(last_seen_turn: turn, last_seen_at: Time.current)
+  end
+
   # A placeholder until a player claims the country and picks a real one.
   # Empire needs a name at `add` time, and it has to be unique in the game.
   def self.placeholder_name(number) = "Country#{number}"

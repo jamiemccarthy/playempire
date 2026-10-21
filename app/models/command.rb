@@ -19,6 +19,8 @@ class Command < ApplicationRecord
   # the command field's up/down history.
   HISTORY_LIMIT = 100
 
+  BUDGET = "budget".freeze
+
   enum :kind, { command: 0, intercepted: 1 }, scopes: true
 
   belongs_to :game
@@ -37,6 +39,26 @@ class Command < ApplicationRecord
     lines = where(game_id: country.game_id, country_id: country.id)
       .order(sequence: :desc).limit(HISTORY_LIMIT).pluck(:command).reverse
     lines.chunk_while { |earlier, later| earlier == later }.map(&:first)
+  end
+
+  # The country's most recent `budget`, however it was abbreviated (Empire
+  # matches a command word by prefix), or nil if they have never typed one.
+  def self.latest_budget(country)
+    minimum = EmpireCommands::PrefixResolver.minimum_abbreviation(BUDGET)
+    words = (minimum..BUDGET.length).map { |length| BUDGET[0, length] }
+    where(game_id: country.game_id, country_id: country.id)
+      .where("lower(split_part(btrim(command), ' ', 1)) IN (?)", words)
+      .order(sequence: :desc).first
+  end
+
+  def self.budget?(line)
+    word = line.to_s.strip.split(/\s+/).first.to_s.downcase
+    word.length >= EmpireCommands::PrefixResolver.minimum_abbreviation(BUDGET) && BUDGET.start_with?(word)
+  end
+
+  # The output as Empire printed it, one line per row, without highlighting.
+  def output_text
+    parsed_output.map { |line| Array(line["runs"]).map { |run| run["text"] }.join }.join("\n")
   end
 
   def parsed_output
