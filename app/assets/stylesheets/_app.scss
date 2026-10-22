@@ -1057,10 +1057,15 @@ textarea {
   // --pe-map-zoom is set on the map's container by map_interaction_controller.js
   // (R-98); the cell size is in ch/em, so it follows the font size.
   font-size: calc(var(--pe-text-sm) * var(--pe-map-zoom, 1));
-  // A click selects a sector, so the cells show a pointer and never start a
-  // text selection.
+  // A click selects a sector for the inspector, shown by the pointing hand;
+  // when it would fill the command instead (map_interaction_controller.js
+  // sets data-map-click="fill"), a crosshair. Never starts a text selection.
   cursor: pointer;
   user-select: none;
+
+  [data-map-click="fill"] & {
+    cursor: crosshair;
+  }
 }
 
 // pointer-events: none so it never itself becomes the mouseout target that

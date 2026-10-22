@@ -25,7 +25,7 @@
                 <% if game.starts_at %>
                   <span data-controller="countdown"
                         data-countdown-starts-at-value="<%= game.starts_at.iso8601 %>">
-                    Starts <span data-countdown-target="label"><%= game.starts_at.iso8601 %></span>
+                    Starts <span data-countdown-target="label"><%= local_time_tag(game.starts_at) %></span>
                   </span>
                   ·
                 <% end %>
@@ -89,6 +89,8 @@
               <% if country %>
                 <%= link_to "Play", game_play_path(game), class: "pe-btn pe-btn-primary" %>
                 <%= link_to "Map", game_map_path(game), class: "pe-link-nav" %>
+              <% else %>
+                <%= render "games/join_form", game: game %>
               <% end %>
             </div>
           </li>

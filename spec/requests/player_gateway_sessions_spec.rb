@@ -11,7 +11,7 @@ RSpec.describe "Gateway sessions by controller", type: :request do
   def admin_controllers = %w[admin/games_controller]
   # Controllers that only rescue EmpireGateway::Error; the gateway calls are
   # made by a service, not by the controller.
-  def rescue_only_controllers = %w[renames_controller]
+  def rescue_only_controllers = %w[renames_controller joins_controller]
 
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }

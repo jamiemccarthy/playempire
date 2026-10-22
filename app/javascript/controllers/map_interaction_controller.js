@@ -98,6 +98,7 @@ export default class extends Controller {
 
     this.restoreLayer()
     this.applyView()
+    this.showClickMode()
   }
 
   disconnect() {
@@ -123,6 +124,7 @@ export default class extends Controller {
   onAsking(event) {
     this.asking = event.detail.asking
     this.updateCardButtons()
+    this.showClickMode()
     if (this.asking) {
       this.clearHighlight()
       this.removeSvg()
@@ -154,6 +156,7 @@ export default class extends Controller {
 
     if (!text || !text.trim()) {
       this.currentArgType = null
+      this.showClickMode()
       this.announceRoute(text, null)
       return
     }
@@ -453,8 +456,7 @@ export default class extends Controller {
     // A click that fills a sector into the command line only fills; it leaves
     // the inspector panel showing what it showed. Any other click selects.
     const destination = this.asking ? null : this.routeDestinationTarget()
-    const filling = Boolean(destination) || (!this.asking && this.acceptsCoordinate())
-    if (!filling) this.select(cell)
+    if (!this.clickFills()) this.select(cell)
     if (this.asking) return
 
     // `move`/`explore` with the amount typed: the click names the destination,
@@ -492,6 +494,20 @@ export default class extends Controller {
     input.focus()
     // Trigger the input event so the help pane and highlight update.
     input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+
+  // Whether a click on a cell now would fill the command rather than select
+  // the cell for the inspector (the map cell click rule).
+  clickFills() {
+    if (this.asking) return false
+    return Boolean(this.routeDestinationTarget()) || this.acceptsCoordinate()
+  }
+
+  // Shows which a click would do: data-map-click="fill" gives the map a
+  // crosshair, "select" the pointing hand. Called wherever the inputs to
+  // clickFills change.
+  showClickMode() {
+    this.element.dataset.mapClick = this.clickFills() ? "fill" : "select"
   }
 
   // When the command line is `move|explore <item> <x,y> <amount>` plus at
@@ -580,6 +596,8 @@ export default class extends Controller {
         : current.name) : null
     } catch {
       if (text === this.lastHelpText) this.currentArgType = null
+    } finally {
+      if (text === this.lastHelpText) this.showClickMode()
     }
   }
 

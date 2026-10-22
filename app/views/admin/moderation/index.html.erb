@@ -25,8 +25,8 @@
               <% end %>
             </header>
             <p class="pe-moderation__meta">
-              from <strong><%= report.sender_name %></strong> · <%= report.created_at.strftime("%Y-%m-%d %H:%M") %>
-              <% if report.resolved_at %><span class="pe-text-secondary">· resolved <%= report.resolved_at.strftime("%Y-%m-%d %H:%M") %></span><% end %>
+              from <strong><%= report.sender_name %></strong> · <%= local_time_tag(report.created_at) %>
+              <% if report.resolved_at %><span class="pe-text-secondary">· resolved <%= local_time_tag(report.resolved_at) %></span><% end %>
             </p>
             <p class="pe-moderation__body"><%= report.body %></p>
           </article>
@@ -56,8 +56,8 @@
               matched “<strong><%= match.word %></strong>”
               from <strong><%= match.recordable&.moderation_author_name %></strong>
               <% if match.recordable %>(<%= match.recordable.class.name.underscore.humanize %>)<% end %>
-              · <%= match.created_at.strftime("%Y-%m-%d %H:%M") %>
-              <% if match.resolved_at %><span class="pe-text-secondary">· resolved <%= match.resolved_at.strftime("%Y-%m-%d %H:%M") %></span><% end %>
+              · <%= local_time_tag(match.created_at) %>
+              <% if match.resolved_at %><span class="pe-text-secondary">· resolved <%= local_time_tag(match.resolved_at) %></span><% end %>
             </p>
             <% if match.recordable %>
               <p class="pe-moderation__body"><%= match.recordable.body %></p>

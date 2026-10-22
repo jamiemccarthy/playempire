@@ -17,6 +17,6 @@ class GameProvisionJob < ApplicationJob
   retry_on ContainerManager::Error, wait: 30.seconds, attempts: 3
 
   def perform(game, options)
-    GameProvisioner.new(game, GameOptions.new(**options)).call
+    GameProvisioner.new(game, GameOptions.restore(**options)).call
   end
 end

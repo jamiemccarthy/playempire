@@ -111,6 +111,20 @@ class Game < ApplicationRecord
 
   def seats_available? = seats_taken < seat_cap
 
+  # Why a player with no country here can't take one now, or nil when they
+  # can (D-64): the game must be running and set up, have a free country, and
+  # have no country that has left sanctuary, so a newcomer starts level with
+  # everyone. Before the start, players reserve instead.
+  def join_refusal
+    return "#{name} isn't running." unless running? && set_up?
+    return "#{name} is closed to new players: a country has left sanctuary." if countries.where.not(broke_sanctuary_at: nil).exists?
+    return "#{name} is full." unless countries.unclaimed.exists?
+
+    nil
+  end
+
+  def joinable? = join_refusal.nil?
+
   # Empire refills a country's BTUs instead of refusing a command it cannot
   # afford when BLITZ is on, so the number in every prompt is a figure the
   # player will never actually reach. Worth showing only when it constrains.

@@ -1,0 +1,14 @@
+<%# Taking a free country in a running game (D-64); `game.join_refusal` says
+    why not when the game is closed to new players. %>
+<% refusal = game.join_refusal %>
+<% if refusal %>
+  <p class="pe-games__detail"><%= refusal %></p>
+<% else %>
+  <%= form_with url: game_join_path(game), method: :post, scope: :join,
+        class: "pe-reserve-form", local: true do |f| %>
+    <%= f.text_field :country_name, required: true, pattern: "[A-Za-z0-9][A-Za-z0-9_-]*",
+          maxlength: Country::NAME_LENGTH, placeholder: "country name", autocomplete: "off",
+          autocapitalize: "off", spellcheck: false, aria: { label: "Country name" } %>
+    <%= f.submit "Join", class: "pe-btn pe-btn-primary" %>
+  <% end %>
+<% end %>

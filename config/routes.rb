@@ -81,6 +81,9 @@ Rails.application.routes.draw do
     # Reserving a seat in a game that has not started yet.
     resource :reservation, only: %i[create destroy], as: :game_reservation
 
+    # Taking a free country in a running game, until one leaves sanctuary (D-64).
+    post "join", to: "joins#create", as: :join
+
     get  "command_help", to: "command_help#show", as: :command_help
 
     get  "map",        to: "maps#show",    as: :map

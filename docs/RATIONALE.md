@@ -78,7 +78,7 @@ C source (`~/Projects/empserver-docker`).
 ## Fog of war and data
 
 ### D-15 Fog of war comes from Empire, per session — *Decided*
-- **Why:** `xdump` filters by who asks: the same window gave 2 records as the owning country and 39 as the deity. So player views come only from the player's own session, and deity data only feeds admin pages, jobs and finished-game history (G-2). Writing visibility rules in Ruby would be writing a cheat.
+- **Why:** `xdump` filters by who asks: the same window gave 2 records as the owning country and 39 as the deity. So player views come only from the player's own session, and deity data only feeds admin pages, jobs, finished-game history, and the game clock's turn and next update, which Empire shows every country alike (G-2). Writing visibility rules in Ruby would be writing a cheat.
 - **Evidence:** Checked 2026-08-16 (the 2-vs-39 window).
 
 ### D-16 One generic `xdump` decoder, driven by `xdump meta` — *Decided*
@@ -121,10 +121,6 @@ C source (`~/Projects/empserver-docker`).
 ### D-24 Players don't choose their country — *Decided*
 - **Alternatives:** a list to pick from.
 - **Why:** fairland makes every starting position equal; choosing would undo that and start a race. The lowest unclaimed country is taken. The server is renamed first, the new name proven by logging in, and only then is the row written, so a failure leaves the country unclaimed rather than owned and unplayable. `SKIP LOCKED` sends two simultaneous claimers to two different countries.
-
-### D-25 Countries are taken only by reserving before the start — *Decided*
-- **Alternatives:** claiming any time a country is free, through a player-facing `/claim` page.
-- **Why:** a game has one cast, assembled before the clock starts. It also closes the hole where a direct claim on a pending game bypasses the seat count.
 
 ### D-26 Reservations are separate from countries; one reminder each — *Decided*
 - **Alternatives:** claim a country at reservation time.
@@ -195,8 +191,9 @@ C source (`~/Projects/empserver-docker`).
   3. text Empire generates (`newspaper`, `headlines`) stays.
 - Each interception answers with where the feature went, so it doesn't read as a broken game.
 
-### D-41 Moderation: block, mute, report, two word lists, masking on render — *Decided*
+### D-41 Moderation: block, report, two word lists, masking on render — *Decided*
 - **Why:** blocks are between people, so they're global and work both ways, and the sender isn't told. Reports copy the text so they survive deletion. The replaceable list is a reading preference, so each reader switches it. The serious list isn't switchable, and every hit is recorded for an admin. Stored text is never altered, so nothing reported is destroyed. Ship names can't be masked after Empire stores them, so a `name` that would be masked is refused.
+- **Blocking is the moderation between people; muting is not.** A block is placed by one player against another, works both ways and across games, and stops messages and hides forum posts between them. Muting notifications (`mute_notifications`) is a player's own setting that quiets the alerts for messages sent to them; it hides no one.
 
 ### D-42 The forum shares moderation and embeds pieces of finished games — *Decided*
 - **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
@@ -267,6 +264,22 @@ C source (`~/Projects/empserver-docker`).
 - **What:** the play page's transcript shows what Empire sent and what the player sent it (commands, and answers to Empire's questions), and nothing the app writes itself. It looks like a classic text game. The app's own conveniences — help, refusals, turn changes, notices of messages from the app's own messaging — go in the panes and controls around it.
 - **Why:** the transcript is the record of play, and the game it records is Empire (G-3). Text of the app's own mixed into it can't be told from Empire's at a glance, and makes the record less faithful to the game it records.
 - **Allowed:** styling that adds no text — linked coordinates, alert marking of Empire's own flash and inform lines.
+
+### D-62 A start time that is blank or within the last hour means "start now" — *Decided*
+- **What:** a blank `starts_at`, or one no more than `GameOptions::PAST_START_LIMIT` in the past, is stored blank, and the game goes running as soon as setup finishes. An earlier start is refused, and the admin amends it.
+- **Why:** an admin who picks a time and then spends a while on the form, or types a time a little behind, means "now"; refusing that time only makes them clear the field. A start hours or days in the past is more likely a wrong date or zone, so it is refused rather than guessed at.
+- **Alternatives:** refusing any start more than a minute past, which turned a slow form into an error; accepting any past time as "now", which would hide a wrong date.
+- **Consequence:** a game started at once has no reservations, so players need **join until sanctuary ends** (D-64) to get countries in it.
+
+### D-63 Every page shows times in the viewer's browser zone — *Decided*
+- **Why:** a player or admin reads a time to act on it, and a time in someone else's zone has to be converted in their head first. The admin also enters times in their own zone (R-107), so the pages that show them back use the same zone. UTC stays as the text without JavaScript, and a relative time needs no zone.
+- **Alternatives:** a time-zone setting on each account, which a player has to find and keep right; UTC everywhere, which every player converts.
+- **Left out:** mail, which has no browser zone, so it states UTC.
+
+### D-64 Players can join a game until a country leaves sanctuary — *Decided*
+- **What:** reserving before the start, and after the start claiming a free country at once, for as long as no country in the game has left sanctuary.
+- **Why:** until someone breaks sanctuary nobody has moved, so a late player starts level with everyone else. It also lets a game started at once (D-62) get players.
+- **Alternatives:** joining only by reserving before the start, which leaves a game started at once with no players; joining at any time, which drops a newcomer into a world others have already shaped. A reservation still holds a seat before the start, and is checked against the seat count there.
 
 ## Site
 

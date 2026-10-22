@@ -13,7 +13,7 @@
     <% @snapshots.each do |snapshot| %>
       <tr>
         <td><%= link_to snapshot.turn, game_snapshot_path(@game, snapshot.turn) %></td>
-        <td><%= snapshot.captured_at.strftime("%Y-%m-%d %H:%M UTC") %></td>
+        <td><%= local_time_tag(snapshot.captured_at) %></td>
         <td><%= snapshot.kind %></td>
         <td><%= number_to_human_size(snapshot.data.bytesize) %></td>
       </tr>

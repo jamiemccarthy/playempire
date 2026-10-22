@@ -21,17 +21,17 @@
 
       <% if @game.starts_at %>
         <dt>Starts</dt>
-        <dd><%= @game.starts_at.getlocal.strftime("%Y-%m-%d %H:%M %Z") %></dd>
+        <dd><%= local_time_tag(@game.starts_at) %></dd>
       <% end %>
 
       <% if @game.next_update_at && @game.running? %>
         <dt>Next update</dt>
-        <dd><%= @game.next_update_at.getlocal.strftime("%Y-%m-%d %H:%M %Z") %></dd>
+        <dd><%= local_time_tag(@game.next_update_at) %></dd>
       <% end %>
 
       <% if @game.finished_at %>
         <dt>Finished</dt>
-        <dd><%= @game.finished_at.getlocal.strftime("%Y-%m-%d %H:%M %Z") %></dd>
+        <dd><%= local_time_tag(@game.finished_at) %></dd>
       <% end %>
 
       <% if @game.ending_reason %>
@@ -64,6 +64,13 @@
         <% else %>
           <p class="pe-game-show__detail">Full.</p>
         <% end %>
+      </section>
+    <% end %>
+
+    <% if @game.running? && @my_country.nil? %>
+      <section class="pe-game-show__section">
+        <h2>Join</h2>
+        <%= render "games/join_form", game: @game %>
       </section>
     <% end %>
 

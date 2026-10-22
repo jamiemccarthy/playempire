@@ -27,7 +27,7 @@
                     data: { action: "change->timeline#scrub" } %>
               <p class="pe-timeline__caption">
                 Turn <strong><%= @turn %></strong> of <%= @snapshots.last.turn %>
-                <span class="pe-text-secondary">captured <%= @chapter[:captured_at].strftime("%Y-%m-%d %H:%M UTC") %></span>
+                <span class="pe-text-secondary">captured <%= local_time_tag(@chapter[:captured_at]) %></span>
               </p>
               <button type="submit" hidden>Go to turn</button>
             </div>
@@ -69,7 +69,7 @@
                 <li>
                   <span class="pe-label"><%= c[:country] %></span>
                   <code><%= c[:command] %></code>
-                  <time datetime="<%= c[:issued_at].iso8601 %>"><%= c[:issued_at].strftime("%H:%M:%S") %></time>
+                  <%= local_time_tag(c[:issued_at], format: :time) %>
                 </li>
               <% end %>
             </ol>

@@ -65,7 +65,7 @@
         <%= form.label :starts_at do %>Starts at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= p[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
         <%= form.datetime_local_field :starts_at, value: p[:starts_at],
               data: { action: "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release" } %>
-        <p class="pe-field-hint">Leave blank to start as soon as setup finishes. A time in the past is refused.</p>
+        <p class="pe-field-hint">Leave blank to start as soon as setup finishes. A time within the last hour also starts it then; an earlier time is refused.</p>
       </div>
 
       <div>

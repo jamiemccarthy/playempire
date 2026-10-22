@@ -34,6 +34,19 @@ RSpec.describe "Admin moderation queue", type: :request do
   end
 
   describe "GET the queue" do
+    # R-113
+    it "shows each report's and match's time as one the browser puts in the viewer's zone" do
+      report = open_report
+      match = open_serious_match
+      sign_in_as(admin)
+
+      get admin_moderation_path
+
+      [ report.created_at, match.created_at ].each do |time|
+        expect(response.body).to include(%(<time datetime="#{time.utc.iso8601}" data-controller="local-time">))
+      end
+    end
+
     it "lists reports and serious word hits for an admin" do
       open_report
       open_serious_match

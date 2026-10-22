@@ -351,6 +351,30 @@ RSpec.describe "Map and command line wiring", type: :system do
       expect(page).to have_field("command_line", with: /2,0/)
     end
 
+    it "shows a crosshair while a click would fill the command, and the pointing hand while it would select" do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => ".", "tier" => "sighted", "sect" => nil }
+      ])
+      cursor = "getComputedStyle(document.querySelector('td.pe-map__cell')).cursor"
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+      expect(page.evaluate_script(cursor)).to eq("pointer")
+
+      type_command("move c ")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+      expect(page).to have_css("[data-map-click='fill']")
+      expect(page.evaluate_script(cursor)).to eq("crosshair")
+
+      page.execute_script(
+        "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
+        "new CustomEvent('command:asking', { detail: { asking: true }, bubbles: true }))"
+      )
+      expect(page).to have_css("[data-map-click='select']")
+      expect(page.evaluate_script(cursor)).to eq("pointer")
+    end
+
     it "does not insert a coordinate when the server is asking a question" do
       stub_map([
         { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil }

@@ -8,6 +8,7 @@ const REFRESH_MS = 30 * 1000
 // in the viewer's own time zone.
 //
 // Default format: medium date and short time, naming the zone.
+// format="time": the time of day to the second, naming the zone.
 // format="friendly": "just now", "N minutes ago", "N hours ago" (through 36
 // hours), then "Oct. 21 14:51" in the viewer's zone. The friendly text is
 // refreshed every 30 seconds while the element is on the page, and the exact
@@ -23,6 +24,10 @@ export default class extends Controller {
       this.element.title = this.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" })
       this.renderFriendly()
       this.timer = setInterval(() => this.renderFriendly(), REFRESH_MS)
+    } else if (this.formatValue === "time") {
+      this.element.textContent = this.date.toLocaleTimeString(undefined, {
+        timeStyle: "long"
+      })
     } else {
       this.element.textContent = this.date.toLocaleString(undefined, {
         dateStyle: "medium", timeStyle: "short", timeZoneName: "short"

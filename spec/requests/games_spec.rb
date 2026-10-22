@@ -15,15 +15,28 @@ RSpec.describe "Games", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
-    # R-70
-    it "offers no way to take a country in a running game the player isn't in" do
+    # R-114
+    it "offers a join form for a running game the player isn't in, while it is open" do
       FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
       sign_in
 
       get games_path
 
-      expect(response.body).not_to include("/games/alpha/claim")
       expect(response.body).to include("You aren't playing in this game.")
+      expect(response.body).to include(%(action="#{game_join_path(game)}"))
+    end
+
+    # R-114
+    it "says why a running game is closed once a country has left sanctuary" do
+      FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
+      FactoryBot.create(:country, game: game, user: FactoryBot.create(:user), number: 2, name: "Freedonia",
+                                  broke_sanctuary_at: Time.current)
+      sign_in
+
+      get games_path
+
+      expect(response.body).not_to include(game_join_path(game))
+      expect(response.body).to include("closed to new players: a country has left sanctuary")
     end
 
     it "offers the play page for a game the player is already in" do

@@ -18,9 +18,9 @@ class ApplicationController < ActionController::Base
 
   private
 
-  # Countries come only from reservations made before a game starts (D-25), so
-  # a player with none in this game is sent to its page, which shows where
-  # they stand: a reservation form while it's pending, the standings once it's
+  # A player with no country in this game is sent to its page, which shows
+  # where they stand: a reservation form while it's pending, a join form while
+  # it's running and open to new players (D-64), the standings once it's
   # finished.
   def redirect_without_country(game)
     redirect_to game_path(game), alert: "You don't have a country in this game."

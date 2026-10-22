@@ -100,8 +100,9 @@ RSpec.describe "Messages arrive live", type: :system do
     # The recipient blocks the sender from the messages page.
     Capybara.using_session(:recipient) do
       visit game_messages_path(game)
-      click_button("Block #{sender_user.email_address}")
-      expect(page).to have_button("Unblock #{sender_user.email_address}")
+      expect(page).to have_no_text(sender_user.email_address)
+      click_button("Block Freedonia's player")
+      expect(page).to have_button("Unblock Freedonia's player")
     end
 
     # The sender tries again; nothing lands this time.

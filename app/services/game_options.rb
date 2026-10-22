@@ -20,23 +20,31 @@ class GameOptions
   BACKUP_KEEP = "288"
   CONTINENT_SIZE = 30
   ISLAND_SIZE = 2
-  # How far in the past a start time may be and still count as "now": covers
-  # the minute an admin spends filling in the form.
-  START_GRACE = 1.minute
+  # A start time at most this far in the past means "start now", the same as a
+  # blank one; further back it is refused, so the admin corrects it.
+  PAST_START_LIMIT = 1.hour
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
               :blitz, :update_minutes, :starts_at, :ends_at,
               :num_countries, :ending_rule, :reminder_offset_minutes
 
-  def initialize(name:, **opts)
+  # Rebuilds options that were already checked when the game was created, as
+  # GameProvisionJob does on each run. The start time is taken as stored: by
+  # now it may be in the past without that meaning "start now".
+  def self.restore(**opts)
+    new(**opts, restoring: true)
+  end
+
+  def initialize(name:, restoring: false, **opts)
     @name = name
+    @restoring = restoring
     @world_x = opts.fetch(:world_x, DEFAULTS[:world_x])
     @world_y = opts.fetch(:world_y, DEFAULTS[:world_y])
     @etu_per_update = opts.fetch(:etu_per_update, DEFAULTS[:etu_per_update])
     @max_btus = opts.fetch(:max_btus, DEFAULTS[:max_btus])
     @blitz = opts.fetch(:blitz, DEFAULTS[:blitz])
     @update_minutes = opts.fetch(:update_minutes, DEFAULTS[:update_minutes])
-    @starts_at = opts[:starts_at]
+    @starts_at = restoring ? opts[:starts_at] : recent_past_as_now(opts[:starts_at])
     @ends_at = opts[:ends_at]
     @num_countries = opts.fetch(:num_countries, DEFAULTS[:num_countries])
     @ending_rule = opts[:ending_rule] || default_ending_rule
@@ -110,6 +118,14 @@ class GameOptions
 
   private
 
+  # A start time no more than PAST_START_LIMIT ago becomes nil, which starts
+  # the game as soon as setup finishes. Anything else is kept for validate!.
+  def recent_past_as_now(time)
+    return time unless time.respond_to?(:iso8601)
+    return time if time > Time.current
+    time >= Time.current - PAST_START_LIMIT ? nil : time
+  end
+
   def default_ending_rule
     ends_at ? "scheduled" : "admin_declared"
   end
@@ -148,9 +164,9 @@ class GameOptions
       errors << "ends_at must be a Time or nil (got: #{ends_at.inspect})"
     end
 
-    if starts_at.respond_to?(:iso8601) && starts_at < Time.current - START_GRACE
-      errors << "starts_at #{starts_at.utc.iso8601} is in the past; " \
-                "leave it blank to start as soon as setup finishes, or pick a later time"
+    if !@restoring && starts_at.respond_to?(:iso8601) && starts_at < Time.current - PAST_START_LIMIT
+      errors << "starts_at #{starts_at.utc.iso8601} is more than #{PAST_START_LIMIT.inspect} in the past; " \
+                "pick a later time, or leave it blank to start as soon as setup finishes"
     end
 
     if starts_at && ends_at && ends_at <= starts_at

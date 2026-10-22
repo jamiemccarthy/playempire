@@ -54,13 +54,23 @@ RSpec.describe "Admin game start and end times", type: :request do
   end
 
   # R-107
-  it "refuses a past start typed in the admin's zone and keeps what was typed" do
+  it "refuses a start more than an hour past, typed in the admin's zone, and keeps what was typed" do
     travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) do
-      post_times("America/New_York", "2026-10-20T07:00") # 11:00 UTC, an hour ago
+      post_times("America/New_York", "2026-10-20T06:30") # 10:30 UTC, 90 minutes ago
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("is in the past")
-      expect(response.body).to include('value="2026-10-20T07:00"')
+      expect(response.body).to include("in the past; pick a later time")
+      expect(response.body).to include('value="2026-10-20T06:30"')
       expect(response.body).to include('value="America/New_York"')
+      expect(captured).to be_empty
+    end
+  end
+
+  # R-107
+  it "starts at once when the start typed is within the last hour" do
+    travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) do
+      post_times("America/New_York", "2026-10-20T07:30") # 11:30 UTC, 30 minutes ago
+      expect(response).to have_http_status(:found)
+      expect(captured.last.starts_at).to be_nil
     end
   end
 

@@ -92,7 +92,7 @@ RSpec.describe GameOptions, type: :service do
     end
 
     it "accepts a Time for starts_at" do
-      time = Time.current
+      time = Time.current + 1.hour
       options = GameOptions.new(name: "alpha", starts_at: time)
 
       expect(options.starts_at).to eq(time)

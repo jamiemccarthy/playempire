@@ -37,7 +37,7 @@ nothing is hidden or revealed beyond what the game itself would show.
 **Goals, in priority order**
 
 - **G-1 Secrets stay secret.** No Empire password, a country's or the deity's, reaches a browser, a log, the transcript, the command journal, a snapshot, or any Rails object other than its encrypted column.
-- **G-2 Fog of war holds.** A player sees exactly what Empire shows their own country. Deity data never feeds a player's view, and a running game's history is visible only to admins.
+- **G-2 Fog of war holds.** A player sees exactly what Empire shows their own country. Deity data never feeds a player's view, with one exception: the game clock (the turn and the next update), which the deity session reads and every player is shown, as Empire shows every country the same clock. A running game's history is visible only to admins.
 - **G-3 Real Empire, unmodified.** Game mechanics come from the server. The app adds presentation and help around them and doesn't reimplement or override them.
 - **G-4 Live.** Output, messages and the side panes update without reloading the page.
 - **G-5 Approachable.** The manual, the help pane, plain-English questions, and the map wired to the command line.
@@ -83,7 +83,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
 | `etu_per_update` | integer > 0 | written into econfig |
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
-| `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency (nil falls back to `etu_per_update`); kept in step by **edit schedule** |
+| `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency (when nil, shown as "every <`etu_per_update`> ETUs"); kept in step by **edit schedule** |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
@@ -93,10 +93,10 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule |
 | `finished_by_id` | FK to users, nullable | the admin who declared the game finished; nil for an evaluator's ending |
 | `deity_locked_until`, `deity_lock_token` | datetime, string, nullable | the per-game deity session lock (**one deity-session user at a time**); both nil when free |
-| `turn`, `next_update_at` | integer, datetime | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
+| `turn`, `next_update_at` | integer, datetime, nullable | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
 | `last_update_at` | datetime, nullable | when the latest update ran, set by **refresh status** when the turn advances |
 | `backup_uploaded_at` | datetime, nullable | stamped by **upload to R2** after each upload; read by **admin anomalies** |
-| `set_up_at` | datetime | stamped when the **set up game** rule completes |
+| `set_up_at` | datetime, nullable | stamped when the **set up game** rule completes |
 | `deity_password` | encrypted text | the replacement for Empire's compiled-in `peter`; nil until setup |
 | `empire_host`, `empire_port` | string, integer | where the gateway connects; set by `GameProvisionJob` with the container; when empty, `config.x.empire_default_host` (127.0.0.1 in development, none in production) and 6665 |
 | `container_name` | string, nullable | `playempire-game-<id>`; nil until `GameProvisionJob` creates the container |
@@ -113,13 +113,13 @@ exists from setup, before anyone takes it.
 |---|---|---|
 | `game_id` | FK | |
 | `number` | integer | `Country::NUMBERS` (1..99); unique in the game |
-| `name` | string(19) | **the login credential**: Empire looks countries up by exact name; `Country.placeholder_name` (`Country<n>`) until taken |
+| `name` | string, at most `Country::NAME_LENGTH` | **the login credential**: Empire looks countries up by exact name; `Country.placeholder_name` (`Country<n>`) until taken |
 | `empire_password` | encrypted text | `Country::EMPIRE_PASSWORD_LENGTH` characters from a base-58 alphabet; generated, never shown |
 | `user_id` | FK, nullable | nil while unclaimed |
-| `claimed_at` | datetime | |
+| `claimed_at` | datetime, nullable | |
 | `capital_x`, `capital_y` | integer | from fairland's capital plan |
-| `renamed_at` | datetime | set when the one free rename is used |
-| `broke_sanctuary_at` | datetime | set the first time the server confirms `break` |
+| `renamed_at` | datetime, nullable | set when the one free rename is used |
+| `broke_sanctuary_at` | datetime, nullable | set the first time the server confirms `break` |
 | `starvation_output` | text, nullable | what Empire printed for the country's last automatic `starvation` read (**warnings pane**) |
 | `starvation_turn` | integer, nullable | the game turn that read was taken on |
 | `starvation_read_at` | datetime, nullable | when it was read |
@@ -135,9 +135,9 @@ hasn't started, holding the country name they want.
 | Field | Type | Notes |
 |---|---|---|
 | `game_id`, `user_id` | FK | |
-| `country_name` | string(19) | same rules as `Country#name`, unique in the game across countries and active reservations |
-| `reminded_at` | datetime | set when the reminder mail is sent |
-| `cancelled_at` | datetime | nil while active |
+| `country_name` | string | same rules as `Country#name`, unique in the game across countries and active reservations |
+| `reminded_at` | datetime, nullable | set when the reminder mail is sent |
+| `cancelled_at` | datetime, nullable | nil while active |
 
 ### 1.5 User (fields this design reads)
 
@@ -169,6 +169,7 @@ when the gateway restarts; Rails reopens on the next request.
 | `@waiting` | queue or nil | the synchronous caller this session's next reply belongs to |
 | `@pending_journal` | hash or nil | the command in flight, waiting to be paired with its output |
 | `@journal_seq` | integer | per-session command counter; restarts at 0 with the gateway |
+| `opened_at` | time | when the registry opened the session (on `Registry::Entry`) |
 
 ### 1.7 Output payload
 
@@ -177,7 +178,7 @@ asynchronous message, under an `output` key.
 
 | Field | Notes |
 |---|---|
-| `kind` | `batch`, `flash`, `inform`, `exit`, `refused` (from the gateway); `echo`, `answer` (added by Rails for the player's own input) |
+| `kind` | `batch`, `flash`, `inform`, `exit` (from the gateway); `echo`, `answer` (added by Rails for the player's own input); `refused` (from either: the gateway refusing a line, or Rails refusing input before it is sent). A `refused` payload goes to the **command status line**, never the transcript |
 | `lines` | `[{kind:, runs: [{text:, highlight:}]}]`, highlighting already decoded, tabs expanded |
 | `prompt` | `{type: "command", minutes:, btus:}` or `{type: "argument", text:, command:}` |
 | `journal` | `{sequence:, command:, issued_at:, intercepted:}`, on a batch that ends a journaled command |
@@ -262,12 +263,12 @@ Each is checked by the CRITERIA row named.
 
 - **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. `R-78`.
 - **A country's `name` in Postgres is the name Empire has** for that country number (G-3). Rename on the server first, confirm by logging in, then write the row. `R-25`, `R-26`.
-- **Player views come only from that player's own session** (G-2). Deity-only gateway endpoints refuse a non-deity session. `R-79`.
+- **Player views come only from that player's own session** (G-2), apart from the game clock G-2 names. Deity-only gateway endpoints refuse a non-deity session. `R-79`.
 - **History is visible only when finished or to an admin**, through one predicate, `Game#history_visible_to?` (G-2, G-7). `R-42`.
 - **One line in flight per session**, and a synchronous reply never reaches a caller it doesn't belong to. `R-8`.
 - **At most one session per (game, country)** in the gateway; a second open returns the first. `R-9`.
 - **A country belongs to at most one user per game; a user has at most one active reservation per game.** Unique indexes `(game_id, user_id)` on countries, and partial `(game_id, user_id) WHERE cancelled_at IS NULL` on reservations. `R-24`, `R-27`.
-- **A country name is at most 19 characters, `[A-Za-z0-9][A-Za-z0-9_-]*`, unique in its game, and not `POGO` in any case.** `R-24`.
+- **A country name is at most `Country::NAME_LENGTH` characters, `[A-Za-z0-9][A-Za-z0-9_-]*`, unique in its game, and not `POGO` in any case.** `R-24`.
 - **A message's recipient set is fixed when it's sent, and never includes a country whose player is blocked either way with the sender's.** `R-43`.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
@@ -308,11 +309,11 @@ Two control words go the other way: `ctld` (end of input) and `aborted`
       │  set up game
       ▼
 pending, set_up_at ──(starts_at reached)──► running ──(ending rule met / admin)──► finished
-      └──(no future starts_at)──────────────┘
+      └──(setup ends with no starts_at in the future)──┘
 ```
 
-`stopped` is entered from `pending` or `running` by **admin stop** and left
-for the same status by **admin start**. A finished game stays finished.
+`stopped` is entered and left by **admin stop** and **admin start**, as the
+status invariant says (`R-73`). A finished game stays finished.
 
 ### 3.3 The map, three tiers
 
@@ -379,7 +380,7 @@ if awaiting == :command:
     answer locally, journal it as intercepted, stay at the command prompt; send nothing
   running_command = first word
   discard_reason = :requested if silent, :password if a silence matches, else nil
-  pending_journal = {sequence: ++seq, command: redact(line)} unless discard_reason
+  pending_journal = {sequence: ++journal_seq, command: redact(line)} unless discard_reason
 else:                                       # an answer to the open question
   trace it only if discard_reason is nil
 awaiting = nil; write the line
@@ -419,18 +420,6 @@ composite(remembered < sighted < owned)
 then for each of ship, plane, land, nuke: `xdump <t> *`, and `xdump <t>-chr *`
 only if the first was non-empty. Sanctuary → 409.
 
-**Nation pane** — *Serves: G-5.* (`R-109`, `R-110`). The play-page sidebar shows
-the **nation view**'s country figures (`NationsHelper`). No value is cut off: a
-value too long for its row wraps, and the sidebar reserves its scrollbar's width
-(`scrollbar-gutter: stable`), so always-on scrollbars take no room from it.
-```
-last login (country "login") → <time datetime title=exact moment>:
-  under 60 s → "just now"; under 60 min → "N minutes ago"; through 36 h → "N hours ago"
-  beyond → AP-style month, day, 24-hour time ("Oct. 21 14:51")
-server renders it in UTC (NationsHelper#friendly_time); local_time_controller.js
-  (format "friendly") re-renders it in the browser's zone and every 30 s
-```
-
 **deity table reads** — *Serves: G-1, G-2.* `/nations`, `/relations`, `/world`
 refuse a non-deity session (403) and decode with `Xdump::Decoder`, which
 removes `passwd` from every record.
@@ -448,7 +437,7 @@ broadcast output
 ```
 refuse kinds outside KINDS
 inform and the player muted notifications → drop
-refused → replace the command status line (COMMAND_STATUS); nothing saved, nothing in the transcript
+refused → replace the command status line (COMMAND_STATUS) and stop: nothing saved, nothing in the transcript
 append to scrollback; observe sanctuary break
 if answer or any prompt: remove the open-question line
 append the payload to the transcript
@@ -495,7 +484,7 @@ strict (`apropos`, `announce`, `name`) or relaxed (`telegram`, `flash`,
 **create game** — *Serves: G-8.* `GameOrchestrator#call` in the request,
 then `GameProvisioner#call` in `GameProvisionJob`.
 ```
-options = GameOptions.new(...)               # validates or raises; a starts_at more than START_GRACE in the past is refused
+options = GameOptions.new(...)               # validates or raises; a starts_at within PAST_START_LIMIT ago becomes blank, earlier is refused
 refuse if a game with that name exists
 Game.create!(options.game_attributes)        # status pending; a name taken meanwhile is refused the same way
 queue GameProvisionJob(game, options.to_h)   # the request returns here
@@ -521,9 +510,15 @@ refused, never read as UTC (`R-107`). [D] Each time field's label names the
 browser's zone. [D] An empty time field is filled with the current local time
 rounded up to the next 5 minutes when it gains focus, so the native picker
 opens there; a field left alone stays blank, and a fill the admin did not
-change is cleared when focus leaves (`R-108`). [P] A blank `starts_at` is the way to
-start at once, and the form says so. [P] The admin show page renders its times
-in the viewer's zone, with UTC as the text without JavaScript.
+change is cleared when focus leaves (`R-108`). [D] A blank `starts_at` means
+start now: the game goes running as soon as setup finishes. [D] So does a
+`starts_at` no more than `GameOptions::PAST_START_LIMIT` in the past, which
+`GameOptions` turns into a blank one; an earlier one is refused, and the
+admin amends it. The form says both (D-62). `GameProvisionJob` rebuilds the
+options with `GameOptions.restore`, which takes the stored start as it is,
+since by then it may have passed.
+
+The admin pages show times as the **times on pages** rule says.
 
 A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
@@ -573,9 +568,26 @@ in a transaction:
   log in under the new name
   write user, name, claimed_at
 ```
-Only **start game** calls it: countries are taken only by reserving before
-the start, and there is no player-facing claim route (`R-70`). A signed-in
-player with no country in a game is sent to the game's page.
+**start game** and **join until sanctuary ends** call it. A signed-in
+player with no country in a game is sent to the game's page, which offers the
+reservation form while it is pending and the join form while it is running.
+
+**join until sanctuary ends** — **[D]** *Serves: G-5, G-8.* (`R-114`, D-64).
+A player can join a game until some country in it has left sanctuary: before
+the start by reserving, after it by taking a free country at once. A game
+started at once has no reservations, so this is how it gets players.
+`JoinsController`, from a form on the games list and the game page
+(`games/_join_form`), rate limited per player.
+```
+a signed-in player with no country in the game:
+  pending → reserve, as **reserve / cancel** says
+  running → Game#join_refusal:
+    not set up                                   → "isn't running"
+    any country with broke_sanctuary_at          → "closed to new players: a country has left sanctuary"
+    no unclaimed country                         → "is full"
+    otherwise → claim country(user, the name typed) at once, then open the play page
+  a refusal, or a claim that fails (name rejected, gateway or deity lock busy) → the games list, saying why
+```
 
 **free rename** — *Serves: G-5.* `CountryRename`, behind Flipper
 `:f202608_country_rename`. Once per country (`renamed_at`), the same
@@ -823,17 +835,38 @@ text alone.
 
 **map and command line** — *Serves: G-5.* Typed coordinates highlight cells;
 typed direction letters draw a route from the last coordinate
-(`empire_directions.js`, `Empire::Directions`); a click inserts the cell's
-coordinate when the current argument is a sector type, as the command help
-says. For move, test and explore the route is checked against the map and
-the first step the server would refuse is marked; the mobility estimate
-reproduces the server's costs (`empire_mobility.js`). Warnings only.
+(`empire_directions.js`, `Empire::Directions`); a click puts a cell into the
+command as the **map cell click** rule says. For move, test and explore the
+route is checked against the map and the first step the server would refuse
+is marked; the mobility estimate reproduces the server's costs
+(`empire_mobility.js`). Warnings only.
+
+**map cell click** — *Serves: G-5.* (`R-65`, `R-75`, `R-95`). What choosing a
+sector on the map does, whether the player clicked its cell or a linked
+coordinate that points at it. One path for both (`activateCell` in
+`map_interaction_controller.js`). A click either fills the command or selects
+the cell, never both.
+```
+a question is open → select the cell; fill nothing
+the line is "move|explore <item> <x,y> <amount>", plus at most a destination already typed
+  → fill: the route from Empire's bestpath, else the bare coordinate (**path from Empire**)
+the argument being typed is a sector (its type from the help endpoint: SECT, SECTS, SECTOR,
+    DESTINATION, DEST, DISTSECT)
+  → fill: no coordinate typed yet → it replaces a sector word still being typed, or goes after
+          the last space; otherwise it replaces the last typed coordinate
+anything else → select the cell, which the **sector inspector** shows
+a fill leaves the selection and the inspector as they were, and puts the cursor back in the field
+```
+The mouse pointer over the map says which a click will do
+(`data-map-click` on the map, set by `showClickMode` from the same test the
+click uses): a pointing hand when it will select a cell for the inspector,
+for information; a crosshair when it will fill the command, an action.
 
 **path from Empire** — **[D]** *Serves: G-5.* (`R-75`, D-46). A route for a
 clicked destination comes from Empire's own `bestpath` on the player's session.
 Rails doesn't compute paths.
 ```
-map click while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
+a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
   POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
     each coordinate an integer within bounds, else 400 and no Empire call
     run "bestpath fx,fy tx,ty" on the player's own session (EmpireGateway.run_command)
@@ -914,6 +947,9 @@ session can see (G-2), and any that asks Empire for data goes through a
 per-country limited route like **map view** and refreshes after output or an
 update lands, never on a timer (D-18).
 
+The **Nation pane** and **command status line** rules below are parts of the
+play page that D-56 doesn't list; they sit here beside the aids they appear with.
+
 **game clock** — *Serves: G-4, G-5.* (`R-90`). A pane showing the turn, a
 live countdown to the next update, and how often updates come.
 ```
@@ -922,6 +958,18 @@ the browser counts down to next_update_at (countdown controller); past it: "upda
 GameStatusRefresher reads a turn or next_update_at different from the last reading, after commit
   → replace the pane (EmpireOutputBroadcast::CLOCK) on every country stream of the game
 the first reading, when there was no turn before, announces nothing
+```
+
+**Nation pane** — *Serves: G-5.* (`R-109`, `R-110`). The play-page sidebar shows
+the **nation view**'s country figures (`NationsHelper`). No value is cut off: a
+value too long for its row wraps, and the sidebar reserves its scrollbar's width
+(`scrollbar-gutter: stable`), so always-on scrollbars take no room from it.
+```
+last login (country "login") → <time datetime title=exact moment>:
+  under 60 s → "just now"; under 60 min → "N minutes ago"; through 36 h → "N hours ago"
+  beyond → AP-style month, day, 24-hour time ("Oct. 21 14:51")
+server renders it in UTC (NationsHelper#friendly_time); local_time_controller.js
+  (format "friendly") re-renders it in the browser's zone and every 30 s
 ```
 
 **command status line** — *Serves: G-5.* (`R-112`). The app's own refusals —
@@ -947,9 +995,9 @@ stepping puts the cursor at the end of the recalled line; the first step keeps t
 
 **linked coordinates** — *Serves: G-5.* (`R-93`). A sector coordinate in
 Empire's output becomes a link. A click scrolls the map to that sector and
-then acts exactly as a click on its map cell would: it highlights it, opens
-the **sector inspector**, and fills a sector argument as the **map and command
-line** rule says. A range such as `-5:5,-3:3` is not linked. The text is
+then acts exactly as a click on its map cell would: it highlights it, shows
+it in the **sector inspector**, and fills a sector argument as the **map cell click**
+rule says. A range such as `-5:5,-3:3` is not linked. The text is
 escaped before any link is added (`rails-html-safety`). Display only: nothing
 is learned or stored from the match (D-17).
 ```
@@ -986,11 +1034,8 @@ new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
   a fixed size, so the layout never moves; stays in view while the map scrolls; no close button
-a cell click or a coordinate-link click (activateCell):
-  the open argument is a sector, or it is a typed move/explore destination
-    → fill the sector into the command only; selection and panel unchanged
-  otherwise → select that cell, one at a time, even while a question is open;
-    re-applied after each map reload
+a cell click or a coordinate-link click that selects (the **map cell click** rule):
+  one cell at a time, even while a question is open; re-applied after each map reload
 selected cell owned by the player → the panel shows coordinates, designation, efficiency,
   mobility, civilians, military, food, any other item above 0, then the in-ground fert,
   ore, gold, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
@@ -1009,7 +1054,7 @@ buttons never send, and are disabled while a question is open (an open choice ro
 ```
 
 **map layers** — *Serves: G-5.* (`R-96`). A picker above the map
-(`MapsHelper::MAP_LAYERS`) colours each owned sector by designation (the
+(`MapsHelper::MAP_LAYERS`) colors each owned sector by designation (the
 default), efficiency, mobility, civilians or food, from the cell's own
 `data-sector`. Efficiency shades against 100 and mobility against 127;
 civilians and food against the largest owned sector. The choice is kept in the
@@ -1018,7 +1063,7 @@ browser (localStorage `pe-map-layer`). No request is made.
 **units on the map** — *Serves: G-5.* (`R-97`). The ships, planes and land
 units in the Nation pane's tables (the player's own `xdump` rows, as **nation
 view** reads them) are drawn as one corner marker per kind per sector (`s`,
-`p`, `l`), labelled with the units there. Nukes are not drawn, and neither is a
+`p`, `l`), labeled with the units there. Nukes are not drawn, and neither is a
 unit in a sector the map has no cell for. A unit's location in the Nation pane
 is a linked coordinate that also highlights its kind's marker. Markers appear
 once the Nation pane has loaded. No request is made.
@@ -1052,7 +1097,7 @@ starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued
   skipped if this country was read within StarvationReadJob::MIN_INTERVAL
   runs `starvation` on the country's own session (never a deity session)
   stores output, game turn and time on the country, then replaces the pane over the country's stream
-  a refused read (player mid-question, gateway down) keeps the earlier output, labelled with its own turn
+  a refused read (player mid-question, gateway down) keeps the earlier output, labeled with its own turn
 budget (costs a BTU, so never run by the page; D-58):
   shown from the country's latest `commands` row whose first word is a prefix of `budget`
     (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
@@ -1127,12 +1172,26 @@ Dismiss → ChecklistDismissalsController sets checklist_dismissed_at on the sig
 never contacts Empire
 ```
 
+### 4.11 Pages
+
+**times on pages** — **[D]** *Serves: G-5, G-8.* (`R-113`, D-63). Every
+time a page shows, on player and admin pages alike, is in the viewer's
+browser zone: `local_time_tag` renders a `<time>` with the UTC text, which
+`local_time_controller.js` rewrites in the browser (format `time` for a time
+of day alone); `human_timestamp` adds Rails' relative phrase; the Nation
+pane's last login uses its own friendly format (**Nation pane**). Without
+JavaScript the UTC text stays. A relative time ("3 hours ago") or a countdown
+needs no zone. Views never format a time themselves. Mail has no browser
+zone, so it gives times in UTC.
+
 ---
 
 ## 5. Background actors
 
-None of these is a player. They see deity data, so none may feed a player's
-view (G-2).
+None of these is a player. What any of them reads through a deity session
+must not feed a player's view (G-2), except the turn and next update
+`GameStatusRefreshJob` writes for the game clock; `StarvationReadJob` reads
+through the player's own session instead.
 
 | Actor | When | Sees | Writes |
 |---|---|---|---|
@@ -1148,6 +1207,9 @@ view (G-2).
 | `BackupFreshnessJob` | every 10 minutes | container logs | logs, Sentry |
 | `ScrollbackSweepJob` | every 2 minutes | scrollbacks | scrollbacks |
 | `SliceRenderJob` | on demand | snapshots | the GIF |
+| `StarvationReadJob` | when the turn advances, per claimed country | the country's own session | `starvation_*` on the country; the warnings pane |
+| `GameContainerStopJob` | after **finish game**; retried while Docker refuses | the game-containers service | stops the container |
+| `GameContainerRemovalJob` | after **admin destroy** | the game-containers service | removes the container and its volumes |
 | Gateway keepalive | every `EMPIRE_KEEPALIVE_SECONDS` | — | `version`, output dropped |
 
 Schedules are in `config/recurring.yml` (production only).
@@ -1161,7 +1223,7 @@ The code constant is the source. Refer to these by name.
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
 | `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, 10 min updates, 10 countries, 1440 min reminder | | a new game's defaults |
-| `GameOptions::START_GRACE` | 1 minute | time | how far in the past a start time may be and still be accepted [P] |
+| `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
 | `GameOptions::CONTINENT_SIZE` / `ISLAND_SIZE` | 30 / 2 | sectors | fairland |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
@@ -1177,7 +1239,11 @@ The code constant is the source. Refer to these by name.
 | `EmpireGateway::VIEW_READ_TIMEOUT` | 25 | s | map and nation |
 | `EmpireGateway::SETUP_READ_TIMEOUT` / `SNAPSHOT_READ_TIMEOUT` | 60 / 60 | s | setup commands, world capture |
 | `PlaysController` strict / relaxed limits | 3 / 20 per 10 min | per country per command | free commands |
-| `MapsController` / `NationsController` limits | 12 per min | per country | map and nation reads |
+| `MapsController` / `NationsController` / `NewsRelationsController` limits | 12 per min | per country | map, nation, and news and relations reads |
+| `AwayHeadlinesController` limit | 6 per min | per country | **while you were away** headline reads |
+| `RoutePreviewsController` limit | 30 per min | per country | **path from Empire** requests |
+| `JoinsController` limit | 5 per min | per player | **join until sanctuary ends** attempts, each a deity-session rename |
+| `RoutePreviewsController::COORDINATE_LIMIT` | 100000 | | largest coordinate, either sign, a route preview accepts; beyond it, 400 |
 | `Forum::ThreadsController::THREAD_LIMIT` | 3 per hour | per player | new forum threads |
 | `Forum::PostsController::POST_LIMIT` | 10 per 10 min | per player | forum replies |
 | rack-attack `forum/ip` | 30 per 10 min | per address | all forum writes |
@@ -1217,6 +1283,7 @@ The code constant is the source. Refer to these by name.
 | `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings when finished |
 | `GET/POST /games/:name/rename` | owner, flag on | **free rename** |
 | `POST/DELETE /games/:name/reservation` | signed in, pending game | **reserve / cancel** |
+| `POST /games/:name/join` | signed in, running game | **join until sanctuary ends** |
 | `GET /games/:name/play` | owner | the play page; opens the session |
 | `POST /games/:name/play/input` | owner | **play input** → 204 |
 | `GET /games/:name/map`, `/nation` | owner | **map view**, **nation view** (Turbo frames `map-pane`, `nation-pane`) |
@@ -1297,6 +1364,9 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 | `empire-transcript` | append | every payload except `refused` |
 | `command-status` | replace | a `refused` payload; cleared by the browser on the next send |
 | `tab-alert-feed` | append | a message arrives (a hidden alert, counted by **hidden-tab alerts**) |
+| `game-clock` | replace | the turn or next update changes (**game clock**) |
+| `warnings-pane` | replace | a new `starvation` read is stored, or a `budget` command is journaled (**warnings pane**) |
+| `checklist-pane` | replace | a command is journaled and the checklist isn't dismissed (**first-session checklist**) |
 | `empire-prompt` | replace | a payload with a prompt |
 | `empire-open-question` | append / remove | a question opens / is answered or a new prompt arrives |
 | `messages-unread-count` | replace | a message arrives |
