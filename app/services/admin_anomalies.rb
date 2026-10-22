@@ -14,11 +14,18 @@ class AdminAnomalies
   BACKUP_MINIMUM_WAIT = 30.minutes
   # [T] The interval assumed for a game that doesn't record its own.
   DEFAULT_UPDATE_INTERVAL = 1.day
+  # [T] How recently Docker must have restarted a crashed game container for
+  # the dashboard to report it.
+  RESTART_WINDOW = 1.hour
+
+  # The one container listing the checks below share, in the shape
+  # GameReconciler asks its lister for.
+  CachedListing = Data.define(:list)
 
   def self.all = new.all
 
   def all
-    unreachable_services + container_drift + unreleased_deity_locks + stopped_turns + stale_backups
+    unreachable_services + container_drift + container_restarts + unreleased_deity_locks + stopped_turns + stale_backups
   end
 
   private
@@ -26,6 +33,8 @@ class AdminAnomalies
   def container_manager = @container_manager ||= ContainerManager.new
 
   def availability = @availability ||= container_manager.availability
+
+  def containers = @containers ||= container_manager.list
 
   # Each check is bounded (ContainerManager::AVAILABILITY_TIMEOUT,
   # EmpireGateway::UP_READ_TIMEOUT), so a hung service slows the page by
@@ -51,7 +60,7 @@ class AdminAnomalies
   def container_drift
     return [] unless availability == :available
 
-    drift = GameReconciler.new(container_lister: container_manager).call
+    drift = GameReconciler.new(container_lister: CachedListing.new(list: containers)).call
     games = Game.where(id: drift.filter_map(&:game_id)).index_by(&:id)
     drift.map do |entry|
       case entry.kind
@@ -65,7 +74,37 @@ class AdminAnomalies
       end
     end
   rescue ContainerManager::Error => e
+    @listing_failed = true
     [ Finding.new(game: nil, message: "game containers couldn't be listed: #{e.message}") ]
+  end
+
+  # A game container that crashed and was restarted by Docker's restart
+  # policy: one Docker is restarting now (a crash loop, since Docker waits
+  # longer after each crash), or one it restarted within RESTART_WINDOW.
+  # A container the admin started counts no restarts.
+  def container_restarts
+    return [] if availability != :available || @listing_failed
+
+    games = Game.where(container_name: containers.map { |container| container[:name] }).index_by(&:container_name)
+    containers.filter_map do |container|
+      game = games[container[:name]]
+      count = container[:restart_count].to_i
+      next if game.nil? || count.zero?
+
+      if container[:restarting]
+        Finding.new(game: game, message: "its container keeps crashing: Docker has restarted it #{count} #{"time".pluralize(count)} and is waiting to try again")
+      elsif (started = started_at(container)) && started > RESTART_WINDOW.ago
+        Finding.new(game: game, message: "its container crashed and Docker restarted it, #{count} #{"time".pluralize(count)} in all, most recently at #{started.utc.iso8601}")
+      end
+    end
+  rescue ContainerManager::Error
+    [] # reported once, by container_drift
+  end
+
+  def started_at(container)
+    Time.iso8601(container[:started_at].to_s)
+  rescue ArgumentError
+    nil
   end
 
   # Releasing the deity lock sets deity_locked_until back to nil (D-9), so a

@@ -215,7 +215,8 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("running")
     end
 
-    it "shows the roster for a running game" do
+    # R-115
+    it "shows the roster for a running game without any country's capital" do
       FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Freedonia",
                                   capital_x: 10, capital_y: 5)
       FactoryBot.create(:country, game: game, user: nil, number: 2, name: "Ruritania",
@@ -226,8 +227,9 @@ RSpec.describe "Games", type: :request do
 
       expect(response.body).to include("Freedonia")
       expect(response.body).to include("Ruritania")
-      expect(response.body).to include("10,5")
-      expect(response.body).to include("20,15")
+      expect(response.body).not_to include("10,5")
+      expect(response.body).not_to include("20,15")
+      expect(response.body).not_to include("Capital")
     end
 
     it "marks the player's own country" do

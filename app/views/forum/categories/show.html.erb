@@ -20,7 +20,7 @@
             <%= link_to thread.title, forum_category_thread_path(@category, thread), class: "pe-link-nav" %>
           </h3>
           <p class="pe-games__detail">
-            <%= thread.author&.email_address %> · <%= thread.posts.size %> posts
+            <%= forum_author_name(thread.author) %> · <%= thread.posts.size %> posts
           </p>
         </li>
       <% end %>

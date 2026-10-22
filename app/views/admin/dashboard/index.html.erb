@@ -25,12 +25,13 @@
     <% if @recent_players.any? %>
       <table class="pe-admin-table">
         <thead>
-          <tr><th>Player</th><th>Last active</th><th>Countries</th></tr>
+          <tr><th>Player</th><th>Display name</th><th>Last active</th><th>Countries</th></tr>
         </thead>
         <tbody>
           <% @recent_players.each do |user| %>
             <tr>
               <td><%= user.email_address %></td>
+              <td><%= user.display_name || "none set" %></td>
               <td><time datetime="<%= user.last_active_at.utc.iso8601 %>"><%= time_ago_in_words(user.last_active_at) %> ago</time></td>
               <td><%= user.countries.map { |country| "#{country.name} (#{country.game.name})" }.join(", ").presence || "none" %></td>
             </tr>

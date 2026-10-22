@@ -1,0 +1,45 @@
+<% content_for :title, "Your account — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main class="pe-surface-raised pe-auth__card">
+    <h1>Your account</h1>
+
+    <section aria-labelledby="display-name-heading">
+      <h2 id="display-name-heading">Display name</h2>
+      <% if @user.display_name_in_database.present? %>
+        <p><strong><%= @user.display_name_in_database %></strong></p>
+        <p class="pe-field-hint">Other players see this name on the forum. To change it, ask an admin.</p>
+      <% else %>
+        <p>Other players see this name on the forum. You can set it once; after
+           that, only an admin can change it.</p>
+        <%= form_with model: @user, url: account_path, method: :patch, scope: :user do |form| %>
+          <div>
+            <%= form.label :display_name %>
+            <%= form.text_field :display_name, required: true,
+                  maxlength: User::DISPLAY_NAME_LENGTH.max, autocomplete: "off",
+                  spellcheck: false, "aria-describedby": "display_name_hint" %>
+            <p class="pe-field-hint" id="display_name_hint">
+              <%= User::DISPLAY_NAME_LENGTH.min %> to <%= User::DISPLAY_NAME_LENGTH.max %> characters:
+              letters, digits, spaces, hyphen and underscore.
+            </p>
+          </div>
+          <%= form.submit "Set display name", class: "pe-btn pe-btn-primary",
+                data: { turbo_confirm: "You can't change it yourself later. Use this name?" } %>
+        <% end %>
+      <% end %>
+    </section>
+
+    <section aria-labelledby="record-heading">
+      <h2 id="record-heading">Your record</h2>
+      <dl class="pe-account__record">
+        <dt>Games started</dt><dd><%= @user.games_started_count %></dd>
+        <dt>Games finished</dt><dd><%= @user.games_finished_count %></dd>
+        <dt>Games won</dt><dd><%= @user.games_won_count %></dd>
+      </dl>
+    </section>
+  </main>
+</div>

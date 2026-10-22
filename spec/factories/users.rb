@@ -5,6 +5,7 @@ FactoryBot.define do
     # pair swallows a system spec's input (see spec/support/capybara.rb).
     sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
     password { "passwordnjR5ywKTD9IX" }
+    sequence(:display_name) { |n| "Player #{n}" }
 
     trait :admin do
       admin { true }

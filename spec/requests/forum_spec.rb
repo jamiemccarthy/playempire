@@ -26,11 +26,35 @@ RSpec.describe "Forum", type: :request do
 
     it "lists a category's threads and shows a thread" do
       get forum_category_path(category)
-      expect(response.body).to include("Openers", author.email_address)
+      expect(response.body).to include("Openers", author.display_name)
 
       get forum_category_thread_path(category, thread)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("fall back to the capital", author.email_address, "to reply")
+      expect(response.body).to include("fall back to the capital", author.display_name, "to reply")
+    end
+  end
+
+  # R-117
+  describe "authors" do
+    it "are named by display name, never by email address" do
+      get forum_category_path(category)
+      expect(response.body).not_to include(author.email_address)
+
+      get forum_category_thread_path(category, thread)
+      expect(response.body).not_to include(author.email_address)
+    end
+
+    it "set a display name before starting a thread or replying" do
+      nameless = FactoryBot.create(:user, display_name: nil)
+      sign_in_as(nameless)
+
+      get new_forum_category_thread_path(category)
+      expect(response).to redirect_to(account_path)
+
+      expect do
+        post forum_category_thread_posts_path(category, thread), params: { forum_post: { body: "me too" } }
+      end.not_to change(ForumPost, :count)
+      expect(response).to redirect_to(account_path)
     end
   end
 

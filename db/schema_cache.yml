@@ -2883,6 +2883,18 @@ columns:
     serial:
     identity:
     generated: ''
+    name: display_name
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: email_address_id
     cast_type: *1
     sql_type_metadata: *2
@@ -2943,11 +2955,11 @@ columns:
     serial:
     identity:
     generated: ''
-    name: mute_notifications
-    cast_type: *45
-    sql_type_metadata: *46
+    name: password_digest
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
-    default: false
+    default:
     default_function:
     collation:
     comment:
@@ -2955,11 +2967,11 @@ columns:
     serial:
     identity:
     generated: ''
-    name: password_digest
-    cast_type: *3
-    sql_type_metadata: *4
+    name: pause_alerts
+    cast_type: *45
+    sql_type_metadata: *46
     'null': false
-    default:
+    default: false
     default_function:
     collation:
     comment:
@@ -4604,6 +4616,21 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: users
+    name: index_users_on_lower_display_name
+    unique: true
+    columns: lower((display_name)::text)
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
   words:
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
     table: words
@@ -4658,4 +4685,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261021100000
+version: 20261022130100

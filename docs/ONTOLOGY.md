@@ -148,7 +148,8 @@ reset) is the `rails-authentication` skill; it isn't repeated here.
 |---|---|---|
 | `admin` | boolean | the only privilege level |
 | `mask_language` | boolean, default true | whether the replaceable word list masks what this user reads |
-| `mute_notifications` | boolean | suppresses live arrival notices, not the messages themselves |
+| `pause_alerts` | boolean | the player's own "Pause alerts" setting: no tab-title count or browser notification for messages, flash or inform; the messages, the unread count and Empire's lines in the transcript are unchanged; hides no one (blocking is **block / unblock**) |
+| `display_name` | string, nullable, unique ignoring case | the player's public name, shown as a forum author; set once by the player (**display name**) |
 
 ### 1.6 Gateway session (in memory only)
 
@@ -436,11 +437,10 @@ broadcast output
 **broadcast output** — *Serves: G-4.* `EmpireOutputBroadcast.deliver`.
 ```
 refuse kinds outside KINDS
-inform and the player muted notifications → drop
 refused → replace the command status line (COMMAND_STATUS) and stop: nothing saved, nothing in the transcript
 append to scrollback; observe sanctuary break
 if answer or any prompt: remove the open-question line
-append the payload to the transcript
+append the payload to the transcript (flash and inform marked as alerts unless the player paused alerts)
 if prompt: replace the prompt element
 if argument prompt: append the open-question line (not saved to scrollback)
 ```
@@ -524,10 +524,25 @@ A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
 same in production and development (`R-74`).
 
-**render schedule** — *Serves: G-8.* `ScheduleRenderer#render`:
-`[starts_at]` then `every <update_minutes> minutes [until <ends_at>]`. A
-repeating line repeats after the last single update, so nothing runs before
-`starts_at`.
+**render schedule** — *Serves: G-8.* (`R-20`, D-67). `ScheduleRenderer#render`:
+`[starts_at | anchor]` then `every <update_minutes> minutes [until <ends_at>]`.
+A repeating line repeats after the last single update, so nothing runs before
+`starts_at`. A game with no `starts_at` gets its creation minute as that first
+line (`GameProvisioner` passes `game.created_at` as the anchor); it is already
+past when Empire reads it, so it runs no update, but Empire counts the repeats
+from it rather than from whenever the server last started.
+
+**updates after downtime** — *Serves: G-3, G-8.* (`R-20`, D-67). Empire's own
+behavior, not the app's: when a game's server starts again after being down
+(a crash Docker restarts, or **admin stop / start**), it runs none of the
+updates it missed. It reads the schedule, keeps only times at least 30 seconds
+ahead (`update_get_schedule` in `src/server/update.c`), and runs the next one
+on time. An update it wakes for more than a minute late is skipped with
+"Missed the update!". Every update advances the same number of ETUs however
+long the gap (`info/Time.t`), so downtime pauses the world rather than
+squeezing time into it. Because the schedule counts from a fixed line, the
+times stay where they were across a restart. **refresh status** reads the turn
+and next update again, so the clock pane follows.
 
 **set up game** — *Serves: G-1, G-8.* `GameSetup#call`, in `GameSetupJob`.
 ```
@@ -716,9 +731,9 @@ one transaction: Message + one MessageDelivery per recipient
 A failed relations read gives a wall no recipients.
 
 **notify arrival** — *Serves: G-4.* `MessageBroadcast.deliver`: for each
-recipient except the sender and muted players, a hidden-tab alert
-(`EmpireOutputBroadcast.alert`, into `#tab-alert-feed`, never the transcript)
-and a fresh unread count.
+recipient except the sender, a fresh unread count and, unless they paused
+alerts, a hidden-tab alert (`EmpireOutputBroadcast.alert`, into
+`#tab-alert-feed`, never the transcript).
 
 **block / unblock** — *Serves: G-6.* One row per pair; either direction counts;
 can't block yourself.
@@ -736,7 +751,8 @@ created, one `SeriousMatch` per distinct serious word in its body.
 a report or serious match. Nothing is deleted.
 
 **post to the forum** — *Serves: G-6, G-7.* Reading is open to anyone;
-posting needs a session. Markdown through `commonmarker`, then `sanitize`;
+posting needs a session and a **display name**, and each author is shown by
+that name, never by their account (`R-117`). Markdown through `commonmarker`, then `sanitize`;
 game references are taken out before sanitizing and their embeds put back
 after. Each player may start `Forum::ThreadsController::THREAD_LIMIT` threads
 an hour and post `Forum::PostsController::POST_LIMIT` replies in 10 minutes;
@@ -911,6 +927,11 @@ changes nothing. It finds:
   (shown as "Site"), a game whose container is gone, or a container running
   when its game is finished or stopped, or not running when it is pending or
   running; the list waits at most `ContainerManager::LIST_TIMEOUT`;
+- from the same listing, a game container that crashed and was restarted by
+  Docker's restart policy: one Docker is restarting now ("keeps crashing"),
+  or one it restarted within `AdminAnomalies::RESTART_WINDOW`, with the count.
+  A container started by request counts no restarts (Docker resets the count,
+  checked 2026-10-22 on Rancher Desktop's Docker);
 - a game whose `deity_locked_until` is in the past, which release would have
   set to nil, so a holder died without releasing;
 - a running game whose `next_update_at` is more than
@@ -1016,7 +1037,8 @@ tab title counts unread messages and `flash` / `inform` payloads ("(2)
 Playempire"), cleared when the page is visible again. Browser notifications
 for the same events, only after the player turns them on.
 ```
-the server marks flash and inform lines data-alert (EmpireHelper::ALERT_KINDS); a message
+the server marks flash and inform lines data-alert (EmpireHelper::ALERT_KINDS), unless the
+  player paused alerts, when the line still appears, unmarked; a message
   from another player arrives as a hidden data-alert element in #tab-alert-feed, outside the
   transcript, which the controller counts and removes; restored scrollback is never marked
 page hidden + a marked line appended → count + 1, title "(N) <title>" (tab_alerts_controller.js)
@@ -1184,6 +1206,30 @@ JavaScript the UTC text stays. A relative time ("3 hours ago") or a countdown
 needs no zone. Views never format a time themselves. Mail has no browser
 zone, so it gives times in UTC.
 
+**display name** — **[D]** *Serves: G-6.* (`R-116`, D-65, D-66). A player's
+public name, set on the account page (`AccountsController`). The forum shows
+it as the author, and a player sets one before posting (`DisplayNameRequired`).
+How it relates to the player's country names in games is still to be decided.
+```
+set (signed-in player): refused once display_name is set — "ask an admin"
+  squish spaces; length User::DISPLAY_NAME_LENGTH; letters, digits, spaces, _ and -,
+    starting and ending with a letter or digit [P]
+  unique ignoring case (index on lower(display_name)); not in User::RESERVED_DISPLAY_NAMES [P];
+    refused if Masking would change it, like a ship name
+an admin changes it from the Rails console; no page does
+```
+
+**player record** — **[D]** *Serves: G-7.* (`R-116`, D-65). The account page
+shows how many games the player has started, finished and won, worked out
+from their countries each time (`User#games_started_count`,
+`#games_finished_count`, `#games_won_count`); nothing is stored.
+```
+started  = countries held (a country is claimed only as its game starts, or while it runs)
+finished = those whose game is finished
+won      = finished games where the player's country is first in the standings and alone
+           there (more sectors than the next); a tie at the top is nobody's win [P]
+```
+
 ---
 
 ## 5. Background actors
@@ -1264,6 +1310,8 @@ The code constant is the source. Refer to these by name.
 | `Admin::DashboardController::RECENT_PLAYERS_WINDOW` | 7 | days | how far back the recent-players list looks |
 | `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
 | `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
+| `AdminAnomalies::RESTART_WINDOW` | 1 | hour | how recently Docker must have restarted a crashed game container for the dashboard to report it |
+| `User::DISPLAY_NAME_LENGTH` | 3..24 | characters | a display name |
 | `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |
 | `ContainerManager::LIST_TIMEOUT` | 10 | s | listing game containers, which the admin dashboard waits on |
 | `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
@@ -1293,7 +1341,8 @@ The code constant is the source. Refer to these by name.
 | `GET /games/:name/news_relations` | owner | **news and relations** (Turbo frame `news-relations-pane`) |
 | `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
 | `GET /games/:name/command_help?input=` | owner | **command help** (JSON) |
-| `GET/POST /games/:name/messages`, `POST …/read`, `…/mute`, `…/mask` | owner | inbox, **send message**, mark read, toggle mute, toggle mask |
+| `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **send message**, mark read, pause or resume alerts, toggle mask |
+| `GET/PATCH /account` | signed in | the player's **display name** and **player record** |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
 | `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/slices/:id` | **see history** | snapshots, replay, slice image |
 | `GET /manual`, `/manual/:name` | anyone | **manual** |
@@ -1340,7 +1389,7 @@ through `ContainerManager`.
 |---|---|---|
 | `GET /up` | process is up | — |
 | `GET /docker` | `{available}`: whether Docker answers | |
-| `GET /containers` | every labeled container: `{id, name, labels, status}` | |
+| `GET /containers` | every labeled container: `{id, name, labels, status, restart_count, restarting, started_at}`; status is `running`, `restarting` or `exited`, and the restart fields say what Docker's restart policy has done since the container last started by request (empty when Docker won't say) | |
 | `GET /games/:id` | `{status}` of the game's container, null if none | |
 | `POST /games/:id` `{env}` | create the container; `env` only short `EMPIRE_*` values → 201 `{id}` | 422 |
 | `POST /games/:id/start`, `/stop` | start, stop → 204 | 404 no container |
@@ -1376,3 +1425,4 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 - The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer.
 - Nothing in a browser receives an Empire password, a deity record, or another country's session data.
 - Command help, autocomplete, route drawing and the mobility estimate run without contacting Empire.
+- No page shows a player where any country's capital is, except their own through the Nation pane's `xdump` (G-2, `R-115`). Capitals come from fairland's plan, which only the deity knows.

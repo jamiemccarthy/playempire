@@ -7,15 +7,14 @@
 # includes this message. With no page open the Turbo broadcasts are no-ops.
 #
 # The sender is skipped, so the author of an announce does not get told "a new
-# announcement" by their own broadcast. A recipient who has muted notifications
-# is skipped too — their message still lands in the inbox, it just does not
-# interrupt an open play page.
+# announcement" by their own broadcast. A recipient who has paused alerts
+# gets no alert, only the new unread count; the message still lands in the
+# inbox.
 class MessageBroadcast
   def self.deliver(message)
     message.deliveries.includes(:recipient).each do |delivery|
       recipient = delivery.recipient
       next if recipient == message.sender
-      next if recipient.user&.mute_notifications?
 
       notify(recipient, message)
     end
@@ -26,7 +25,9 @@ class MessageBroadcast
       game: message.game.name, country: recipient.gateway_name
     )
 
-    EmpireOutputBroadcast.alert(game: message.game.name, country: recipient.gateway_name, kind: "message")
+    unless recipient.user&.pause_alerts?
+      EmpireOutputBroadcast.alert(game: message.game.name, country: recipient.gateway_name, kind: "message")
+    end
 
     Turbo::StreamsChannel.broadcast_replace_to(
       stream,

@@ -8,7 +8,12 @@
 #   skip T            — skip a specific update
 #
 # Three shapes this renderer produces:
-#   1. Blitz (no starts_at): just `every N minutes` — updates start immediately.
+#   1. Start now (no starts_at): `every N minutes`, preceded by the anchor
+#      (the minute the game was created) when one is given. Empire counts the
+#      repeats from the last single update in the file, or, with none, from
+#      the moment the server starts, so without the anchor every container
+#      restart would move the update times. The anchor is already past when
+#      the server reads it, so no update runs at that moment.
 #   2. Daily (starts_at set): the start time as a single update, then
 #      `every N minutes` for the repeating cadence.
 #   3. Scheduled end (ends_at set): `every N minutes` followed by
@@ -19,13 +24,18 @@
 class ScheduleRenderer
   attr_reader :options
 
-  def initialize(options)
+  def initialize(options, anchor: nil)
     @options = options
+    @anchor = anchor
   end
 
   def render
     lines = []
-    lines << format_time(options.starts_at) if options.starts_at
+    if options.starts_at
+      lines << format_time(options.starts_at)
+    elsif @anchor
+      lines << format_time(@anchor)
+    end
 
     every_line = "every #{options.update_minutes} minutes"
     every_line += " until #{format_time(options.ends_at)}" if options.ends_at

@@ -74,6 +74,8 @@
       </section>
     <% end %>
 
+    <%# Where any country's capital lies is deity-only: Empire never tells one
+        country where another's is (G-2), so the roster leaves capitals out. %>
     <% if @game.running? %>
       <section class="pe-game-show__section">
         <h2>Roster</h2>
@@ -82,7 +84,6 @@
             <tr>
               <th>#</th>
               <th>Country</th>
-              <th>Capital</th>
               <th></th>
             </tr>
           </thead>
@@ -96,7 +97,6 @@
                     <span class="pe-label">(you)</span>
                   <% end %>
                 </td>
-                <td><%= country.capital_x %>,<%= country.capital_y %></td>
                 <td>
                   <% if country == @my_country %>
                     <%= link_to "Play", game_play_path(@game), class: "pe-btn pe-btn-primary" %>

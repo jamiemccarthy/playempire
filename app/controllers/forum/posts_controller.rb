@@ -3,8 +3,11 @@ module Forum
   # body runs through the same word lists and reporting as an in-game message
   # (D-42).
   class PostsController < ApplicationController
+    include DisplayNameRequired
+
     before_action :set_category
     before_action :set_thread
+    before_action :require_display_name
 
     # Per player; rack-attack adds a per-address limit across accounts (D-54).
     POST_LIMIT = 10

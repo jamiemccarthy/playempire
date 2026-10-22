@@ -162,7 +162,10 @@ module GameContainers
     end
 
     # List all containers labeled with empire.game_id. Returns an array of
-    # hashes with :id, :name, :labels, and :status.
+    # hashes with :id, :name, :labels, and :status, plus what Docker's
+    # restart policy has done to each: :restart_count (restarts since the
+    # container last started by request), :restarting (true while Docker is
+    # waiting to restart it after a crash) and :started_at (ISO 8601).
     def list
       output, status = run_docker(
         "ps", "-a",
@@ -171,7 +174,7 @@ module GameContainers
       )
       return [] unless status.success?
 
-      output.lines.map do |line|
+      containers = output.lines.map do |line|
         id, names, game_id, status_raw = line.chomp.split("\t", 4)
         labels = {}
         labels[GAME_LABEL] = game_id unless game_id.to_s.empty?
@@ -181,6 +184,24 @@ module GameContainers
           labels: labels,
           status: parse_status(status_raw)
         }
+      end
+      restarts = restart_states(containers.map { |container| container[:name] })
+      containers.map { |container| container.merge(restarts.fetch(container[:name], {})) }
+    end
+
+    # Restart facts for the named containers, keyed by name. Empty when Docker
+    # won't say, so a listing never fails for want of them.
+    def restart_states(names)
+      return {} if names.empty?
+
+      output, status = run_docker(
+        "inspect", "--format", "{{.Name}}\t{{.RestartCount}}\t{{.State.Restarting}}\t{{.State.StartedAt}}", *names
+      )
+      return {} unless status.success?
+
+      output.lines.to_h do |line|
+        name, count, restarting, started_at = line.chomp.split("\t", 4)
+        [ name.to_s.sub(%r{\A/}, ""), { restart_count: count.to_i, restarting: restarting == "true", started_at: started_at } ]
       end
     end
 
@@ -393,6 +414,7 @@ module GameContainers
     # "Exited (0) 5 minutes ago". Normalize to "running" or "exited".
     def parse_status(raw)
       return "running" if raw&.start_with?("Up")
+      return "restarting" if raw&.start_with?("Restarting")
       "exited"
     end
 

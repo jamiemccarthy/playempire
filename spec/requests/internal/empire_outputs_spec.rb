@@ -292,34 +292,39 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     end
 
     # A declaration of war reaches the target as the server's async "telegram
-    # arrived" inform. A player who muted notifications is not poked by
-    # it — the relation still changes in Empire, the page just stays quiet.
-    it "does not poke a player who has muted notifications" do
-      muted = FactoryBot.create(:user, mute_notifications: true)
-      FactoryBot.create(:country, game: game, name: country, user: muted)
+    # arrived" inform. It is Empire's own line, so it reaches the transcript
+    # and scrollback whether or not the player paused alerts (D-61); pausing
+    # only leaves it unmarked, so it raises no alert.
+    it "puts the inform in the transcript, unmarked, for a player who paused alerts" do
+      paused = FactoryBot.create(:user, pause_alerts: true)
+      FactoryBot.create(:country, game: game, name: country, user: paused)
 
-      expect { post_inform }.to_not have_broadcasted_to(stream)
+      expect { post_inform }.to have_broadcasted_to(stream).with { |data|
+        expect(data).to include("changed their relations with you")
+        expect(data).not_to include("data-alert")
+      }
       expect(response).to have_http_status(:no_content)
-      expect(Scrollback.count).to eq(0)
-    end
-
-    it "still pokes a player who has not muted notifications" do
-      FactoryBot.create(:country, game: game, name: country)
-
-      expect { post_inform }.to have_broadcasted_to(stream).once
       expect(Scrollback.count).to eq(1)
     end
 
-    # The mute is scoped to the inform poke. Flash stays as sudden as it is,
-    # and the transcript and prompt for actual commands are untouched.
-    it "leaves kinds other than inform alone for a muted player" do
-      muted = FactoryBot.create(:user, mute_notifications: true)
-      FactoryBot.create(:country, game: game, name: country, user: muted)
+    it "marks the inform as an alert for a player who has not paused alerts" do
+      FactoryBot.create(:country, game: game, name: country)
+
+      expect { post_inform }.to have_broadcasted_to(stream).with { |data| expect(data).to include('data-alert="inform"') }
+      expect(Scrollback.count).to eq(1)
+    end
+
+    it "leaves a flash unmarked too for a player who paused alerts" do
+      paused = FactoryBot.create(:user, pause_alerts: true)
+      FactoryBot.create(:country, game: game, name: country, user: paused)
 
       expect { post path,
                 params: { output: { kind: "flash", text: "urgent" } },
                 as: :json, headers: headers }
-        .to have_broadcasted_to(stream).once
+        .to have_broadcasted_to(stream).with { |data|
+          expect(data).to include("urgent")
+          expect(data).not_to include("data-alert")
+        }
     end
   end
 end

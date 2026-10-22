@@ -459,13 +459,20 @@ RSpec.describe GameContainers::Docker do
 
   # R-22
   describe "#list" do
-    it "returns containers with id, name, the game label, and status" do
+    it "returns containers with id, name, the game label, status, and what Docker's restart policy has done" do
       expect(Open3).to receive(:capture2e)
         .with("docker", "ps", "-a",
               "--filter", "label=empire.game_id",
               "--format", "{{.ID}}\t{{.Names}}\t{{.Label \"empire.game_id\"}}\t{{.Status}}")
         .and_return([ "abc\tplayempire-game-1\t1\tUp 2 minutes\n" \
-                      "def\tplayempire-game-2\t2\tExited (0) 5 minutes ago\n",
+                      "def\tplayempire-game-2\t2\tRestarting (1) 5 seconds ago\n",
+                      double(success?: true) ])
+      expect(Open3).to receive(:capture2e)
+        .with("docker", "inspect", "--format",
+              "{{.Name}}\t{{.RestartCount}}\t{{.State.Restarting}}\t{{.State.StartedAt}}",
+              "playempire-game-1", "playempire-game-2")
+        .and_return([ "/playempire-game-1\t0\tfalse\t2026-10-22T09:00:00.1Z\n" \
+                      "/playempire-game-2\t7\ttrue\t2026-10-22T09:58:00.2Z\n",
                       double(success?: true) ])
 
       result = manager.list
@@ -473,18 +480,33 @@ RSpec.describe GameContainers::Docker do
       expect(result.length).to eq(2)
       expect(result[0]).to eq(
         id: "abc", name: "playempire-game-1",
-        labels: { "empire.game_id" => "1" }, status: "running"
+        labels: { "empire.game_id" => "1" }, status: "running",
+        restart_count: 0, restarting: false, started_at: "2026-10-22T09:00:00.1Z"
       )
       expect(result[1]).to eq(
         id: "def", name: "playempire-game-2",
-        labels: { "empire.game_id" => "2" }, status: "exited"
+        labels: { "empire.game_id" => "2" }, status: "restarting",
+        restart_count: 7, restarting: true, started_at: "2026-10-22T09:58:00.2Z"
       )
     end
 
+    it "still lists the containers when Docker won't give their restart facts" do
+      allow(Open3).to receive(:capture2e).with("docker", "ps", any_args)
+        .and_return([ "abc\tplayempire-game-1\t1\tUp 2 minutes\n", double(success?: true) ])
+      allow(Open3).to receive(:capture2e).with("docker", "inspect", any_args)
+        .and_return([ "", double(success?: false) ])
+
+      expect(manager.list).to eq([
+        { id: "abc", name: "playempire-game-1", labels: { "empire.game_id" => "1" }, status: "running" }
+      ])
+    end
+
     it "sets empty labels for a container that predates the label" do
-      expect(Open3).to receive(:capture2e)
+      expect(Open3).to receive(:capture2e).with("docker", "ps", any_args)
         .and_return([ "abc\tplayempire-game-9\t\tUp 2 minutes\n",
                       double(success?: true) ])
+      allow(Open3).to receive(:capture2e).with("docker", "inspect", any_args)
+        .and_return([ "", double(success?: false) ])
 
       result = manager.list
 

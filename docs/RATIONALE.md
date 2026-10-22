@@ -193,7 +193,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-41 Moderation: block, report, two word lists, masking on render — *Decided*
 - **Why:** blocks are between people, so they're global and work both ways, and the sender isn't told. Reports copy the text so they survive deletion. The replaceable list is a reading preference, so each reader switches it. The serious list isn't switchable, and every hit is recorded for an admin. Stored text is never altered, so nothing reported is destroyed. Ship names can't be masked after Empire stores them, so a `name` that would be masked is refused.
-- **Blocking is the moderation between people; muting is not.** A block is placed by one player against another, works both ways and across games, and stops messages and hides forum posts between them. Muting notifications (`mute_notifications`) is a player's own setting that quiets the alerts for messages sent to them; it hides no one.
+- **Blocking is the moderation between people; muting is not.** A block is placed by one player against another, works both ways and across games, and stops messages and hides forum posts between them. Pausing alerts (`pause_alerts`, the "Pause alerts" button) is a player's own setting that quiets the alerts for messages sent to them; it hides no one.
 
 ### D-42 The forum shares moderation and embeds pieces of finished games — *Decided*
 - **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
@@ -281,6 +281,26 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** until someone breaks sanctuary nobody has moved, so a late player starts level with everyone else. It also lets a game started at once (D-62) get players.
 - **Alternatives:** joining only by reserving before the start, which leaves a game started at once with no players; joining at any time, which drops a newcomer into a world others have already shaped. A reservation still holds a seat before the start, and is checked against the seat count there.
 
+### D-65 Players have a display name they set once, and a record of their games — *Decided*
+- **What:** a public name on the account, set by the player once; after that only an admin changes it. The account page shows games started, finished and won.
+- **Why:** forum posts are public and need an author's name that isn't their email address. Setting it once keeps a name from being used for a while and then dropped to dodge a reputation; an admin can still fix a mistake.
+- **Alternatives:** the email address (which the forum showed, #78); a country name, which changes from game to game; a name the player can change at will.
+- **Left open:** how a display name relates to the country names the player chooses in each game.
+
+### D-66 Display name details — *Proposed*
+- **What:** 3 to 24 letters, digits, spaces, `_` and `-`, starting and ending with a letter or digit; unique ignoring case; a short reserved list (`admin`, `deity`, `pogo` and similar); refused if the word lists would mask it; required before posting on the forum. A game is won when the player's country is alone at the top of the final standings.
+- **Why:** spaces let a name read as a name; the reserved list keeps a player from passing as staff or the deity; the word lists apply as they do to ship names. Requiring the name before posting means no post goes up unsigned. A shared top place isn't a win for either player.
+
+### D-67 Missed updates are not made up, and a start-now game keeps its update times across restarts — *Decided*
+- **What:** when a game's server comes back after downtime, Empire runs none of the missed updates and runs the next one on schedule (the **updates after downtime** rule). A game with no start time gets its creation minute as the schedule's first line, so Empire counts the repeats from that rather than from its own start-up.
+- **Why:** each update is a fixed number of ETUs (`info/Time.t`), so downtime pauses the world instead of crowding updates together, and the app runs Empire unmodified (G-3). Without the fixed line, every crash or restart would move all later update times, which players plan around.
+- **Evidence:** Read: `update_get_schedule` and `update_sched` in `src/server/update.c`. Checked: `empsched` reads an anchored schedule with the same update times whenever it runs (R-20). The restart itself isn't run in the suite: it takes minutes of waiting for update times to pass.
+
+### D-68 The admin dashboard reports game containers that crash — *Decided*
+- **What:** a container Docker is restarting after a crash, or restarted within `AdminAnomalies::RESTART_WINDOW`, is listed with its restart count, from Docker's own `RestartCount` and state.
+- **Why:** Docker's restart policy brings a crashed game back quietly, so a game crashing every few minutes looks merely slow from the outside (G-8).
+- **Alternatives:** reading crash lines from the container log, which depends on wording; a stored history of restarts, which a future weekly admin email will need (#80) but the dashboard doesn't.
+
 ## Site
 
 ### D-49 One admin flag; non-admins get 404 — *Decided*
@@ -303,6 +323,7 @@ C source (`~/Projects/empserver-docker`).
 
 - **Q-1 Should a game's deity session stay open for the game's life?** Options: (a) open per use under the D-9 lock; (b) one session kept open, all callers queuing on it. *Recommend (a)*: same shape as today, nothing to keep alive or recover after a gateway restart. (b) saves a login per job, about four lines each.
 - **Q-2 Should a pending game hold a container from creation?** Today it does. The alternative creates the world at the start time, sized to the reservations. *Recommend leaving it* until a real game runs: holding a container costs little, and creating at start time moves setup failures to the moment players are waiting.
+- **Q-9 How does a block between two players affect joining games?** Today a block stops messages and hides forum posts between them, and does nothing to which games they can both join. Options: (a) leave joining alone; (b) refuse a reservation or join when the game already holds a player the joiner has blocked or been blocked by, saying only that the game isn't open to them; (c) warn the joiner and let them choose. Things to settle with it: whether the blocked player can tell, since today a block is silent (D-41); and what happens to a game both already hold when the block is placed. *No recommendation yet*: it depends on how private blocks should stay.
 - **Q-6 Snapshot and journal retention.** Neither has been measured on a real game (`rake game:snapshots`, `rake game:journal` exist). Decide from the first real game's numbers.
 
 ## Deliberately left out
@@ -335,7 +356,7 @@ finishes, and its history becomes public.
 | Seeing opponents through history or embeds during a game | one history predicate, 404 otherwise | R-42 |
 | Seeing deity data in a player view | player views use the player's own session; deity endpoints refuse non-deity sessions | R-79 |
 | Two players grabbing the same country | `FOR UPDATE SKIP LOCKED` | R-25 |
-| Spamming someone with relation-change notices | `declare` rate-limited; notifications can be muted | R-38, R-39, R-34 |
+| Spamming someone with relation-change notices | `declare` rate-limited; alerts can be paused | R-38, R-39, R-34 |
 | Flooding announcements, flashes, telegrams or `xdump` | strict / relaxed limits per country | R-38, R-39 |
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |

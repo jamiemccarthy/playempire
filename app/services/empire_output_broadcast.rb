@@ -104,14 +104,6 @@ class EmpireOutputBroadcast
     kind = payload[:kind].to_s
     return false unless KINDS.include?(kind)
 
-    # An inform is the async "you have new mail" poke the server raises when a
-    # telegram lands — a declaration of war included. A player who muted
-    # notifications gets the substance but not the poke, so neither the
-    # open page nor the scrollback is touched. App-message informs are already
-    # withheld upstream in MessageBroadcast, so this is the gateway's own
-    # C_INFORM notice.
-    return true if kind == "inform" && muted_recipient?(game: game, country: country)
-
     stream = stream_name(game: game, country: country)
 
     if kind == "refused"
@@ -130,7 +122,10 @@ class EmpireOutputBroadcast
       stream,
       target: TRANSCRIPT,
       partial: "empire/outputs/output",
-      locals: { payload: payload }
+      # Empire's flash and inform lines always reach the transcript (D-61); a
+      # player who paused alerts gets them unmarked, so they raise no tab-title
+      # count or browser notification.
+      locals: { payload: payload, alert: !alerts_paused?(game: game, country: country) }
     )
 
     # A batch ends at a prompt, and the prompt is what the input needs to know:
@@ -179,10 +174,10 @@ class EmpireOutputBroadcast
   end
   private_class_method :broadcast_prompt
 
-  # Whether the country's player has muted notifications. Resolved only for the
+  # Whether the country's player has paused alerts. Resolved only for the
   # rare async kinds that need it, never per command output.
-  def self.muted_recipient?(game:, country:)
-    Country.joins(:game).find_by(games: { name: game }, name: country)&.user&.mute_notifications?
+  def self.alerts_paused?(game:, country:)
+    Country.joins(:game).find_by(games: { name: game }, name: country)&.user&.pause_alerts?
   end
-  private_class_method :muted_recipient?
+  private_class_method :alerts_paused?
 end

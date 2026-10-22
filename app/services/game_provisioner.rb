@@ -43,7 +43,7 @@ class GameProvisioner
       container_name,
       {
         "econfig" => options.econfig_content,
-        "schedule" => ScheduleRenderer.new(options).render
+        "schedule" => ScheduleRenderer.new(options, anchor: game.created_at).render
       }
     )
     note "wrote config files to #{container_name}-config"

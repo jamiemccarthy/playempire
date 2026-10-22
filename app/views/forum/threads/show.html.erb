@@ -13,7 +13,7 @@
     <% @posts.each do |post| %>
       <article class="pe-messages__item">
         <header class="pe-messages__item-head">
-          <span class="pe-label"><%= post.author&.email_address %></span>
+          <span class="pe-label"><%= forum_author_name(post.author) %></span>
           <span class="pe-text-secondary"><%= local_time_tag(post.created_at) %></span>
         </header>
         <div class="pe-messages__body"><%= forum_markdown(post.body, mask_words: @mask_words) %></div>

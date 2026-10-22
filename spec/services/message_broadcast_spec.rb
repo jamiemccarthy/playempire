@@ -37,13 +37,14 @@ RSpec.describe MessageBroadcast, type: :service do
       described_class.deliver(recorded)
     end
 
-    it "stays quiet toward a recipient who has muted notifications, but still delivers" do
+    it "raises no alert for a recipient who has paused alerts, but updates their unread count and delivers" do
       ally = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
-      ally.user.update!(mute_notifications: true)
+      ally.user.update!(pause_alerts: true)
       recorded = message(:direct, [ ally ])
 
       expect(EmpireOutputBroadcast).not_to receive(:alert)
-      expect(Turbo::StreamsChannel).not_to receive(:broadcast_replace_to)
+      expect(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+        .with(anything, hash_including(target: "messages-unread-count"))
 
       described_class.deliver(recorded)
 

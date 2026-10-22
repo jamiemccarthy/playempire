@@ -15,6 +15,13 @@ RSpec.describe ScheduleRenderer, type: :service do
 
         expect(ScheduleRenderer.new(options).render).to eq("every 15 minutes")
       end
+
+      it "puts the anchor's minute first, so Empire counts the repeats from it" do
+        options = GameOptions.new(name: "alpha")
+        anchor = Time.utc(2026, 10, 22, 9, 41, 37)
+
+        expect(ScheduleRenderer.new(options, anchor: anchor).render).to eq("2026-10-22 09:41\nevery 10 minutes")
+      end
     end
 
     context "when starts_at is set (daily shape)" do

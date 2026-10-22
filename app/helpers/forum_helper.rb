@@ -1,5 +1,11 @@
 # Helpers for the message board (D-42).
 module ForumHelper
+  # How the forum names an author: their display name, never their account
+  # (D-65). A post from before display names existed has none.
+  def forum_author_name(user)
+    user&.display_name.presence || "A player with no display name"
+  end
+
   include ForumEmbedsHelper
 
   # How a post's Markdown is parsed and rendered. `markdown_code_ranges` parses

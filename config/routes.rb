@@ -47,6 +47,9 @@ Rails.application.routes.draw do
 
   # Playing a game: the transcript page, and the input that feeds it. The
   # output comes back over Action Cable, not in the response to the input.
+  # The signed-in player's own account: display name and record (D-65).
+  resource :account, only: %i[show update]
+
   # Where a signed-in player lands: the games they can play or join.
   get "games", to: "games#index", as: :games
   get "games/:game_name", to: "games#show", as: :game
@@ -68,7 +71,7 @@ Rails.application.routes.draw do
     get  "messages",          to: "messages#index",       as: :messages
     post "messages",          to: "messages#create"
     post "messages/read",     to: "messages#mark_read",   as: :messages_mark_read
-    post "messages/mute",     to: "messages#toggle_mute", as: :message_mute
+    post "messages/pause_alerts", to: "messages#toggle_pause_alerts", as: :message_pause_alerts
     post "messages/mask",     to: "messages#toggle_mask", as: :message_mask
 
     # Blocking a sender (D-41). One pair of users, permanent across games.

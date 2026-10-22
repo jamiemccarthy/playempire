@@ -74,6 +74,51 @@ RSpec.describe AdminAnomalies, type: :service do
     end
   end
 
+  describe "game containers Docker restarted after a crash" do
+    def container(game, restart_count:, restarting: false, started_at: 10.minutes.ago, status: "running")
+      { id: "c#{game.id}", name: game.container_name, labels: { "empire.game_id" => game.id.to_s }, status: status,
+        restart_count: restart_count, restarting: restarting, started_at: started_at.utc.iso8601 }
+    end
+
+    let(:game) { FactoryBot.create(:game, name: "crashy", status: "running", container_name: "playempire-game-41") }
+
+    it "names a game whose container Docker is restarting over and over" do
+      allow(container_manager).to receive(:list)
+        .and_return([ container(game, restart_count: 6, restarting: true, status: "restarting") ])
+
+      expect(AdminAnomalies.all).to include(
+        have_attributes(game: game, message: "its container keeps crashing: Docker has restarted it 6 times and is waiting to try again")
+      )
+    end
+
+    it "names a game whose container Docker restarted within RESTART_WINDOW" do
+      started = 20.minutes.ago.change(usec: 0)
+      allow(container_manager).to receive(:list).and_return([ container(game, restart_count: 1, started_at: started) ])
+
+      expect(AdminAnomalies.all).to contain_exactly(
+        have_attributes(game: game, message: "its container crashed and Docker restarted it, 1 time in all, most recently at #{started.utc.iso8601}")
+      )
+    end
+
+    it "says nothing of a restart longer ago than RESTART_WINDOW, or of a container never restarted" do
+      other = FactoryBot.create(:game, name: "steady", status: "running", container_name: "playempire-game-42")
+      allow(container_manager).to receive(:list).and_return([
+        container(game, restart_count: 2, started_at: AdminAnomalies::RESTART_WINDOW.ago - 1.minute),
+        container(other, restart_count: 0)
+      ])
+
+      expect(AdminAnomalies.all).to be_empty
+    end
+
+    it "lists the containers once for both container checks" do
+      allow(container_manager).to receive(:list).and_return([ container(game, restart_count: 0) ])
+
+      AdminAnomalies.all
+
+      expect(container_manager).to have_received(:list).once
+    end
+  end
+
   it "names a game whose deity lock expired without being released" do
     stuck = FactoryBot.create(:game, name: "stuck", deity_locked_until: 2.minutes.ago, deity_lock_token: "t")
 

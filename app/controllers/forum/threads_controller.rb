@@ -6,9 +6,12 @@ module Forum
   # in-game message (D-42), so a serious word records a hit and the render is
   # masked for a reader who has the mask on.
   class ThreadsController < ApplicationController
+    include DisplayNameRequired
+
     allow_unauthenticated_access only: :show
 
     before_action :set_category
+    before_action :require_display_name, only: %i[new create]
 
     # Forum pages are public, so spam there reaches signed-out readers too.
     # Per player; rack-attack adds a per-address limit across accounts (D-54).

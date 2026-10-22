@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_21_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_22_130100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -510,13 +510,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_21_100000) do
   create_table "users", force: :cascade do |t|
     t.boolean "admin", default: false, null: false
     t.datetime "created_at", null: false
+    t.string "display_name"
     t.bigint "email_address_id", null: false
     t.datetime "last_login_at"
     t.datetime "last_password_reset_sent_at"
     t.boolean "mask_language", default: true, null: false
-    t.boolean "mute_notifications", default: false, null: false
     t.string "password_digest", null: false
+    t.boolean "pause_alerts", default: false, null: false
     t.datetime "updated_at", null: false
+    t.index "lower((display_name)::text)", name: "index_users_on_lower_display_name", unique: true
     t.index ["email_address_id"], name: "index_users_on_email_address_id", unique: true
   end
 

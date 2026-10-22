@@ -44,7 +44,9 @@ module EmpireHelper
 
   # One chunk of output as it appears in the transcript: a command's worth of
   # lines, the player's own command echoed back, or a single message.
-  def empire_output(payload)
+  # alert: false leaves flash and inform lines unmarked, for a player who
+  # paused alerts (R-94).
+  def empire_output(payload, alert: true)
     case payload[:kind].to_s
     when "batch"
       safe_join(Array(payload[:lines]).map { |line| empire_transcript_line(line[:runs]) })
@@ -55,7 +57,7 @@ module EmpireHelper
         safe_join([ "#{payload[:question].to_s.rstrip} ", tag.span(payload[:text].to_s, class: "pe-transcript__answer") ])
       end
     when "flash", "inform", "exit"
-      empire_message(empire_linked_coordinates(payload[:text].to_s), payload[:kind])
+      empire_message(empire_linked_coordinates(payload[:text].to_s), payload[:kind], alert: alert)
     else
       "".html_safe
     end
@@ -99,8 +101,8 @@ module EmpireHelper
     tag.div(empire_runs(runs), class: "pe-transcript__line")
   end
 
-  def empire_message(text, kind)
-    data = ALERT_KINDS.include?(kind.to_s) ? { alert: kind } : {}
+  def empire_message(text, kind, alert: true)
+    data = alert && ALERT_KINDS.include?(kind.to_s) ? { alert: kind } : {}
     tag.div(text.to_s, class: "pe-transcript__line pe-transcript__line--#{kind}", data: data)
   end
 end

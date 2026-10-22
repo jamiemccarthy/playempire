@@ -11,10 +11,10 @@
       <p>
         <span class="pe-label">Messages</span>
         <%= link_to "Back to play", game_play_path(@game), class: "pe-link-nav" %>
-        <%# Both preferences are about this reader. Muting silences a message's
-            live arrival; the mask is the replaceable word list (D-41). %>
-        <%= button_to(current_user.mute_notifications ? "Unmute notifications" : "Mute notifications",
-                      game_message_mute_path(@game), method: :post,
+        <%# Both preferences are about this reader. Pausing alerts silences a
+            message's live arrival; the mask is the replaceable word list (D-41). %>
+        <%= button_to(current_user.pause_alerts ? "Resume alerts" : "Pause alerts",
+                      game_message_pause_alerts_path(@game), method: :post,
                       class: "pe-btn pe-btn-quiet") %>
         <%= button_to(current_user.mask_language ? "Mask words on" : "Mask words off",
                       game_message_mask_path(@game), method: :post,

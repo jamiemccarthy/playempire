@@ -116,7 +116,7 @@ RSpec.describe "Messages", type: :request do
     it "toggles whether a live arrival is pushed at all" do
       sign_in
 
-      expect { post game_message_mute_path(game) }.to change { user.reload.mute_notifications }
+      expect { post game_message_pause_alerts_path(game) }.to change { user.reload.pause_alerts }
         .from(false).to(true)
     end
   end

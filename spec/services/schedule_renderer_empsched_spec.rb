@@ -5,7 +5,9 @@ require "open3"
 # Runs Empire's own schedule parser (`empsched`, from the server image the app
 # deploys) over rendered schedules, so a format Empire can't read fails here
 # rather than in a running game. In CI a missing Docker or image fails the
-# spec; on a laptop without them it is skipped.
+# spec; on a laptop without them it is skipped. The image is amd64 only, so on
+# an Apple silicon Mac the automatic pull fails and the spec skips until it is
+# pulled by hand with `docker pull --platform linux/amd64 <image>`.
 # R-20
 RSpec.describe ScheduleRenderer, type: :service do
   def empserver_image = GameContainers::Docker::PRODUCTION_IMAGE
@@ -68,6 +70,18 @@ RSpec.describe ScheduleRenderer, type: :service do
 
     expect(status).to eq(0)
     expect(times).to eq([ starts_at, starts_at + 10.minutes, starts_at + 20.minutes ])
+  end
+
+  # A restarted server reads the schedule again with a later clock. Counting
+  # from a fixed point in the file keeps the update times where they were.
+  it "keeps a start-now game's update times on the anchor's cadence, whenever the file is read" do
+    anchor = 37.minutes.ago.utc.change(sec: 0)
+    schedule = ScheduleRenderer.new(GameOptions.new(name: "alpha"), anchor: anchor).render
+    status, times, = empsched(schedule, count: 6)
+
+    expect(status).to eq(0)
+    expect(times.first).to eq(anchor)
+    expect(times.each_cons(2).map { |a, b| b - a }).to all(eq(10.minutes))
   end
 
   it "accepts the scheduled-end shape, with no update after ends_at" do

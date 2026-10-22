@@ -53,7 +53,7 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update and BLITZ; `max_btus` reaches all three; the schedule and `Game` carry the same `update_minutes` | automated |
-| R-20 | options with and without `starts_at` / `ends_at` | **render schedule** produces the three shapes; times in `YYYY-MM-DD HH:MM` UTC; Empire's own parser (`empsched`) reads each as intended | automated |
+| R-20 | options with and without `starts_at` / `ends_at`, and a creation-time anchor | **render schedule** produces the three shapes, a game with no `starts_at` counting from its creation minute; times in `YYYY-MM-DD HH:MM` UTC; Empire's own parser (`empsched`) reads each as intended, and an anchored schedule keeps the same update times whenever it is read | automated |
 | R-21 | create-game options | the request writes a `pending` row and queues provisioning with the options; a duplicate name refused with an error the form shows, including one created between the check and the insert; provisioning writes the config files, builds the world with `files` and `fairland` only when the data volume has no `newcap_script`, creates a labeled container once, runs again until "Listening on", then queues setup | automated |
 | R-107 | a game created with a past `starts_at`; a local `starts_at` / `ends_at` with a browser zone name | a start more than `GameOptions::PAST_START_LIMIT` in the past is refused with a message saying to pick a later time or leave it blank, and no game is created; a start within that limit, or now, is stored blank, so the game starts once set up; a future start is kept; options rebuilt by `GameOptions.restore` keep the stored start; a local time is stored as the UTC instant that zone has on that date, including either side of a daylight-saving change; a missing or unknown zone is refused; the form keeps what was typed | automated |
 | R-108 | the new-game form in a browser | each time field's label names the browser's IANA zone; focusing an empty time field fills it with the current local time rounded up to the next 5 minutes; a field already holding a value keeps it; a fill left unchanged is cleared when focus leaves, so an untouched field still submits blank | automated |
@@ -74,6 +74,9 @@ table disagree.
 | R-33 | labeled containers and game rows | **reconcile** reports orphaned containers, missing containers and status mismatches, and changes nothing; it runs on a schedule | automated |
 | R-70 | a player wanting a country | countries are taken only by reserving before the start; `/claim` is refused for running, pending and finished games | retired |
 | R-114 | a signed-in player with no country in a running game | the games list and game page offer a join form while the game is set up, has a free country and no country has left sanctuary; joining claims a free country under the typed name and opens the play page; once a country has left sanctuary, or none is free, or the game isn't running, nothing is claimed and the player is told why; a name the claim rejects is reported | automated |
+| R-115 | a running game's page | lists the countries with no capital locations | automated |
+| R-116 | a signed-in player on the account page | sets a display name once (spaces squished; length and characters checked; unique ignoring case; reserved names and words the lists mask refused); a second try is refused with "ask an admin"; the page shows games started, finished and won, a tie at the top winning nothing | automated |
+| R-117 | the forum | names each author by display name and never by email address; a player with no display name is sent to set one before starting a thread or replying | automated |
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |
@@ -82,7 +85,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-34 | an output payload | unknown kinds, and the app's own turn and hint kinds, refused (422); appended to the transcript; prompt replaced; open-question line added at a question and removed at the answer or next prompt; an inform to a muted player is dropped | automated |
+| R-34 | an output payload | unknown kinds, and the app's own turn and hint kinds, refused (422); appended to the transcript; prompt replaced; open-question line added at a question and removed at the answer or next prompt; a flash or inform to a player who paused alerts still appears, unmarked as an alert | automated |
 | R-35 | payloads for a country | **scrollback** gets the plain text of each; a sweep moves `recent` into the gzipped archive past `Scrollback::SWEEP_THRESHOLD` and leaves smaller rows alone | automated |
 | R-36 | a batch with the sanctuary-break line | `broke_sanctuary_at` stamped once; other output ignored | automated |
 | R-37 | commands sent on a player's live session | each forwarded or intercepted command journaled once with a password-free line and its output; silenced commands, keepalives and answers to questions are not; a repeated key is a no-op; `turn` stamped from the game | automated |
@@ -97,7 +100,7 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-43 | a message of each kind | reaches exactly its audience (allies read from relations); blocked pairs dropped silently; nothing stored when nobody is left; deliveries fixed at send | automated |
-| R-44 | a delivered message | each recipient except the sender and muted players gets a hidden-tab alert (outside the transcript) and a new unread count | automated |
+| R-44 | a delivered message | each recipient except the sender gets a new unread count, and a hidden-tab alert (outside the transcript) unless they paused alerts | automated |
 | R-45 | blocks | either direction blocks both ways; no self-block; global across games | automated |
 | R-46 | a report | body and author copied at report time; survives the original being deleted | automated |
 | R-47 | text and word lists | replaceable words masked only when the reader's switch is on; serious always; masks keep length; stored text unchanged; serious words recorded once per distinct word | automated |
@@ -122,7 +125,7 @@ table disagree.
 | R-55 | requests while the launch flag is off, and to `/admin` | non-admins: `/` is the coming-soon page and other paths 404; admins and development pass; `/admin/*` and `/admin/jobs` 404 for non-admins | automated |
 | R-56 | admin game actions | create renders errors on bad options; start and stop drive the container; destroy needs the typed name, deletes the row and its history (keeping reports), then a job removes the container and its volumes; nations shows no `passwd`; schedule edit writes, keeps `update_minutes` in step, then reloads | automated |
 | R-68 | the games list and a game page | pending (set up), running and finished games listed; a finished game's page readable signed out, others redirect to sign in | automated |
-| R-82 | the admin dashboard | lists anomalies first, each linked to its game or labeled as the site's: the game-containers service unreachable, Docker not answering it, or the gateway unreachable, each check bounded in time; a container whose game no longer exists, a game whose container is gone, or one whose container's state doesn't match its status; a game whose deity lock expired without being released; a running game whose update is overdue or that hasn't updated for several intervals; a running game with no backup in R2 for several intervals; says so when there are none | automated |
+| R-82 | the admin dashboard | lists anomalies first, each linked to its game or labeled as the site's: the game-containers service unreachable, Docker not answering it, or the gateway unreachable, each check bounded in time; a container whose game no longer exists, a game whose container is gone, or one whose container's state doesn't match its status; a game whose deity lock expired without being released; a running game whose update is overdue or that hasn't updated for several intervals; a running game with no backup in R2 for several intervals; a game container Docker is restarting after crashes, or restarted within a set window, with its restart count, from the same one listing; says so when there are none | automated |
 | R-83 | the admin dashboard | lists users with a session used in the last week, most recent first, with that time and their countries; leaves out anyone idle longer | automated |
 | R-84 | the admin dashboard | each listed game shows who plays it and who is signed up without a country; the page's query count doesn't grow with the number of games | automated |
 
