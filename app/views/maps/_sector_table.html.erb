@@ -1,14 +1,9 @@
 <%# The player's own sectors, from the cells the map already read (R-99).
-    Sorting and filtering happen in sector_table_controller.js and send nothing. %>
+    Sorting happens in sector_table_controller.js and sends nothing. %>
 <% rows = sector_table_cells(cells) %>
 <% if rows.any? %>
   <details class="pe-sectors" open data-controller="sector-table">
     <summary class="pe-sectors__title">Sector table (<%= rows.size %>)</summary>
-    <label class="pe-sectors__filter">
-      <span class="pe-label">Filter</span>
-      <input type="search" placeholder="designation or coordinates" autocomplete="off"
-             data-sector-table-target="filter" data-action="input->sector-table#filter">
-    </label>
     <div class="pe-nation__scroll">
       <table class="pe-nation__table pe-sectors__table">
         <thead>
@@ -23,7 +18,7 @@
         <tbody data-sector-table-target="body">
           <% rows.each do |cell| %>
             <% sect = cell["sect"] %>
-            <tr data-search="<%= cell['x'] %>,<%= cell['y'] %> <%= cell['char'] %>">
+            <tr>
               <td data-sort-coords="<%= format('%06d,%06d', cell['y'] + 100_000, cell['x'] + 100_000) %>"><%= sector_coordinate_button(cell) %></td>
               <td data-sort-des="<%= cell['char'] %>"><%= cell["char"] %></td>
               <% MapsHelper::SECTOR_TABLE_COLUMNS.each do |_label, field| %>

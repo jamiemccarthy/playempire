@@ -1032,14 +1032,14 @@ sector, and the map's text can't be selected. They change
 only the view, in the browser, in both the sidebar map and the modal. No
 keyboard shortcuts (D-59).
 
-**sector table** — *Serves: G-5.* (`R-99`). A sortable, filterable table of the
+**sector table** — *Serves: G-5.* (`R-99`). A sortable table of the
 player's own sectors, in place of reading `census`, `commodity` and `resource`
 output side by side. It sits under the map inside the map pane and is drawn
 from the same `xdump sect` read the map makes, so it adds no Empire read and
 refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`; the
 coordinate is a linked coordinate. A column heading sorts descending, and a
-second click on it ascending (then toggles); a text box filters by designation or coordinates, both in the browser
-(`sector_table_controller.js`), contacting nothing. The sort and filter are
+second click on it ascending (then toggles), in the browser
+(`sector_table_controller.js`), contacting nothing. The sort is
 kept in `sessionStorage` and re-applied after each map refresh.
 
 **warnings pane** — *Serves: G-5.* (`R-100`). Empire's own `starvation` and

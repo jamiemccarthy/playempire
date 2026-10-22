@@ -1425,13 +1425,6 @@ textarea {
   color: var(--pe-text-secondary);
 }
 
-.pe-sectors__filter {
-  display: flex;
-  align-items: center;
-  gap: var(--pe-space-3);
-  margin: var(--pe-space-3) 0;
-}
-
 .pe-sectors__sort {
   all: unset;
   cursor: pointer;

@@ -58,7 +58,7 @@ RSpec.describe "Sector table", type: :system do
   end
 
   # R-99
-  it "sorts by a clicked column and filters by text without contacting Empire" do
+  it "sorts by a clicked column without contacting Empire" do
     calls_before = @gateway_calls.dup
 
     click_button "Eff"
@@ -67,10 +67,6 @@ RSpec.describe "Sector table", type: :system do
     expect(sectors_in_order).to eq(%w[2,0 0,0 4,0])
     click_button "Eff"
     expect(sectors_in_order).to eq(%w[4,0 0,0 2,0])
-
-    fill_in "Filter", with: "m"
-    expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
-    expect(page).to have_css(".pe-sectors tbody tr:not([hidden]) td:first-child", text: "0,0")
 
     expect(@gateway_calls).to eq(calls_before)
   end
@@ -82,21 +78,16 @@ RSpec.describe "Sector table", type: :system do
   end
 
   # R-99
-  it "keeps the chosen sort and filter when the map pane refreshes" do
+  it "keeps the chosen sort when the map pane refreshes" do
     click_button "Eff"
     click_button "Eff"
-    fill_in "Filter", with: "a c"
-    fill_in "Filter", with: "c"
-    expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
+    expect(sectors_in_order).to eq(%w[2,0 0,0 4,0])
 
     page.execute_script("document.querySelector('.pe-sectors').dataset.stale = 'true'")
     page.execute_script("document.querySelector('#map-pane').reload()")
     expect(page).to have_css(".pe-sectors")
     expect(page).to have_no_css(".pe-sectors[data-stale]")
 
-    expect(page).to have_field("Filter", with: "c")
-    expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
-    page.find_field("Filter").fill_in(with: "")
     expect(sectors_in_order).to eq(%w[2,0 0,0 4,0])
   end
 end

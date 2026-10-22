@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-10-21 — Sector table filter removed
+The sector table's text filter (by designation or coordinates) is gone; the
+table sorts only (R-99). Jamie didn't expect to need it. It was removed in a
+commit of its own so it can be reverted alone.
+
 ### 2026-10-21 — The transcript holds only the conversation with Empire; map pane trimmed
 D-61: the transcript shows only Empire's text and the player's own commands and
 answers. Removed from it: the turn divider (R-91 retired; the sidebar clock shows

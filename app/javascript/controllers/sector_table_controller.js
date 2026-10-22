@@ -1,19 +1,17 @@
 import { Controller } from "@hotwired/stimulus"
 
 // The sector table (R-99). The rows are already on the page, rendered from the
-// map's own read; sorting and filtering only reorder and hide them, and make
-// no request. The map pane is replaced on every refresh, so the chosen sort
-// and filter are kept in sessionStorage and re-applied when the table connects.
+// map's own read; sorting only reorders them, and makes no request. The map
+// pane is replaced on every refresh, so the chosen sort is kept in
+// sessionStorage and re-applied when the table connects.
 const STORAGE_KEY = "sector-table"
 
 export default class extends Controller {
-  static targets = ["body", "filter"]
+  static targets = ["body"]
 
   connect() {
     const saved = this.load()
-    if (saved.filter) this.filterTarget.value = saved.filter
     if (saved.key) this.applySort(saved.key, saved.kind, saved.descending)
-    this.applyFilter()
   }
 
   sort(event) {
@@ -22,12 +20,7 @@ export default class extends Controller {
     // First click on a heading sorts descending; each click after flips it.
     const descending = th.getAttribute("aria-sort") !== "descending"
     this.applySort(key, kind, descending)
-    this.save({ key, kind, descending, filter: this.filterTarget.value })
-  }
-
-  filter() {
-    this.applyFilter()
-    this.save({ ...this.load(), filter: this.filterTarget.value })
+    this.save({ key, kind, descending })
   }
 
   applySort(key, kind, descending) {
@@ -49,14 +42,6 @@ export default class extends Controller {
     for (const th of this.element.querySelectorAll("th[aria-sort]")) {
       const owns = th.querySelector(`[data-sector-table-key-param="${key}"]`)
       th.setAttribute("aria-sort", owns ? (descending ? "descending" : "ascending") : "none")
-    }
-  }
-
-  applyFilter() {
-    const words = this.filterTarget.value.toLowerCase().split(/\s+/).filter(Boolean)
-    for (const row of this.bodyTarget.rows) {
-      const haystack = row.dataset.search.toLowerCase()
-      row.hidden = !words.every((word) => haystack.includes(word))
     }
   }
 
