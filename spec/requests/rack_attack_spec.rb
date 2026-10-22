@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Rate limiting", type: :request, rack_attack: true do
+  include ActiveSupport::Testing::TimeHelpers
+
   it "throttles POST /session after 5 attempts from the same IP" do
     6.times { post session_path, params: { email_address: "nobody@example.com", password: "x" } }
 
@@ -29,6 +31,13 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
 
     # One more request than the generic per-IP limit (300 per 5 minutes).
     let(:over_limit) { 301 }
+
+    # Rack::Attack counts per 5-minute window of the clock, so 301 requests
+    # that straddle a window boundary would be split across two counters.
+    # Pin the clock to the start of a window.
+    around do |example|
+      travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
+    end
 
     before do
       allow(ENV).to receive(:[]).and_call_original

@@ -14,6 +14,14 @@ RSpec.describe "The first-session checklist", type: :system do
     allow(EmpireGateway).to receive(:news).and_return([])
   end
 
+  # The panes load after the page does and push the checklist down as they
+  # fill; wait for them so a click lands on the button it was aimed at.
+  def visit_play_page
+    visit game_play_path(game)
+    expect(page).to have_css("turbo-frame#nation-pane[complete]", visible: :all)
+    expect(page).to have_css("turbo-frame#map-pane[complete]", visible: :all)
+  end
+
   def journal(sequence, line)
     CommandJournal.record(game: game, country: country, sequence: sequence, issued_at: Time.current.iso8601,
                           command: line, output: [ { kind: "output", runs: [ { text: "ok" } ] } ])
@@ -22,7 +30,7 @@ RSpec.describe "The first-session checklist", type: :system do
   # R-104
   it "ticks a step live when the player's command is journaled" do
     sign_in_as(user)
-    visit game_play_path(game)
+    visit_play_page
     expect(page).to have_css("#checklist-pane .pe-checklist__step", count: 6)
     expect(page).to have_no_css(".pe-checklist__step--done")
 
@@ -35,7 +43,7 @@ RSpec.describe "The first-session checklist", type: :system do
   # R-104
   it "prefills the command field from a step without sending it" do
     sign_in_as(user)
-    visit game_play_path(game)
+    visit_play_page
 
     within(".pe-checklist__step", text: "explore") { click_button "Fill in" }
 
@@ -46,7 +54,7 @@ RSpec.describe "The first-session checklist", type: :system do
   # R-104
   it "disappears when dismissed and stays gone after a reload" do
     sign_in_as(user)
-    visit game_play_path(game)
+    visit_play_page
     within("#checklist-pane") { click_button "Dismiss" }
 
     expect(page).to have_no_css(".pe-checklist")
@@ -60,7 +68,7 @@ RSpec.describe "The first-session checklist", type: :system do
   # R-104
   it "disappears once the last step is ticked" do
     sign_in_as(user)
-    visit game_play_path(game)
+    visit_play_page
     expect(page).to have_css(".pe-checklist")
 
     FirstSessionChecklist::STEPS.each_with_index { |step, index| journal(index + 1, step.command) }
