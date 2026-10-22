@@ -202,7 +202,8 @@ RSpec.describe "Playing a game", type: :system do
       sleep 0.8
       find_field("command_line").send_keys(:enter)
 
-      expect(page).to have_css(".pe-transcript__line--echo", text: "> (empty answer)")
+      expect(page).to have_css(".pe-transcript__line--echo", text: ">")
+      expect(page).to have_no_content("empty answer")
       expect(EmpireGateway).to have_received(:send_line)
         .with(game: "alpha", session_id: "sess-1", line: "", expect: { awaiting: "argument", question: "" })
     end

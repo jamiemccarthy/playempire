@@ -1,10 +1,10 @@
 // Tells a player who is on another tab that something needs them: a count in
-// the tab title, and, if they opted in, a browser notification. Only lines the
-// server marked data-alert (a flash or an inform) count; the text is never read.
+// the tab title, and, if they opted in, a browser notification. Only elements the
+// server marked data-alert (a flash, an inform, or a new message) count; the text is never read.
 import { Controller } from "@hotwired/stimulus"
 
 const STORAGE_KEY = "pe-browser-notifications"
-const BODIES = { flash: "Flash from another country", inform: "New message" }
+const BODIES = { flash: "Flash from another country", inform: "New message", message: "New message" }
 
 export default class extends Controller {
   static targets = ["toggle", "status"]
@@ -20,10 +20,11 @@ export default class extends Controller {
 
     // Lines already in the transcript at connect are scrollback; only nodes
     // added afterwards are arrivals.
-    const transcript = document.getElementById("empire-transcript")
-    if (transcript) {
-      this.observer = new MutationObserver((mutations) => this.added(mutations))
-      this.observer.observe(transcript, { childList: true })
+    // The alert feed carries new-message alerts, which are not transcript text.
+    this.observer = new MutationObserver((mutations) => this.added(mutations))
+    for (const id of ["empire-transcript", "tab-alert-feed"]) {
+      const element = document.getElementById(id)
+      if (element) this.observer.observe(element, { childList: true })
     }
 
     this.renderControl()
@@ -58,6 +59,7 @@ export default class extends Controller {
       for (const node of mutation.addedNodes) {
         const kind = node.dataset?.alert
         if (kind) this.alert(kind)
+        if (node.parentElement?.id === "tab-alert-feed") node.remove()
       }
     }
   }

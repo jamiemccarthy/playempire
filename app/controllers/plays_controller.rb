@@ -58,9 +58,9 @@ class PlaysController < ApplicationController
     # Empire never sends a command back, so the transcript would show answers
     # with no questions. Echo it before sending, so the player sees it land
     # even if the command takes a moment. An answer to a question goes on the
-    # question's own line, as a terminal shows it; an empty answer gets a
-    # note, since a bare line reads as nothing having been sent.
-    shown = command_line.presence || "(empty answer)"
+    # question's own line, as a terminal shows it; an empty answer shows the
+    # question with nothing after it.
+    shown = command_line
     if @session.awaiting_argument? && @session.question.present?
       EmpireOutputBroadcast.answer(
         game: @game.name, country: @country.gateway_name, question: @session.question, line: shown
@@ -114,7 +114,7 @@ class PlaysController < ApplicationController
                  text: "You are sending #{empire_limit.command} too often. Try again in a few minutes." }
     )
     # 204, the same answer a command that was sent gets. The explanation is
-    # already in the transcript, and the page should stay where it is.
+    # already in the status line, and the page should stay where it is.
     head :no_content
   end
 

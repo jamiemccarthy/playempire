@@ -56,16 +56,25 @@ RSpec.describe "Alerts while the play tab is hidden", type: :system do
       expect(page).to have_title("(2) #{@original_title}")
     end
 
-    it "does not count command output, echoes or turn dividers" do
+    it "does not count command output or echoes" do
       open_play_page
       set_visibility("hidden")
 
       deliver(kind: "batch", lines: [ { runs: [ { text: "census done" } ] } ], prompt: { type: "command", minutes: 0, btus: 640 })
       deliver(kind: "echo", text: "census")
-      deliver(kind: "turn", text: "── Turn 5 ──")
       deliver(kind: "flash", text: "marker")
 
       expect(page).to have_title("(1) #{@original_title}")
+    end
+
+    it "counts a new message from the app's own messaging, without a transcript line" do
+      open_play_page
+      set_visibility("hidden")
+
+      EmpireOutputBroadcast.alert(game: "alpha", country: "Freedonia", kind: "message")
+
+      expect(page).to have_title("(1) #{@original_title}")
+      expect(page).to have_no_css(".pe-transcript__line--inform")
     end
 
     it "clears when the page becomes visible" do

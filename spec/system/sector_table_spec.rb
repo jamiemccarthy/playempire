@@ -52,6 +52,12 @@ RSpec.describe "Sector table", type: :system do
   end
 
   # R-99
+  it "orders the column headings from early-game to late-game importance" do
+    headings = page.all(".pe-sectors thead th", visible: :all).map { |th| th.text(:all).strip }
+    expect(headings).to eq(%w[Sect Des Eff Mob Civ Mil Food Fert Ore Gold Iron Crude Uran Oil Dust])
+  end
+
+  # R-99
   it "sorts by a clicked column and filters by text without contacting Empire" do
     calls_before = @gateway_calls.dup
 

@@ -25,6 +25,7 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   # is a question).
   def sent_html = broadcasts(stream).map { |message| ActiveSupport::JSON.decode(message) }
 
+  def status_html = sent_html.find { |html| html.include?(%(target="command-status")) }
   def transcript_html = sent_html.find { |html| html.include?(%(target="empire-transcript")) }
   def prompt_html = sent_html.find { |html| html.include?(%(target="empire-prompt")) }
 
@@ -175,14 +176,16 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
     # The gateway refuses `execute` and output redirection itself, so it is the
     # one that supplies the sentence. Showing `detail` instead would put a bare
     # file name in the transcript with nothing to say what happened to it.
-    it "shows the gateway's sentence when it refused something, not the detail" do
+    it "puts the gateway's sentence on the status line, not in the transcript or scrollback" do
       refusal = { output: { kind: "refused", reason: "execute", detail: "newcap_script",
                             text: "Batch files are not available in this client." } }
 
       post path, params: refusal, as: :json, headers: headers
 
-      expect(transcript_html).to include("Batch files are not available in this client.")
-      expect(transcript_html).not_to include("newcap_script")
+      expect(status_html).to include("Batch files are not available in this client.")
+      expect(status_html).not_to include("newcap_script")
+      expect(transcript_html).to be_nil
+      expect(Scrollback.joins(:country).find_by(countries: { name: country })&.full_text.to_s).not_to include("Batch files")
     end
 
     # R-34

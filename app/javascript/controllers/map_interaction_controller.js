@@ -33,7 +33,7 @@ import { routeMobility } from "empire_mobility"
 //    corner markers in their cells, read from the Nation pane's rows (the
 //    same xdump data, so no extra Empire call). A unit's location link in that
 //    pane also highlights its marker.
-// 8. Map navigation: zoom, pan and "centre on my capital" change only the
+// 8. Map navigation: zoom and "center on my capital" change only the
 //    view, in the browser.
 //
 // The controller lives on the map's container (outside the turbo-frame
@@ -340,7 +340,7 @@ export default class extends Controller {
     svg.style.height = `${tableRect.height}px`
     svg.style.pointerEvents = "none"
 
-    // Centres of the route's cells, up to the first the map has no cell for:
+    // Centers of the route's cells, up to the first the map has no cell for:
     // past that point there is nothing to draw the route over.
     const centers = []
     for (const p of points) {
@@ -619,14 +619,12 @@ export default class extends Controller {
 
   // The panel shows a sector only when the player owns it, from the cell's own
   // data-sector (maps_helper.rb, map_cell_sector_json); no request is made.
-  // Otherwise it shows its placeholder.
+  // Otherwise it is blank.
   renderCard(cell) {
     if (!this.card) return
     const sector = cell?.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
     const content = this.card.querySelector("[data-inspector-content]")
-    const empty = this.card.querySelector("[data-inspector-empty]")
     content.hidden = !sector
-    empty.hidden = Boolean(sector)
     if (!sector) {
       this.closeChoices()
       return
@@ -859,8 +857,8 @@ export default class extends Controller {
     this.applyView()
     positions.forEach((state, i) => {
       if (!state) return
-      const centre = state.position + state.size / 2
-      this.setScroll(before[i], i === 0 ? "x" : "y", centre * ratio - state.size / 2)
+      const center = state.position + state.size / 2
+      this.setScroll(before[i], i === 0 ? "x" : "y", center * ratio - state.size / 2)
     })
     if (this.lastText) this.update(this.lastText)
   }
@@ -869,28 +867,16 @@ export default class extends Controller {
     this.element.style.setProperty("--pe-map-zoom", String(this.constructor.ZOOM_STEPS[this.zoomIndex]))
   }
 
-  // Scrolls by half the visible size per press.
-  pan({ params }) {
-    for (const [axis, direction] of [["x", params.dx], ["y", params.dy]]) {
-      if (!direction) continue
-      const scroller = this.scrollerFor(axis)
-      if (!scroller) continue
-      const { position, size } = this.axisState(scroller, axis)
-      this.setScroll(scroller, axis, position + direction * size / 2)
-    }
-    if (this.lastText) this.update(this.lastText)
-  }
-
   // The capital as the Nation pane's own xdump country record gives it, or
   // failing that the first sector the map shows as a capital.
-  centreCapital() {
+  centerCapital() {
     const stats = document.querySelector("#nation-pane [data-capital-x]")
     let cell = stats && stats.dataset.capitalX !== "" ? this.cellAt(stats.dataset.capitalX, stats.dataset.capitalY) : null
     cell ||= this.mapCells().find(c => c.classList.contains("pe-map__cell--own") && c.textContent.trim() === "c")
-    if (cell) this.centreOn(cell)
+    if (cell) this.centerOn(cell)
   }
 
-  centreOn(cell) {
+  centerOn(cell) {
     const rect = cell.getBoundingClientRect()
     for (const axis of ["x", "y"]) {
       const scroller = this.scrollerFor(axis)

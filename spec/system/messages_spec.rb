@@ -47,7 +47,7 @@ RSpec.describe "Messages arrive live", type: :system do
     # Back on the recipient's page, which never reloaded.
     Capybara.using_session(:recipient) do
       expect(page).to have_css("#messages-unread-count", text: "1")
-      expect(page).to have_css(".pe-transcript__line--inform", text: "New message from Freedonia")
+      expect(page).to have_no_css(".pe-transcript__line--inform")
     end
   end
 
@@ -70,7 +70,7 @@ RSpec.describe "Messages arrive live", type: :system do
 
     Capybara.using_session(:recipient) do
       expect(page).to have_css("#messages-unread-count", text: "1")
-      expect(page).to have_css(".pe-transcript__line--inform", text: "New announcement from Freedonia")
+      expect(page).to have_no_css(".pe-transcript__line--inform")
     end
   end
 
@@ -94,7 +94,7 @@ RSpec.describe "Messages arrive live", type: :system do
     end
 
     Capybara.using_session(:recipient) do
-      expect(page).to have_css(".pe-transcript__line--inform", text: "New message from Freedonia")
+      expect(page).to have_no_css(".pe-transcript__line--inform")
     end
 
     # The recipient blocks the sender from the messages page.

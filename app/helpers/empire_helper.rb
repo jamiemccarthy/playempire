@@ -54,8 +54,10 @@ module EmpireHelper
       tag.div(class: "pe-transcript__line pe-transcript__line--question") do
         safe_join([ "#{payload[:question].to_s.rstrip} ", tag.span(payload[:text].to_s, class: "pe-transcript__answer") ])
       end
+    when "flash", "inform", "exit"
+      empire_message(empire_linked_coordinates(payload[:text].to_s), payload[:kind])
     else
-      empire_message(empire_linked_coordinates((payload[:text].presence || payload[:detail]).to_s), payload[:kind])
+      "".html_safe
     end
   end
 
@@ -67,9 +69,7 @@ module EmpireHelper
 
     safe_join(text.each_line.map { |line|
       line = line.chomp
-      if line.match?(SCROLLBACK_TURN_DIVIDER)
-        tag.div(line, class: "pe-transcript__line pe-transcript__line--turn")
-      elsif line.start_with?("> ")
+      if line.start_with?("> ")
         # The player's own echoed command ("> move ...") is not Empire's output.
         tag.div(line, class: "pe-transcript__line")
       else
@@ -81,10 +81,6 @@ module EmpireHelper
   # The kinds of line that count as an alert while the tab is hidden (R-94).
   # Marked with data-alert so tab_alerts_controller.js never reads the text.
   ALERT_KINDS = %w[flash inform].freeze
-
-  # The saved form of EmpireOutputBroadcast.turn_divider. Scrollback keeps only
-  # text, so this is how a reloaded divider gets its styling back.
-  SCROLLBACK_TURN_DIVIDER = /\A── Turn \d+ ──\z/
 
   # The heading shown while Empire waits for an answer: "Move in progress".
   # `word` is the command as the player typed it, perhaps abbreviated, so it

@@ -80,7 +80,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-34 | an output payload | unknown kinds refused (422); appended to the transcript; prompt replaced; open-question line added at a question and removed at the answer or next prompt; an inform to a muted player is dropped | automated |
+| R-34 | an output payload | unknown kinds, and the app's own turn and hint kinds, refused (422); appended to the transcript; prompt replaced; open-question line added at a question and removed at the answer or next prompt; an inform to a muted player is dropped | automated |
 | R-35 | payloads for a country | **scrollback** gets the plain text of each; a sweep moves `recent` into the gzipped archive past `Scrollback::SWEEP_THRESHOLD` and leaves smaller rows alone | automated |
 | R-36 | a batch with the sanctuary-break line | `broke_sanctuary_at` stamped once; other output ignored | automated |
 | R-37 | commands sent on a player's live session | each forwarded or intercepted command journaled once with a password-free line and its output; silenced commands, keepalives and answers to questions are not; a repeated key is a no-op; `turn` stamped from the game | automated |
@@ -159,14 +159,14 @@ table disagree.
 |---|---|---|---|
 | R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session | automated |
 | R-90 | a running game's play page | the clock pane shows `games.turn`, a countdown to `next_update_at` and the update frequency without contacting Empire; it is replaced on every country stream when the turn changes | automated |
-| R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | automated |
+| R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | retired |
 | R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | automated |
 | R-93 | a coordinate in Empire's output | renders as a link; a click scrolls the map to the sector and does what a click on that map cell does; a range is not linked; output text is escaped before any link is added | automated |
-| R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on | automated |
-| R-95 | a click on an owned sector, when it is not filling a sector argument into the command | the always-present panel beside the map shows that sector (its figures, including in-ground ore, gold, fert, crude and uran under the sector table's labels), and its buttons fill the command field without sending; a click that fills a sector into the command leaves the panel as it was; with no owned sector selected the panel shows a placeholder | automated |
+| R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on; a new message from the app's own messaging counts the same way, through an alert that is not a transcript line | automated |
+| R-95 | a click on an owned sector, when it is not filling a sector argument into the command | the always-present panel beside the map shows that sector (its figures, including in-ground ore, gold, fert, crude and uran under the sector table's labels), and its buttons fill the command field without sending; a click that fills a sector into the command leaves the panel as it was; with no owned sector selected the panel is blank and keeps its size | automated |
 | R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | automated |
 | R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | automated |
-| R-98 | zoom, pan and "centre on my capital" | change only the view; no Empire call | automated |
+| R-98 | zoom and "center on my capital" | change only the view; no Empire call | automated |
 | R-99 | the sector table | lists only the player's own sectors, from their own `xdump sect`; sorting and filtering contact nothing | automated |
 | R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | automated |
 | R-101 | the news and relations pane | reads only the player's own `xdump news` and `xdump relat`, never a deity session | automated |
@@ -176,6 +176,8 @@ table disagree.
 | R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | automated |
 | R-109 | the Nation pane in the play-page sidebar, with a very long money or reserve figure and scrollbars that take up room | no value is cut off or runs past the sidebar's edge; a value too long for its row wraps | automated |
 | R-110 | the last-login time in the Nation pane | "just now" under a minute; "N minutes ago" under an hour; "N hours ago" through 36 hours; beyond that an AP-style month, day and 24-hour time ("Oct. 21 14:51") in the viewer's browser zone; the exact moment stays in `datetime` and `title` | automated |
+| R-111 | a country still in sanctuary typing a word that is no command for it but would be one after `break` (such as `map`); the same word after `break`; a word no country can use | the command help pane says the word works once the country leaves sanctuary and to type `break`; Empire's `"<word>" is not a legal command` reply is shown as Empire sent it, with no line of the app's own added to the transcript or scrollback; a country that has broken sanctuary, a genuine typo and an ambiguous prefix get no hint; the app asks Empire nothing | automated |
+| R-112 | the app or gateway refusing a command (rate limit, masked name, `execute`, redirection, gateway error) | the refusal text appears on a status line beside the command field (`role=status`), replaces any earlier refusal, is cleared when the next command is sent, and is never in the transcript or scrollback; the transcript kinds are only Empire's output and the player's own commands and answers (D-61) | automated |
 
 R-69 has not been assigned.
 

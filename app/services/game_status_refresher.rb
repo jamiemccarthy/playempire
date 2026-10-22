@@ -62,7 +62,6 @@ class GameStatusRefresher
     playing = turn_changed ? game.countries.where.not(user_id: nil).to_a : []
     ActiveRecord.after_all_transactions_commit do
       names.each do |name|
-        EmpireOutputBroadcast.turn_divider(game: game.name, country: name, turn: game.turn) if turn_changed && game.turn
         EmpireOutputBroadcast.clock(game: game.name, country: name)
       end
       # Each playing country reads its own `starvation` on its own session (R-100).

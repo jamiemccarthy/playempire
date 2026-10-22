@@ -448,6 +448,7 @@ broadcast output
 ```
 refuse kinds outside KINDS
 inform and the player muted notifications → drop
+refused → replace the command status line (COMMAND_STATUS); nothing saved, nothing in the transcript
 append to scrollback; observe sanctuary break
 if answer or any prompt: remove the open-question line
 append the payload to the transcript
@@ -473,7 +474,7 @@ uniqueness race re-finds the winner's row.
 session = open session for (game, current user's country)
 empty line and not at a question → do nothing
 at a command prompt: apply the strict / relaxed rate limit for the command, per country
-name moderation refuses → transcript says so; send nothing
+name moderation refuses → the command status line says so; send nothing
 echo the line (or show it on the question's line when answering)
 send line, with the prompt it was checked against (a command prompt, or the open question)
 ```
@@ -703,8 +704,9 @@ one transaction: Message + one MessageDelivery per recipient
 A failed relations read gives a wall no recipients.
 
 **notify arrival** — *Serves: G-4.* `MessageBroadcast.deliver`: for each
-recipient except the sender and muted players, an inform line in the
-transcript and a fresh unread count.
+recipient except the sender and muted players, a hidden-tab alert
+(`EmpireOutputBroadcast.alert`, into `#tab-alert-feed`, never the transcript)
+and a fresh unread count.
 
 **block / unblock** — *Serves: G-6.* One row per pair; either direction counts;
 can't block yourself.
@@ -774,6 +776,22 @@ info/help <topic> → that manual page
 else → the command's arguments from its form, the next one marked, each glossed,
        each typed word checked by ArgumentValidator (a word still being typed only as a prefix)
 ```
+
+**sanctuary hint** — *Serves: G-5.* (`R-111`). Empire hides every command
+whose permission bits a country lacks, so a country in sanctuary gets the typo
+reply (`"map" is not a legal command`) for every command that needs an active
+country, until it types `break`. The app says so, from its own copy of the
+permission table (`SanctuaryHint`, `PrefixResolver`), and never asks Empire (D-58).
+```
+hidden_until_break?(country, word):
+  not country.broke_sanctuary?
+  and word resolves to no command (or several) with sanctuary bits
+  and word resolves to exactly one command with active bits
+help pane: no visible match and hidden_until_break? → { error: "no match", hint: SanctuaryHint.message }
+```
+The transcript shows Empire's reply unchanged and adds nothing (D-61).
+A command an active country can't see for lack of a capital (`CAP`) or money
+(`MONEY`) gets no hint: the app has no record of either without a new Empire read.
 
 **autocomplete** — *Serves: G-5.* Tab completes the first word against
 `PrefixResolver.visible_commands` for this country, embedded in the page;
@@ -885,7 +903,7 @@ the number of games.
 
 ### 4.10 Play-page aids
 
-**[D]** (D-56). All built: **game clock**, **turn divider**, **command history**,
+**[D]** (D-56). All built: **game clock**, **command history**,
 **linked coordinates**, **hidden-tab alerts**, **sector inspector**,
 **map layers**, **units on the map**, **map navigation**, **sector table**,
 **warnings pane**, **news and relations**, **while you were away**,
@@ -906,14 +924,13 @@ GameStatusRefresher reads a turn or next_update_at different from the last readi
 the first reading, when there was no turn before, announces nothing
 ```
 
-**turn divider** — *Serves: G-4.* (`R-91`). A line in the transcript, such as
-"── Turn 42 ──", when an update lands, so output before and after it can be
-told apart.
+**command status line** — *Serves: G-5.* (`R-112`). The app's own refusals —
+a rate limit, a refused `execute` or redirection, a masked name, a gateway
+error — appear in one line under the command field (`#command-status`,
+`role="status"`), never in the transcript (D-61).
 ```
-GameStatusRefresher reads a new turn, after commit
-  → EmpireOutputBroadcast.turn_divider on every country stream: a "turn" payload through deliver,
-    so the line is appended to the transcript and saved to scrollback in one step
-a reload restores it with the divider's own style (EmpireHelper::SCROLLBACK_TURN_DIVIDER)
+refused payload → replace #command-status with its text
+the player sends the next command → command_controller.js clears it
 ```
 
 **command history** — *Serves: G-5.* (`R-92`). Up and down arrows in the
@@ -937,7 +954,7 @@ escaped before any link is added (`rails-html-safety`). Display only: nothing
 is learned or stored from the match (D-17).
 ```
 link x,y (optional minus signs, x+y even: every Empire sector has an even sum)
-  in: batch lines (highlighted runs too), flash, inform, message, refused, exit, restored scrollback
+  in: batch lines (highlighted runs too), flash, inform, exit, restored scrollback
   not in: the player's echoed command, a question and its answer, a coordinate split across runs
   not when part of a range, a list or a decimal: preceded by a letter, digit, ":", ",", "." or "-";
     followed by a letter, digit or ":", or by ".digit", ",digit" or ",-"
@@ -952,7 +969,8 @@ Playempire"), cleared when the page is visible again. Browser notifications
 for the same events, only after the player turns them on.
 ```
 the server marks flash and inform lines data-alert (EmpireHelper::ALERT_KINDS); a message
-  from another player arrives as an inform; restored scrollback is never marked
+  from another player arrives as a hidden data-alert element in #tab-alert-feed, outside the
+  transcript, which the controller counts and removes; restored scrollback is never marked
 page hidden + a marked line appended → count + 1, title "(N) <title>" (tab_alerts_controller.js)
 page visible → count cleared, title restored
 notifications: a checkbox in the Messages pane, kept in this browser's localStorage
@@ -967,17 +985,18 @@ about that sector (`designate x,y`, `move … x,y`, `build … x,y` and so on). 
 new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
-  stays in view while the map scrolls; no close button
+  a fixed size, so the layout never moves; stays in view while the map scrolls; no close button
 a cell click or a coordinate-link click (activateCell):
   the open argument is a sector, or it is a typed move/explore destination
     → fill the sector into the command only; selection and panel unchanged
   otherwise → select that cell, one at a time, even while a question is open;
     re-applied after each map reload
 selected cell owned by the player → the panel shows coordinates, designation, efficiency,
-  mobility, civilians, military, food, any other item above 0, then the in-ground ore,
-  gold, fert, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
-  labels), all from the cell's data-sector; no request
-nothing selected, or selected cell not owned → a placeholder line
+  mobility, civilians, military, food, any other item above 0, then the in-ground fert,
+  ore, gold, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
+  labels and order), as a dense grid of label/value pairs that fits without scrolling;
+  all from the cell's data-sector; no request
+nothing selected, or selected cell not owned → the panel is empty, at the same size
 buttons never send, and are disabled while a question is open (an open choice row closes):
   designate x,y · distribute x,y · census x,y prefill directly (MapsHelper::SECTOR_COMMANDS)
   Move and Build have no default; each opens a row of choices in the panel and the player picks:
@@ -1005,9 +1024,11 @@ is a linked coordinate that also highlights its kind's marker. Markers appear
 once the Nation pane has loaded. No request is made.
 
 **map navigation** — *Serves: G-5.* (`R-98`). Buttons zoom in and out
-(`ZOOM_STEPS` in `map_interaction_controller.js`), pan, and centre on the
-capital (the Nation pane's `xcap`/`ycap`, else the first owned `c` sector); a
-mouse drag also pans, and a drag never counts as a click on a cell. They change
+(`ZOOM_STEPS` in `map_interaction_controller.js`) and center on the capital
+(the Nation pane's `xcap`/`ycap`, else the first owned `c` sector). The map
+scrolls; a mouse drag also moves it, and a drag never counts as a click on a
+cell. Over the map the pointer is a pointing hand, since a click selects a
+sector, and the map's text can't be selected. They change
 only the view, in the browser, in both the sidebar map and the modal. No
 keyboard shortcuts (D-59).
 
@@ -1273,7 +1294,9 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 
 | Target | Action | When |
 |---|---|---|
-| `empire-transcript` | append | every payload |
+| `empire-transcript` | append | every payload except `refused` |
+| `command-status` | replace | a `refused` payload; cleared by the browser on the next send |
+| `tab-alert-feed` | append | a message arrives (a hidden alert, counted by **hidden-tab alerts**) |
 | `empire-prompt` | replace | a payload with a prompt |
 | `empire-open-question` | append / remove | a question opens / is answered or a new prompt arrives |
 | `messages-unread-count` | replace | a message arrives |

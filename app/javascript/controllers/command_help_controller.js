@@ -110,6 +110,13 @@ export default class extends Controller {
       return
     }
 
+    // A word Empire would treat as a typo only because the country is still in
+    // sanctuary: the endpoint sends the reason.
+    if (data.error && data.hint) {
+      this.outputTarget.innerHTML = `<p class="pe-cmdhelp__hint">${this.escape(data.hint)}</p>`
+      return
+    }
+
     if (data.error || !data.command) {
       this.clear()
       return

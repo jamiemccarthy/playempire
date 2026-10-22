@@ -56,6 +56,7 @@
 
     <section data-controller="modal tab-alerts" data-modal-url-value="<%= game_messages_path(@game) %>"
              data-tab-alerts-game-value="<%= @game.name %>">
+      <span id="tab-alert-feed" hidden></span>
       <h4 class="pe-shell__pane-title">
         Messages
         <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
@@ -197,5 +198,8 @@
       <%= form.submit asking ? "Answer" : "Send", class: "pe-btn pe-btn-primary",
                       data: { command_target: "sendButton" } %>
     <% end %>
+    <%# Refusals of a command land here, not in the transcript (D-61); the next
+        command sent clears it (command_controller.js). %>
+    <p id="command-status" class="pe-command-status" role="status" aria-live="polite"></p>
   </footer>
 </div>

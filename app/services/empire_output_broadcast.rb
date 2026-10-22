@@ -8,13 +8,19 @@ class EmpireOutputBroadcast
   # Everything the gateway sends, plus the player's own input, which Empire
   # never sends back: "echo" for a command line, "answer" for the answer to a
   # question a running command asked (with that question, so the transcript
-  # can show the two on one line, as a terminal would). "turn" is the app's own
-  # divider line when the game's turn advances (R-91).
-  KINDS = %w[batch flash inform exit refused echo answer turn].freeze
+  # can show the two on one line, as a terminal would). The transcript holds
+  # only those and Empire's own text (D-61). "refused" is the app's or
+  # gateway's own refusal of a command: it goes to the status line beside the
+  # command field, never to the transcript or the scrollback.
+  KINDS = %w[batch flash inform exit refused echo answer].freeze
 
   CLOCK = "game-clock".freeze
   WARNINGS = "warnings-pane".freeze
   CHECKLIST = "checklist-pane".freeze
+  COMMAND_STATUS = "command-status".freeze
+  # Where a new-message alert is appended: an element outside the transcript
+  # that tab_alerts_controller.js watches.
+  ALERT_FEED = "tab-alert-feed".freeze
 
   TRANSCRIPT = "empire-transcript".freeze
   PROMPT = "empire-prompt".freeze
@@ -39,8 +45,20 @@ class EmpireOutputBroadcast
     deliver(game: game, country: country, payload: { kind: "answer", question: question, text: line })
   end
 
-  def self.turn_divider(game:, country:, turn:)
-    deliver(game: game, country: country, payload: { kind: "turn", text: "── Turn #{turn} ──" })
+  # Replaces the status line beside the command field with a refusal.
+  def self.refusal(game:, country:, text:)
+    deliver(game: game, country: country, payload: { kind: "refused", text: text })
+  end
+
+  # Tells the country's open page that something needs attention, without
+  # writing anything into the transcript.
+  def self.alert(game:, country:, kind:)
+    Turbo::StreamsChannel.broadcast_append_to(
+      stream_name(game: game, country: country),
+      target: ALERT_FEED,
+      partial: "empire/outputs/alert",
+      locals: { kind: kind }
+    )
   end
 
   # Swaps the sidebar game clock for a freshly rendered one on the country's page.
@@ -94,10 +112,15 @@ class EmpireOutputBroadcast
     # C_INFORM notice.
     return true if kind == "inform" && muted_recipient?(game: game, country: country)
 
+    stream = stream_name(game: game, country: country)
+
+    if kind == "refused"
+      broadcast_command_status(stream, payload[:text])
+      return true
+    end
+
     ScrollbackCapture.append(game: game, country: country, payload: payload)
     SanctuaryBreakCapture.observe(game: game, country: country, payload: payload)
-
-    stream = stream_name(game: game, country: country)
 
     # An answer closes the open question; so does any new prompt, including
     # the command prompt that ends a command nobody answered.
@@ -118,6 +141,16 @@ class EmpireOutputBroadcast
 
     true
   end
+
+  def self.broadcast_command_status(stream, text)
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream,
+      target: COMMAND_STATUS,
+      partial: "empire/outputs/command_status",
+      locals: { text: text }
+    )
+  end
+  private_class_method :broadcast_command_status
 
   def self.closes_question?(payload)
     payload[:kind].to_s == "answer" || payload[:prompt].present?

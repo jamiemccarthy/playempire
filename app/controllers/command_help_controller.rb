@@ -34,11 +34,20 @@ class CommandHelpController < ApplicationController
     if command
       render json: help_payload(command, raw_input.lstrip)
     else
-      render json: { error: "no match" }
+      render json: no_match_payload(word)
     end
   end
 
   private
+
+  # A word no visible command matches. For a country still in sanctuary, a
+  # word that an active country could use says so, since Empire's own reply
+  # to it reads like a typo (R-111).
+  def no_match_payload(word)
+    payload = { error: "no match" }
+    payload[:hint] = SanctuaryHint.message(word) if SanctuaryHint.command_for(country: @country, word: word)
+    payload
+  end
 
   def set_game_and_country
     @game = Game.find_by!(name: params[:game_name])

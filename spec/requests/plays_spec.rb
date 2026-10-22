@@ -242,14 +242,14 @@ RSpec.describe "Plays", type: :request do
       let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "argument" } }
 
       # R-38
-      it "sends an empty line as the answer, and notes it in the transcript" do
+      it "sends an empty line as the answer, adding no wording of its own to the transcript" do
         expect(EmpireGateway).to receive(:send_line)
           .with(game: "alpha", session_id: "sess-1", line: "", expect: { awaiting: "argument", question: "" })
 
         expect { post game_play_input_path(game), params: { command: { line: "" } } }
           .to have_broadcasted_to(stream)
 
-        expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("&gt; (empty answer)")
+        expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).not_to include("empty answer")
       end
 
       context "and the gateway reports the question" do
@@ -313,7 +313,7 @@ RSpec.describe "Plays", type: :request do
       expect(response).to have_http_status(:no_content)
     end
 
-    it "shows the player why a line was refused, in the transcript" do
+    it "shows the player why a line was refused, on the status line" do
       allow(EmpireGateway).to receive(:send_line)
         .and_raise(EmpireGateway::Refused, "redirection is not available in this client")
 

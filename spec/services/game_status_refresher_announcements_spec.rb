@@ -50,26 +50,14 @@ RSpec.describe GameStatusRefresher, "announcements", type: :model do
     streams.each { |stream| expect(broadcasts(stream)).to be_empty }
   end
 
-  # R-91
-  it "appends a turn divider to every country's stream and scrollback when the turn changes" do
+  it "puts nothing about the turn in any country's transcript or scrollback" do
     streams
 
     refresh(turn: 42, next_update_at: 8.minutes.from_now.utc)
 
-    streams.each do |stream|
-      expect(broadcasts_on(stream)).to include("pe-transcript__line--turn").and include("── Turn 42 ──")
-    end
+    streams.each { |stream| expect(broadcasts_on(stream)).not_to include("empire-transcript") }
     game.countries.each do |country|
-      expect(Scrollback.find_by!(country: country).full_text).to include("── Turn 42 ──")
+      expect(Scrollback.find_by(country: country)&.full_text.to_s).not_to include("Turn 42")
     end
-  end
-
-  # R-91
-  it "adds no divider when only the next update time changes" do
-    streams
-
-    refresh(turn: 41, next_update_at: 8.minutes.from_now.utc)
-
-    streams.each { |stream| expect(broadcasts_on(stream)).not_to include("Turn 4") }
   end
 end

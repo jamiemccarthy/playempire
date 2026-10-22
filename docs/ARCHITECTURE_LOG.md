@@ -12,6 +12,25 @@ current should cite them.
 
 ---
 
+### 2026-10-21 — The transcript holds only the conversation with Empire; map pane trimmed
+D-61: the transcript shows only Empire's text and the player's own commands and
+answers. Removed from it: the turn divider (R-91 retired; the sidebar clock shows
+the turn), the sanctuary hint line (the hint stays in the help pane, R-111), the
+app's "New message from …" inform (a hidden alert in `#tab-alert-feed` now drives
+the hidden-tab count, R-94), and the "(empty answer)" note. Refusals moved to a
+status line under the command field (R-112). On the map pane, the sector panel is
+blank until a sector is chosen and denser; the map shows a pointing hand and its
+text can't be selected; the tier key and the pan arrows are gone; zoom buttons are
+bordered; "Center" and "Color" are spelled the American way. Sector table columns
+run sect, des, eff, mob, civ, mil, food, fert, ore, gold, iron, crude, uran, oil,
+dust, and the panel's in-ground figures follow the same order.
+
+### 2026-10-21 — Sanctuary hint
+A country in sanctuary that typed `map` got Empire's typo reply, because Empire
+hides commands whose permission bits the country lacks. Added the **sanctuary
+hint** (D-60, R-111): `SanctuaryHint` and a `hint` field on the help pane's
+no-match response.
+
 ### 2026-10-21 — Sector inspector becomes a panel beside the map; sidebar and guide fixes from playing
 Changes from Jamie's first play of the aids. The sector inspector (R-95) was a
 popup card with a Close button that moved left or right of the click; it is now

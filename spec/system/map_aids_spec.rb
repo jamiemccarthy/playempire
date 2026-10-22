@@ -95,31 +95,31 @@ RSpec.describe "Map layers, units and navigation", type: :system do
   # R-96
   describe "map layers" do
     it "colours owned sectors by the chosen figure, from the cells' own data" do
-      select "Efficiency", from: "Colour by"
+      select "Efficiency", from: "Color by"
 
       expect(cell(0, 0)["data-layer-fill"]).to eq("80")
       expect(cell(2, 0)["data-layer-fill"]).to eq("20")
       expect(page).to have_no_css("td[data-x='4'][data-layer-fill]")
 
-      select "Civilians", from: "Colour by"
+      select "Civilians", from: "Color by"
       expect(cell(0, 0)["data-layer-fill"]).to eq("100")
       expect(cell(2, 0)["data-layer-fill"]).to eq("25")
 
-      select "Designation", from: "Colour by"
+      select "Designation", from: "Color by"
       expect(page).to have_no_css("td[data-layer-fill]")
     end
 
     it "keeps the choice in the browser across a reload" do
-      select "Food", from: "Colour by"
+      select "Food", from: "Color by"
       visit game_play_path(game)
 
-      expect(page).to have_select("Colour by", selected: "Food")
+      expect(page).to have_select("Color by", selected: "Food")
       expect(page).to have_css("td[data-x='2'][data-y='0'][data-layer-fill='100']")
     end
 
     it "makes no Empire call when the layer changes" do
       before_calls = gateway_calls
-      select "Mobility", from: "Colour by"
+      select "Mobility", from: "Color by"
       expect(page).to have_css("td[data-x='0'][data-y='0'][data-layer-fill='79']")
       sleep 0.5 # a request the page wrongly sent would be in flight by now
 
@@ -166,19 +166,20 @@ RSpec.describe "Map layers, units and navigation", type: :system do
       expect(zoom).to be < 1
     end
 
-    it "pans with the arrow buttons" do
-      3.times { click_button "Zoom in" }
-      before = scroll_left
-      click_button "Pan right"
-      expect(scroll_left).to be > before
-      click_button "Pan left"
-      expect(scroll_left).to be_within(1).of(before)
+    it "shows a pointer over the map, no key and no pan arrows, and labelled zoom buttons" do
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('td.pe-map__cell')).cursor")).to eq("pointer")
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('table.pe-map')).userSelect")).to eq("none")
+      expect(page).to have_no_text("In sight")
+      expect(page).to have_no_button("Pan right")
+      expect(page).to have_no_button("Pan up")
+      expect(page).to have_button("Zoom in")
+      expect(page).to have_button("Zoom out")
     end
 
-    it "centres on the capital" do
+    it "centers on the capital" do
       expect(on_screen?(300)).to be(false)
 
-      click_button "Centre on my capital"
+      click_button "Center on my capital"
 
       expect(on_screen?(300)).to be(true)
     end
@@ -186,8 +187,7 @@ RSpec.describe "Map layers, units and navigation", type: :system do
     it "makes no Empire call when the view changes" do
       before_calls = gateway_calls
       click_button "Zoom in"
-      click_button "Pan right"
-      click_button "Centre on my capital"
+      click_button "Center on my capital"
       expect(page).to have_css("td[data-x='300']")
       sleep 0.5 # a request the page wrongly sent would be in flight by now
 

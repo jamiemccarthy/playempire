@@ -21,12 +21,6 @@
       <% if @cells.empty? %>
         <p>Nothing sighted or remembered yet.</p>
       <% else %>
-        <p class="pe-map__legend">
-          <span class="pe-map__swatch pe-map__cell--own"></span> Owned
-          <span class="pe-map__swatch pe-map__cell--sighted"></span> In sight
-          <span class="pe-map__swatch pe-map__cell--remembered"></span> Remembered
-        </p>
-
         <% xs, ys = map_bounds(@cells) %>
         <div class="pe-map__scroll" data-controller="map">
           <table class="pe-map">

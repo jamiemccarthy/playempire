@@ -1,10 +1,9 @@
-<%# The sector inspector (R-95): an always-present panel beside the map, filled in by map_interaction_controller.js from
+<%# The sector inspector (R-95): an always-present, fixed-size panel beside the map (blank until an owned sector is selected), filled in by map_interaction_controller.js from
     the selected map cell's data. Its buttons prefill the command field via
     command#prefill; the controller swaps "%s" for the sector's x,y and
     disables them while the server is asking a question. Move and Build open a
     row of choices instead (see below). %>
 <aside class="pe-inspector" id="sector-inspector" aria-label="Selected sector">
-  <p class="pe-inspector__empty" data-inspector-empty>Click one of your sectors to see it here.</p>
   <div data-inspector-content hidden>
   <header class="pe-inspector__header">
     <h4 class="pe-inspector__title">Sector <span data-inspector-field="coords"></span></h4>

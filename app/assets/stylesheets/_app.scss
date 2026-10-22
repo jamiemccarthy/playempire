@@ -763,9 +763,16 @@ textarea {
   color: var(--pe-status-warning);
 }
 
-.pe-transcript__line--refused,
 .pe-transcript__line--exit {
   color: var(--pe-status-danger);
+}
+
+// The app's refusal of a command, under the command field (outside the transcript, D-61).
+.pe-command-status {
+  margin: var(--pe-space-1) 0 0;
+  min-height: 1.25em;
+  color: var(--pe-status-danger);
+  font-size: var(--pe-text-sm);
 }
 
 // What the server is waiting for, and what is left to spend on it.
@@ -1040,24 +1047,6 @@ textarea {
 // beyond allegiance is deliberately unfinished — see docs/STYLEGUIDE.md §
 // Open items.
 
-.pe-map__legend {
-  display: flex;
-  align-items: center;
-  gap: var(--pe-space-2);
-  font-size: var(--pe-text-sm);
-  color: var(--pe-text-secondary);
-}
-
-.pe-map__swatch {
-  display: inline-block;
-  width: var(--pe-space-3);
-  height: var(--pe-space-3);
-  border-radius: var(--pe-radius-sm);
-  margin: 0 var(--pe-space-1) 0 var(--pe-space-3);
-
-  &:first-child { margin-left: 0; }
-}
-
 .pe-map__scroll {
   overflow-x: auto;
 }
@@ -1068,6 +1057,10 @@ textarea {
   // --pe-map-zoom is set on the map's container by map_interaction_controller.js
   // (R-98); the cell size is in ch/em, so it follows the font size.
   font-size: calc(var(--pe-text-sm) * var(--pe-map-zoom, 1));
+  // A click selects a sector, so the cells show a pointer and never start a
+  // text selection.
+  cursor: pointer;
+  user-select: none;
 }
 
 // pointer-events: none so it never itself becomes the mouseout target that
@@ -1123,9 +1116,6 @@ textarea {
   pointer-events: none;
 }
 
-.pe-map__swatch.pe-map__cell--own { background: var(--pe-allegiance-own); }
-.pe-map__swatch.pe-map__cell--sighted { background: var(--pe-text-primary); }
-.pe-map__swatch.pe-map__cell--remembered { background: var(--pe-text-secondary); }
 
 // ── The replay timeline ─────────────────────────────────────────────────────
 //
@@ -1711,6 +1701,13 @@ textarea {
   color: var(--pe-status-danger);
 }
 
+// Why a typed word is not yet a command for this country (still in sanctuary).
+.pe-cmdhelp__hint {
+  margin: 0;
+  color: var(--pe-status-warning);
+  max-width: none;
+}
+
 // The map's estimate of a typed route's mobility cost, under the arguments.
 .pe-cmdhelp__mobility {
   margin: var(--pe-space-1) 0 0;
@@ -1986,13 +1983,6 @@ textarea {
   dd { margin: 0; }
 }
 
-// The line marking where one turn's output ends and the next begins.
-.pe-transcript__line--turn {
-  color: var(--pe-text-secondary);
-  text-align: center;
-  margin: var(--pe-space-2) 0;
-}
-
 // The browser-notifications opt-in in the Messages pane.
 .pe-tab-alerts {
   display: flex;
@@ -2028,19 +2018,15 @@ textarea {
 .pe-inspector {
   position: sticky;
   top: 0;
-  max-height: 70vh;
+  // Fixed height: the panel is the same size blank or filled.
+  height: min(70vh, 32rem);
   overflow-y: auto;
-  padding: var(--pe-space-2) var(--pe-space-3);
+  padding: var(--pe-space-1) var(--pe-space-2);
   background-color: var(--pe-surface-raised);
   border: var(--pe-line-width) solid var(--pe-line-strong);
   border-radius: var(--pe-radius-sm);
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
-}
-
-.pe-inspector__empty {
-  margin: 0;
-  color: var(--pe-text-secondary);
 }
 
 .pe-inspector__header {
@@ -2052,10 +2038,12 @@ textarea {
 .pe-inspector__title { margin: 0; }
 
 .pe-inspector__stats {
+  // Three label/value pairs per row.
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--pe-space-1) var(--pe-space-3);
-  margin: var(--pe-space-2) 0;
+  grid-template-columns: repeat(3, auto 1fr);
+  gap: 0 var(--pe-space-3);
+  margin: var(--pe-space-1) 0;
+  line-height: 1.3;
 
   dt { color: var(--pe-text-secondary); }
   dd { margin: 0; text-align: right; }
@@ -2108,6 +2096,14 @@ textarea {
 }
 
 .pe-map-controls__key { color: var(--pe-text-secondary); }
+
+.pe-map-controls__zoom {
+  min-width: 2.5rem;
+  justify-content: center;
+  padding: var(--pe-space-1) var(--pe-space-3);
+  font-size: var(--pe-text-base);
+  line-height: 1;
+}
 
 .pe-map-controls__nav {
   display: flex;

@@ -85,17 +85,21 @@ module MapsHelper
     }.to_json
   end
 
-  # The sector table's columns after the coordinates and designation (R-99):
-  # a heading, and the `xdump sect` field it shows. The first group is what
-  # the sector holds or is doing; the last five are what is in the ground.
+  # The in-ground figures the sector panel beside the map shows: a label and the
+  # `xdump sect` field, in the same relative order as the sector table.
   SECTOR_GROUND_COLUMNS = [
-    [ "Ore", "min" ], [ "Gold", "gold" ], [ "Fert", "fert" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
+    [ "Fert", "fert" ], [ "Ore", "min" ], [ "Gold", "gold" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
   ].freeze
 
+  # The sector table's columns after the coordinates and designation (R-99):
+  # a heading and the `xdump sect` field it shows, ordered from what matters
+  # early in the game to what matters late. In-ground figures (fert, ore, gold,
+  # crude, uran) are interleaved with stock figures (food, iron, oil, dust).
   SECTOR_TABLE_COLUMNS = [
     [ "Eff", "effic" ], [ "Mob", "mobil" ], [ "Civ", "civil" ], [ "Mil", "milit" ],
-    [ "Food", "food" ], [ "Iron", "iron" ], [ "Dust", "dust" ], [ "Oil", "oil" ],
-    *SECTOR_GROUND_COLUMNS
+    [ "Food", "food" ], [ "Fert", "fert" ], [ "Ore", "min" ], [ "Gold", "gold" ],
+    [ "Iron", "iron" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ],
+    [ "Oil", "oil" ], [ "Dust", "dust" ]
   ].freeze
 
   # The player's own sectors, taken from the cells the map already read: only

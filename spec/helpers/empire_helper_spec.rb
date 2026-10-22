@@ -71,16 +71,6 @@ RSpec.describe EmpireHelper, type: :helper do
       expect(doc.text).to eq("mine 2,0 here")
     end
   end
-
-  # R-91
-  describe "a turn divider restored from scrollback" do
-    it "keeps the divider styling, and only for a line that is exactly a divider" do
-      doc = Capybara.string(helper.empire_scrollback("── Turn 42 ──\nnews of ── Turn 42 ── here\n"))
-
-      expect(doc).to have_css("div.pe-transcript__line--turn", text: "── Turn 42 ──", count: 1)
-      expect(doc).to have_css("div.pe-transcript__line", count: 2)
-    end
-  end
 end
 
 RSpec.describe EmpireHelper, "alert marker", type: :helper do
@@ -91,8 +81,22 @@ RSpec.describe EmpireHelper, "alert marker", type: :helper do
     expect(marked(helper.empire_output({ kind: "flash", text: "x" }))).to eq([ "flash" ])
     expect(marked(helper.empire_output({ kind: "inform", text: "x" }))).to eq([ "inform" ])
     expect(marked(helper.empire_output({ kind: "echo", text: "x" }))).to eq([])
-    expect(marked(helper.empire_output({ kind: "turn", text: "x" }))).to eq([])
     expect(marked(helper.empire_output({ kind: "batch", lines: [ { runs: [ { text: "x" } ] } ] }))).to eq([])
     expect(marked(helper.empire_scrollback("a flash line\n"))).to eq([])
+  end
+end
+
+RSpec.describe EmpireHelper, "transcript contents", type: :helper do
+  # D-61: only Empire's text and the player's own side of the conversation.
+  it "renders no transcript line for a kind the app writes itself" do
+    %w[hint turn refused].each do |kind|
+      expect(helper.empire_output({ kind: kind, text: "app text" })).to be_blank
+    end
+  end
+
+  it "restores a saved line starting with the old hint mark or turn divider as plain text" do
+    doc = Capybara.string(helper.empire_scrollback("── Turn 42 ──\n"))
+    expect(doc).to have_css("div.pe-transcript__line", count: 1)
+    expect(doc).to have_no_css(".pe-transcript__line--turn")
   end
 end

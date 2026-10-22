@@ -14,29 +14,15 @@ RSpec.describe MessageBroadcast, type: :service do
   end
 
   describe ".deliver" do
-    it "announces the kind and sender in the recipient's transcript and updates their unread count" do
+    it "raises a tab alert and updates the unread count, writing nothing to the transcript" do
       ally = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
       recorded = message(:direct, [ ally ])
       stream = EmpireOutputBroadcast.stream_name(game: "alpha", country: "Sylvania")
 
-      expect(EmpireOutputBroadcast).to receive(:deliver).with(
-        game: "alpha", country: "Sylvania",
-        payload: { kind: "inform", text: "New message from Freedonia" }
-      )
+      expect(EmpireOutputBroadcast).not_to receive(:deliver)
+      expect(EmpireOutputBroadcast).to receive(:alert).with(game: "alpha", country: "Sylvania", kind: "message")
       expect(Turbo::StreamsChannel).to receive(:broadcast_replace_to).with(
         stream, target: "messages-unread-count", partial: "messages/unread_count", locals: { count: 1 }
-      )
-
-      described_class.deliver(recorded)
-    end
-
-    it "names an allied message when the kind is wall" do
-      ally = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
-      recorded = message(:wall, [ ally ])
-
-      expect(EmpireOutputBroadcast).to receive(:deliver).with(
-        game: "alpha", country: "Sylvania",
-        payload: { kind: "inform", text: "New allied message from Freedonia" }
       )
 
       described_class.deliver(recorded)
@@ -46,10 +32,7 @@ RSpec.describe MessageBroadcast, type: :service do
       ally = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
       recorded = message(:announce, [ sender, ally ])
 
-      expect(EmpireOutputBroadcast).to receive(:deliver).with(
-        game: "alpha", country: "Sylvania",
-        payload: { kind: "inform", text: "New announcement from Freedonia" }
-      )
+      expect(EmpireOutputBroadcast).to receive(:alert).once.with(game: "alpha", country: "Sylvania", kind: "message")
 
       described_class.deliver(recorded)
     end
@@ -59,7 +42,7 @@ RSpec.describe MessageBroadcast, type: :service do
       ally.user.update!(mute_notifications: true)
       recorded = message(:direct, [ ally ])
 
-      expect(EmpireOutputBroadcast).not_to receive(:deliver)
+      expect(EmpireOutputBroadcast).not_to receive(:alert)
       expect(Turbo::StreamsChannel).not_to receive(:broadcast_replace_to)
 
       described_class.deliver(recorded)

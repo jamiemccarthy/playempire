@@ -256,6 +256,9 @@ export default class extends Controller {
       // Remember what kind of line this was now: the next prompt may arrive
       // before the response to this submission does.
       this.submission = { line: this.inputTarget.value.trim(), answer: this.asking }
+      // The previous refusal no longer applies to what is being sent now.
+      const status = document.getElementById("command-status")
+      if (status) status.textContent = ""
       return
     }
 

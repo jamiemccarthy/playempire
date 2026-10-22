@@ -66,8 +66,8 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "is on the page beside the map from the start, with a placeholder and no Close button" do
-    expect(page).to have_css("#sector-inspector", text: "Click one of your sectors to see it here.")
+  it "is on the page beside the map from the start, blank, with no Close button" do
+    expect(page.find("#sector-inspector").text.strip).to eq("")
     expect(page).to have_no_css("#sector-inspector button", text: "Close")
     expect(page).to have_no_css("#sector-inspector h4")
     inspector = page.evaluate_script("document.querySelector('#sector-inspector').getBoundingClientRect().left")
@@ -87,14 +87,14 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "selects a sector that is not the player's and shows the placeholder for it" do
+  it "selects a sector that is not the player's and leaves the panel blank" do
     cell(0, 0).click
     expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
     cell(4, 0).click
 
     expect(page).to have_css("td[data-x='4'][data-y='0'].pe-map__cell--selected")
     expect(page).to have_no_css("#sector-inspector h4")
-    expect(page).to have_css("#sector-inspector", text: "Click one of your sectors to see it here.")
+    expect(page.find("#sector-inspector").text.strip).to eq("")
   end
 
   def wait_for_map_argument_type(type)
