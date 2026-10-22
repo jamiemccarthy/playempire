@@ -491,6 +491,10 @@ textarea {
   grid-area: sidebar;
   min-height: 0;
   overflow-y: auto;
+  // Reserve the scrollbar's width whether or not the sidebar scrolls, so an
+  // always-visible scrollbar (macOS "always show scrollbars", Windows) never
+  // changes the width the panes lay out in.
+  scrollbar-gutter: stable;
   padding: var(--pe-space-4);
   border-right: var(--pe-line-width) solid var(--pe-line-hairline);
   display: flex;
@@ -547,7 +551,7 @@ textarea {
     // Flat label/value rows rather than the full page's bordered, padded
     // cards — those read as oversized at sidebar width and are what forced
     // this pane to scroll internally.
-    .pe-nation__stats { grid-template-columns: 1fr; gap: var(--pe-space-1); margin: 0; }
+    .pe-nation__stats { grid-template-columns: minmax(0, 1fr); gap: var(--pe-space-1); margin: 0; }
     .pe-nation__stat {
       display: flex;
       align-items: baseline;
@@ -559,11 +563,14 @@ textarea {
       border-radius: 0;
 
       dt { white-space: nowrap; }
+      // A value is never truncated: it takes the room it needs and wraps
+      // onto a second line only when the sidebar is narrower than the number.
       dd {
         margin: 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        min-width: 0;
+        text-align: right;
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
       }
     }
   }
@@ -1995,11 +2002,23 @@ textarea {
 
 // ── The sector inspector (R-95) ─────────────────────────────────────────────
 //
-// The card for the selected sector sits in a corner of the map section, over
-// the map pane's edge rather than in the flow, so the map never shifts when it
-// opens. The controller adds --left when the selected cell would be under it.
+// The panel for the selected sector is always on the page, in a column to the
+// right of the map inside the map dialog (so it also shows when the dialog is
+// opened as a modal). It stays in view while the map scrolls. At phone width
+// it stacks below the map.
 
-.pe-shell__map { position: relative; }
+.pe-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  gap: var(--pe-space-4);
+  align-items: start;
+
+  @media (max-width: 48rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pe-map-layout__map { min-width: 0; }
 
 .pe-map__cell--selected {
   background-color: var(--pe-surface-overlay);
@@ -2007,12 +2026,9 @@ textarea {
 }
 
 .pe-inspector {
-  position: absolute;
-  top: var(--pe-space-8);
-  right: var(--pe-space-4);
-  z-index: 6;
-  width: 16rem;
-  max-height: calc(100% - var(--pe-space-8) - var(--pe-space-4));
+  position: sticky;
+  top: 0;
+  max-height: 70vh;
   overflow-y: auto;
   padding: var(--pe-space-2) var(--pe-space-3);
   background-color: var(--pe-surface-raised);
@@ -2020,19 +2036,16 @@ textarea {
   border-radius: var(--pe-radius-sm);
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
-
-  &[hidden] { display: none; }
 }
 
-.pe-inspector--left {
-  right: auto;
-  left: var(--pe-space-4);
+.pe-inspector__empty {
+  margin: 0;
+  color: var(--pe-text-secondary);
 }
 
 .pe-inspector__header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--pe-space-2);
 }
 

@@ -12,7 +12,8 @@ RSpec.describe "Sector inspector", type: :system do
     [
       { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned",
         "sect" => { "effic" => 80, "road" => 10, "mobil" => 55, "civil" => 400, "milit" => 12,
-                    "food" => 90, "uw" => 0, "iron" => 7 } },
+                    "food" => 90, "uw" => 0, "iron" => 7,
+                    "min" => 61, "gold" => 12, "fert" => 33, "ocontent" => 48, "uran" => 5 } },
       { "x" => 2, "y" => 0, "char" => "m", "tier" => "owned",
         "sect" => { "effic" => 30, "road" => 0, "mobil" => 9, "civil" => 50, "milit" => 0, "food" => 3 } },
       { "x" => 4, "y" => 0, "char" => "-", "tier" => "sighted", "sect" => nil }
@@ -53,6 +54,28 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
+  it "shows the in-ground resources under the sector table's labels" do
+    cell(0, 0).click
+
+    within("#sector-inspector") do
+      { "Ore" => "61", "Gold" => "12", "Fert" => "33", "Crude" => "48", "Uran" => "5" }.each do |label, value|
+        expect(page).to have_css("dt", text: /\A#{label}\z/)
+        expect(page).to have_xpath(".//dt[normalize-space()='#{label}']/following-sibling::dd[1][normalize-space()='#{value}']")
+      end
+    end
+  end
+
+  # R-95
+  it "is on the page beside the map from the start, with a placeholder and no Close button" do
+    expect(page).to have_css("#sector-inspector", text: "Click one of your sectors to see it here.")
+    expect(page).to have_no_css("#sector-inspector button", text: "Close")
+    expect(page).to have_no_css("#sector-inspector h4")
+    inspector = page.evaluate_script("document.querySelector('#sector-inspector').getBoundingClientRect().left")
+    map = page.evaluate_script("document.querySelector('table.pe-map').getBoundingClientRect().right")
+    expect(inspector).to be >= map
+  end
+
+  # R-95
   it "moves the selection and the card to the next clicked sector" do
     cell(0, 0).click
     cell(2, 0).click
@@ -64,13 +87,55 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "selects a sector that is not the player's but shows no card for it" do
+  it "selects a sector that is not the player's and shows the placeholder for it" do
     cell(0, 0).click
-    expect(page).to have_css("#sector-inspector")
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
     cell(4, 0).click
 
     expect(page).to have_css("td[data-x='4'][data-y='0'].pe-map__cell--selected")
-    expect(page).to have_no_css("#sector-inspector")
+    expect(page).to have_no_css("#sector-inspector h4")
+    expect(page).to have_css("#sector-inspector", text: "Click one of your sectors to see it here.")
+  end
+
+  def wait_for_map_argument_type(type)
+    js = <<~JS
+      window.Stimulus.getControllerForElementAndIdentifier(
+        document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
+      ).currentArgType
+    JS
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script(js) == type
+    end
+  end
+
+  # R-95
+  it "leaves the panel and the selection alone when a click fills a sector into the command" do
+    cell(0, 0).click
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+
+    fill_in "command_line", with: "census "
+    wait_for_map_argument_type("SECTS")
+    cell(2, 0).click
+
+    expect(page).to have_field("command_line", with: /2,0/)
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+    expect(page).to have_css("td[data-x='0'][data-y='0'].pe-map__cell--selected")
+    expect(page).to have_no_css("td[data-x='2'][data-y='0'].pe-map__cell--selected")
+  end
+
+  # R-95
+  it "selects a clicked sector once the command is not waiting for a sector" do
+    fill_in "command_line", with: "census "
+    wait_for_map_argument_type("SECTS")
+    cell(2, 0).click
+    expect(page).to have_field("command_line", with: /2,0/)
+    expect(page).to have_no_css("#sector-inspector h4")
+
+    fill_in "command_line", with: ""
+    wait_for_map_argument_type(nil)
+    cell(2, 0).click
+
+    expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
   end
 
   # R-95
@@ -145,7 +210,7 @@ RSpec.describe "Sector inspector", type: :system do
     expect(page).to have_css("#inspector-build-choices", visible: :visible)
     page.find("#inspector-build-choices button", text: /ship/i).send_keys(:escape)
     expect(page).to have_no_css("#inspector-build-choices", visible: :visible)
-    expect(page).to have_css("#sector-inspector")
+    expect(page).to have_css("#sector-inspector h4")
 
     click_button "Move"
     page.execute_script(
@@ -200,16 +265,12 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "closes the card and clears the selection with the Close button and with Escape" do
-    cell(0, 0).click
-    within("#sector-inspector") { click_button "Close" }
-    expect(page).to have_no_css("#sector-inspector")
-    expect(page).to have_no_css(".pe-map__cell--selected")
-
+  it "keeps the sector on show when Escape is pressed in the panel with no choice row open" do
     cell(2, 0).click
     page.find("#sector-inspector button", text: /census/i).send_keys(:escape)
-    expect(page).to have_no_css("#sector-inspector")
-    expect(page).to have_no_css(".pe-map__cell--selected")
+
+    expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
+    expect(page).to have_css(".pe-map__cell--selected", count: 1)
   end
 
   describe "with the map opened as a modal" do
@@ -219,7 +280,7 @@ RSpec.describe "Sector inspector", type: :system do
     end
 
     # R-95
-    it "shows the card above the map and still fills the command field from a button" do
+    it "shows the panel above the map and still fills the command field from a button" do
       cell(0, 0).click
 
       expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
@@ -238,12 +299,11 @@ RSpec.describe "Sector inspector", type: :system do
     end
 
     # R-95
-    it "closes only the card on Escape inside it, leaving the dialog open" do
+    it "leaves the dialog to close on Escape inside the panel when no choice row is open" do
       cell(2, 0).click
       page.find("#sector-inspector button", text: /census/i).send_keys(:escape)
 
-      expect(page).to have_no_css("#sector-inspector")
-      expect(page).to have_css("dialog[aria-label='World map']:modal")
+      expect(page).to have_no_css("dialog[aria-label='World map']:modal")
     end
   end
 end

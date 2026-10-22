@@ -163,7 +163,7 @@ table disagree.
 | R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | automated |
 | R-93 | a coordinate in Empire's output | renders as a link; a click scrolls the map to the sector and does what a click on that map cell does; a range is not linked; output text is escaped before any link is added | automated |
 | R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on | automated |
-| R-95 | a click on an owned sector | a card shows the map pane's data for that sector, and its buttons fill the command field without sending | automated |
+| R-95 | a click on an owned sector, when it is not filling a sector argument into the command | the always-present panel beside the map shows that sector (its figures, including in-ground ore, gold, fert, crude and uran under the sector table's labels), and its buttons fill the command field without sending; a click that fills a sector into the command leaves the panel as it was; with no owned sector selected the panel shows a placeholder | automated |
 | R-96 | each map layer | colours each sector from the map pane's own data; no Empire call | automated |
 | R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | automated |
 | R-98 | zoom, pan and "centre on my capital" | change only the view; no Empire call | automated |
@@ -174,6 +174,8 @@ table disagree.
 | R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | automated |
 | R-104 | the first-session checklist | each step ticks from the player's own `commands` rows; once dismissed it stays dismissed | automated |
 | R-106 | a key pressed on the play page, wherever focus was | with no modal open and no other text field focused, a printable character, Backspace or arrow goes into the command field (up and down step command history, left and right move the cursor); with a modal open or another text field focused, it goes there | automated |
+| R-109 | the Nation pane in the play-page sidebar, with a very long money or reserve figure and scrollbars that take up room | no value is cut off or runs past the sidebar's edge; a value too long for its row wraps | automated |
+| R-110 | the last-login time in the Nation pane | "just now" under a minute; "N minutes ago" under an hour; "N hours ago" through 36 hours; beyond that an AP-style month, day and 24-hour time ("Oct. 21 14:51") in the viewer's browser zone; the exact moment stays in `datetime` and `title` | automated |
 
 R-69 has not been assigned.
 

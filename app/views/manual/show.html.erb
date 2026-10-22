@@ -23,7 +23,7 @@
     <% if @overlay_html %>
       <section class="pe-manual__overlay">
         <h2>Player guide</h2>
-        <%= @overlay_html %>
+        <%= sanitize(@overlay_html) %>
       </section>
     <% end %>
 

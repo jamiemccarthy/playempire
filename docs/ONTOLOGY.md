@@ -419,6 +419,18 @@ composite(remembered < sighted < owned)
 then for each of ship, plane, land, nuke: `xdump <t> *`, and `xdump <t>-chr *`
 only if the first was non-empty. Sanctuary → 409.
 
+**Nation pane** — *Serves: G-5.* (`R-109`, `R-110`). The play-page sidebar shows
+the **nation view**'s country figures (`NationsHelper`). No value is cut off: a
+value too long for its row wraps, and the sidebar reserves its scrollbar's width
+(`scrollbar-gutter: stable`), so always-on scrollbars take no room from it.
+```
+last login (country "login") → <time datetime title=exact moment>:
+  under 60 s → "just now"; under 60 min → "N minutes ago"; through 36 h → "N hours ago"
+  beyond → AP-style month, day, 24-hour time ("Oct. 21 14:51")
+server renders it in UTC (NationsHelper#friendly_time); local_time_controller.js
+  (format "friendly") re-renders it in the browser's zone and every 30 s
+```
+
 **deity table reads** — *Serves: G-1, G-2.* `/nations`, `/relations`, `/world`
 refuse a non-deity session (403) and decode with `Xdump::Decoder`, which
 removes `passwd` from every record.
@@ -948,28 +960,33 @@ notifications: a checkbox in the Messages pane, kept in this browser's localStor
   line raises one titled with the game name and a fixed body by kind, never Empire's text
 ```
 
-**sector inspector** — *Serves: G-5.* (`R-95`). A click on a sector the player
-owns pins a card with what the map pane already carries for it (designation,
-efficiency, mobility, people, food, goods). Its buttons prefill commands about
-that sector (`designate x,y`, `move … x,y`, `build … x,y` and so on). No new
-Empire call.
+**sector inspector** — *Serves: G-5.* (`R-95`). A panel always present to the
+right of the map (below it at phone width) shows what the map pane already
+carries for the selected sector the player owns. Its buttons prefill commands
+about that sector (`designate x,y`, `move … x,y`, `build … x,y` and so on). No
+new Empire call.
 ```
-a cell click or a coordinate-link click (activateCell) → select that cell, one at a time,
-  even while a question is open; re-applied after each map reload
-  then fill a sector argument as before, if the open argument is a sector
-selected cell owned by the player → a card, inside the map dialog so it shows inline and
-  full-size: coordinates, designation, efficiency, mobility, civilians, military, food, and
-  any other item above 0, all from the cell's data-sector; no request
-selected cell not owned → selected, no card
-close button, or Escape in the card → card closed, selection cleared
+panel: inside the map dialog, so it shows inline and when the map is opened full-size;
+  stays in view while the map scrolls; no close button
+a cell click or a coordinate-link click (activateCell):
+  the open argument is a sector, or it is a typed move/explore destination
+    → fill the sector into the command only; selection and panel unchanged
+  otherwise → select that cell, one at a time, even while a question is open;
+    re-applied after each map reload
+selected cell owned by the player → the panel shows coordinates, designation, efficiency,
+  mobility, civilians, military, food, any other item above 0, then the in-ground ore,
+  gold, fert, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
+  labels), all from the cell's data-sector; no request
+nothing selected, or selected cell not owned → a placeholder line
 buttons never send, and are disabled while a question is open (an open choice row closes):
   designate x,y · distribute x,y · census x,y prefill directly (MapsHelper::SECTOR_COMMANDS)
-  Move and Build have no default; each opens a row of choices in the card and the player picks:
+  Move and Build have no default; each opens a row of choices in the panel and the player picks:
     Move → each commodity the sector holds above 0, in words with its Empire letter
            ("civilians (c)") → prefill move <letter> x,y
     Build → ship s, land unit l, plane p, bridge span b, nuke n, tower t
            (MapsHelper::SECTOR_BUILD_KINDS) → prefill build <letter> x,y
-  a pick, a second press, or Escape closes the row; Escape with no row open closes the card
+  a pick, a second press, or Escape closes the row; Escape with no row open leaves the panel
+    alone (a full-size map closes as usual)
 ```
 
 **map layers** — *Serves: G-5.* (`R-96`). A picker above the map
@@ -999,8 +1016,8 @@ player's own sectors, in place of reading `census`, `commodity` and `resource`
 output side by side. It sits under the map inside the map pane and is drawn
 from the same `xdump sect` read the map makes, so it adds no Empire read and
 refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`; the
-coordinate is a linked coordinate. A column heading sorts (again to reverse)
-and a text box filters by designation or coordinates, both in the browser
+coordinate is a linked coordinate. A column heading sorts descending, and a
+second click on it ascending (then toggles); a text box filters by designation or coordinates, both in the browser
 (`sector_table_controller.js`), contacting nothing. The sort and filter are
 kept in `sessionStorage` and re-applied after each map refresh.
 

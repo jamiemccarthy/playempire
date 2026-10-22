@@ -62,6 +62,14 @@ RSpec.describe "Manual", type: :request do
       expect(response.body).to include("move command")
     end
 
+    it "renders the player guide as HTML, not as escaped text" do
+      get manual_page_path("census")
+
+      guide = Capybara.string(response.body).find(".pe-manual__overlay")
+      expect(guide).to have_css("code", text: "-3:3,-3:3")
+      expect(response.body).not_to include("&lt;code&gt;")
+    end
+
     it "shows the synopsis" do
       get manual_page_path("move")
       expect(response.body).to include("move")

@@ -19,10 +19,13 @@ import { routeMobility } from "empire_mobility"
 //    a click on its cell does. A document-level click listener catches it,
 //    since the transcript and the map share no ancestor but the page.
 //
-// 5. Sector inspector: a click on a cell (or coordinate link) also selects it.
-//    When the player owns the selected sector, a card (maps/_inspector.html.erb,
-//    outside the reloading frame) shows the figures the cell already carries,
-//    and its buttons prefill commands about the sector through command#prefill.
+// 5. Sector inspector: a click on a cell (or coordinate link) selects it,
+//    unless that click is filling a sector argument into the command, in which
+//    case it only fills. The inspector panel (maps/_inspector.html.erb, always
+//    on the page beside the map, outside the reloading frame) shows the
+//    figures the selected cell already carries when the player owns it (a
+//    placeholder otherwise), and its buttons prefill commands about the sector
+//    through command#prefill.
 //
 // 6. Map layers: the picker colours each owned cell by one figure from its
 //    data-sector (efficiency, mobility, civilians, food). No request.
@@ -447,12 +450,15 @@ export default class extends Controller {
   // What choosing a cell does, whether the player clicked it or a coordinate
   // link pointed at it.
   activateCell(cell) {
-    this.select(cell)
+    // A click that fills a sector into the command line only fills; it leaves
+    // the inspector panel showing what it showed. Any other click selects.
+    const destination = this.asking ? null : this.routeDestinationTarget()
+    const filling = Boolean(destination) || (!this.asking && this.acceptsCoordinate())
+    if (!filling) this.select(cell)
     if (this.asking) return
 
     // `move`/`explore` with the amount typed: the click names the destination,
     // and Empire's own bestpath supplies the route.
-    const destination = this.routeDestinationTarget()
     if (destination) {
       this.previewRoute(destination.from, cell, destination.tailStart)
       return
@@ -611,13 +617,18 @@ export default class extends Controller {
     this.renderCard(cell)
   }
 
-  // The card shows only for a sector the player owns, from the cell's own
+  // The panel shows a sector only when the player owns it, from the cell's own
   // data-sector (maps_helper.rb, map_cell_sector_json); no request is made.
+  // Otherwise it shows its placeholder.
   renderCard(cell) {
     if (!this.card) return
     const sector = cell?.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
+    const content = this.card.querySelector("[data-inspector-content]")
+    const empty = this.card.querySelector("[data-inspector-empty]")
+    content.hidden = !sector
+    empty.hidden = Boolean(sector)
     if (!sector) {
-      this.card.hidden = true
+      this.closeChoices()
       return
     }
 
@@ -636,6 +647,8 @@ export default class extends Controller {
       if (["c", "m", "f"].includes(letter)) continue
       if (items[letter]) rows.push([name, String(items[letter])])
     }
+    // What is in the ground, labelled as in the sector table.
+    for (const [label, value] of sector.ground || []) rows.push([label, String(value ?? 0)])
     const list = this.card.querySelector("[data-inspector-field='stats']")
     list.replaceChildren(...rows.flatMap(([label, value]) => {
       const dt = document.createElement("dt")
@@ -651,8 +664,6 @@ export default class extends Controller {
       button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
     }
     this.updateCardButtons()
-    this.card.hidden = false
-    this.placeCard(cell)
   }
 
   // While the server is asking, the command field is an answer field, so the
@@ -697,40 +708,21 @@ export default class extends Controller {
     for (const row of this.card.querySelectorAll("[data-inspector-choices]")) row.hidden = true
   }
 
-  // The card sits at the pane's right; if the selected cell is under it, it
-  // moves to the left side.
-  placeCard(cell) {
-    this.card.classList.remove("pe-inspector--left")
-    const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-    if (overlap(this.card.getBoundingClientRect(), cell.getBoundingClientRect())) {
-      this.card.classList.add("pe-inspector--left")
-    }
-  }
-
   onCardClick(event) {
-    if (event.target.closest("[data-inspector-close]")) this.closeCard()
     const picker = event.target.closest("[data-inspector-picker]")
     if (picker) this.toggleChoices(picker)
     if (event.target.closest("[data-inspector-choice]")) this.closeChoices()
   }
 
-  // Escape closes an open choice row first; with none open it closes the card.
+  // Escape closes an open choice row. With none open it is left alone, so a
+  // map opened as a modal still closes on Escape.
   onCardKeydown(event) {
     if (event.key !== "Escape") return
-    event.preventDefault()
     const open = this.card.querySelector("[data-inspector-picker][aria-expanded='true']")
-    if (open) {
-      this.closeChoices()
-      open.focus()
-      return
-    }
-    this.closeCard()
-  }
-
-  closeCard() {
-    this.selected = null
-    this.applySelection()
-    document.querySelector("#command_line")?.focus()
+    if (!open) return
+    event.preventDefault()
+    this.closeChoices()
+    open.focus()
   }
 
   // ── Map layers ────────────────────────────────────────────────────────

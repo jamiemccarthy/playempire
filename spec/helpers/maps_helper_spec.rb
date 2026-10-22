@@ -4,10 +4,11 @@ RSpec.describe MapsHelper, type: :helper do
   describe "#map_cell_sector_json" do
     it "gives the mobility estimate an owned sector's efficiency, roads, mobility and stock by item letter" do
       cell = { "tier" => "owned", "sect" => { "effic" => 100, "road" => 40, "mobil" => 127,
-                                              "civil" => 1000, "milit" => 5, "min" => 30 } }
+                                              "civil" => 1000, "milit" => 5, "min" => 30, "gold" => 2 } }
 
       expect(JSON.parse(helper.map_cell_sector_json(cell))).to eq(
-        "effic" => 100, "road" => 40, "mobil" => 127, "items" => { "c" => 1000, "m" => 5 }
+        "effic" => 100, "road" => 40, "mobil" => 127, "items" => { "c" => 1000, "m" => 5 },
+        "ground" => [ [ "Ore", 30 ], [ "Gold", 2 ], [ "Fert", nil ], [ "Crude", nil ], [ "Uran", nil ] ]
       )
     end
 

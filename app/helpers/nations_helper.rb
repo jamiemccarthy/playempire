@@ -18,10 +18,36 @@ module NationsHelper
   def nation_number(value) = number_with_delimiter(value)
   def nation_decimal(value) = number_with_precision(value, precision: 1)
 
+  # AP-style month abbreviations. local_time_controller.js carries the same list.
+  AP_MONTHS = %w[Jan. Feb. March April May June July Aug. Sept. Oct. Nov. Dec.].freeze
+
+  # How long ago a moment was, for the sidebar: "just now", "3 minutes ago",
+  # "1 hour ago", up to and including 36 hours; beyond that "Oct. 21 14:51"
+  # (UTC here; the browser re-renders it in the viewer's zone). The same rules
+  # live in local_time_controller.js, which keeps the text current on an open page.
+  def friendly_time(time, now: Time.current)
+    seconds = (now - time).to_i
+    minutes = seconds / 60
+    hours = minutes / 60
+
+    if seconds < 60 then "just now"
+    elsif minutes < 60 then pluralize(minutes, "minute") + " ago"
+    elsif seconds <= 36 * 3600 then pluralize(hours, "hour") + " ago"
+    else
+      utc = time.utc
+      "#{AP_MONTHS[utc.month - 1]} #{utc.day} #{utc.strftime('%H:%M')}"
+    end
+  end
+
+  # The last-login time as a <time> element: the exact moment in `datetime`
+  # and `title`, friendly text inside, and the local-time controller
+  # re-rendering it in the viewer's zone as the minutes pass.
   def nation_timestamp(value)
     return "never" if value.to_i.zero?
 
-    Time.at(value).to_fs(:long)
+    time = Time.at(value).utc
+    tag.time(friendly_time(time), datetime: time.iso8601, title: time.strftime("%Y-%m-%d %H:%M:%S UTC"),
+             data: { controller: "local-time", local_time_format_value: "friendly" })
   end
 
   # A unit's own name if it was given one, else just its type — Empire lets

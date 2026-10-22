@@ -56,6 +56,8 @@ RSpec.describe "Sector table", type: :system do
     calls_before = @gateway_calls.dup
 
     click_button "Eff"
+    expect(sectors_in_order).to eq(%w[4,0 0,0 2,0])
+    click_button "Eff"
     expect(sectors_in_order).to eq(%w[2,0 0,0 4,0])
     click_button "Eff"
     expect(sectors_in_order).to eq(%w[4,0 0,0 2,0])
@@ -89,6 +91,6 @@ RSpec.describe "Sector table", type: :system do
     expect(page).to have_field("Filter", with: "c")
     expect(page).to have_css(".pe-sectors tbody tr:not([hidden])", count: 1)
     page.find_field("Filter").fill_in(with: "")
-    expect(sectors_in_order).to eq(%w[4,0 0,0 2,0])
+    expect(sectors_in_order).to eq(%w[2,0 0,0 4,0])
   end
 end

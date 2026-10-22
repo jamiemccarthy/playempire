@@ -12,6 +12,20 @@ current should cite them.
 
 ---
 
+### 2026-10-21 — Sector inspector becomes a panel beside the map; sidebar and guide fixes from playing
+Changes from Jamie's first play of the aids. The sector inspector (R-95) was a
+popup card with a Close button that moved left or right of the click; it is now
+a panel always to the right of the map, shows a placeholder when nothing owned is
+selected, and lists the in-ground resources (`MapsHelper::SECTOR_GROUND_COLUMNS`,
+shared with the sector table; `map_cell_sector_json` had never carried them). A
+click that fills a sector argument no longer also selects the sector. The sector
+table (R-99) sorts descending on a heading's first click. The Nation pane no longer
+cuts off values under always-on scrollbars (R-109), and shows last login in
+relative terms (R-110). The player guide on `/manual/<topic>` was escaped, because
+`ManualController#show` printed a `render_to_string` result as text; it now reads
+the guide from a fixed list of files (`ManualController::OVERLAYS`) and prints it
+through Rails' `sanitize`. Added R-109 and R-110.
+
 ### 2026-10-21 — Sector table, news and relations, first-session checklist and route preview built; every play-page aid done
 R-75, R-99, R-101, R-104 and R-105 are now `automated`, which finishes D-56 and closes #53.
 - Sector table: under the map, from the map's own `xdump sect` read; sorting and filtering are in the browser and survive map refreshes through `sessionStorage`.

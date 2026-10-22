@@ -80,17 +80,22 @@ module MapsHelper
 
     {
       effic: sect["effic"], road: sect["road"], mobil: sect["mobil"],
-      items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact
+      items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact,
+      ground: SECTOR_GROUND_COLUMNS.map { |label, field| [ label, sect[field] ] }
     }.to_json
   end
 
   # The sector table's columns after the coordinates and designation (R-99):
   # a heading, and the `xdump sect` field it shows. The first group is what
   # the sector holds or is doing; the last five are what is in the ground.
+  SECTOR_GROUND_COLUMNS = [
+    [ "Ore", "min" ], [ "Gold", "gold" ], [ "Fert", "fert" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
+  ].freeze
+
   SECTOR_TABLE_COLUMNS = [
     [ "Eff", "effic" ], [ "Mob", "mobil" ], [ "Civ", "civil" ], [ "Mil", "milit" ],
     [ "Food", "food" ], [ "Iron", "iron" ], [ "Dust", "dust" ], [ "Oil", "oil" ],
-    [ "Ore", "min" ], [ "Gold", "gold" ], [ "Fert", "fert" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
+    *SECTOR_GROUND_COLUMNS
   ].freeze
 
   # The player's own sectors, taken from the cells the map already read: only

@@ -139,16 +139,20 @@
            data-map-interaction-route-preview-url-value="<%= game_route_preview_path(@game) %>">
         <dialog open class="pe-modal" data-modal-target="dialog" aria-label="World map"
                 data-action="click->modal#clickout close->modal#closed">
-          <%= render "maps/controls" %>
-          <div class="pe-modal__scroll">
-            <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
-                    pane_url: game_map_path(@game), modal_target: "frame" } do %>
-              <p class="pe-shell__pane-loading">Loading…</p>
-            <% end %>
+          <div class="pe-map-layout">
+            <div class="pe-map-layout__map">
+              <%= render "maps/controls" %>
+              <div class="pe-modal__scroll">
+                <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
+                        pane_url: game_map_path(@game), modal_target: "frame" } do %>
+                  <p class="pe-shell__pane-loading">Loading…</p>
+                <% end %>
+              </div>
+            </div>
+            <%# Inside the dialog so it stays visible when the dialog is a modal
+                (the top layer covers everything outside it). %>
+            <%= render "maps/inspector" %>
           </div>
-          <%# Inside the dialog so it stays above the map when the dialog is a
-              modal (the top layer covers everything outside it). %>
-          <%= render "maps/inspector" %>
           <form method="dialog" class="pe-modal__actions">
             <button class="pe-btn pe-btn-quiet">Close</button>
           </form>

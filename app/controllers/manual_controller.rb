@@ -2,7 +2,10 @@ class ManualController < ApplicationController
   allow_unauthenticated_access
 
   PAGE_DIR = Rails.root.join("app/views/manual/pages")
-  OVERLAY_DIR = Rails.root.join("app/views/manual/overlays")
+  # The hand-written player guides, by topic name. Looked up here rather than
+  # by building a path from the request, so only these files can be read.
+  OVERLAYS = Rails.root.glob("app/views/manual/overlays/*.html.erb")
+    .to_h { |path| [ path.basename(".html.erb").to_s, path ] }.freeze
   CLASSES = %w[Command Concept Introduction Server].freeze
 
   # Empire's subject pages: an index of every page whose see-also line names
@@ -38,10 +41,7 @@ class ManualController < ApplicationController
     @page = YAML.safe_load($1)
     @body_html = $2.sub(/\A<!-- .*? -->\n/, "")
 
-    overlay_path = OVERLAY_DIR.join("#{name}.html.erb")
-    @overlay_html = if overlay_path.exist?
-      render_to_string(file: overlay_path.to_s, layout: false)
-    end
+    @overlay_html = OVERLAYS[name]&.read
   end
 
   private

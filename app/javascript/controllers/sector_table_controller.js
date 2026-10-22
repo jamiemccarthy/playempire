@@ -19,7 +19,8 @@ export default class extends Controller {
   sort(event) {
     const { key, kind } = event.params
     const th = event.currentTarget.closest("th")
-    const descending = th.getAttribute("aria-sort") === "ascending"
+    // First click on a heading sorts descending; each click after flips it.
+    const descending = th.getAttribute("aria-sort") !== "descending"
     this.applySort(key, kind, descending)
     this.save({ key, kind, descending, filter: this.filterTarget.value })
   }
