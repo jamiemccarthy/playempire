@@ -343,5 +343,42 @@ RSpec.describe "Games", type: :request do
 
       expect(response).to have_http_status(:not_found)
     end
+
+    # R-118
+    describe "naming players" do
+      let(:other) { FactoryBot.create(:user, display_name: "Marquis Grey") }
+
+      it "names no player while the game runs" do
+        FactoryBot.create(:country, game: game, user: other, number: 2, name: "Ruritania")
+        FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia")
+        sign_in
+
+        get game_path(game)
+
+        expect(response.body).to include("Ruritania")
+        expect(response.body).not_to include("Marquis Grey")
+        expect(response.body).not_to include(user.display_name)
+        expect(response.body).not_to include(other.email_address)
+      end
+
+      it "names each player beside their country once the game is finished" do
+        finished = FactoryBot.create(:game, name: "old-game", status: "finished",
+                                             finished_at: Time.current,
+                                             standings: [ { "number" => 2, "name" => "Ruritania" },
+                                                          { "number" => 1, "name" => "Freedonia" },
+                                                          { "number" => 3, "name" => "Unclaimed" } ])
+        FactoryBot.create(:country, game: finished, user: other, number: 2, name: "Ruritania")
+        FactoryBot.create(:country, game: finished, user: FactoryBot.create(:user, display_name: nil),
+                                    number: 1, name: "Freedonia")
+        FactoryBot.create(:country, game: finished, user: nil, number: 3, name: "Unclaimed")
+
+        get game_path(finished)
+
+        expect(response.body).to include("Ruritania")
+        expect(response.body).to include("played by Marquis Grey")
+        expect(response.body.scan("played by").size).to eq(1)
+        expect(response.body).not_to include(other.email_address)
+      end
+    end
   end
 end

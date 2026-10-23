@@ -37,7 +37,8 @@ class EmpireCountryRename
   def rename
     batch = EmpireGateway.run_command(
       game: @game.name, session_id: @deity_session_id,
-      line: "edit c #{@country.number} n #{@name}"
+      # Quoted so a name with a space arrives as one argument (NameFormat).
+      line: %(edit c #{@country.number} n "#{@name}")
     )
     lines = plain_lines(batch)
     return unless lines.any? { |line| line.match?(USAGE_LINE) }

@@ -43,7 +43,8 @@ RSpec.describe "Account", type: :request do
     it "is refused when blank, malformed, reserved, or caught by the word lists" do
       Word.create!(kind: :replaceable, word: "darn")
 
-      [ "", "x", "-edge", "Pogo", "darn it" ].each do |name|
+      too_long = "a" * (User::DISPLAY_NAME_LENGTH.max + 1)
+      [ "", "x", "1Ada", "Ada_Lovelace", "Ada-L", "Ad\u00e1", too_long, "Pogo", "darn it" ].each do |name|
         set_name(name)
         expect(response).to have_http_status(:unprocessable_content), "accepted #{name.inspect}"
       end

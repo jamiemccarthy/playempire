@@ -12,8 +12,8 @@
 #   slice:X,Y          a window of the map animated over a turn range,
 #                      written as @FROM..TO (both required for a slice)
 #
-# Every number is digits only (X and Y may be negative), and NAT follows the
-# country-name rule. A tag that does not fit exactly is not a reference: it is
+# Every number is digits only (X and Y may be negative), and NAT is a country
+# name: letters and digits with single spaces between words (NameFormat). A tag that does not fit exactly is not a reference: it is
 # not returned, and the caller leaves it as the poster's literal text.
 #
 # TURN is optional and defaults, when resolving, to the game's last captured
@@ -32,7 +32,7 @@ module GameReference
   TOKEN = %r{\[\[game:(?<game>[A-Za-z0-9_-]+)\|
               (?:(?<kind>sector|slice):(?<arg>-?\d+,-?\d+)
                | (?<kind>unit):(?<arg>(?:ship|plane|land|nuke):\d+)
-               | (?<kind>command):(?<arg>[A-Za-z0-9][A-Za-z0-9_-]*:\d+))
+               | (?<kind>command):(?<arg>[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*:\d+))
               (?:@(?<turn>\d+)(?:\.\.(?<turn_to>\d+))?)?\]\]}x
 
   # All references in `text`, in order of appearance. A token that is not a

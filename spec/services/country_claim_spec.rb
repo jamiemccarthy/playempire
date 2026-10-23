@@ -59,7 +59,7 @@ RSpec.describe CountryClaim, type: :service do
     it "renames the country on the server before writing the row" do
       claim
 
-      expect(sent).to eq([ "edit c 1 n Freedonia" ])
+      expect(sent).to eq([ %(edit c 1 n "Freedonia") ])
     end
 
     # The name is the credential the gateway logs in with, so a claim that has
@@ -130,7 +130,7 @@ RSpec.describe CountryClaim, type: :service do
     end
 
     it "sends nothing to the server when the name fails on this side" do
-      expect { claim(name: "no spaces allowed") }.to raise_error(described_class::NameRejected)
+      expect { claim(name: "Free-donia") }.to raise_error(described_class::NameRejected)
 
       expect(sent).to be_empty
     end

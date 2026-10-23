@@ -149,7 +149,12 @@ module Empire
       # ASCII, where the high bit of a text byte means highlighting rather than
       # text, and the byte stream is not valid UTF-8.
       login_command("options utf-8", describe: "UTF-8 negotiation")
-      login_command("coun #{@country}", describe: "country name")
+      # Quoted so a name with a space arrives as one argument: Empire's parse()
+      # (src/lib/gen/parse.c) strips the quotes. A name holding a quote of its
+      # own could break out of them, so it never reaches the server.
+      raise LoginError, "country name contains a double quote" if @country.to_s.include?('"')
+
+      login_command(%(coun "#{@country}"), describe: "country name")
       # The password is never interpolated into an error message. On a bad
       # password the server replies "password bad, logging entry" and writes
       # the attempted password to its own log, so that log is a secret too.

@@ -28,14 +28,12 @@ class User < ApplicationRecord
   # [T] The public name a player gives themselves, shown on the forum. Set once
   # by the player (AccountsController refuses a second time); only an admin
   # changes it after that.
-  DISPLAY_NAME_LENGTH = 3..24
-  DISPLAY_NAME_FORMAT = /\A[A-Za-z0-9](?:[A-Za-z0-9 _-]*[A-Za-z0-9])?\z/
+  DISPLAY_NAME_LENGTH = 3..NameFormat::MAX_LENGTH
   RESERVED_DISPLAY_NAMES = %w[admin administrator deity pogo playempire moderator].freeze
 
-  normalizes :display_name, with: ->(name) { name.to_s.squish.presence }
+  normalizes :display_name, with: ->(name) { NameFormat.normalize(name).presence }
   validates :display_name, length: { in: DISPLAY_NAME_LENGTH },
-                           format: { with: DISPLAY_NAME_FORMAT,
-                                     message: "may use letters, digits, spaces, _ and -, and must start and end with a letter or digit" },
+                           format: { with: NameFormat::PATTERN, message: NameFormat::MESSAGE },
                            uniqueness: { case_sensitive: false },
                            allow_nil: true
   validate :display_name_allowed

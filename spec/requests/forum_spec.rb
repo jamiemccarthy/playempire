@@ -526,17 +526,14 @@ RSpec.describe "Forum", type: :request do
       end
     end
 
-    # With smart punctuation on, Commonmarker renders -- as an en dash. A country
-    # name may contain "--", so the reference has to be found in the raw post
-    # text, before rendering changes it.
-    it "embeds a command whose country name contains a double hyphen" do
-      country = FactoryBot.create(:country, game: finished_game, name: "Ur--Kish")
+    it "embeds a command whose country name contains a space" do
+      country = FactoryBot.create(:country, game: finished_game, name: "Ur Kish")
       Command.create!(
         game: finished_game, country: country, sequence: 1, issued_at: Time.current, turn: 5,
         command: "census", output: Command.gzip(JSON.generate([]))
       )
       FactoryBot.create(:forum_post, thread: thread, author: author,
-                                     body: "[[game:epic|command:Ur--Kish:1]]")
+                                     body: "[[game:epic|command:Ur Kish:1]]")
 
       get forum_category_thread_path(category, thread)
 

@@ -74,7 +74,7 @@ RSpec.describe "Renames", type: :request do
     it "shows the reason on the form when the name will not do" do
       sign_in
 
-      rename("no spaces allowed")
+      rename("Free-donia")
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to be_present

@@ -123,16 +123,23 @@ module Empire
     # setup path needs to see whether they worked.
     COUNTRY_EDIT = /\A\s*ed(i(t)?)?\s+c\S*\s+(?<rest>.*)\z/i
 
+    # One argument as Empire's parse() (src/lib/gen/parse.c) reads it: a run
+    # of non-space characters, where a double quote turns quoting on or off so
+    # a quoted space stays inside. A country name with a space is sent quoted.
+    ARGUMENT = /(?:"[^"]*"?|[^\s"])+/
+
+    def self.arguments(text) = text.scan(ARGUMENT)
+
     def self.password_bearing_edit?(line)
       match = COUNTRY_EDIT.match(line.to_s)
       return false unless match
 
       # `edit c <selector> [<key> <value>]...`: everything after the selector
       # alternates key, value.
-      selector, *pairs = match[:rest].split(" ")
+      selector, *pairs = arguments(match[:rest])
       return false if selector.nil?
 
-      pairs.empty? || pairs.each_slice(2).any? { |key, _value| key.casecmp?("r") }
+      pairs.empty? || pairs.each_slice(2).any? { |key, _value| key.delete('"').casecmp?("r") }
     end
 
     SILENCES = [
@@ -155,7 +162,7 @@ module Empire
     def self.redact(line)
       text = line.to_s
       return text.sub(/\A(\s*pass\s+).*\z/i, '\1<password>') if /\A\s*pass\s+/i.match?(text)
-      return text.sub(/\A(\s*add\s+\d+\s+\S+\s+)\S+/i, '\1<password>') if /\A\s*add\s+\d+\s+\S+\s+\S+/i.match?(text)
+      return text.sub(/\A(\s*add\s+\d+\s+#{ARGUMENT}\s+)\S+/i, '\1<password>') if /\A\s*add\s+\d+\s+#{ARGUMENT}\s+\S+/i.match?(text)
 
       redact_country_edit(text) || text
     end
@@ -167,11 +174,11 @@ module Empire
       match = COUNTRY_EDIT.match(text)
       return nil unless match
 
-      selector, *pairs = match[:rest].split(" ")
+      selector, *pairs = arguments(match[:rest])
       return nil if selector.nil?
 
       shown = pairs.each_slice(2).flat_map do |key, value|
-        value && key.casecmp?("r") ? [ key, "<password>" ] : [ key, value ]
+        value && key.delete('"').casecmp?("r") ? [ key, "<password>" ] : [ key, value ]
       end
       "#{text[0, text.length - match[:rest].length]}#{[ selector, *shown ].compact.join(" ")}"
     end

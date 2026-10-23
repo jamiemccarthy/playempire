@@ -20,11 +20,11 @@
           <div>
             <%= form.label :display_name %>
             <%= form.text_field :display_name, required: true,
-                  maxlength: User::DISPLAY_NAME_LENGTH.max, autocomplete: "off",
+                  maxlength: User::DISPLAY_NAME_LENGTH.max, pattern: NameFormat::HTML_PATTERN, autocomplete: "off",
                   spellcheck: false, "aria-describedby": "display_name_hint" %>
             <p class="pe-field-hint" id="display_name_hint">
               <%= User::DISPLAY_NAME_LENGTH.min %> to <%= User::DISPLAY_NAME_LENGTH.max %> characters:
-              letters, digits, spaces, hyphen and underscore.
+              letters, digits and single spaces, starting with a letter.
             </p>
           </div>
           <%= form.submit "Set display name", class: "pe-btn pe-btn-primary",

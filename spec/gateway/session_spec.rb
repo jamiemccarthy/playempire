@@ -5,10 +5,10 @@ require_relative "support/scripted_connection"
 RSpec.describe Empire::Session do
   let(:handler) { RecordingHandler.new }
 
-  def build_session(connection, batch_files: {})
+  def build_session(connection, batch_files: {}, country: "POGO")
     described_class.new(
       connection: connection,
-      country: "POGO",
+      country: country,
       password: "secret-password",
       handler: handler,
       batch_files: batch_files
@@ -48,10 +48,19 @@ RSpec.describe Empire::Session do
       expect(connection.sent).to eq([
         "client empgw/0.1",
         "options utf-8",
-        "coun POGO",
+        %(coun "POGO"),
         "pass secret-password",
         "play"
       ])
+    end
+
+    # R-1
+    it "never sends a country name holding a double quote" do
+      connection = ScriptedConnection.new(ScriptedConnection::SUCCESSFUL_LOGIN)
+
+      expect { build_session(connection, country: %(Free" r x)).login }
+        .to raise_error(Empire::LoginError, /double quote/)
+      expect(connection.sent.grep(/\Acoun/)).to be_empty
     end
 
     # R-1

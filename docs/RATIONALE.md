@@ -285,11 +285,17 @@ C source (`~/Projects/empserver-docker`).
 - **What:** a public name on the account, set by the player once; after that only an admin changes it. The account page shows games started, finished and won.
 - **Why:** forum posts are public and need an author's name that isn't their email address. Setting it once keeps a name from being used for a while and then dropped to dodge a reputation; an admin can still fix a mistake.
 - **Alternatives:** the email address (which the forum showed, #78); a country name, which changes from game to game; a name the player can change at will.
-- **Left open:** how a display name relates to the country names the player chooses in each game.
+- **In games:** see D-69.
 
 ### D-66 Display name details — *Proposed*
-- **What:** 3 to 24 letters, digits, spaces, `_` and `-`, starting and ending with a letter or digit; unique ignoring case; a short reserved list (`admin`, `deity`, `pogo` and similar); refused if the word lists would mask it; required before posting on the forum. A game is won when the player's country is alone at the top of the final standings.
-- **Why:** spaces let a name read as a name; the reserved list keeps a player from passing as staff or the deity; the word lists apply as they do to ship names. Requiring the name before posting means no post goes up unsigned. A shared top place isn't a win for either player.
+- **What:** at least 3 characters; unique ignoring case; a short reserved list (`admin`, `deity`, `pogo` and similar); refused if the word lists would mask it. A game is won when the player's country is alone at the top of the final standings.
+- **Why:** the reserved list keeps a player from passing as staff or the deity; the word lists apply as they do to ship names. A shared top place isn't a win for either player.
+
+### D-70 Display names and country names share one shape, and posting needs a display name — *Decided*
+- **What:** at most `NameFormat::MAX_LENGTH` characters of ASCII letters and digits, in words separated by single spaces, starting with a letter, with no space at either end. The length is Empire's own limit for a country name. What a player types is squished rather than refused for its spacing. A player sets a display name before starting a forum thread or replying.
+- **Why:** one rule for both names is one rule for players to learn, and a name made of words reads as a name. Leaving out punctuation and other alphabets keeps names easy to read, type and tell apart. Any Empire command that takes a country reads an argument starting with a digit as a country number (`natargp`, `src/lib/subs/natarg.c`), so a name starting with one could never be typed. Requiring the name before posting means no post goes up unsigned.
+- **Consequence:** Empire splits a command line on spaces, so every line that carries a player's country name puts it in double quotes, which Empire's `parse()` (`src/lib/gen/parse.c`) strips. The gateway's password filters read a quoted name as one argument.
+- **Alternatives:** anything Empire accepts (any printable character), which allows names that are hard to type into a command or tell apart; no spaces in country names, which kept them to one word; a shorter limit than Empire's, which buys nothing.
 
 ### D-67 Missed updates are not made up, and a start-now game keeps its update times across restarts — *Decided*
 - **What:** when a game's server comes back after downtime, Empire runs none of the missed updates and runs the next one on schedule (the **updates after downtime** rule). A game with no start time gets its creation minute as the schedule's first line, so Empire counts the repeats from that rather than from its own start-up.
@@ -301,6 +307,11 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** Docker's restart policy brings a crashed game back quietly, so a game crashing every few minutes looks merely slow from the outside (G-8).
 - **Alternatives:** reading crash lines from the container log, which depends on wording; a stored history of restarts, which a future weekly admin email will need (#80) but the dashboard doesn't.
 
+### D-69 Players are known by country during a game, and by country and display name after it — *Decided*
+- **What:** while a game runs, every page names a player only by their country, to everyone but the deity and the admin. Once it is finished, the game page's standings show each country with its player's display name beside it. A player's email address never appears on either.
+- **Why:** who is behind a country isn't a game fact (D-51): knowing it lets players carry alliances and grudges in from outside the game. After the game, credit for how a country did belongs to the player, and the display name is the public name chosen for that (D-65).
+- **Alternatives:** naming players during the game, which lets outside relationships shape play; never naming them, which leaves a player's record with nothing anyone else can see.
+
 ## Site
 
 ### D-49 One admin flag; non-admins get 404 — *Decided*
@@ -311,7 +322,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** see CLAUDE.md § Launch gate.
 
 ### D-51 Players are shown by country name, not user name — *Decided*
-- **Why:** a user's identity isn't a game fact.
+- **Why:** a user's identity isn't a game fact. After a game ends, see D-69.
 
 ### D-52 Specs keep the Rails layout and name the criteria they check in comments — *Decided*
 - **Alternatives:** one directory per criterion; RSpec metadata.

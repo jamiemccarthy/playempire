@@ -53,8 +53,17 @@ refuses a name that is 20 characters or longer, contains a control character,
 is entirely blank, or duplicates **any** existing country — including country
 0. A uniqueness check that only looks at player countries will miss the deity.
 
-A name is also split off a command line as one argument, so a name containing a
-space arrives as two arguments and the command misreads it.
+Empire splits a command line on spaces, but `parse()` (`src/lib/gen/parse.c`)
+treats double quotes as a toggle and strips them, so `coun "New Freedonia"`
+arrives as one argument. The app allows spaces in names (`NameFormat`, D-70)
+and quotes the name on every line it sends: `coun` in `Session#login`, `edit c
+… n` in `EmpireCountryRename`. Players typing a country into a command have to
+quote it too, or use its number.
+
+Any command that takes a country (`natargp`, `src/lib/subs/natarg.c`) reads an
+argument starting with a digit as a country **number** via `atoi`, and
+otherwise matches names by unique prefix (`cnumb`). So a name starting with a
+digit can never be typed, and `NameFormat` requires a leading letter.
 
 ## The password is the "representative" field
 

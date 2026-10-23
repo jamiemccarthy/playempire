@@ -32,4 +32,11 @@ module GamesHelper
   def owner_names(state)
     Array(state["nat"]).to_h { |nat| [ nat["cnum"].to_i, nat["cname"] ] }
   end
+
+  # A country number → player display name map, to name each player beside
+  # their country once the game is over (D-69). A country with no player, or
+  # a player with no display name, is left out.
+  def player_names(game)
+    game.countries.includes(:user).to_h { |country| [ country.number, country.user&.display_name ] }.compact
+  end
 end

@@ -93,7 +93,8 @@ quit
 ```
 
 The gateway sends `client`, `options utf-8`, `coun`, `pass`, then `play`
-(`Session#login`). Each returns `C_CMDOK` or `C_CMDERR`.
+(`Session#login`). The country name goes in double quotes, which `parse()`
+strips, so a name with a space stays one argument. Each returns `C_CMDOK` or `C_CMDERR`.
 
 A successful handshake, line by line (the text after each ID is the server's):
 
@@ -101,7 +102,7 @@ A successful handshake, line by line (the text after each ID is the server's):
 <- 2 Empire server ready              C_INIT, the login prompt
 -> client <id>                        <- 0 talking to <id>
 -> options utf-8                      <- 0 Accepted
--> coun <country>                     <- 0 country name <country>
+-> coun "<country>"                   <- 0 country name <country>
 -> pass <password>                    <- 0 password ok
 -> play                               <- 2 2   (C_INIT again: protocol version 2)
 ```

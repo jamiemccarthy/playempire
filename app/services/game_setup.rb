@@ -146,7 +146,7 @@ class GameSetup
   # carry a password on the command line, so the log gets the shape rather
   # than the line.
   def redact(line)
-    line.sub(/\A(\s*(?:add\s+\d+\s+\S+|ed(?:i(?:t)?)?\s+c\S*\s+\d+\s+r)\s+)\S+/i, '\1<password>')
+    line.sub(/\A(\s*(?:add\s+\d+\s+(?:"[^"]*"|\S+)|ed(?:i(?:t)?)?\s+c\S*\s+\d+\s+r)\s+)\S+/i, '\1<password>')
   end
 
   def note(message)

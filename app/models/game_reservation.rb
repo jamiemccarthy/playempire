@@ -2,14 +2,12 @@ class GameReservation < ApplicationRecord
   belongs_to :game
   belongs_to :user
 
-  # Same rules as Country: Empire stores the name in char[20] and looks a
-  # country up by an exact strcmp, so it has to fit and match the allowed
-  # character set. The name is chosen at reservation time and used by
-  # CountryClaim when the game starts.
+  # Same rules as Country's name. The name is chosen at reservation time and
+  # used by CountryClaim when the game starts.
+  normalizes :country_name, with: ->(name) { NameFormat.normalize(name) }
   validates :country_name, presence: true,
                            length: { maximum: Country::NAME_LENGTH },
-                           format: { with: /\A[A-Za-z0-9][A-Za-z0-9_-]*\z/,
-                                     message: "may use only letters, digits, hyphen and underscore" }
+                           format: { with: NameFormat::PATTERN, message: NameFormat::MESSAGE }
 
   validate :country_name_is_not_the_deitys
   validate :country_name_is_unique_in_game

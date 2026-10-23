@@ -14,7 +14,7 @@ class ReservationsController < ApplicationController
       return
     end
 
-    name = params.expect(reservation: [ :country_name ]).fetch(:country_name).to_s.strip
+    name = params.expect(reservation: [ :country_name ]).fetch(:country_name).to_s
 
     reservation = GameReservation.create!(
       game: @game,

@@ -39,7 +39,7 @@ class CountryClaim
   def initialize(game:, user:, name:)
     @game = game
     @user = user
-    @name = name.to_s.strip
+    @name = NameFormat.normalize(name)
   end
 
   def call

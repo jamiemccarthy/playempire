@@ -26,7 +26,7 @@ class CountryRename
 
   def initialize(country:, name:)
     @country = country
-    @name = name.to_s.strip
+    @name = NameFormat.normalize(name)
   end
 
   def call

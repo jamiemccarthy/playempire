@@ -91,16 +91,20 @@ RSpec.describe Country, type: :model do
 
   # R-24
   describe "the country name" do
-    it "has to fit the field Empire stores it in" do
-      expect(FactoryBot.build(:country, name: "a" * 19)).to be_valid
-      expect(FactoryBot.build(:country, name: "a" * 20)).not_to be_valid
+    it "is at most Country::NAME_LENGTH characters" do
+      expect(FactoryBot.build(:country, name: "a" * Country::NAME_LENGTH)).to be_valid
+      expect(FactoryBot.build(:country, name: "a" * (Country::NAME_LENGTH + 1))).not_to be_valid
     end
 
-    # `add` splits its arguments off a command line, so a name with a space in
-    # it would arrive as two arguments.
-    it "refuses a name that would not survive being sent as one argument" do
-      expect(FactoryBot.build(:country, name: "Free donia")).not_to be_valid
-      expect(FactoryBot.build(:country, name: "Free-donia_2")).to be_valid
+    it "is ASCII letters and digits in words separated by single spaces" do
+      expect(FactoryBot.build(:country, name: "New Freedonia 2")).to be_valid
+      [ "7 Seas", "Free-donia", "Free_donia", "Fr\u00e9edonia", %(Free"donia) ].each do |name|
+        expect(FactoryBot.build(:country, name: name)).not_to be_valid, name
+      end
+    end
+
+    it "squishes stray spaces rather than refusing them" do
+      expect(FactoryBot.build(:country, name: "  New   Freedonia ").name).to eq("New Freedonia")
     end
 
     # Empire matches on the name alone, so a duplicate would make one of the

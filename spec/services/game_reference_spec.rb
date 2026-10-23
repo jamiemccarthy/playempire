@@ -40,6 +40,12 @@ RSpec.describe GameReference, type: :service do
     expect(ref.turn).to be_nil
   end
 
+  it "parses a command reference whose country name has a space" do
+    ref = described_class.extract("[[game:beta|command:New Freedonia:7]]").first
+
+    expect(ref.country_name).to eq("New Freedonia")
+  end
+
   it "parses a slice reference with a turn range" do
     ref = described_class.extract("[[game:alpha|slice:2,2@5..20]]").first
 
@@ -90,7 +96,9 @@ RSpec.describe GameReference, type: :service do
     "[[game:beta|unit:nat:1]]",
     "[[game:beta|unit:ship]]",
     "[[game:beta|command:Freedonia:1`]]",
-    "[[game:beta|command:Free donia:1]]",
+    "[[game:beta|command:Free  donia:1]]",
+    "[[game:beta|command:Free-donia:1]]",
+    "[[game:beta|command:7 Seas:1]]",
     "[[game:beta|command:Freedonia]]"
   ].each do |tag|
     it "does not recognize the malformed tag #{tag}" do

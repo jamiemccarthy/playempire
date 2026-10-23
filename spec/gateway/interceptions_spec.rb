@@ -195,6 +195,10 @@ RSpec.describe Empire::Interceptions do
         .to all(be(false))
     end
 
+    it "reads a quoted country name as one value, even one holding the word r" do
+      expect(silenced?(%(edit c 1 n "Big R Land"))).to be(false)
+    end
+
     it "leaves edits of other things alone" do
       expect([ "edit l 1,1 s m", "edit s 3 x 4" ].map { |line| silenced?(line) })
         .to all(be(false))
@@ -214,6 +218,13 @@ RSpec.describe Empire::Interceptions do
     it "keeps the password out of the line that creates a country" do
       expect(described_class.redact("add 3 Freedonia s3cret p"))
         .to eq("add 3 Freedonia <password> p")
+      expect(described_class.redact(%(add 3 "New Freedonia" s3cret p)))
+        .to eq(%(add 3 "New Freedonia" <password> p))
+    end
+
+    it "reads a quoted country name as one argument of a country edit" do
+      expect(described_class.redact(%(edit c 3 n "Big R Land" r s3cret)))
+        .to eq(%(edit c 3 n "Big R Land" r <password>))
     end
 
     it "keeps the password out of a country edit, wherever the key sits" do

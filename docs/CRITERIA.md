@@ -27,13 +27,13 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-1 | a server greeting and OK replies | **log in** sends `client`, `options utf-8`, `coun`, `pass`, `play` in that order; a refusal names the step and never the password | automated |
+| R-1 | a server greeting and OK replies | **log in** sends `client`, `options utf-8`, `coun` with the name in double quotes, `pass`, `play` in that order; a name holding a double quote is refused before `coun`; a refusal names the step and never the password | automated |
 | R-2 | raw server lines | base-36 IDs read; unknown IDs treated as output; shift-out/shift-in decoded into highlighted runs; tabs expanded to 8 columns; other control characters dropped; command-prompt text parsed into minutes and BTUs | automated |
 | R-3 | output then a prompt; a flash or inform mid-command | output is posted once, at the prompt, with the prompt described; flash and inform are posted immediately | automated |
 | R-4 | input lines; `C_REDIR`, `C_PIPE`, `C_EXECUTE` from the server | a newline or control character is refused; `>` or `\|` is refused at a command prompt and allowed at a question; redirect and pipe requests are refused with an interrupt; execute is refused for any unregistered path | automated |
 | R-5 | a line whose first word is an intercepted command, at or above its minimum abbreviation | answered locally with a sentence saying where the feature went; nothing sent to Empire; the session stays at the command prompt; shorter prefixes are forwarded; each minimum abbreviation is the one `PrefixResolver` computes | automated |
 | R-6 | a password-bearing deity `edit c …` | none of its output reaches the handler or a synchronous caller, before or after any question it asks | automated |
-| R-7 | trace on | `pass`, `add` and `edit c … r` lines show `<password>`; answers to a silenced command's questions are withheld and marked | automated |
+| R-7 | trace on | `pass`, `add` and `edit c … r` lines show `<password>`, reading a quoted country name as one argument; answers to a silenced command's questions are withheld and marked | automated |
 | R-8 | two callers on one session | one line in flight; a second caller waits up to `wait_timeout`; **run** waits for a command prompt and gets 423 at once if a question is open; a reply never reaches a caller it doesn't belong to | automated |
 | R-9 | an open for a (game, country) already held | the existing session is returned, including to an open that arrives while the first is still logging in; a closed session is forgotten; sessions are keyed per game, and opens for different countries don't wait on each other | automated |
 | R-10 | sessions idle at a command prompt | **keepalive** sends `version` silently to each, and to none that are busy | automated |
@@ -62,7 +62,7 @@ table disagree.
 | R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
 | R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running` / `exited`; missing container → `NotFound` | automated |
 | R-23 | a booted world | **set up game** stores the deity password before sending it; creates each missing country with `add` and `newcap`; a question mid-command raises `Interrupted` with the password redacted; logs in as every country; goes `running`, or stays `pending` with start and reminder jobs scheduled; a second run refuses | automated |
-| R-24 | country attributes | name ≤ `Country::NAME_LENGTH`, allowed characters, unique in the game, not `POGO` in any case; number in `Country::NUMBERS`; one country per user per game; password generated on create | automated |
+| R-24 | country attributes | name ≤ `Country::NAME_LENGTH`, ASCII letters and digits with single spaces between words, starting with a letter, stray spaces squished, unique in the game, not `POGO` in any case; number in `Country::NUMBERS`; one country per user per game; password generated on create | automated |
 | R-25 | a claim | the lowest unclaimed country is taken with `SKIP LOCKED`; the name is checked locally, then renamed on the server, then logged in under; only then is the row written; Empire's refusal text becomes the reason; nothing is written on failure | automated |
 | R-26 | a rename request | refused with the flag off; once per country; same server-first order | automated |
 | R-27 | reservations | name rules as R-24 and unique against countries and active reservations; one active per user per game; only a pending game; refused when full; cancel stamps `cancelled_at` | automated |
@@ -75,8 +75,9 @@ table disagree.
 | R-70 | a player wanting a country | countries are taken only by reserving before the start; `/claim` is refused for running, pending and finished games | retired |
 | R-114 | a signed-in player with no country in a running game | the games list and game page offer a join form while the game is set up, has a free country and no country has left sanctuary; joining claims a free country under the typed name and opens the play page; once a country has left sanctuary, or none is free, or the game isn't running, nothing is claimed and the player is told why; a name the claim rejects is reported | automated |
 | R-115 | a running game's page | lists the countries with no capital locations | automated |
-| R-116 | a signed-in player on the account page | sets a display name once (spaces squished; length and characters checked; unique ignoring case; reserved names and words the lists mask refused); a second try is refused with "ask an admin"; the page shows games started, finished and won, a tie at the top winning nothing | automated |
+| R-116 | a signed-in player on the account page | sets a display name once (spaces squished; length checked; ASCII letters and digits with single spaces between words, starting with a letter; unique ignoring case; reserved names and words the lists mask refused); a second try is refused with "ask an admin"; the page shows games started, finished and won, a tie at the top winning nothing | automated |
 | R-117 | the forum | names each author by display name and never by email address; a player with no display name is sent to set one before starting a thread or replying | automated |
+| R-118 | a game's page | while the game runs, names no player, only countries; once finished, the standings show each claimed country with its player's display name, and nothing for a country with no player or a player with none; never an email address | automated |
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |

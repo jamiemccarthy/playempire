@@ -11,14 +11,25 @@ RSpec.describe GameReservation, type: :model do
       expect(reservation).to be_valid
     end
 
-    it "rejects a name with spaces" do
-      reservation = GameReservation.new(game: game, user: user, country_name: "no spaces")
+    it "accepts single spaces and squishes stray ones" do
+      reservation = GameReservation.new(game: game, user: user, country_name: " New  Freedonia ")
+      expect(reservation).to be_valid
+      expect(reservation.country_name).to eq("New Freedonia")
+    end
+
+    it "rejects a hyphen or underscore" do
+      reservation = GameReservation.new(game: game, user: user, country_name: "Free-donia")
       expect(reservation).not_to be_valid
       expect(reservation.errors[:country_name]).to be_present
     end
 
-    it "rejects a name longer than 19 characters" do
-      reservation = GameReservation.new(game: game, user: user, country_name: "A" * 20)
+    it "rejects a name starting with a digit" do
+      reservation = GameReservation.new(game: game, user: user, country_name: "7 Seas")
+      expect(reservation).not_to be_valid
+    end
+
+    it "rejects a name longer than Country::NAME_LENGTH" do
+      reservation = GameReservation.new(game: game, user: user, country_name: "A" * (Country::NAME_LENGTH + 1))
       expect(reservation).not_to be_valid
     end
 

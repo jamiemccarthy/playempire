@@ -269,7 +269,7 @@ Each is checked by the CRITERIA row named.
 - **One line in flight per session**, and a synchronous reply never reaches a caller it doesn't belong to. `R-8`.
 - **At most one session per (game, country)** in the gateway; a second open returns the first. `R-9`.
 - **A country belongs to at most one user per game; a user has at most one active reservation per game.** Unique indexes `(game_id, user_id)` on countries, and partial `(game_id, user_id) WHERE cancelled_at IS NULL` on reservations. `R-24`, `R-27`.
-- **A country name is at most `Country::NAME_LENGTH` characters, `[A-Za-z0-9][A-Za-z0-9_-]*`, unique in its game, and not `POGO` in any case.** `R-24`.
+- **A country name is at most `Country::NAME_LENGTH` characters, ASCII letters and digits in words separated by single spaces, starting with a letter (`NameFormat::PATTERN`), unique in its game, and not `POGO` in any case.** What a player types is squished first. Every line that carries a player's country name to Empire puts it in double quotes, which Empire's `parse()` strips, so a name with a space arrives as one argument. `R-24`, `R-1`, D-70.
 - **A message's recipient set is fixed when it's sent, and never includes a country whose player is blocked either way with the sender's.** `R-43`.
 - **Stored text is never altered.** Masking happens only at render. `R-47`.
 - **One snapshot per (game, turn)**; reconstructing turn *t* means the nearest full snapshot at or before *t* plus every delta after it, in order. `R-40`.
@@ -340,7 +340,7 @@ is never run on a timer.
 ### 3.5 Game references (forum)
 
 `[[game:NAME|KIND:TARGET[@TURN[..TURN_END]]]]`, with KIND one of `sector:X,Y`,
-`unit:TYPE:UID`, `command:COUNTRY:SEQ`, `slice:X,Y@FROM..TO`. A token that
+`unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces), `slice:X,Y@FROM..TO`. A token that
 doesn't match exactly, or can't be resolved, or isn't visible to the reader,
 stays as literal text. The grammar is `GameReference::TOKEN`.
 
@@ -365,7 +365,8 @@ connect; login; start a reader thread; remember the entry
 **log in** — *Serves: G-1, G-3.* `Session#login`.
 ```
 expect C_INIT
-client empgw/0.1 → options utf-8 → coun <name> → pass <password> → play
+client empgw/0.1 → options utf-8 → coun "<name>" → pass <password> → play
+# a name holding a double quote → LoginError before coun is sent
 # utf-8 before play, or highlighting arrives as high-bit bytes
 any non-OK reply → LoginError naming the step, never the password
 ```
@@ -1206,14 +1207,15 @@ JavaScript the UTC text stays. A relative time ("3 hours ago") or a countdown
 needs no zone. Views never format a time themselves. Mail has no browser
 zone, so it gives times in UTC.
 
-**display name** — **[D]** *Serves: G-6.* (`R-116`, D-65, D-66). A player's
-public name, set on the account page (`AccountsController`). The forum shows
-it as the author, and a player sets one before posting (`DisplayNameRequired`).
-How it relates to the player's country names in games is still to be decided.
+**display name** — **[D]** *Serves: G-6.* (`R-116`, `R-118`, D-65, D-66, D-69).
+A player's public name, set on the account page (`AccountsController`). The
+forum shows it as the author, and a player sets one before posting
+(`DisplayNameRequired`). A running game's pages name players only by country;
+a finished game's standings show each country with its player's display name
+(`GamesHelper#player_names`). No player page shows an email address.
 ```
 set (signed-in player): refused once display_name is set — "ask an admin"
-  squish spaces; length User::DISPLAY_NAME_LENGTH; letters, digits, spaces, _ and -,
-    starting and ending with a letter or digit [P]
+  squish spaces; length User::DISPLAY_NAME_LENGTH; NameFormat::PATTERN, as country names (D-70)
   unique ignoring case (index on lower(display_name)); not in User::RESERVED_DISPLAY_NAMES [P];
     refused if Masking would change it, like a ship name
 an admin changes it from the Rails console; no page does
@@ -1273,7 +1275,8 @@ The code constant is the source. Refer to these by name.
 | `GameOptions::CONTINENT_SIZE` / `ISLAND_SIZE` | 30 / 2 | sectors | fairland |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
-| `Country::NAME_LENGTH` | 19 | characters | Empire's `char[20]` |
+| `NameFormat::MAX_LENGTH` | 19 | characters | longest display name or country name (D-70): Empire's own, from its `char[20]` |
+| `Country::NAME_LENGTH` | `NameFormat::MAX_LENGTH` | characters | a country name |
 | `GameContainers::Docker::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
 | `GameContainers::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |
 | `GameProvisionJob::READY_WAIT` × `READY_ATTEMPTS` | 5 s × 24 | | waiting for a new container to accept connections |
@@ -1311,7 +1314,7 @@ The code constant is the source. Refer to these by name.
 | `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
 | `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
 | `AdminAnomalies::RESTART_WINDOW` | 1 | hour | how recently Docker must have restarted a crashed game container for the dashboard to report it |
-| `User::DISPLAY_NAME_LENGTH` | 3..24 | characters | a display name |
+| `User::DISPLAY_NAME_LENGTH` | 3..`NameFormat::MAX_LENGTH` | characters | a display name |
 | `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |
 | `ContainerManager::LIST_TIMEOUT` | 10 | s | listing game containers, which the admin dashboard waits on |
 | `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
@@ -1328,7 +1331,7 @@ The code constant is the source. Refer to these by name.
 | Route | Who | Does |
 |---|---|---|
 | `GET /games` | signed in | pending (set up), running and finished games |
-| `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings when finished |
+| `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings, each country with its player's display name, when finished |
 | `GET/POST /games/:name/rename` | owner, flag on | **free rename** |
 | `POST/DELETE /games/:name/reservation` | signed in, pending game | **reserve / cancel** |
 | `POST /games/:name/join` | signed in, running game | **join until sanctuary ends** |

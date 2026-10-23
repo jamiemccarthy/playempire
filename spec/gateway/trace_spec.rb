@@ -51,7 +51,7 @@ RSpec.describe Empire::Trace do
     it "shows the lines it sends without the password" do
       session, reader = playing
 
-      expect(logged).to include("> coun POGO", "> pass <password>", "> play")
+      expect(logged).to include(%(> coun "POGO"), "> pass <password>", "> play")
       expect(logged.join("\n")).not_to include("hunter2")
     ensure
       stop(session, reader)

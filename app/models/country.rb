@@ -22,14 +22,14 @@ class Country < ApplicationRecord
                      inclusion: { in: NUMBERS },
                      uniqueness: { scope: :game_id }
   # Empire stores the name in char[20] and looks a country up by an exact
-  # strcmp against it, so it has to fit, be unique in the game, and survive
-  # being split off a command line as one argument.
-  NAME_LENGTH = 19
+  # strcmp against it, so it has to fit and be unique in the game. Its shape
+  # is the one display names share (NameFormat).
+  NAME_LENGTH = NameFormat::MAX_LENGTH
 
+  normalizes :name, with: ->(name) { NameFormat.normalize(name) }
   validates :name, presence: true,
                    length: { maximum: NAME_LENGTH },
-                   format: { with: /\A[A-Za-z0-9][A-Za-z0-9_-]*\z/,
-                             message: "may use only letters, digits, hyphen and underscore" },
+                   format: { with: NameFormat::PATTERN, message: NameFormat::MESSAGE },
                    uniqueness: { scope: :game_id }
   validates :empire_password, presence: true
   validates :user_id, uniqueness: { scope: :game_id }, allow_nil: true

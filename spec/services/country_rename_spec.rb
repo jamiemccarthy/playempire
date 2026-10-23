@@ -37,7 +37,7 @@ RSpec.describe CountryRename, type: :service do
     it "renames the country on the server before writing the row" do
       rename
 
-      expect(sent).to eq([ "edit c #{country.number} n Freedonia" ])
+      expect(sent).to eq([ %(edit c #{country.number} n "Freedonia") ])
     end
 
     it "updates the name and records when the free rename was used" do
@@ -83,7 +83,7 @@ RSpec.describe CountryRename, type: :service do
     end
 
     it "sends nothing to the server when the name fails on this side" do
-      expect { rename(name: "no spaces allowed") }.to raise_error(described_class::NameRejected)
+      expect { rename(name: "Free-donia") }.to raise_error(described_class::NameRejected)
 
       expect(sent).to be_empty
     end

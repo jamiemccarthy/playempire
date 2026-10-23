@@ -18,6 +18,7 @@
               value: @name || @country.name,
               required: true,
               maxlength: Country::NAME_LENGTH,
+              pattern: NameFormat::HTML_PATTERN,
               autocomplete: "off",
               autocapitalize: "off",
               autocorrect: "off",
@@ -25,8 +26,8 @@
               autofocus: true,
               "aria-describedby": "country_name_hint" %>
         <p class="pe-field-hint" id="country_name_hint">
-          Up to <%= Country::NAME_LENGTH %> characters — letters, digits,
-          hyphen and underscore. Other players will see it.
+          Up to <%= Country::NAME_LENGTH %> characters: letters, digits and
+          single spaces, starting with a letter. Other players will see it.
         </p>
       </div>
 
