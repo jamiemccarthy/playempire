@@ -370,6 +370,8 @@ finishes, and its history becomes public.
 | Spamming someone with relation-change notices | `declare` rate-limited; alerts can be paused | R-38, R-39, R-34 |
 | Flooding announcements, flashes, telegrams or `xdump` | strict / relaxed limits per country | R-38, R-39 |
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
+| Filling the web threads every game shares, so the gateway's output posts time out and are dropped | none yet; known gap, #81 | none |
+| Flooding the shared database with broadcasts from free big-output commands (`dump`, `census`, `map`) | only the `req/ip` throttle; known gap, #82 | none |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
 | Offensive ship or unit names | `name` refused when masked | R-48 |
 | Smuggling markup through game text into linked coordinates (D-56) | output escaped before any link is added | R-93 |
