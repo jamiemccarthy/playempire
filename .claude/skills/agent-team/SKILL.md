@@ -49,7 +49,7 @@ There is nothing to create or delete: the session has one implicit team, and eve
 1. **Propose, then spawn.** Starting agents is the user's call — CLAUDE.md asks you to raise the idea unprompted, which is not the same as spawning unprompted. Describe the split and wait for a yes.
 2. One `Agent` call per role, with `name: "backend" | "frontend" | "testing"` and `model: "sonnet"` (Opus is only worth it for the orchestrator). Agents run in the background on their own and you are notified when one finishes — there is no flag to pass for that, and nothing to poll.
    The `name` parameter exists only when `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is set (as of Claude Code 2.1.280, 2026-09-23; ask the session to list its `Agent` tool's parameters to re-check). Without it, agents still spawn, but follow-ups go to the agent ID returned by the `Agent` call.
-3. Brief each agent in one message: goal, files they own, files they MUST NOT touch (the other agents' territory), the success criterion.
+3. Brief each agent in one message: goal, files they own, files they MUST NOT touch (the other agents' territory), the success criterion, the shared-checkout rules in § "One checkout, one test database", and that anything long (suggested doc text, a findings table) goes in `working/<agent-name>-<topic>.md` with only a short pointer in the final message. A long final report can arrive cut off with "[result truncated]", losing whatever was at the end (seen 2026-10-21).
 4. Dispatch follow-up work with `SendMessage` to the agent's name, which keeps its context. A fresh `Agent` call starts one from cold instead.
 5. `ListAgents` shows who is addressable, if a name stops working.
 6. There is no shutdown step. An agent's life ends with its task.
@@ -57,6 +57,21 @@ There is nothing to create or delete: the session has one implicit team, and eve
 **Never state a pending agent's results.** If the user asks before the completion notice arrives, the answer is that it is still running.
 
 **Don't hand-roll `claude -p` in panes.** How the harness displays agents varies by terminal and is not something to arrange yourself; go through `Agent` and `SendMessage`.
+
+## One checkout, one test database
+
+Agents work in the one shared checkout. Don't give them git worktrees (the `Agent` tool's `isolation: "worktree"`): every worktree has its own `tmp/rspec.lock`, so the spec lock doesn't stop two worktrees' suites running at once, yet `config/database.yml` points them all at the same test database. Schema loads, sequences, and anything committed outside a transaction (a system spec's server thread, `after_commit` work) then collide, and the failures look like flakes. A worktree also has no `.env`, which is gitignored, and the secret-read guard blocks an agent from copying it in.
+
+Put these in every brief:
+
+- **Touch only your own files.** No wholesale rewrites of shared files, and no git commands that change the tree (`checkout`, `stash`, `reset`, `commit`). The orchestrator commits.
+- **One spec run at a time.** `tmp/rspec.lock` lets only one `rake rspec:claude` run in the checkout. When it is held, wait and retry, or report which specs you couldn't run. Never copy a spec somewhere else to get around the lock: the copy isn't the spec the suite runs, and the lock is what keeps two runs off one test database.
+- **After writing a migration, migrate dev and test at once.** Until then every other agent's run aborts with `ActiveRecord::PendingMigrationError`. Seeing that error from someone else's migration means wait and retry, not that your work failed.
+- **Read your own run log.** `tmp/rspec_claude_runs/` holds every agent's logs, so the newest file may be someone else's. Use the log path your own `rspec:claude` run printed.
+- **Report failures in other agents' files; don't fix them.** A spec that checks something across the whole app (every controller classified, every labelled example covered) can fail on another agent's half-finished work.
+- **Assert the specific thing, not silence.** `expect(broadcasts(stream)).to be_empty` breaks the moment a sibling's feature broadcasts on the same stream; assert the specific target is absent instead. Scope clicks with `within`: two panes built in parallel can each gain a "Dismiss" button, making an unscoped `click_button "Dismiss"` ambiguous.
+
+The orchestrator runs the full suite once, after every agent has finished.
 
 ## Review discipline — the orchestrator's real job
 

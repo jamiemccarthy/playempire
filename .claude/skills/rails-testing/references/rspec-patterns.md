@@ -137,6 +137,22 @@ expect { MyJob.perform_now(bad_input) }.to raise_error(MyError)
 expect { MyJob.new.perform(bad_input) }.to raise_error(MyError)
 ```
 
+**Testing the retry itself.** Two details of `retry_on` trip up specs (checked on Rails 8.1.3, 2026-10-27):
+
+- **The wait has random extra time.** `retry_on ..., wait: 5.minutes` schedules the retry 5 minutes **plus up to 15%** (`retry_jitter`, default 0.15), so `have_enqueued_job(MyJob).at(5.minutes.from_now)` fails. Under `freeze_time`, match a range:
+
+  ```ruby
+  .at(a_value_between(5.minutes.from_now, (5.minutes * 1.15).from_now))
+  ```
+
+- **`attempts:` counts per exception list, not total executions.** Rails tracks attempts in `exception_executions`, keyed by the `retry_on` it matched, so setting `job.executions = 2` does not make the next `perform_now` the last attempt. To test giving up, run **one** job instance repeatedly:
+
+  ```ruby
+  job = MyJob.new(args)
+  2.times { job.perform_now }                      # attempts 1 and 2: retried
+  expect { job.perform_now }.to raise_error(MyError) # attempt 3 of 3: gives up
+  ```
+
 ## Testing `ActiveSupport::Notifications` subscribers: `instrument`, not `publish`
 
 A subscriber registered with the block form — `ActiveSupport::Notifications.subscribe("name") { |*args| ... }`, the usual initializer pattern for email-delivery logging, audit hooks, metrics — is a *timed* subscriber. `ActiveSupport::Notifications.publish` only invokes *evented* subscribers, so it silently skips the block subscriber: no side effect, and the spec fails with a confusing "changed by 0" (or a wrong assertion passes).
@@ -208,6 +224,30 @@ ArgumentError:
 
 The error points at the `post` line and says nothing about the `let`. The request never runs. `get`, `put`, `patch`, `delete` and `head` can be replaced the same way. It comes up most with a model named `Post`. Rename the record (`opening_post`, `existing_post`).
 
+## Post what the rendered form sends
+
+A request spec that writes its own params (`post path, params: { reservation: { country_name: "x" } }`) checks the controller against what the spec author expects, not against what the page sends. When the two disagree — a `form_with url:` with no `scope:` sends `country_name` where the controller expects `reservation[country_name]` — the spec passes and the real form gets a 400.
+
+For a form whose field names matter, take the names from the rendered page. Nokogiri is already a Rails dependency:
+
+```ruby
+def submit_rendered_form(page_path, form_css, values)
+  get page_path
+  form = Nokogiri::HTML(response.body).at_css(form_css)
+  # <input> fields only; a <select> or <textarea> keeps its value elsewhere than a value attribute.
+  params = form.css("input[name]").to_h { |input| [ input["name"], input["value"] ] }
+  values.each do |suffix, value|
+    name = params.keys.find { |key| key.end_with?(suffix) } or raise "no field ending #{suffix} in #{form_css}"
+    params[name] = value
+  end
+  post form["action"], params: params
+end
+
+submit_rendered_form(game_path(game), "form.reservation", "[country_name]" => "Ruritania")
+```
+
+Check it can fail: remove `scope:` from the form and the spec should go red.
+
 ## Test the public surface, not the implementation
 
 Avoid asserting on private methods, instance variables, or internal class-attribute state. If the test breaks every time you refactor the implementation without changing behavior, it's coupled to implementation rather than behavior. Drive the spec from a public entry point (a controller action, a service `.call`, a model save) and assert on observable outcomes (DB state changes, returned values, side effects you can detect from the outside like emails sent, broadcasts fired, files written).
@@ -259,3 +299,25 @@ end
 `freeze_time` freezes at `Time.current` for the example; `travel_to(specific_time)` sets the clock to a specific moment. Both auto-unfreeze at the end of the example (no explicit `travel_back` needed if you `include` the module).
 
 Don't write `expect(post.created_at).to be_within(1.second).of(Time.current)` as a workaround for not freezing time — `freeze_time` is the right tool. The `be_within` form hides off-by-something bugs.
+
+### Pin the clock in any spec that counts against a time window
+
+Rate limits, throttles, "N per hour" rules and expiry all count in windows. rack-attack and Rails' `rate_limit` both key their counters on fixed windows (`Time.now.to_i / period`). A spec that fires a burst in real time — 301 requests against a 300-per-5-minutes throttle — passes almost always. Now and then the burst straddles a window boundary, the count splits across two windows, the limit never trips, and the spec gets the un-throttled response. It passes alone and flakes under load or in CI.
+
+Pin the clock to the start of a window for the whole example, so every request lands in the same one:
+
+```ruby
+include ActiveSupport::Testing::TimeHelpers
+
+around do |example|
+  travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
+end
+```
+
+Inside that block, an example that has to move time further (say, "a job runs a week later") must use the non-block form. A second block-form call raises:
+
+```
+RuntimeError: Calling `travel_to` with a block, when we have previously already made a call to `travel_to`, can lead to confusing time stubbing.
+```
+
+`travel_to(Time.utc(2026, 11, 2, 12))` or `travel 1.week`, without a block, works, and is undone with the outer one at the end of the example. (Both checked on Rails 8.1.3, 2026-10-27.)

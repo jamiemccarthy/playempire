@@ -3,7 +3,7 @@
 How a command passed to `kamal app exec` actually reaches the container, and
 the forms that fail because of it.
 
-## `kamal app exec` and inline env vars: wrap in `sh -c`
+## `kamal app exec` and inline env vars: after the rake task, or in `sh -c`
 
 `kamal app exec --reuse 'CMD'` ultimately runs `docker exec CONTAINER <argv>`, where `<argv>` is the command after Shellwords-style splitting. `docker exec` does **not** invoke a shell, so a leading `VAR=value` token is not parsed as an env assignment — it's treated as the executable name, and you get:
 
@@ -11,7 +11,21 @@ the forms that fail because of it.
 OCI runtime exec failed: exec: "DATABASE_URL=": executable file not found in $PATH
 ```
 
-This breaks any hook that tries to override an env var inline, e.g. running migrations against an unpooled connection:
+Without `--reuse`, Kamal starts a new container, `bin/docker-entrypoint` runs the command with `exec "${@}"`, and the same mistake reads:
+
+```
+/rails/bin/docker-entrypoint: line 18: exec: APPLY=1: not found
+```
+
+**For a constant setting on a rake task, put it after the task name.** Rake reads `NAME=value` arguments into `ENV`, and `bin/rails` hands commands it doesn't know to rake, so no shell is involved and neither error above can happen:
+
+```sh
+bundle exec kamal app exec --reuse 'bin/rails some:task APPLY=1'
+```
+
+This works for constants only. A value that has to expand a variable from the container's own environment (the `DATABASE_URL` example below) still needs `sh -c`. (Checked on Rails 8.1.3 and Kamal 2.12, 2026-10-25.) The same form works locally, so a rake task's usage comment should show `bin/rails some:task APPLY=1` rather than `APPLY=1 bin/rails some:task`, which works in a local shell and fails when copied into `kamal app exec`.
+
+The other common case breaks the same way: a hook that tries to override an env var inline, e.g. running migrations against an unpooled connection:
 
 ```sh
 # Broken — DATABASE_URL= is interpreted as the program to exec

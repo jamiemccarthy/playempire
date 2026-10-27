@@ -512,7 +512,7 @@ rebuilds the whole `data_collection` object and discards it.
 
 Public-internet noise (bad email format hitting the mailer, bot probes hitting controllers) should be `rescue`'d where it's raised, with a warn log and a comment explaining why. Don't let it propagate to Sentry just to filter it later.
 
-On Resend the skill ships one such rescue out of the gate — `Resend::Error::InvalidRequestError` in `ApplicationMailer`. On Brevo it ships none until the real error is known (see `references/mailer_and_views.md` for both); this project has since added one for `Net::SMTPFatalError` / `Net::SMTPSyntaxError`. Document the rescue in your project's `CLAUDE.md` (or equivalent) so the rationale doesn't get lost. Don't broaden any existing rescue to swallow more than its specific cause; that hides real bugs.
+On Resend the skill ships one such rescue out of the gate — `Resend::Error::InvalidRequestError` in `ApplicationMailer`. On Brevo it ships a `Net::SMTPFatalError` rescue narrowed to a rejected recipient (5.1.1 / 5.1.3); sender and authentication failures still raise (see `references/mailer_and_views.md` for both). This project is on Brevo and its `ApplicationMailer` has that rescue. Document the rescue in your project's `CLAUDE.md` (or equivalent) so the rationale doesn't get lost. Don't broaden any existing rescue to swallow more than its specific cause; that hides real bugs.
 
 ---
 

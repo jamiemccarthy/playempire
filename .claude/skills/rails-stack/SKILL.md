@@ -45,8 +45,10 @@ before acting on a strongly worded statement here:
 | Configuring a gem that's already in the Gemfile — initializers, generators, integration points | `references/gems.md` |
 | Deciding whether to add a gem, or which one, for a need the app has just grown | `references/gem-shortlist.md` |
 | Updating gems, or hitting the 3-day publish cooldown / a lockfile `PLATFORMS` change | `references/gems.md` § top |
+| A Solid Queue update logs "Solid Queue has pending database migrations" | `references/gems.md` § Upgrading Solid Queue in an existing fork |
 | A Dependabot security PR, alert, or malware alert arrived | `references/gems.md` § Security updates from Dependabot |
 | Bumping `json`, or an `ArgumentError: wrong number of arguments (given 2, expected 1)` from a signed cookie or a `jsonb` column | `references/gems.md` § json is pinned to 2.x |
+| Adding a step to a scheduled import that skips unchanged downloads | `references/configuration.md` § Adding a step to an existing import |
 | Local dev is broken — Postgres, dartsass, `bin/dev`, devcontainers, spec environment mismatch, your own Chrome won't open after a test run | `references/local-dev-troubleshooting.md` |
 | A stack choice just changed (service dropped, provider switched, Postgres major bumped) and the docs may still describe the old one | `references/changing-a-stack-choice.md` |
 | Generating or transforming images — what fonts the production image has, ruby-vips metadata, joining many frames without exhausting memory | `references/image-processing.md` |

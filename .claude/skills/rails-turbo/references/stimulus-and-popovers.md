@@ -34,6 +34,29 @@ Stimulus resolves a controller for `data-action` by walking **up** the DOM from 
 
 Targets (`data-*-target`) only need to be descendants of the controller element, not direct children — they can sit arbitrarily deep in the subtree. Only `data-controller` placement determines the scope boundary.
 
+## Key filters match modifiers exactly
+
+An action like `keydown.tab->search#complete` fires only when the event's Meta,
+Ctrl, Alt and Shift state is exactly what the filter names. Stimulus compares
+all four (stimulus-rails 1.3.4, `keyFilterDissatisfied` in the bundled
+`stimulus.js`, checked 2026-10-27):
+
+```js
+keyFilterDissatisfied(event, filters) {
+  const [meta, ctrl, alt, shift] = allModifiers.map((modifier) => filters.includes(modifier))
+  return event.metaKey !== meta || event.ctrlKey !== ctrl || event.altKey !== alt || event.shiftKey !== shift
+}
+```
+
+So `keydown.tab` does **not** fire for Shift+Tab, and `keydown.enter` does not
+fire for Ctrl+Enter. To catch both, list both:
+`keydown.tab->search#complete keydown.shift+tab->search#complete`.
+
+This is often what you want: a field can take over Tab (for completion,
+calling `preventDefault`) while Shift+Tab keeps the browser's meaning and moves
+focus out, with no extra code. It bites when you assume a filter catches the
+key with or without Shift and a modified press slips through.
+
 ## Nested `<dialog>` is HTML-invalid — use a `position: fixed` div popover instead
 
 A `<dialog>` element cannot legally contain another `<dialog>`. Browsers handle the invalidity in inconsistent ways (display:none on the inner, focus-trap leaking, escape closes the outer). So when you need a picker/popover that triggers from *inside* an existing modal `<dialog>` (e.g. a belongs_to picker inside a modal), don't reach for another `<dialog>`. Use a plain `<div>` with `position: fixed`, give it a `[data-open]` attribute toggled by Stimulus, and `z-index: 9000`-ish so it stacks above the open dialog. Position it by computing the trigger's `getBoundingClientRect()` on open.
@@ -279,6 +302,54 @@ pageRendering(event) {
 To know that a navigation has started, as soon as the link is clicked, listen
 for `turbo:before-fetch-request` (filtered as above) rather than waiting for
 `frame-load`.
+
+## State the user chose, inside a frame that reloads
+
+A Stimulus controller that lives *inside* a Turbo frame, and keeps a choice
+such as a sort column or filter text as instance state, loses it every time the
+frame reloads: the frame's content is replaced, the controller disconnects, and
+a new one connects in its default state. On a page whose frames refresh after
+each user action, the choice undoes itself within seconds. A spec that sorts
+once and checks the order passes anyway, because nothing in it reloads the
+frame.
+
+Keep the choice somewhere that survives the reload:
+
+- **A controller outside the frame.** Put the controller (and its controls, if
+  they can live outside) on an element that isn't replaced, and have it
+  re-apply the state when the frame loads.
+- **`sessionStorage`, re-applied in `connect()`.** Wrap every read and write
+  in `try`/`catch`: storage can throw in private windows and some embedded
+  previews, and the page should still work, just without remembering.
+
+```js
+const STORAGE_KEY = "sector-table"
+
+connect() {
+  const saved = this.load()
+  if (saved.key) this.applySort(saved.key, saved.descending)
+}
+
+load() {
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY)) || {}
+  } catch (_error) {
+    return {}
+  }
+}
+
+save(state) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch (_error) {
+    // Storage unavailable: the choice just won't survive a reload.
+  }
+}
+```
+
+Spec it by setting the state, reloading the frame the way the app does, and
+asserting the state is still applied. Break the re-apply step once to confirm
+that spec can go red.
 
 ## Browsing a set of pages inside a modal's turbo-frame
 

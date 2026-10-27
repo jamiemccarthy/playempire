@@ -212,6 +212,66 @@ add_foreign_key :post_deliveries, :users, validate: false
 validate_foreign_key :post_deliveries, :users
 ```
 
+When the column is new too, write it as `add_column` plus `add_foreign_key`, not
+`add_reference ..., foreign_key: { validate: false }`:
+
+```ruby
+# migration 1
+add_column :games, :finished_by_id, :bigint
+add_foreign_key :games, :users, column: :finished_by_id, on_delete: :nullify, validate: false
+# migration 2 (separate, with disable_ddl_transaction!)
+add_index :games, :finished_by_id, algorithm: :concurrently
+# migration 3 (separate)
+validate_foreign_key :games, :users, column: :finished_by_id
+```
+
+The `add_reference` form applies cleanly but can't be rolled back once the key
+has been validated. Its rollback looks for a foreign key that still has
+`validate: false`, finds none, and stops with `ArgumentError: Table 'games' has
+no foreign key for users`. Rolling back `validate_foreign_key` first doesn't
+help, because it leaves the key validated. The `add_column` + `add_foreign_key`
+form rolls back either way. `add_reference ..., foreign_key: true`, with no
+`validate: false`, is unaffected. (Checked on Rails 8.1.3 against Postgres 18,
+2026-10-27.) Step 2 of "Verifying the migration" below only catches this if you
+roll back after the validating migration has run.
+
+## Rejection #6: `add_check_constraint` on an existing table
+
+Adding a check constraint makes Postgres check every existing row while reads
+and writes are blocked, so `strong_migrations` rejects a plain
+`add_check_constraint` on a table that already exists. The accepted form is two
+migrations:
+
+```ruby
+# migration 1 — new rows are checked at once; existing rows aren't scanned
+add_column :games, :status_before_stop, :string
+add_check_constraint :games, "status_before_stop IN ('pending', 'running')",
+                     name: "games_status_before_stop_values", validate: false
+
+# migration 2 (separate) — checks existing rows without blocking writes
+validate_check_constraint :games, name: "games_status_before_stop_values"
+```
+
+On a new table, declare it inside `create_table`, which `strong_migrations`
+accepts as is (the same reasoning as the inline foreign key in Rejection #5):
+
+```ruby
+create_table :planned_capitals do |t|
+  t.integer :number, null: false
+  t.check_constraint "number > 0", name: "planned_capitals_number_positive"
+end
+```
+
+Always pass `name:`. The generated name is `chk_rails_<hash>`, which tells the
+reader of a constraint-violation error nothing.
+
+The usual reason to add one: `database_consistency`'s
+`NumericalityConstraintChecker` fails a model with a bounded numericality
+validator (`greater_than: 0`, `less_than:`, `in:` and the like) and no CHECK
+constraint on the column, because anything that skips validations can write
+the bad value. A bare `numericality: { only_integer: true }` doesn't trigger it.
+(strong_migrations 2.8.0 and database_consistency 3.0.11, checked 2026-10-27.)
+
 ## The `assets:precompile` failure during `docker build`
 
 Not a `strong_migrations` issue per se, but it bites in adjacent territory and the fix lives in the same neighborhood. During `docker build`, the Dockerfile's `assets:precompile` step runs in a context without database credentials. Rails 8 needs to determine the adapter before it can boot the application, and without `DATABASE_URL` it aborts.
@@ -303,6 +363,9 @@ deployed and the model file exists in the deployed codebase.
 | Add a foreign key on a new table | Declare inline in `create_table` (`t.references ..., foreign_key: {...}`) — no `safety_assured` |
 | Standalone `add_foreign_key`, empty table | `safety_assured { add_foreign_key ... }` (validation is moot on zero rows) |
 | Standalone `add_foreign_key`, populated table | `add_foreign_key ..., validate: false`, then `validate_foreign_key` in a later migration |
+| New FK column on a populated table | `add_column` + `add_foreign_key ..., validate: false`, then `validate_foreign_key` — not `add_reference ..., foreign_key: { validate: false }`, which can't roll back once validated |
+| Add a check constraint to a populated table | `add_check_constraint ..., name: "...", validate: false`, then `validate_check_constraint` in a later migration |
+| Add a check constraint on a new table | `t.check_constraint "...", name: "..."` inside `create_table` |
 | Drop an index | `remove_index :table, name: "..."` (cheap; no special form) |
 | Drop a column on a running app | Two deploys: add `ignored_columns` first, drop the column second |
 | Delete/truncate rows in a migration | `execute "DELETE FROM table"` — never `Model.delete_all` |

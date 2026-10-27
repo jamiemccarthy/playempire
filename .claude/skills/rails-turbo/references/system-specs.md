@@ -207,11 +207,46 @@ module SystemAuthenticationHelpers
     visit new_session_path
     fill_in "Email address", with: user.email_address
     fill_in "Password", with: password
+    record_sign_in_events
     click_button "Sign in"
     # The click returns before the redirect lands. Wait for something only a
     # signed-in page shows (use whatever your layout has), so a `visit` straight
     # after this can't race the response that sets the session cookie.
-    expect(page).to have_button("Sign out", wait: Capybara.default_max_wait_time)
+    return if page.has_button?("Sign out", wait: Capybara.default_max_wait_time)
+
+    RSpec::Expectations.fail_with(
+      "sign_in_as: no Sign out button at #{page.current_url} after " \
+      "#{Capybara.default_max_wait_time}s; #{sign_in_diagnosis(user)}"
+    )
+  end
+
+  private
+
+  # Records, in the page, how far the sign-in got: whether the click and the
+  # form's submit event reached the page, and whether Turbo started and
+  # finished a request for it. Turbo Drive keeps `window` when it swaps pages,
+  # so the record survives a successful sign-in.
+  def record_sign_in_events
+    page.execute_script(<<~JS)
+      window.signInEvents = [];
+      for (const name of ["click", "submit", "turbo:submit-start", "turbo:submit-end", "turbo:fetch-request-error"]) {
+        document.addEventListener(name, (event) => {
+          const where = name === "click" ? ` on ${(event.target.value || event.target.textContent || event.target.tagName).trim().slice(0, 20)}` : ""
+          const failed = event.detail && event.detail.success === false ? " (failed)" : ""
+          window.signInEvents.push(name + where + failed)
+        }, true)
+      }
+    JS
+  end
+
+  # The session check works because system specs share one database
+  # connection between the test and the app server, so the test sees the
+  # server's writes.
+  def sign_in_diagnosis(user)
+    events = page.evaluate_script("window.signInEvents")
+    turbo = page.evaluate_script("Boolean(window.Turbo && Turbo.session.started)")
+    "browser events: #{events.nil? ? 'not recorded (the page was replaced)' : events.join(', ').presence || 'none'}; " \
+      "Turbo started: #{turbo}; server created a session: #{user.sessions.exists?}"
   end
 end
 
@@ -225,6 +260,25 @@ Load it from `spec/rails_helper.rb` with `require_relative "support/system_authe
 Wait for something that appears, not for the sign-in form to disappear. `expect(page).to have_no_field("Password")` keeps finding the old field and asking chromedriver about it; when Turbo replaces the page between those two calls, chromedriver 154 can answer `Selenium::WebDriver::Error::UnknownError: ... Node with given id does not belong to the document`. Capybara 3.40 retries a stale-element error but not `UnknownError` (`invalid_element_errors` in `capybara/selenium/driver.rb`), so the example fails. One project saw this in about 5% of sign-ins with real clicks; others never did. A query for something on the signed-in page finds nothing on the old page, so it never holds a node Turbo is about to remove.
 
 This is the step that types credentials into a real browser, so it depends on the driver preference in § "Driver setup".
+
+### Reading a `sign_in_as` failure
+
+This project's `spec/support/system_authentication_helpers.rb` does not record browser events yet. Its failure message reports the password field's state and any flash instead, which tells "the server answered with the form again" apart from "the submit never left the page" but not the finer cases below. Port the helper above into it when that distinction is needed.
+
+With the helper above, the message says how far the sign-in got. A normal sign-in records `click on Sign in, submit, turbo:submit-start, turbo:submit-end; Turbo started: true; server created a session: true`. When it fails, the last event recorded is the last point that saw the sign-in:
+
+| Recorded | Meaning |
+|---|---|
+| `none` | The click never reached the page. Something outside the page took it, such as Chrome's breached-password dialog (§ "Clicks and keystrokes silently ignored"). |
+| `click on ...` naming something other than the button | The click landed on another element, for example because the layout moved between Selenium finding the button and pressing it. |
+| `click on Sign in` only | The button got the click but the form never sent a `submit` event. |
+| `submit` but no `turbo:submit-start` | Turbo did not take the form, so the browser submitted it natively. Check `Turbo started`. |
+| `turbo:submit-start` with no end | The request is still waiting for an answer. Look at the server side. |
+| `turbo:submit-end (failed)` or `turbo:fetch-request-error` | The request failed or was answered with an error. If `server created a session` is `true`, the server signed the user in and the browser didn't follow. |
+
+The failure screenshot can confirm some of this, depending on the app's CSS. Turbo disables the form's submit button while its request is in flight, so a button drawn in its enabled style means no Turbo request was pending when the screenshot was taken. A button drawn in its `:hover` style means Selenium's pointer is resting on it, which it does after a click.
+
+In one project a sign-in that stayed on the sign-in page has recurred in CI with the breached-password preference set and reCAPTCHA off. Its screenshots showed the button enabled and hovered, with the form still filled in. The cause is not yet known; this message is what will tell the next failure apart.
 
 The `RecaptchaVerifier.verify` stub is on the class itself — both the test thread and the Puma server thread see it (same Ruby class object, shared across threads in the process).
 
@@ -241,6 +295,26 @@ expect(page).to have_text("Saved: Monday")  # only the save's response renders t
 ```
 
 In one project the racing step was a click that opened a modal, and the save's Turbo Stream response, arriving just after, emptied the modal's frame again. With a JavaScript click the race fired in 2 runs of 5; a real click happened to wait long enough. The fix was the wait, not the kind of click. The same applies to waiting for something to *disappear*: prefer a positive sign of the new state (§ "`sign_in_as` helper").
+
+### A frame that loads from `src`: wait for `complete`, not for its content
+
+When a `<turbo-frame src=...>` loads, Turbo puts the new content into the frame, waits for two repaints, and only then sets the frame's `complete` attribute and dispatches `turbo:frame-load`, both in the same step (Turbo 8.0.23, `#loadFrameResponse` and `FrameRenderer#render` in `turbo.js`, checked 2026-10-27). A spec that waits for an element inside the frame can find it in that gap and act on it. If a `turbo:frame-load` handler then re-renders a panel, resets a selection, or closes something, it undoes the action. Nothing raises; the next assertion fails as though the click had been ignored.
+
+Wait for the attribute before acting on anything inside the frame, or on anything a handler of that frame's `turbo:frame-load` touches:
+
+```ruby
+visit game_play_path(game)
+expect(page).to have_css("td[data-x='0'][data-y='0']")                  # the content has arrived
+expect(page).to have_css("turbo-frame#map-pane[complete]", visible: :all) # and frame-load has run
+```
+
+- `visible: :all` is needed because a `<turbo-frame>` is an inline element that can have no box of its own, and Capybara would otherwise count it as invisible.
+- Turbo removes `complete` when the frame's `src` changes or the frame is reloaded, and sets it again once the new content has loaded. So the same wait works after a step that reloads the frame.
+- A frame rendered with its content inline, with no `src`, never gets the attribute. Don't wait for it there.
+
+In one project, a spec clicked a map cell, then a button that opens a row of choices, as soon as the map's cells appeared. The map's Stimulus controller handled `turbo:frame-load` on the map frame by re-applying the selection, which re-rendered the side panel and closed the row. Recording the events of every run showed the outcome turned entirely on where `frame-load` landed. It never failed when `frame-load` came before the button click, and every failure (11 of 11) had it after. Some runs with it after still passed, because the spec had already finished its checks on the row. So how often the spec failed depended on machine speed in ways that looked erratic: 4 of 6 full-suite runs in one session in a one-CPU Linux container, 1 of 4 in a later, quieter session, occasionally when run alone. With the `complete` wait it never failed: 0 failures in 17 full-suite runs, and in 9 runs with Chrome's repaints deliberately slowed to widen the gap (checked 2026-10-27, Turbo 8.0.23, Chromium 156).
+
+A user can hit the same gap, though rarely, because two repaints are short at human speed. If the handler's work is meant to happen when the content arrives, move it to `turbo:before-frame-render` (`stimulus-and-popovers.md` § "`turbo:frame-load` fires after the new content is already visible"). The spec still needs the wait whenever a `frame-load` handler does anything the spec's next step depends on.
 
 ### Querying the DB right after a click races the request
 

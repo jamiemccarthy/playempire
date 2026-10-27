@@ -2,7 +2,7 @@
 
 ## Table of contents
 
-- `ApplicationMailer` (with the Resend rescue, and why Brevo starts without one)
+- `ApplicationMailer` (with the Resend rescue, and Brevo's narrower one)
 - `UserMailer`
 - View templates list
 - Stimulus: reCAPTCHA controller
@@ -14,7 +14,7 @@
 
 ## `ApplicationMailer`
 
-On Resend (for Brevo, see § "On Brevo: no rescue to start with" below):
+On Resend (for Brevo, see § "On Brevo: rescue only a rejected recipient" below):
 
 ```ruby
 class ApplicationMailer < ActionMailer::Base
@@ -56,24 +56,109 @@ end
 
 The "lets unrelated errors propagate" branch is the load-bearing one — it stops a future refactor from broadening the rescue and silently hiding real bugs.
 
-### On Brevo: no rescue to start with
+### On Brevo: rescue only a rejected recipient
 
 A Brevo project sends through Action Mailer's own SMTP delivery, so there is no
-`Resend::Error` class, and the code above does not apply. Drop the
-`rescue_from` and its spec, and start with no rescue at all.
+`Resend::Error` class, and the code above does not apply.
 
-The obvious substitute is wrong. SMTP rejections arrive as `Net::SMTPFatalError`
-or `Net::SMTPSyntaxError`, but the same `Net::SMTPFatalError` is what a
-misconfiguration raises too — a From address Brevo has not verified is
-rejected at the recipient stage with the same class. Rescuing it would turn
-"no signup email is being sent at all" into a warn line nobody reads.
+Rescuing the whole SMTP error class is wrong. A garbage address arrives as
+`Net::SMTPFatalError`, but so does a misconfiguration — a From address Brevo
+has not verified, or a wrong SMTP key. Rescue the class and "no signup email is
+being sent at all" becomes a warn line nobody reads.
 
-Also, which of these Brevo raises for a garbage address, and whether it
-raises at all rather than accepting the message and bouncing it later, had not
-been observed when this was written (2026-09-23). So let the first ones reach
-Sentry. If they turn out to be noise, add a `rescue_from` narrowed to that
-class **and** a check on the message text, keep the "lets unrelated errors
-propagate" spec, and add a spec that a sender-rejection message still raises.
+What separates the two is the enhanced status code in the SMTP reply
+(RFC 3463), so key the rescue on that:
+
+- **5.1.1** (bad destination mailbox) and **5.1.3** (bad destination address
+  syntax) are the entered address's fault. Log and drop.
+- **5.1.7 / 5.1.8** (bad sender address) and **5.7.8** (authentication failed)
+  mean no mail is reaching anyone. Raise.
+- Anything not recognized raises, so the worst case is a Sentry alert, never a
+  silent failure.
+
+```ruby
+class ApplicationMailer < ActionMailer::Base
+  default from: Rails.application.credentials.dig(:mail, :from)
+  layout "mailer"
+
+  # Brevo rejects an undeliverable recipient with enhanced status code 5.1.1 or
+  # 5.1.3 (RFC 3463): a bogus address that got past validation. Log and drop.
+  # Every other SMTPFatalError re-raises — 5.1.7 / 5.1.8 (unverified From) and
+  # 5.7.8 (wrong SMTP key) stop mail reaching anyone. Keyed on the RFC code,
+  # not Brevo's wording, so a reply we don't recognize raises.
+  RECIPIENT_REJECTED = /\b5\.1\.[13]\b/
+
+  rescue_from Net::SMTPFatalError do |error|
+    raise error unless error.message.match?(RECIPIENT_REJECTED)
+
+    Rails.logger.warn("[mailer] Brevo rejected the recipient address: #{error.message}")
+  end
+end
+```
+
+Rescue `Net::SMTPFatalError` only. `Net::SMTPSyntaxError` is a protocol
+problem, not a bad recipient, and should raise.
+
+Brevo's exact reply text for a garbage recipient had not been observed when
+this was written (2026-10-16). If it turns out not to carry 5.1.1 or 5.1.3,
+those rejections reach Sentry — noise, the safe direction — and the pattern can
+be widened to the observed text then.
+
+The spec covers each branch. The sender and authentication examples carry the
+weight: confirm that removing the `raise error unless …` line turns those red.
+
+```ruby
+RSpec.describe ApplicationMailer, type: :mailer do
+  describe "SMTP rejection rescue" do
+    let(:signup_session) { FactoryBot.create(:signup_session, email_address: "garbage@b.c") }
+    let(:mail) { UserMailer.with(signup_session: signup_session, raw_token: "tok").verify_email }
+
+    def deliver_raising(error)
+      allow_any_instance_of(Mail::Message).to receive(:do_delivery).and_raise(error)
+      mail.deliver_now
+    end
+
+    it "logs a warn and does not re-raise when Brevo rejects the recipient (5.1.1)" do
+      allow_any_instance_of(Mail::Message).to receive(:do_delivery)
+        .and_raise(Net::SMTPFatalError.new("550 5.1.1 <garbage@b.c>: Recipient address rejected: User unknown"))
+
+      expect(Rails.logger).to receive(:warn).with(/Brevo rejected the recipient/)
+      expect { mail.deliver_now }.not_to raise_error
+    end
+
+    it "also swallows the bad-mailbox-syntax form (5.1.3)" do
+      allow_any_instance_of(Mail::Message).to receive(:do_delivery)
+        .and_raise(Net::SMTPFatalError.new("553 5.1.3 Mailbox name not allowed"))
+
+      expect(Rails.logger).to receive(:warn).with(/Brevo rejected the recipient/)
+      expect { mail.deliver_now }.not_to raise_error
+    end
+
+    it "re-raises when the sender is rejected, so an unverified From address alerts (5.1.8)" do
+      expect { deliver_raising(Net::SMTPFatalError.new("553 5.1.8 Bad sender's system address")) }
+        .to raise_error(Net::SMTPFatalError)
+    end
+
+    it "re-raises an authentication failure, so a wrong SMTP key alerts (5.7.8)" do
+      expect { deliver_raising(Net::SMTPFatalError.new("535 5.7.8 Authentication failed")) }
+        .to raise_error(Net::SMTPFatalError)
+    end
+
+    it "re-raises Net::SMTPSyntaxError" do
+      expect { deliver_raising(Net::SMTPSyntaxError.new("500 Syntax error")) }
+        .to raise_error(Net::SMTPSyntaxError)
+    end
+
+    it "lets unrelated errors propagate (so Sentry still sees real failures)" do
+      allow_any_instance_of(Mail::Message).to receive(:do_delivery).and_raise(StandardError, "network blip")
+      expect { mail.deliver_now }.to raise_error(StandardError, "network blip")
+    end
+  end
+end
+```
+
+(Checked 2026-10-27 against net-smtp 0.5.1: all six pass in a fork running
+this code.)
 
 ---
 

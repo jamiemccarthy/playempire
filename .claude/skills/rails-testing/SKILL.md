@@ -32,8 +32,14 @@ unique index, a `validates presence` on a nullable column, a foreign key whose
 type doesn't match the key it points at.
 
 ```bash
-bundle exec database_consistency          # report; exits non-zero on findings
+bundle exec database_consistency -c .database_consistency.todo.yml                 # against development
+RAILS_ENV=test bundle exec database_consistency -c .database_consistency.todo.yml  # exactly what CI runs
 ```
+
+Both exit non-zero on findings. `-c` adds the todo file to the
+`.database_consistency.yml` the gem always loads, and that is what keeps the
+findings parked there quiet. Without it they all come back and the run fails
+while CI is green, which reads like a regression in whatever you just migrated.
 
 **Run it after a batch of migrations or model changes, not on every commit.**
 It has nothing new to say otherwise, and unlike the other three it needs a
@@ -73,7 +79,7 @@ in development, that difference is the finding — chase it rather than adopting
 it.**
 
 This is about the environment a *CI job* runs in, not about where you may point
-a tool by hand. Running `bundle exec database_consistency` against the
+a tool by hand. Running `database_consistency` against the
 development database while iterating on migrations is normal and fine.
 
 ### Not gates
@@ -217,6 +223,8 @@ starts up.
 | Spec passes in isolation, fails in full suite | Test pollution (state leak) | `ordering-and-flakes.md` |
 | Fails only after the full set of earlier specs; every half or slice of them passes; bisect doesn't converge | Something that grows with every spec run (a FactoryBot sequence, ids, the clock), not one spec affecting another | `ordering-and-flakes.md` step 3 |
 | A system spec's click, `fill_in` or keypress silently does nothing, in one example per run | Chrome's breached-password dialog after signing in with common credentials; the driver must turn off `password_manager_leak_detection` | `rails-turbo/system-specs.md` |
+| A click or fill inside a frame that loads from `src` does nothing, now and then, more often in CI or the full suite | The spec acted before `turbo:frame-load` ran, and a handler for it undid the action; wait for `turbo-frame#id[complete]` | `rails-turbo/system-specs.md` § Sync points |
+| A rate-limit or throttle spec fails now and then in CI, getting the un-throttled response | The burst straddled a window boundary, splitting the count; pin the clock with `travel_to` in an `around` | `rspec-patterns.md` § freeze_time / travel_to |
 | After interrupting a run with system specs, your own Chrome won't open (macOS) | A headless test Chrome survived the interrupt | `rails-stack` skill, `local-dev-troubleshooting.md` |
 | `warning: already initialized constant NAME` in a run log, and a spec reads another file's data | Two spec files assign the same bare constant inside a `describe` block, so both land on `Object` | `ordering-and-flakes.md` |
 | Same seed fails sometimes, passes others | Non-deterministic browser flake (not ordering) | `rails-turbo/system-specs.md` |

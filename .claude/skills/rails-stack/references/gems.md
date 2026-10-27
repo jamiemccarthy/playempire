@@ -46,6 +46,49 @@ PR, or a hand edit of `Gemfile.lock`.
   cookies, and query params. Replace the initializer with the 7.x shape in
   § sentry-rails before committing.
 
+## Upgrading Solid Queue in an existing fork
+
+A Solid Queue update can add tables or columns. A fork that ran
+`solid_queue:install` on the older version doesn't have them, and the
+dispatcher logs this once at startup:
+
+```
+DEPRECATION WARNING: Solid Queue has pending database migrations. To get the new migration files, run:
+  rails solid_queue:update
+```
+
+The suggested command doesn't fit a fork as printed, for two reasons:
+
+1. **It defaults to `--database queue`**, and writes its migration into a
+   separate queue database's migrations path. Forks keep Solid Queue in the
+   primary database, so run `bin/rails solid_queue:update --database primary`.
+2. **strong_migrations rejects what it generates** when the migration indexes
+   an existing table without `algorithm: :concurrently`. Split the file in two:
+   - an ordinary migration with the `add_column` and `create_table` calls,
+     foreign keys declared inside the `create_table` blocks (accepted without
+     `safety_assured`);
+   - a second migration holding only `disable_ddl_transaction!` and the
+     `add_index ... algorithm: :concurrently` calls.
+
+   The gem's `if_not_exists: true` options can go: a fork's collapsed install
+   migration is a fixed copy, so a fresh database never has these tables
+   before this migration runs. The `strong-migrations-pg18` skill's
+   § "Safe form: concurrent index in a transaction-less migration" has the
+   second migration's shape.
+
+Then follow that skill's § "Verifying the migration before committing":
+migrate development and test, and refresh the schema cache with
+`bin/rails db:schema:cache:dump`. Deploys apply the migrations through
+`db:prepare`.
+
+First worked case, solid_queue 1.7.0 (2026-10-09): batches, which add
+`solid_queue_batches`, `solid_queue_batch_executions`, and an indexed
+`solid_queue_jobs.batch_id`. Nothing breaks without them until Solid Queue 2.0,
+except `SolidQueue::Batch.enqueue`, which raises
+`SolidQueue::Batch::PendingMigrations`. A fork created on 1.7 or later already
+has them, because `db/queue_schema.rb` includes them and goes into the
+collapsed install migration.
+
 ## Security updates from Dependabot
 
 The GitHub repo has Dependabot alerts and security updates turned on
@@ -458,13 +501,19 @@ Finds places where the database schema and the model disagree — a
 `validates :name, presence: true` with no `NOT NULL` on the column, a
 `belongs_to` with no foreign key or index, a `validates_uniqueness_of` with
 no unique index.
+A bounded numericality validator with no CHECK constraint is reported too;
+its fix is a migration (`strong-migrations-pg18` skill, Rejection #6).
 
 It runs in CI as the `schema_consistency` job and locally on demand:
 
 ```bash
-bundle exec database_consistency            # report; exits non-zero on findings
-bundle exec database_consistency -g         # write the todo file (see below)
+bundle exec database_consistency -c .database_consistency.todo.yml   # report; exits non-zero on findings
+bundle exec database_consistency -g                                  # write the todo file (see below)
 ```
+
+`-c` adds the todo file to `.database_consistency.yml`, which the gem always
+loads. Leave it off and every finding parked in the todo file is reported
+again (database_consistency 3.0.11, checked 2026-10-27).
 
 It boots the app through `config/environment`, so it honors `RAILS_ENV` and
 needs a migrated database to introspect. Locally that's development, so run
@@ -823,7 +872,13 @@ a 500.
 ## Optional (mention, let the user opt in)
 
 - **ahoy_matey** — analytics/visit tracking. `Ahoy.api = false` for
-  server-side only (no JS payload).
+  server-side only (no JS payload). With `track_bots` at its default (false),
+  a request with no user agent counts as a bot and records no visit (ahoy_matey
+  5.5.0, checked 2026-10-27). Request specs send no user agent, so a spec that
+  checks `Ahoy::Visit` passes against an empty list and proves nothing. Send a
+  browser string —
+  `get path, env: { "HTTP_USER_AGENT" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15" }` —
+  and assert the exact list (`eq(["203.0.113.0"])`), not `all(...)`.
 - **pghero** — mount in routes behind auth.
 - **rails-pg-extras** — `rails pg_extras:cache_hit` etc.
 - **refrigerator** — `Refrigerator.freeze_core` at boot.

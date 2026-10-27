@@ -96,6 +96,18 @@ either onto its own database is a normal thing to do once write volume
 justifies it, and `connects_to` then names that database instead. Where the
 setting lives does not change — application.rb, for the reason above.
 
+### Adding a step to an existing import
+
+An import that skips a download it has already seen (by ETag, `Last-Modified`
+or a content hash) runs a newly added step only when the source next changes.
+Until then, every existing environment — development included — has nothing
+from the new step, and a page that reads what it stores shows empty results
+that look like a bug in the new code.
+
+If anything reads what the new step stores, ship a one-off backfill with it
+that replays the step over the archived downloads (or the current source), and
+say in the change which environments need it run.
+
 ## `config/database.yml` and `DATABASE_URL`
 
 **`DATABASE_URL` is merged over the `primary` entry only.** Every other named
@@ -151,6 +163,18 @@ fails health checks in production.
 
 **`config.hosts` needs the regex form for subdomains**:
 `/.*\.yourdomain\.com/`. The string form matches one exact host.
+
+## `Cache-Control` on signed-in pages: `private, no-store`
+
+Rails normalizes a `Cache-Control` header you set yourself. With `no-cache` in
+it, Rails keeps only `public` and the extras, so
+`response.set_header("Cache-Control", "private, no-cache")` goes out as plain
+`no-cache` — and `no-cache` alone means "revalidate before use", which still
+lets a cache store the response. For "never keep this signed-in page in any
+cache", send `private, no-store`; Rails keeps `private` next to `no-store`
+(`ActionDispatch::Http::Cache::Response`, checked on Rails 8.1.3, 2026-10-27).
+Pin it with a request spec that asserts the exact header on any page that has
+to stay out of caches.
 
 ## Cloudflare and the firewall
 

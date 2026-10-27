@@ -381,7 +381,7 @@ gh api repos/{owner}/{repo}/dependabot/alerts --jq \
 ```
 
 This matters here for a specific reason: a compromised gem executes during
-`bundle install`, inside a job that may hold secrets. rails-base ships a daily
+`bundle install`, inside a job that may hold secrets. rails-base ships a scheduled
 `bundler-audit` / `brakeman` / `importmap audit` workflow for this
 (`.github/workflows/audit.yml`) — check it is still present and passing rather
 than re-implementing it:

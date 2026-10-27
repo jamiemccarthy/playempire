@@ -482,6 +482,12 @@ Reject these without agonising. They are all rails-base being a template:
   Upstream hunks edit sections this repo no longer has. Read them for facts
   worth stealing, apply nothing.
 
+**The deploy job's repository check is not on this list either — take it.**
+`ci.yml`'s deploy `if:` ends with `github.repository != 'jamiemccarthy/rails-base'`.
+It exists so the template's own CI can pass, and it is always true in a fork,
+so this project still deploys as before. Taking it keeps `ci.yml` in step with
+upstream and the next catch-up's diff smaller.
+
 **`.opencode/` is not on this list — take it.** It is easy to mistake for
 template-only, because a project that never opens opencode sees no effect from
 it. Take it anyway. `.opencode/plugins/deny-secret-reads.ts` is the second copy

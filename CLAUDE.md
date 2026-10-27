@@ -314,6 +314,7 @@ Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
 ## Rails 8 controller idioms
 
 - **`params.expect`**, not `params.require(...).permit(...)`. Rails 8 idiom. The bracketed syntax (`params.expect(widget: [:name, :description])`) is what new controllers should use.
+- **`form_with url:` needs `scope:`** to match it. With no `model:`, the form posts `name`, not `widget[name]`, and `params.expect(widget: [:name])` answers 400. Write `form_with url: widgets_path, scope: :widget`.
 - **Array of hashes** in params is expressed with a double bracket: `params.expect(widgets: [[:name, :description]])` permits `params[:widgets]` as `[{name:, description:}, ...]`. Without the inner brackets, Rails treats it as a single hash.
 - **Form re-render status**: `render :new, status: :unprocessable_content` (Rails 8). `:unprocessable_entity` is deprecated.
 - **Successful destructive action** (delete/archive): `redirect_to ..., status: :see_other` is preferred (303). Rails 8's 302 default mostly works with Turbo, but 303 removes a class of subtle navigation bugs and is what Turbo documents.
@@ -350,13 +351,15 @@ A secret printed to a terminal is in the session transcript permanently, and the
   | Editor | Guard | Path denials | Test suite |
   |---|---|---|---|
   | Claude Code | `.claude/hooks/deny-secret-reads.py` (a `PreToolUse` hook) | `.claude/settings.json` denies the Read tool on those paths | `.claude/hooks/test_deny_secret_reads.py` |
-  | opencode | `.opencode/plugins/deny-secret-reads.ts` (a `tool.execute.before` plugin) | `.opencode/opencode.json` denies read and edit on the same paths; the plugin also blocks a grep tool call aimed at them | `bun .opencode/test/deny-secret-reads.ts` |
+  | opencode | `.opencode/plugins/deny-secret-reads.ts` (a plugin hooked before each tool runs; it exports both the opencode 1.x and 2.x plugin shapes) | `.opencode/opencode.json` denies read and edit on the same paths; the plugin also blocks a grep tool call aimed at them | `bun .opencode/test/deny-secret-reads.ts` |
 
   **Keep the two in sync.** They are hand-ported to each other and share no source, so a change to the path pattern, the safe-verb list, the segment splitting, or the heredoc handling has to land in both, with the matching case added to both suites. Let them drift and the guard's behavior depends on which editor is open, with nothing announcing the difference. Run both suites after editing either — the allow cases matter as much as the block cases, since a guard that blocks ordinary setup work gets switched off and then protects nothing.
 
   Two behaviors worth knowing, both shared by the copies. Each `;`-separated segment is judged on its own, so an `echo` label that spells one of those paths blocks the whole line even when the command it labels is allowed — run `bin/secrets` without a label in front. And the committed `.kamal/secrets-common` is exempt, because every line in it is `NAME=$NAME` and it holds nothing to disclose. In `opencode.json` that exemption is what the two narrow globs `*.kamal/secrets` and `*.kamal/secrets.*` are for; a single `*.kamal/secrets*` would block the committed file and break ordinary setup work.
 
   One check exists only in the opencode copy. opencode's `grep` permission matches the search regex rather than a path, and a grep with an `include` glob searches gitignored files too (even `include: "*"` reaches `.env`), so the plugin rejects a grep whose `path` or `include` reaches a secret file (checked against opencode 1.18.32 and its ripgrep flags on 2026-10-04). Claude Code needs no equivalent, because it applies the Read denials in `.claude/settings.json` to its own Grep tool.
+
+  An opencode plugin that fails to load produces only a `WARN` line in opencode's log, and the guard is then simply absent. After changing the plugin or upgrading opencode, run `opencode reload` and check the log (`opencode debug paths` shows where it is) for `failed to load plugin` next to `deny-secret-reads.ts`. Checked on opencode 2.0.30, 2026-10-27, where the log is `~/.local/share/opencode/log/opencode.log`.
 - `bin/secrets` is the safe outlet:
 
   ```bash
@@ -427,10 +430,12 @@ When the answer is "yes, we need one," load the `rails-stack` skill — `referen
 ## Two editors: Claude Code and opencode
 
 This repo is set up to be opened in either, and most configuration is shared
-rather than duplicated. Checked against opencode 1.18.32 on 2026-10-04;
-`opencode debug config` and `opencode debug skill` show what it actually
-resolves, and are the way to re-check after an opencode upgrade — what it reads
-out of `.claude/` is its choice, not something this repo controls.
+rather than duplicated. Checked against opencode 1.18.32 on 2026-10-04, and the
+skills again on 2.0.30 on 2026-10-27. `opencode debug config` shows the config
+files it read, and `opencode api skill.list --param "location[directory]=$PWD"`
+the skills it found (in 1.x the second was `opencode debug skill`). They are the
+way to re-check after an opencode upgrade — what it reads out of `.claude/` is
+its choice, not something this repo controls.
 
 **Shared. Do not write a second copy.**
 
@@ -460,8 +465,9 @@ shape differs: `mcpServers` with `"type": "http"` becomes `mcp` with
 `.opencode/opencode.json` has `"bash": {"*": "allow"}`, so opencode runs any
 command without asking; `.claude/settings.json` carries only Read denials and
 no Bash allowlist, so Claude Code asks. That setting governs destructive
-commands, not secret disclosure: the opencode guard runs from
-`tool.execute.before`, which fires ahead of the tool body whatever the
+commands, not secret disclosure: the opencode guard runs from a
+before-execution hook (`tool.execute.before` in opencode 1.x, `execute.before`
+on the tool domain in 2.x), which fires ahead of the tool body whatever the
 permission says, so the allow-all does not weaken the secret protection.
 
 **Ruby language support in opencode depends on the `lsp` block in

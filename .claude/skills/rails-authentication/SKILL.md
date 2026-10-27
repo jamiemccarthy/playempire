@@ -105,7 +105,7 @@ Read these on demand. SKILL.md gives the shape and the build order; references h
 | `references/models.md` | `EmailAddress`, `User`, `Session`, `SignupSession`, `PasswordReset`, `Current` — full code |
 | `references/controllers.md` | Routes, Authentication concern, the auth-required/optional/forbidden matrix, every controller's full code, reCAPTCHA wrapper service, optional debug endpoint |
 | `references/rate_limiting.md` | Full `config/initializers/rack_attack.rb`, Solid Cache wiring, Cloudflare interaction, auto-ban tuning |
-| `references/mailer_and_views.md` | `ApplicationMailer` (with the Resend rescue, and why Brevo starts without one), `UserMailer`, view templates list, Stimulus controllers (reCAPTCHA + email validator with validator.js), client-side email gate on the signup form |
+| `references/mailer_and_views.md` | `ApplicationMailer` (with the Resend rescue, and Brevo's narrower one), `UserMailer`, view templates list, Stimulus controllers (reCAPTCHA + email validator with validator.js), client-side email gate on the signup form |
 | `references/specs.md` | Spec inventory by area, the shared `RecaptchaVerifier` stub footgun, log-filter spec recipe, what each critical spec must assert |
 | `references/webhooks.md` | Optional follow-up: *receiving* server-to-server webhooks (authenticating the caller — header token vs. signature verification, unguessable path segment, per-key throttling, defensive consumer jobs), with a Brevo appendix |
 

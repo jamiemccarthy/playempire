@@ -357,7 +357,7 @@ Policy: Brakeman failures should block merging to `main`. This requires configur
 
 ### Dependency audit policy
 
-Dependency audit does **not** run on every branch / PR. Instead, it runs overnight on a nightly cron schedule.
+Dependency audit does **not** run on every branch / PR. Instead, it runs on a cron schedule early in the morning UTC, twice a week (Tuesday and Saturday; `.github/workflows/audit.yml` is authoritative).
 
 ### Local developer hooks
 
@@ -394,7 +394,7 @@ Runs on pushes and pull requests. Includes:
 
 ### 2. Dependency audit workflow
 
-Runs on a nightly schedule and on manual trigger. Includes:
+Runs on a schedule (see § Dependency audit policy) and on manual trigger. Includes:
 
 - Bundler Audit (Ruby gems)
 - Importmap Audit (JavaScript dependencies)
@@ -421,7 +421,7 @@ Runs on a nightly schedule and on manual trigger. Includes:
 - **AI gateway:** not in use.
 - **Linting:** RuboCop Rails Omakase
 - **CI security scan:** Brakeman
-- **Dependency audit cadence:** nightly only
+- **Dependency audit cadence:** scheduled only, twice a week
 - **Auto deployment:** on push to `main`
 - **Editor:** VS Code
 - **Local git hooks:** none (CI only)

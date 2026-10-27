@@ -329,3 +329,66 @@ Fix it once for the whole app, in `application.scss`:
 ```
 
 or only where it bites: `.btn[hidden] { display: none; }`.
+
+## `datetime-local` is read in the server's zone; send the browser's zone
+
+`<input type="datetime-local">` (`form.datetime_local_field`) sends a bare wall-clock time with no offset: `2026-10-20T19:00`. Rails parses it in `Time.zone`, which is UTC unless the app sets otherwise. Someone in US Eastern who types 19:00 gets 19:00 UTC, four hours earlier than they meant — a scheduled start can land in the past and fire at once.
+
+Send the browser's IANA zone name with the form, and parse in that zone. A Stimulus controller on the form fills a hidden field, and can name the zone in the label so the person sees which zone they're typing in:
+
+```js
+// browser_time_zone_controller.js
+import { Controller } from "@hotwired/stimulus"
+
+export default class extends Controller {
+  static targets = ["field", "zone"]
+
+  connect() {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (!zone) return
+    this.fieldTarget.value = zone
+    this.zoneTargets.forEach((el) => { el.textContent = zone })
+  }
+}
+```
+
+```erb
+<%= form_with model: @event, data: { controller: "browser-time-zone" } do |form| %>
+  <%= form.label :starts_at do %>Starts at (<span data-browser-time-zone-target="zone">your browser's time zone</span>)<% end %>
+  <%= form.datetime_local_field :starts_at %>
+  <%= form.hidden_field :time_zone, data: { browser_time_zone_target: "field" } %>
+<% end %>
+```
+
+In the controller:
+
+```ruby
+zone = Time.find_zone(params.dig(:event, :time_zone))   # nil for a blank, missing or unknown name
+return head :bad_request unless zone                    # or re-render with an error
+starts_at = zone.parse(value) if value.present?         # nil, not an exception, for an unparseable value
+```
+
+`Time.find_zone` takes IANA names ("America/New_York") and applies the offset in force on the chosen date, so daylight saving is handled: 19:00 on 2026-10-20 is 23:00 UTC, 19:00 on 2026-12-20 is 00:00 UTC the next day (checked on Rails 8.1.3, 2026-10-27). Refuse a missing or unknown zone rather than falling back to UTC, which is the same bug again without any sign of it.
+
+To show stored times in the viewer's zone without per-user settings, render `<time datetime="<%= t.iso8601 %>">` and format it with `toLocaleString` in a small Stimulus controller.
+
+Two related details:
+
+- If a past time is invalid (a start time), compare against `Time.current` with a short grace period, a minute or so, so a form submitted slowly isn't refused.
+- Filling an empty field with "now" at page load makes an untouched field look chosen. When a blank value means something ("start at once"), fill it on focus instead, and clear it again on blur if the person left it unchanged.
+
+## `form_with url:` needs `scope:` when the controller uses `params.expect`
+
+`form_with url: some_path` with no `model:` names its fields at the top level — `country_name`, not `reservation[country_name]`. A controller written the Rails 8 way, `params.expect(reservation: [:country_name])`, then raises `ActionController::ParameterMissing`, which Rails answers with **400 Bad Request**. In the browser that can look like a form that did nothing, or like a success if a flash or a Turbo response covers it.
+
+Give the form the scope the controller reads:
+
+```erb
+<%= form_with url: game_reservation_path(game), method: :post, scope: :reservation do |f| %>
+  <%= f.text_field :country_name %>   <%# name="reservation[country_name]" %>
+<% end %>
+```
+
+`form_with model: @reservation` takes its scope from the model; `url:` alone gets none (checked on Rails 8.1.3, 2026-10-27).
+
+A request spec that builds its params by hand (`post path, params: { reservation: { country_name: "x" } }`) sends what the controller expects, not what the page sends, so it passes either way. The `rails-testing` skill's `references/rspec-patterns.md` § "Post what the rendered form sends" has a spec that catches it.

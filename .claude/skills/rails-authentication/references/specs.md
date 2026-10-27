@@ -140,6 +140,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 
 - 6 × `POST /session` from the same IP → 6th gets a 302 to `/rate_limited`
 - 4 × `POST /signup` from the same IP within an hour → 4th gets throttled
+- `AUTO_BAN[:maxretry]` throttled requests → an ordinary request gets 403 until `bantime` has passed
 
 ### Log filtering — non-negotiable
 
@@ -267,7 +268,7 @@ Why three layers:
 - `verify_email`: from / to / subject correct; HTML body contains the URL with the raw `secret_token` query param
 - `reset_password`: same shape
 - Subjects don't leak account state (no "Welcome back" vs "Welcome" branching)
-- On Resend: ApplicationMailer rescues `Resend::Error::InvalidRequestError` (logs warn, doesn't re-raise). On Brevo there is no rescue to spec until one is added — see `references/mailer_and_views.md` § "On Brevo: no rescue to start with"
+- On Resend: ApplicationMailer rescues `Resend::Error::InvalidRequestError` (logs warn, doesn't re-raise). On Brevo: it rescues a `Net::SMTPFatalError` naming 5.1.1 or 5.1.3 and re-raises 5.1.8, 5.7.8 and `Net::SMTPSyntaxError` — see `references/mailer_and_views.md` § "On Brevo: rescue only a rejected recipient"
 - ApplicationMailer does NOT rescue other StandardErrors (so real failures still reach Sentry)
 
 ### Cloudflare middleware

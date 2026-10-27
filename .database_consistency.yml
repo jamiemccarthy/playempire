@@ -94,3 +94,10 @@ DatabaseConsistencyCheckers:
   #                                Uniqueness on a case-sensitive column, the
   #                                usual way two accounts end up sharing an
   #                                email address.
+  #   NumericalityConstraintChecker
+  #                                A bounded numericality validator
+  #                                (`greater_than: 0` and the like) with no
+  #                                matching CHECK constraint, so anything that
+  #                                skips validations can write the bad value.
+  #                                The fix is a migration: strong-migrations-pg18
+  #                                skill, Rejection #6.

@@ -45,6 +45,8 @@ import "controllers"
 | `accept_confirm` times out with "Unable to find modal dialog" | The click never arrived (the row above), was made from JavaScript, or nothing asks for confirmation any more | `system-specs.md` |
 | `UnknownError: ... Node with given id does not belong to the document` while waiting for something to disappear | Turbo replaced the page between two chromedriver calls; Capybara doesn't retry this error. Wait for something that appears instead | `system-specs.md` § `sign_in_as` |
 | A wait after a click passes, then the next step races the response | The waited-for element was on the page before the click too | `system-specs.md` § Sync points |
+| A click or fill inside a frame that loads from `src` does nothing, now and then, more often in CI or the full suite | The spec acted before `turbo:frame-load`, and a `frame-load` handler undid the action; wait for `turbo-frame#id[complete]` | `system-specs.md` § Sync points |
+| `sign_in_as` stays on the sign-in page with the breached-password preference already set | Not yet known; the helper's failure message records how far the click got | `system-specs.md` § Reading a `sign_in_as` failure |
 | `find_by!` / `reload` / `count` fails right after a click in CI | DB queried before request finished | `system-specs.md` |
 | `have_current_path` passes but assertion sees stale data | Redirect to same URL; page not re-rendered yet | `system-specs.md` |
 | Sign-in form re-renders empty in test | Recaptcha leaked into test (truthy vs `== true`) | `system-specs.md` |
@@ -56,8 +58,10 @@ import "controllers"
 | `element.hidden = true` has no visible effect | A class sets `display`, which beats the browser's `[hidden]` rule | `views-and-forms.md` |
 | A `turbo:before-fetch-request` listener runs when the user only hovers a link | Turbo 8 prefetches on hover with the same event, targeted at the link | `stimulus-and-popovers.md` |
 | A spec acts on new frame content, then a `turbo:frame-load` handler undoes it | `frame-load` fires two repaints after the content appears; use `turbo:before-frame-render` | `stimulus-and-popovers.md` |
+| A sort or filter the user picked inside a frame resets by itself | The frame reloaded and its Stimulus controller reconnected in its default state; keep the choice outside the frame or in `sessionStorage` | `stimulus-and-popovers.md` |
 | `NoMethodError: undefined method 'dom_id'` in a controller | Pass the model directly to `turbo_stream.*` | `broadcasts-and-streams.md` |
 | `NoMethodError: undefined method 'dom_id'` in a model | `include ActionView::RecordIdentifier` | `broadcasts-and-streams.md` |
+| A `keydown.tab` (or `.enter`, ...) action ignores the key pressed with Shift or Ctrl | Key filters match modifiers exactly; add `keydown.shift+tab` as a second action | `stimulus-and-popovers.md` |
 | Stimulus `data-action` button does nothing (controller loads fine) | `data-controller` on a sibling/descendant of the trigger | `stimulus-and-popovers.md` |
 | Cross-section row move shows beige canon card under "Drafting" heading | `broadcast_replace_to` doesn't move elements; need `remove_to` + `prepend_to` | `broadcasts-and-streams.md` |
 | Memoized aggregate goes stale on later broadcasts in production | Synchronous broadcast reuses the same Ruby instance | `broadcasts-and-streams.md` |
@@ -65,6 +69,8 @@ import "controllers"
 | In production, WS subscribes but no Turbo Stream frames arrive | SolidCable listener thread died (`polling_interval: 0.5` as Float) | `broadcasts-and-streams.md` |
 | Want to know delivery is still working *before* a user reports it | Nothing watches the cable after the handshake | `cable-monitoring.md` |
 | Fixed popover hangs in space or closes on its own list scroll | Single "close on any scroll" instead of three-way split | `stimulus-and-popovers.md` |
+| A time typed into a `datetime-local` field is saved hours off | Rails reads the bare wall-clock value in `Time.zone`; send the browser's zone and parse with `Time.find_zone` | `views-and-forms.md` |
+| A form gets 400 Bad Request, though a request spec of the same action passes | `form_with url:` with no `scope:` posts top-level fields; `params.expect(model: [...])` raises `ParameterMissing` | `views-and-forms.md` |
 | Enter on focused card highlights text instead of opening modal | Focus on `<div>`/`<article>`, not `<button>` | `views-and-forms.md` |
 
 ## Helper code

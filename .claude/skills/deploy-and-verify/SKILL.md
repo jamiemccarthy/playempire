@@ -20,6 +20,24 @@ git push origin main
 
 Watch the deploy: go to the repository's Actions tab on GitHub to monitor progress. Kamal runs `docker-entrypoint` which runs pending migrations before the new container goes live.
 
+To watch from the terminal, find the run by the **full** commit SHA, and poll until it exists:
+
+```bash
+sha=$(git rev-parse HEAD)
+for i in $(seq 1 30); do
+  id=$(gh run list --commit "$sha" --workflow ci.yml --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+  [ -n "$id" ] && break
+  sleep 5
+done
+gh run watch "$id" --exit-status
+```
+
+Each filter is there for a reason (checked with gh 2.101.0, 2026-10-27):
+
+- `--commit` with a short SHA returns nothing, even for a commit whose runs have finished.
+- For several seconds after `git push`, the run doesn't exist yet. `gh run list --limit 1` with no commit filter returns the *previous* push's run, which has already finished, so watching it "succeeds" at once and says nothing about this push.
+- A scheduled Dependency Audit run attaches to whatever commit is at the head of `main`, so one commit can have more than one run. `--workflow ci.yml --event push` picks the deploy pipeline.
+
 ## What this project actually runs
 
 `config/deploy.yml` is what the running app receives, under `env: clear:` and
