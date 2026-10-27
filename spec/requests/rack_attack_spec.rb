@@ -15,6 +15,35 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
     expect(response).to redirect_to("/rate_limited")
   end
 
+  describe "auto-ban" do
+    # The sign-in throttle counts per minute of the clock; pin the clock to the
+    # start of a minute so the requests below all land in one window.
+    around do |example|
+      travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
+    end
+
+    it "blocks an address for AUTO_BAN[:bantime] once it has been throttled AUTO_BAN[:maxretry] times in a day" do
+      limit = Rack::Attack::AUTO_BAN[:maxretry]
+      # The first five sign-ins in a minute pass; every one after that is throttled.
+      (5 + limit - 1).times { post session_path, params: { email_address: "nobody@example.com", password: "x" } }
+      get "/up"
+      expect(response).to have_http_status(:ok)
+
+      post session_path, params: { email_address: "nobody@example.com", password: "x" }
+      get "/up"
+      expect(response).to have_http_status(:forbidden)
+
+      # In seconds: a calendar travel across a daylight-saving change would move an hour too far.
+      travel (Rack::Attack::AUTO_BAN[:bantime] - 1.minute).to_i
+      get "/up"
+      expect(response).to have_http_status(:forbidden)
+
+      travel 2.minutes
+      get "/up"
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   # R-80
   it "throttles forum writes from one address past 30 in 10 minutes, across accounts" do
     category = FactoryBot.create(:forum_category)

@@ -1,3 +1,7 @@
+# Off for every spec not tagged :rack_attack, so whether it is on never depends on
+# which spec ran first.
+Rack::Attack.enabled = false
+
 RSpec.configure do |config|
   config.before(:each, :rack_attack) do
     Rack::Attack.enabled = true

@@ -41,19 +41,23 @@ class Rack::Attack
   # Forum::PostsController also limit each player (D-54).
   throttle("forum/ip", limit: 30, period: 10.minutes) { |r| r.ip if forum_write?(r) }
 
-  # Auto-ban IPs that rack up 429s. Once an IP exceeds the threshold, ban for
-  # ~forever. Solid Cache (Postgres-backed) persists this across app restarts.
-  blocklist("auto-ban") do |req|
-    Allow2Ban.filter(req.ip, maxretry: 100, findtime: 1.day, bantime: 100.years) do
-      req.env["rack.attack.matched"].present? &&
-        req.env["rack.attack.match_type"] == :throttle
-    end
-  end
+  # Auto-ban IPs that keep getting throttled. Blocklists run before throttles,
+  # so the throttled requests are counted in the throttle.rack_attack
+  # subscriber at the bottom and this only reads the ban. Solid Cache
+  # (Postgres-backed) keeps the count and the ban across app restarts, but
+  # drops entries after about two weeks (its default max_age), so a longer ban
+  # would be cut short; size eviction can end one sooner.
+  AUTO_BAN = { maxretry: 100, findtime: 1.day, bantime: 2.weeks }.freeze
+
+  blocklist("auto-ban") { |req| Allow2Ban.banned?("throttled:#{req.ip}") }
+
+  def self.count_toward_auto_ban(ip) = Allow2Ban.filter("throttled:#{ip}", AUTO_BAN) { true }
 
   # Block obvious malware probing. Most bots try /wp-admin and *.php within the
   # first few requests; this catches them quickly without burning generic-throttle slots.
+  # The "scan:" prefix keeps its count and ban apart from the auto-ban's.
   blocklist("scan-for-php-and-wp") do |req|
-    Allow2Ban.filter(req.ip, maxretry: 5, findtime: 1.minute, bantime: 1.hour) do
+    Allow2Ban.filter("scan:#{req.ip}", maxretry: 5, findtime: 1.minute, bantime: 1.hour) do
       req.path.include?(".php") || req.path.include?("wp-admin")
     end
   end
@@ -74,4 +78,5 @@ end
 ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |_n, _s, _f, _id, payload|
   req = payload[:request]
   Rails.logger.warn("[rack-attack] throttled #{req.ip} #{req.request_method} #{req.fullpath}")
+  Rack::Attack.count_toward_auto_ban(req.ip)
 end
