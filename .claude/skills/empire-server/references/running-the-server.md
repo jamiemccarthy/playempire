@@ -55,7 +55,11 @@ is stopped, and time thins out on its own.
   `update_main()` off mid-write. `xdump updates` shows when the next one is.
 - **An update aborts commands in flight** (`update_run`, `src/server/update.c`).
   A command can die between its argument prompt and the answer, and the docs say
-  whether that prompt consumed a line "is unpredictable".
+  whether that prompt consumed a line "is unpredictable". The abort comes before
+  the update takes the write side of `update_lock`, which every running command
+  holds for reading (`dispatch.c`). It flags each player's command as aborted
+  and wakes that player's thread, so a player who leaves a command waiting on a
+  question can't hold the update off.
 - **The data directory belongs to the server alone.** The files are binary with
   no cross-process locking; read state through the protocol, never off disk.
 
