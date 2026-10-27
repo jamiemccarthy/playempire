@@ -20,7 +20,8 @@
 # Two rspec processes running at once against the same test DB corrupt
 # transactional fixtures, race on headless-Chrome ports, and produce
 # failures that look real but aren't. (Especially relevant when multiple
-# Claude agents share a working tree.)
+# Claude agents share a working tree. Git worktrees each have their own tmp/,
+# so this lock does not keep them apart, though they share one test DB.)
 #
 # Take an exclusive non-blocking file lock at boot. The kernel releases it
 # automatically on process exit under any termination mode (clean exit,

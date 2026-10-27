@@ -25,8 +25,9 @@
 // This file exports both, so the same guard runs in either editor. Both types
 // stay behind `import type` (erased), which keeps
 // `bun .opencode/test/deny-secret-reads.ts` runnable on a clean checkout with
-// no .opencode/node_modules; opencode supplies the modules at load time. We
-// therefore annotate the export instead of using the runtime `Plugin.define`.
+// no .opencode/node_modules; opencode supplies the modules at load time. That
+// is why the export below is an annotated object rather than a call to the
+// runtime `Plugin.define`.
 import type { Plugin } from "@opencode/plugin"
 import type { PluginModule as PluginModuleV1 } from "@opencode-ai/plugin"
 
@@ -119,9 +120,15 @@ export function disclosesSecret(command: string): boolean {
 // Sample paths for testing a grep tool's `include` glob. A plain grep skips
 // these because they are gitignored, but ripgrep lets a glob override
 // .gitignore, so `include: "*"` or `".e*"` searches them and returns their
-// lines (opencode 1.18.32, 2026-10-04).
+// lines (opencode 1.18.32, 2026-10-04). The `.env` list covers the variants
+// dotenv loads per environment; an `include` that spells a secret name outright
+// is caught by SECRET_PATH whether or not it is listed here.
 const SECRET_SAMPLES = [
-  ".env", ".env.local", ".env.production",
+  ".env", ".env.local",
+  ".env.development", ".env.development.local",
+  ".env.test", ".env.test.local",
+  ".env.production", ".env.production.local",
+  ".env.staging",
   ".kamal/secrets", ".kamal/secrets.staging",
   "config/master.key", "config/credentials/production.key",
 ]
@@ -138,6 +145,7 @@ export function grepReadsSecret(args: { path?: unknown, include?: unknown }): bo
     return true
   }
   if (typeof args.include === "string" && args.include !== "") {
+    if (SECRET_PATH.test(args.include.replace(EXAMPLE_FILE, ""))) return true
     const glob = new Bun.Glob(args.include)
     // ripgrep matches a glob with no slash against the basename, so try both.
     return SECRET_SAMPLES.some(path => glob.match(path) || glob.match(path.split("/").pop()!))
@@ -166,8 +174,8 @@ function blockedMessage(tool: string, args: ToolArgs | undefined): string | unde
 
 const denySecretReads: Plugin.Plugin & PluginModuleV1 = {
   id: "deny-secret-reads",
-  // V2: hooks are registered on the domain. The tool hook also runs for a
-  // call the model makes through Code Mode's `execute`.
+  // V2: hooks are registered on the tool domain. The hook also runs for a call
+  // the model makes through Code Mode's `execute`.
   async setup(ctx) {
     await ctx.tool.hook("execute.before", (event) => {
       const message = blockedMessage(event.tool, event.input as ToolArgs | undefined)

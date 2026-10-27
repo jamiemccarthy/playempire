@@ -10,6 +10,8 @@ CI.run do
   step "Security: Brakeman code analysis", "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error"
   step "Tests: RSpec", "bundle exec rspec --exclude-pattern 'spec/system/**/*_spec.rb'"
   step "Tests: Seeds", "env RAILS_ENV=test bin/rails db:seed:replant"
+  # Specs expect empty tables; empty them again so the next spec run doesn't hit the seeded rows.
+  step "Tests: Clear seeded rows", "env RAILS_ENV=test bin/rails db:truncate_all"
   step "Schema: database_consistency", "env RAILS_ENV=test bundle exec database_consistency -c .database_consistency.todo.yml"
 
   # Optional: Run system tests

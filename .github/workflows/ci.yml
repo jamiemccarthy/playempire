@@ -236,7 +236,13 @@ jobs:
     needs: [scan_ruby, lint, test, system-test, schema_consistency]
     runs-on: ubuntu-latest
     environment: production   # load-bearing — without this, environment-scoped secrets are invisible
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # rails-base itself is a template with no server to deploy to, so the job
+    # is skipped there (GitHub counts a skipped job as passing). Every fork has
+    # its own repository name, so in a fork this runs as written.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      github.repository != 'jamiemccarthy/rails-base'
 
     # `packages: write` lets this job push the built image to ghcr.io using
     # the built-in GITHUB_TOKEN — no PAT needed. `contents: read` is the

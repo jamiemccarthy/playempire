@@ -81,6 +81,10 @@ const GREP_MUST_BLOCK: GrepArgs[] = [
   { pattern: "KEY", include: "*.{rb,env}" },
   { pattern: "KEY", include: "*.key" },
   { pattern: "KEY", path: "config", include: "*.key" },
+  { pattern: "KEY", include: "*.development" },
+  { pattern: "KEY", include: "*.test" },
+  { pattern: "KEY", include: "*.production.local" },
+  { pattern: "KEY", include: ".env.ci" },
 ]
 
 const GREP_MUST_ALLOW: GrepArgs[] = [
@@ -90,6 +94,7 @@ const GREP_MUST_ALLOW: GrepArgs[] = [
   { pattern: "KEY", include: "*.rb" },
   { pattern: "KEY", include: "*.{rb,erb,yml}" },
   { pattern: "KEY", path: ".env.example" },
+  { pattern: "KEY", include: ".env.example" },
   { pattern: "KEY", path: ".kamal/secrets-common" },
   { pattern: "cat .env", path: "docs" },
 ]
