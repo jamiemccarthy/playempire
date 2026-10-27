@@ -2,7 +2,7 @@ name: Dependency Audit
 
 on:
   schedule:
-    - cron: "0 6 * * *" # Daily at 6am UTC
+    - cron: "0 6 * * 2,6" # Tuesday and Saturday at 6am UTC
   workflow_dispatch: # Allow manual trigger
 
 jobs:
