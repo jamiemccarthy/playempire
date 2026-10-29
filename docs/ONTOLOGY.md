@@ -377,7 +377,7 @@ refuse newline or control characters
 wait (≤ wait_timeout) until a prompt is outstanding
 if the caller passed the prompt it checked the line against and this one differs: refuse, send nothing
 if awaiting == :command:
-  refuse if line contains > or |
+  refuse if a word starts with > or |, outside double quotes   # where Empire's parse() reads redirection
   if an interception matches the first word by prefix (≥ its minimum abbreviation):
     answer locally, journal it as intercepted, stay at the command prompt; send nothing
   running_command = first word
@@ -851,8 +851,10 @@ question exactly and returns its meaning and a hint; no match shows Empire's
 text alone.
 
 **map and command line** — *Serves: G-5.* Typed coordinates highlight cells;
-typed direction letters draw a route from the last coordinate
-(`empire_directions.js`, `Empire::Directions`); a click puts a cell into the
+direction letters typed as the command's path argument (the one its form
+spells `<PATH|DESTINATION>`, matched by position) draw a route from the last
+coordinate before them, and the same letters as any other argument draw
+nothing (`empire_directions.js`, `Empire::Directions`); a click puts a cell into the
 command as the **map cell click** rule says. For move, test and explore the
 route is checked against the map and the first step the server would refuse
 is marked; the mobility estimate reproduces the server's costs

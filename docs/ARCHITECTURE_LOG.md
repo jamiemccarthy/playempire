@@ -12,6 +12,9 @@ current should cite them.
 
 ---
 
+### 2026-10-29 — Redirection screened where Empire reads it; routes drawn only for a path argument
+The gateway refused any command line holding `>` or `|`, which also refused conditions such as `resource * ?min>50`. It now refuses only a word that starts with one outside double quotes, which is where Empire's own parser reads redirection (D-14, R-4). The play page drew a route for direction letters anywhere after the last coordinate, so `designate 0,-2 g` drew a step west; it now draws one only for letters in the argument the command's form spells `<PATH|DESTINATION>` (R-65).
+
 ### 2026-10-22 — Display names and country names share one shape
 Jamie set the shape of both names: at most `NameFormat::MAX_LENGTH` (19, Empire's own limit) characters of ASCII letters and digits with single spaces between words, starting with a letter, since Empire reads a country argument that starts with a digit as a number (D-70). Country names were up to 19 characters of letters, digits, `-` and `_` with no spaces, and display names 3 to 24 characters that also allowed `-` and `_`. Because a country name can now hold a space, the gateway sends it to `coun` in double quotes and refuses one holding a quote, `EmpireCountryRename` quotes it in `edit c … n`, and the gateway's password filters read a quoted argument as one (R-1, R-7, R-24, R-116). A forum command reference may name a country with spaces, and no longer one with `-` or `_` or a leading digit. Requiring a display name before posting, built under D-66, moved into D-70 as decided; the rest of D-66 is still proposed.
 

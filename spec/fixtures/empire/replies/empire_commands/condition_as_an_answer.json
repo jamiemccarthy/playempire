@@ -1,0 +1,112 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Answers"
+      },
+      "result": {
+        "id": "e934f44d9285d8805086ca4bcf7ec8d1",
+        "game": "alpha",
+        "country": "Answers",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:09Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "designate",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Answers",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "e934f44d9285d8805086ca4bcf7ec8d1"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Answers",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "(sects)? ",
+              "command": "designate"
+            },
+            "session_id": "e934f44d9285d8805086ca4bcf7ec8d1"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Answers"
+      },
+      "result": {
+        "id": "e934f44d9285d8805086ca4bcf7ec8d1",
+        "game": "alpha",
+        "country": "Answers",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "(sects)? ",
+        "command": "designate",
+        "opened_at": "2026-10-29T23:14:09Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "* ?eff>50&civ>10",
+        "expect": {
+          "awaiting": "argument",
+          "question": "(sects)? "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Answers",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "0,0 100% capital  desig? ",
+              "command": "designate"
+            },
+            "session_id": "e934f44d9285d8805086ca4bcf7ec8d1"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -10,8 +10,10 @@ description: >
   `xdump`, `telegram`, `announce`, `execute`, deity commands, BTUs, or a country's
   Empire password. Carries a glossary of Empire's terms of art, player-side and
   programmer-side, for when a word like ETU, p.e., che, realm, `natid` or
-  `CANT_HAPPEN` needs decoding. Covers the Rails-to-gateway boundary and everything below it;
-  for the Rails half see the app's own code and CLAUDE.md.
+  `CANT_HAPPEN` needs decoding. Also load it when writing a spec for code that
+  calls `EmpireGateway`, which answers from replies recorded from a real game
+  (`EmpireReplies`, `EMPIRE_RECORD=1`). Covers the Rails-to-gateway boundary and
+  everything below it; for the Rails half see the app's own code and CLAUDE.md.
 ---
 
 # The Empire server, and talking to it
@@ -136,6 +138,7 @@ are all `c_telegram`, distinguished by `player->argp[0]`.
 | Line IDs, login handshake, prompts, multi-line input, what the client must answer | `references/protocol.md` |
 | The nation record, names, passwords, mailboxes, what `xdump` and `dump` expose, the `map` grid | `references/country-data.md` |
 | Update timing, pausing, backups, `empdump`, econfig keys, creating a world and its countries | `references/running-the-server.md` |
+| Writing a spec for code that calls `EmpireGateway`: recording real replies instead of writing them by hand | `references/testing-with-recorded-replies.md` |
 
 **Questions asked partway through a command** (the gateway's argument
 prompts) are listed in `lib/empire_commands/prompt_catalog.yml`, one entry per

@@ -1,0 +1,152 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Budget"
+      },
+      "result": {
+        "id": "8c3b391f73947e531e28d5fdc8f5dd91",
+        "game": "alpha",
+        "country": "Budget",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:07Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "budget",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Budget",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "8c3b391f73947e531e28d5fdc8f5dd91"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Budget",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Sector Type                     Production                          Cost",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Sector maintenance              2 sectors                            120",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Military payroll                110 mil, 0 res                       550",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Total expenses.......................................................669",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Income from taxes               2000 civs, 150 uws                 +1015",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Total income.......................................................+1015",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Balance forward                                                    25000",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Estimated delta                                                     +346",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Estimated new treasury.............................................25346",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 639
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "budget",
+              "issued_at": "2026-10-29 23:14:07 UTC"
+            },
+            "session_id": "8c3b391f73947e531e28d5fdc8f5dd91"
+          }
+        }
+      ]
+    }
+  ]
+}

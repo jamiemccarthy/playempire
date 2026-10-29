@@ -73,7 +73,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** if it never reaches a Rails object, no view, log line or error report can print it. Deity tables reach Rails only through the decoded `/nations`, `/relations` and `/world` endpoints.
 
 ### D-14 Redirection, pipes and client-side file reads are refused — *Decided*
-- **Why:** `C_REDIR`, `C_PIPE` and `C_EXECUTE` ask the *client* to write a file, run a shell command, or read a file. On the gateway that would be a file write, a shell, or a read of the game volume and the shared secret. `>` and `|` are refused only at a command prompt, because Empire reads them only there and a telegram may contain them.
+- **Why:** `C_REDIR`, `C_PIPE` and `C_EXECUTE` ask the *client* to write a file, run a shell command, or read a file. On the gateway that would be a file write, a shell, or a read of the game volume and the shared secret. `>` and `|` are refused only at a command prompt and only where a word starts with one outside quotes, because that is the only place Empire reads them (`parse()` in src/lib/gen/parse.c): `census * > out` redirects, while the condition `?min>50` and a telegram's text don't. If the screen ever misjudges a line, the server's redirect or pipe request is still refused with an interrupt.
 
 ## Fog of war and data
 

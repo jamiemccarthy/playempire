@@ -9,10 +9,14 @@
   <%= turbo_frame_tag "manual-modal", target: "_top" do %>
     <h1>Empire Manual</h1>
 
+    <%# Searches as the reader types (search_as_you_type_controller.js). The
+        field is permanent so the results arriving don't take it away from
+        under the cursor. %>
     <%= form_with url: manual_path, method: :get, local: true, class: "pe-manual__search" do |form| %>
       <%= form.search_field :q, value: params[:q], placeholder: "Search pages…",
-                            autocomplete: "off" %>
-      <%= form.submit "Search", class: "pe-btn pe-btn-secondary" %>
+                            autocomplete: "off", "aria-label": "Search the manual",
+                            id: "manual-search", data: { turbo_permanent: true,
+                            controller: "search-as-you-type", action: "input->search-as-you-type#typed" } %>
     <% end %>
 
     <% if params[:q].blank? %>

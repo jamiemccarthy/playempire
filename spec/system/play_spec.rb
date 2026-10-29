@@ -503,6 +503,36 @@ RSpec.describe "Playing a game", type: :system do
         expect(page).to have_no_button("Back")
       end
 
+      it "searches as the player types, keeping the field, with the searches as one step for Back" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal .pe-manual__subjects")
+        expect(page).to have_no_button("Search")
+
+        field = find_field("manual-search")
+        field.send_keys("mo")
+        # The subject list shows only when there is no search, so its going
+        # away is the search having run with nothing pressed.
+        expect(page).to have_no_css("dialog:modal .pe-manual__subjects")
+        field.send_keys("ve")
+        expect(page).to have_css("turbo-frame#manual-modal[complete][src*='q=move']")
+        expect(page).to have_current_path(game_play_path(game))
+        expect(find_field("manual-search").value).to eq("move")
+        expect(page.evaluate_script("document.activeElement.id")).to eq("manual-search")
+        expect(page).to have_no_button("Back")
+
+        within("dialog:modal") { click_link "move", exact: true }
+        expect(page).to have_css("dialog:modal h1", text: "MOVE")
+        click_button "Back"
+        expect(page).to have_no_css("dialog:modal .pe-manual__subjects")
+        expect(find_field("manual-search").value).to eq("move")
+        expect(page).to have_no_button("Back")
+      end
+
       it "opens at the page 'help move' shows" do
         sign_in_as(user)
         visit game_play_path(game)

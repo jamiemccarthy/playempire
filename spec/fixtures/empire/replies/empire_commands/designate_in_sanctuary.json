@@ -1,0 +1,89 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Sanctuary"
+      },
+      "result": {
+        "id": "ce3e41efd0463fe7ee6dd91ce8e2ec85",
+        "game": "alpha",
+        "country": "Sanctuary",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:10Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "designate 0,0 m",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Sanctuary",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "ce3e41efd0463fe7ee6dd91ce8e2ec85"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Sanctuary",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "\"designate\" is not a legal command",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Try \"list of commands\" or \"info\"",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "designate 0,0 m",
+              "issued_at": "2026-10-29 23:14:10 UTC"
+            },
+            "session_id": "ce3e41efd0463fe7ee6dd91ce8e2ec85"
+          }
+        }
+      ]
+    }
+  ]
+}

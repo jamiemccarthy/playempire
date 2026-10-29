@@ -492,6 +492,7 @@ when the relevant work is happening), rather than living here.
 | Keying a hash, grouping rows, reconciling data from another system, or a script that writes a file other code reads | `ruby-lookups-and-grouping` skill |
 | R2 uploads | `r2-upload` skill |
 | Anything in `gateway/`, an Empire command, the line protocol, or empserver C source | `empire-server` skill |
+| Writing or fixing a spec for code that calls `EmpireGateway` (record real replies, don't write them by hand) | `empire-server` skill § `testing-with-recorded-replies.md` |
 | How the game is played — commands, sectors, updates, what a new player needs to know | `how-to-play-empire` skill |
 | Designing or building the bot that plays Empire | `empire-bot-design` skill |
 | Auth (signup / signin / password reset / rack-attack) | `rails-authentication` skill |

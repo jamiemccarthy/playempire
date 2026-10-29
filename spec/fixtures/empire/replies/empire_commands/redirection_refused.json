@@ -1,0 +1,88 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Redirect"
+      },
+      "result": {
+        "id": "74301d6257af94127eae9805e71c6213",
+        "game": "alpha",
+        "country": "Redirect",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:10Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "census * > out",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "error": {
+        "class": "EmpireGateway::Refused",
+        "message": "redirection is not available in this client"
+      }
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Redirect",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "74301d6257af94127eae9805e71c6213"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Redirect"
+      },
+      "result": {
+        "id": "74301d6257af94127eae9805e71c6213",
+        "game": "alpha",
+        "country": "Redirect",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "command",
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:10Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "census * |more",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "error": {
+        "class": "EmpireGateway::Refused",
+        "message": "redirection is not available in this client"
+      }
+    },
+    {
+      "method": "gateway_posts",
+      "posts": []
+    }
+  ]
+}

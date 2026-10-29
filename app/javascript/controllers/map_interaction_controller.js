@@ -6,9 +6,10 @@ import { routeMobility } from "empire_mobility"
 //
 // 1. Coordinate highlighting: as the player types x,y tokens into the
 //    command input, the matching map cells light up.
-// 2. Route drawing: if the player types direction letters (y u g j b n),
-//    an SVG polyline traces the path over the map from the last typed
-//    coordinate.
+// 2. Route drawing: if the player types direction letters (y u g j b n)
+//    as the command's path argument, an SVG polyline traces the path over
+//    the map from the last typed coordinate. The same letters anywhere else
+//    (`designate 0,-2 g`, a gold mine) are not a route.
 // 3. Click-to-fill: clicking a map cell inserts its coordinate into the
 //    command input at the current argument position, but only when the
 //    current argument is a sector-coordinate type (SECT, DESTINATION,
@@ -64,6 +65,9 @@ export default class extends Controller {
     // The full name of the command being typed, from the help endpoint. The
     // route check applies different rules per command.
     this.routeCommand = null
+    // Which of that command's arguments is a path (<PATH|DESTINATION>), by
+    // position, or null for a command with none.
+    this.pathArgIndex = null
 
     this.onInput = this.onInput.bind(this)
     this.onAsking = this.onAsking.bind(this)
@@ -151,6 +155,7 @@ export default class extends Controller {
   // scrolled away to look at something is not pulled back every few seconds.
   update(text, { follow = false } = {}) {
     this.lastText = text
+    this.lastFollow = follow
     this.clearHighlight()
     this.removeSvg()
 
@@ -222,23 +227,16 @@ export default class extends Controller {
   // ── Route drawing ─────────────────────────────────────────────────────
 
   drawRouteIfPresent(text, coords, follow) {
-    // Find direction letters after the last coordinate, or after the
-    // command name if no coordinate was typed yet.
-    let origin = null
-    let routeStart = 0
+    // The route is the word in the path argument's place, starting from the
+    // last coordinate typed before it.
+    const route = this.routeWord(text)
+    if (!route) return null
+    const before = coords.filter(c => c.end <= route.start)
+    if (before.length === 0) return null
+    const last = before[before.length - 1]
+    const origin = { x: last.x, y: last.y }
 
-    if (coords.length > 0) {
-      const last = coords[coords.length - 1]
-      origin = { x: last.x, y: last.y }
-      routeStart = last.end
-    }
-
-    const routePart = text.slice(routeStart)
-    const routeLetters = routePart.match(/[yugjbnh]+/i)
-    if (!routeLetters || routeLetters[0].length === 0) return null
-    if (!origin) return null
-
-    const points = walkRoute(origin.x, origin.y, routeLetters[0])
+    const points = walkRoute(origin.x, origin.y, route.letters)
     if (points.length < 2) return null
 
     const sectorAt = (x, y) => this.sectorAt(x, y)
@@ -248,6 +246,16 @@ export default class extends Controller {
     this.drawPath(points, block)
     if (follow) this.keepInView(points)
     return { block, mobility }
+  }
+
+  // The typed word in the path argument's position, when it is all direction
+  // letters, with where it starts in the text. Words are matched to
+  // arguments by position, as the help endpoint and the server match them.
+  routeWord(text) {
+    if (this.pathArgIndex === null) return null
+    const word = [...text.matchAll(/\S+/g)][this.pathArgIndex + 1]
+    if (!word || !/^[yugjbnh]+$/i.test(word[0])) return null
+    return { letters: word[0], start: word.index }
   }
 
   // The mobility estimate for a commodity route typed in full on the command
@@ -584,7 +592,9 @@ export default class extends Controller {
       // only the reply for the latest text may set the argument type.
       if (text !== this.lastHelpText) return
 
-      this.noteCommand(data && !data.error && !data.info ? data.command : null)
+      const known = data && !data.error && !data.info
+      this.pathArgIndex = known ? this.pathIndexIn(data.arguments || []) : null
+      this.noteCommand(known ? data.command : null)
       if (!data || data.error || data.info) {
         this.currentArgType = null
         return
@@ -601,12 +611,21 @@ export default class extends Controller {
     }
   }
 
+  // The position of the argument that takes a path: every command with a
+  // route spells it <PATH|DESTINATION>, or <PATH> alone.
+  pathIndexIn(args) {
+    const index = args.findIndex(a => (a.alternatives || [a.name]).some(name => /(^|-)PATH$/i.test(name)))
+    return index === -1 ? null : index
+  }
+
   // The route is drawn before the help endpoint says which command is being
   // typed, so when that answer changes the command, redraw with its rules.
   noteCommand(command) {
     if (command === this.routeCommand) return
     this.routeCommand = command || null
-    if (this.lastText) this.update(this.lastText)
+    // A route first drawn here, rather than as it was typed, still follows
+    // the typing if the text came from typing.
+    if (this.lastText) this.update(this.lastText, { follow: this.lastFollow })
   }
 
   // ── Sector inspector ──────────────────────────────────────────────────

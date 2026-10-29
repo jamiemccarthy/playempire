@@ -1,0 +1,127 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Abandon"
+      },
+      "result": {
+        "id": "b949be290bea0d16ae559d202d0f6ddd",
+        "game": "alpha",
+        "country": "Abandon",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:07Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "designate",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Abandon",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "b949be290bea0d16ae559d202d0f6ddd"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Abandon",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "(sects)? ",
+              "command": "designate"
+            },
+            "session_id": "b949be290bea0d16ae559d202d0f6ddd"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Abandon"
+      },
+      "result": {
+        "id": "b949be290bea0d16ae559d202d0f6ddd",
+        "game": "alpha",
+        "country": "Abandon",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "(sects)? ",
+        "command": "designate",
+        "opened_at": "2026-10-29T23:14:07Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "",
+        "expect": {
+          "awaiting": "argument",
+          "question": "(sects)? "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Abandon",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Usage: designate <SECTS> <type>",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "designate",
+              "issued_at": "2026-10-29 23:14:07 UTC"
+            },
+            "session_id": "b949be290bea0d16ae559d202d0f6ddd"
+          }
+        }
+      ]
+    }
+  ]
+}

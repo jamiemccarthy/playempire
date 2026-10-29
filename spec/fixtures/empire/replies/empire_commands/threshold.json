@@ -1,0 +1,262 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Threshold"
+      },
+      "result": {
+        "id": "488008b9c4a84b106957e1fd805b40cb",
+        "game": "alpha",
+        "country": "Threshold",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:06Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "threshold f 0,0 100",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Threshold",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "488008b9c4a84b106957e1fd805b40cb"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Threshold",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 639
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "threshold f 0,0 100",
+              "issued_at": "2026-10-29 23:14:06 UTC"
+            },
+            "session_id": "488008b9c4a84b106957e1fd805b40cb"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Threshold"
+      },
+      "result": {
+        "id": "488008b9c4a84b106957e1fd805b40cb",
+        "game": "alpha",
+        "country": "Threshold",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "command",
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:06Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "threshold",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Threshold",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "What commodity? ",
+              "command": "threshold"
+            },
+            "session_id": "488008b9c4a84b106957e1fd805b40cb"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Threshold"
+      },
+      "result": {
+        "id": "488008b9c4a84b106957e1fd805b40cb",
+        "game": "alpha",
+        "country": "Threshold",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "What commodity? ",
+        "command": "threshold",
+        "opened_at": "2026-10-29T23:14:06Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "i",
+        "expect": {
+          "awaiting": "argument",
+          "question": "What commodity? "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Threshold",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "(sects)? ",
+              "command": "threshold"
+            },
+            "session_id": "488008b9c4a84b106957e1fd805b40cb"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Threshold"
+      },
+      "result": {
+        "id": "488008b9c4a84b106957e1fd805b40cb",
+        "game": "alpha",
+        "country": "Threshold",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "(sects)? ",
+        "command": "threshold",
+        "opened_at": "2026-10-29T23:14:06Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "0,0",
+        "expect": {
+          "awaiting": "argument",
+          "question": "(sects)? "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Threshold",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "0,0 capital  threshold? ",
+              "command": "threshold"
+            },
+            "session_id": "488008b9c4a84b106957e1fd805b40cb"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Threshold"
+      },
+      "result": {
+        "id": "488008b9c4a84b106957e1fd805b40cb",
+        "game": "alpha",
+        "country": "Threshold",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "0,0 capital  threshold? ",
+        "command": "threshold",
+        "opened_at": "2026-10-29T23:14:06Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "50",
+        "expect": {
+          "awaiting": "argument",
+          "question": "0,0 capital  threshold? "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Threshold",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 638
+            },
+            "journal": {
+              "sequence": 2,
+              "command": "threshold",
+              "issued_at": "2026-10-29 23:14:06 UTC"
+            },
+            "session_id": "488008b9c4a84b106957e1fd805b40cb"
+          }
+        }
+      ]
+    }
+  ]
+}

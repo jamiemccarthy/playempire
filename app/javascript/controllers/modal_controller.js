@@ -59,7 +59,16 @@ export default class extends Controller {
     const current = this.history.at(-1)
     if (current) current.scroll = this.scroller()?.scrollTop || 0
     const url = event.detail.url.href
-    if (!this.sameUrl(current?.url, url)) this.history.push({ url, scroll: 0 })
+    if (this.sameUrl(current?.url, url)) {
+      // Reloading the page already on top adds nothing.
+    } else if (source.tagName === "FORM" && current && this.samePath(current.url, url)) {
+      // The search runs as the reader types, so one search is many fetches
+      // from the same page; Back should skip them all, not step through
+      // each word typed.
+      current.url = url
+    } else {
+      this.history.push({ url, scroll: 0 })
+    }
     this.updateBack()
   }
 
@@ -99,6 +108,10 @@ export default class extends Controller {
 
   sameUrl(a, b) {
     return Boolean(a && b) && this.absolute(a) === this.absolute(b)
+  }
+
+  samePath(a, b) {
+    return new URL(this.absolute(a)).pathname === new URL(this.absolute(b)).pathname
   }
 
   showModal() {

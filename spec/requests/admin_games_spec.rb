@@ -187,7 +187,7 @@ RSpec.describe "Admin game actions", type: :request do
         [ :write, "playempire-game-1", { "schedule" => "every 10 minutes\n" } ],
         [ :open_session, Game::DEITY_NAME, true ],
         [ :run_command, "reload" ],
-        [ :run_command, "xdump updates" ],
+        [ :run_command, "xdump updates *" ],
         [ :close_session ]
       ])
     end

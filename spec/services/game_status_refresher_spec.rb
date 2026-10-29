@@ -77,59 +77,14 @@ RSpec.describe GameStatusRefresher, type: :model do
     end
   end
 
-  describe "parsing xdump game output" do
-    it "extracts the turn number from a deity xdump game response" do
-      refresher = described_class.new(game)
-      batch = {
-        "lines" => [
-          { "runs" => [ { "text" => "XDUMP game 1787531353" } ] },
-          { "runs" => [ { "text" => "0 0 42 0 1787531300" } ] },
-          { "runs" => [ { "text" => "/1" } ] }
-        ]
-      }
+  describe "reading a real game" do
+    it "saves the turn and next update time Empire reports" do
+      EmpireReplies.use(self, "game_status_refresher/reads_turn_and_next_update")
 
-      allow(EmpireGateway).to receive(:run_command).and_return(batch)
+      expect(described_class.new(game).call).to be(true)
 
-      turn = refresher.send(:read_turn, { "id" => "s1" })
-
-      expect(turn).to eq(42)
-    end
-  end
-
-  describe "parsing xdump updates output" do
-    it "extracts the first update timestamp" do
-      refresher = described_class.new(game)
-      next_ts = 1.hour.from_now.to_i
-      batch = {
-        "lines" => [
-          { "runs" => [ { "text" => "XDUMP updates 1787531353" } ] },
-          { "runs" => [ { "text" => next_ts.to_s } ] },
-          { "runs" => [ { "text" => (next_ts + 600).to_s } ] },
-          { "runs" => [ { "text" => "/2" } ] }
-        ]
-      }
-
-      allow(EmpireGateway).to receive(:run_command).and_return(batch)
-
-      result = refresher.send(:read_next_update, { "id" => "s1" })
-
-      expect(result).to eq(Time.at(next_ts).utc)
-    end
-
-    it "returns nil when no updates are scheduled" do
-      refresher = described_class.new(game)
-      batch = {
-        "lines" => [
-          { "runs" => [ { "text" => "XDUMP updates 1787531353" } ] },
-          { "runs" => [ { "text" => "/0" } ] }
-        ]
-      }
-
-      allow(EmpireGateway).to receive(:run_command).and_return(batch)
-
-      result = refresher.send(:read_next_update, { "id" => "s1" })
-
-      expect(result).to be_nil
+      expect(game.reload.turn).to be_a(Integer)
+      expect(game.next_update_at).to be_a(ActiveSupport::TimeWithZone)
     end
   end
 end

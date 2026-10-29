@@ -318,6 +318,47 @@ RSpec.describe Empire::Session do
     end
 
     # R-4
+    it "refuses `|` starting a word, which the server reads as a pipe" do
+      session, = logged_in("6 0 640")
+      session.poll
+
+      expect { session.send_line("census * |more") }
+        .to raise_error(Empire::RefusedInput, /redirection/)
+    end
+
+    # R-4
+    it "sends `>` and `|` inside a word, where the server reads them as part of it" do
+      session, connection = logged_in("6 0 640")
+      session.poll
+      session.send_line("resource * ?min>50&fert>10")
+
+      expect(connection.sent.last).to eq("resource * ?min>50&fert>10")
+    end
+
+    # R-4
+    describe ".redirection?" do
+      # The server's own parse() (src/lib/gen/parse.c) decides; these follow it.
+      {
+        "census * > out" => true,
+        "census * >out" => true,
+        ">out census" => true,
+        "census *\t| more" => true,
+        "census * |more" => true,
+        "resource * ?min>50" => false,
+        "census *|more" => false,
+        "census * ?des#c&eff>50" => false,
+        "census \"a > b\"" => false,
+        "census \"a b\" >out" => true,
+        "census \">out\"" => false,
+        "census * \"unclosed > out" => false
+      }.each do |line, redirects|
+        it "#{redirects ? 'finds' : 'finds no'} redirection in #{line.inspect}" do
+          expect(Empire::Session.redirection?(line)).to be(redirects)
+        end
+      end
+    end
+
+    # R-4
     it "allows those characters at an argument prompt, where the server does not" do
       session, connection = logged_in("4 Telegram text: ")
       session.poll

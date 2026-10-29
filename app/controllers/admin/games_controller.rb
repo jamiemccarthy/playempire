@@ -186,7 +186,7 @@ module Admin
     def reload_and_check
       DeitySession.open(@game, wait: DeitySession::PAGE_WAIT) do |session|
         EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "reload")
-        batch = EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "xdump updates")
+        batch = EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "xdump updates *")
         parse_update_info(batch)
       end
     end

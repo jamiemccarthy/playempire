@@ -73,14 +73,33 @@ module Empire
     # command line and answers whether this is one of them.
     Silence = Struct.new(:reason, :matches, keyword_init: true)
 
-    # Redirection characters. `doc/clients-howto` says the server recognises
-    # redirection only on command lines, never on argument lines, so screening
-    # command lines is both sufficient and unambiguous.
-    #
     # C_REDIR asks the client to write the command's output to a file and
     # C_PIPE asks it to run a shell command. Neither is something a web client
     # should ever do, so the safe move is to never let the server ask.
-    REDIRECTION = /[>|]/
+    #
+    # The server recognises redirection only on command lines, never on
+    # argument lines (`doc/clients-howto`), and only where a word starts with
+    # `>` or `|` outside double quotes (`parse()`, src/lib/gen/parse.c). So
+    # `census * > file` is redirection, and `resource * ?min>50` is a
+    # condition. A word starts after whitespace that isn't inside quotes;
+    # whitespace inside quotes continues the word. Should this ever disagree
+    # with the server, its C_REDIR or C_PIPE is still refused with an
+    # interrupt (#refuse_redirection).
+    def self.redirection?(line)
+      quoted = false
+      word_start = true
+      line.each_char do |char|
+        if !quoted && char.match?(/\s/)
+          word_start = true
+          next
+        end
+        return true if word_start && (char == ">" || char == "|")
+
+        word_start = false
+        quoted = !quoted if char == '"'
+      end
+      false
+    end
 
     # Control characters are not allowed in input, except tab.
     FORBIDDEN_IN_INPUT = /[\x00-\x08\x0a-\x1f\x7f]/
@@ -334,7 +353,7 @@ module Empire
     # across both, nothing else can have changed @awaiting in between.
     def write_ready_line(line, silent: false, journal: false)
       if @awaiting == :command
-        raise RefusedInput, "redirection is not available in this client" if line.match?(REDIRECTION)
+        raise RefusedInput, "redirection is not available in this client" if Session.redirection?(line)
 
         interception = interception_for(line)
         return answer_locally(interception, line, journal: journal) if interception

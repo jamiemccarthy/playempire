@@ -5,9 +5,9 @@
 # next_update_at always names the following update.
 #
 # Called periodically by GameStatusRefreshJob. The turn number comes from
-# `xdump game` (field 3 for a deity: upd_disable down turn tick rt), and the
-# next update time comes from `xdump updates` (the first record's time field,
-# a Unix timestamp).
+# `xdump game *` (field 3 for a deity: upd_disable down turn tick rt), and the
+# next update time comes from `xdump updates *` (the first record's time field,
+# a Unix timestamp). Without the `*`, xdump stops to ask which records.
 class GameStatusRefresher
   attr_reader :game
 
@@ -73,7 +73,7 @@ class GameStatusRefresher
     batch = EmpireGateway.run_command(
       game: game.name,
       session_id: session.fetch("id"),
-      line: "xdump game"
+      line: "xdump game *"
     )
     lines = batch_lines(batch)
     # Deity sees: XDUMP game <ts> / upd_disable down turn tick rt / /1
@@ -89,7 +89,7 @@ class GameStatusRefresher
     batch = EmpireGateway.run_command(
       game: game.name,
       session_id: session.fetch("id"),
-      line: "xdump updates"
+      line: "xdump updates *"
     )
     lines = batch_lines(batch)
     # Format: XDUMP updates <ts> / <timestamp> / ... / /<count>

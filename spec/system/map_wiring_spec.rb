@@ -98,6 +98,26 @@ RSpec.describe "Map and command line wiring", type: :system do
       expect(page).to have_no_css("svg.pe-map__path")
     end
 
+    it "draws no route for direction letters that aren't the path argument" do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => -2, "y" => 0, "char" => "-", "tier" => "owned", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => "-", "tier" => "owned", "sect" => nil }
+      ])
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+
+      # g is west as a direction, and a gold mine as a designation.
+      type_command("designate 0,0 g")
+      expect(page).to have_css(".pe-cmdhelp__arg--current", text: /type/i)
+      expect(page).to have_no_css("svg.pe-map__path", visible: :all)
+
+      # The same letter in move's path argument is a route.
+      type_command("move c 0,0 18 g")
+      expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
+    end
+
     # How far, in pixels, the route's first point sits from the centre of the
     # origin cell, as [dx, dy] in viewport coordinates.
     def route_start_offset(x, y)

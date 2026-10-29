@@ -1,0 +1,81 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Telegrams"
+      },
+      "result": {
+        "id": "375a0f2b91c0cb7363511ecf0183dbd1",
+        "game": "alpha",
+        "country": "Telegrams",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:07Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "telegram Telegrams",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Telegrams",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "375a0f2b91c0cb7363511ecf0183dbd1"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Telegrams",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Private messages are sent and read in the web client, not here.",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "telegram Telegrams",
+              "issued_at": "2026-10-29 23:14:07 UTC",
+              "intercepted": true
+            },
+            "session_id": "375a0f2b91c0cb7363511ecf0183dbd1"
+          }
+        }
+      ]
+    }
+  ]
+}

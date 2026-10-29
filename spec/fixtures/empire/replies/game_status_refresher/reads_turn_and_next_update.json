@@ -1,0 +1,254 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "POGO",
+        "deity": true
+      },
+      "result": {
+        "id": "f62892e07707e8d976159624c7459a06",
+        "game": "test-game",
+        "country": "POGO",
+        "deity": true,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T22:23:59Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "xdump game *"
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "XDUMP game 1793312639",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "0 0 1 0 0",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "/1",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "xdump updates *"
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "XDUMP updates 1793312639",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793348580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793384580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793420580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793456580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793492580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793528580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793564580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793600580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793636580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793672580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793708580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793744580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793780580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793816580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1793852580",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "/15",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    },
+    {
+      "method": "close_session",
+      "arguments": {},
+      "result": true
+    }
+  ],
+  "gateway_posts": [
+    {
+      "country": "POGO",
+      "output": {
+        "kind": "batch",
+        "lines": [],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        }
+      }
+    }
+  ]
+}

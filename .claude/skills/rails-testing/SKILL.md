@@ -213,6 +213,7 @@ starts up.
 | Writing FactoryBot factories or hitting collision/uniqueness errors | `references/factories.md` |
 | Writing model or request specs and hit RSpec hooks/`skip:`/`pending`/`let`/`dom_id` quirks | `references/rspec-patterns.md` |
 | Testing code that calls an external API — VCR setup, deterministic ordering for `ORDER BY RANDOM()`, when to stub vs cassette | `references/external-apis.md` |
+| Testing code that calls `EmpireGateway` (this project only): replies recorded from a real game with `EmpireReplies` | `empire-server` skill, `references/testing-with-recorded-replies.md` |
 | Anything Capybara/Selenium/Turbo-related (the Chrome driver setup, clicks or typing silently ignored, broadcast assertions, geometry, dialog Escape) | `rails-turbo` skill, especially `references/system-specs.md` |
 | Brakeman "not the latest version" error, wanting to bisect through `rake rspec:claude`, or a failing system spec's screenshot | `references/troubleshooting.md` |
 

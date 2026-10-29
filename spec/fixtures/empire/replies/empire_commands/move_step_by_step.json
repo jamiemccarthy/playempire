@@ -1,0 +1,305 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MoveSteps"
+      },
+      "result": {
+        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "game": "alpha",
+        "country": "MoveSteps",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "opened_at": "2026-10-29T23:14:08Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "move",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "MoveSteps",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "MoveSteps",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "move what? ",
+              "command": "move"
+            },
+            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MoveSteps"
+      },
+      "result": {
+        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "game": "alpha",
+        "country": "MoveSteps",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "move what? ",
+        "command": "move",
+        "opened_at": "2026-10-29T23:14:08Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "c",
+        "expect": {
+          "awaiting": "argument",
+          "question": "move what? "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "MoveSteps",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "from sector : ",
+              "command": "move"
+            },
+            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MoveSteps"
+      },
+      "result": {
+        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "game": "alpha",
+        "country": "MoveSteps",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "from sector : ",
+        "command": "move",
+        "opened_at": "2026-10-29T23:14:08Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "0,0",
+        "expect": {
+          "awaiting": "argument",
+          "question": "from sector : "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "MoveSteps",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "argument",
+              "text": "Number of civilians to move? (max 1000) ",
+              "command": "move"
+            },
+            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MoveSteps"
+      },
+      "result": {
+        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "game": "alpha",
+        "country": "MoveSteps",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "Number of civilians to move? (max 1000) ",
+        "command": "move",
+        "opened_at": "2026-10-29T23:14:08Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "1",
+        "expect": {
+          "awaiting": "argument",
+          "question": "Number of civilians to move? (max 1000) "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "MoveSteps",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "    - -      eff   mob   civ  mil   uw food  work  avail",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "   - c c     100   127   999   55   75    0   100     0",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "    - -",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "argument",
+              "text": "<127.0: c 0,0> ",
+              "command": "move"
+            },
+            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MoveSteps"
+      },
+      "result": {
+        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "game": "alpha",
+        "country": "MoveSteps",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "<127.0: c 0,0> ",
+        "command": "move",
+        "opened_at": "2026-10-29T23:14:08Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "jh",
+        "expect": {
+          "awaiting": "argument",
+          "question": "<127.0: c 0,0> "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "MoveSteps",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "No mobility used",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "127 mob left in 0,0",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 639
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "move",
+              "issued_at": "2026-10-29 23:14:08 UTC"
+            },
+            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+          }
+        }
+      ]
+    }
+  ]
+}
