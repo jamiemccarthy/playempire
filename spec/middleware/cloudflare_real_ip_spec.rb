@@ -96,6 +96,16 @@ RSpec.describe CloudflareRealIp do
       expect(env["REMOTE_ADDR"]).to eq("127.0.0.1")
     end
 
+    it "skips only the one private hop our own proxies add" do
+      env = call_with(
+        "REMOTE_ADDR" => "127.0.0.1",
+        "HTTP_X_FORWARDED_FOR" => "#{cloudflare_edge}, 10.0.0.7, 172.18.0.5",
+        "HTTP_CF_CONNECTING_IP" => "203.0.113.9"
+      )
+
+      expect(env["REMOTE_ADDR"]).to eq("127.0.0.1")
+    end
+
     it "refuses a chain of nothing but private hops" do
       env = call_with(
         "REMOTE_ADDR" => "127.0.0.1",

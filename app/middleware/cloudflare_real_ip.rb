@@ -71,14 +71,15 @@ class CloudflareRealIp
   # The peer is the last public entry in the incoming X-Forwarded-For chain:
   # whatever a client sends arrives first, kamal-proxy appends the address it
   # accepted the connection from, and Thruster (in front of Puma in the
-  # container) appends kamal-proxy's own private address after that. So
-  # private and loopback entries at the end are our own hops, and are skipped;
-  # earlier entries are client-supplied and prove nothing. REMOTE_ADDR is no
+  # container) appends kamal-proxy's own private address after that. So one
+  # private or loopback entry at the end is our own hop and is skipped — only
+  # one, so nothing else on a private network can add an entry of its own and
+  # pass; earlier entries are client-supplied and prove nothing. REMOTE_ADDR is no
   # use here — behind the proxies it is a container address, never a
   # Cloudflare one.
   def from_cloudflare?(env)
     addresses = env[FORWARDED_FOR].to_s.split(",").map { |entry| parse(entry.strip) }
-    addresses.pop while addresses.last && own_hop?(addresses.last)
+    addresses.pop if addresses.last && own_hop?(addresses.last)
     address = addresses.last
     return false unless address
 
