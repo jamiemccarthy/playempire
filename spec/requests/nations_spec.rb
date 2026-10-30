@@ -99,6 +99,19 @@ RSpec.describe "Nations", type: :request do
     context "when the play page's nation pane is asking" do
       let(:frame) { { "Turbo-Frame" => "nation-pane" } }
 
+      # R-17
+      it "says the pane fills once the country leaves sanctuary" do
+        allow(EmpireGateway).to receive(:nation)
+          .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")
+        sign_in
+
+        get game_nation_path(game), headers: frame
+
+        expect(response).to have_http_status(:ok)
+        frame_element = Nokogiri::HTML5(response.body).at_css("turbo-frame#nation-pane")
+        expect(frame_element.text).to include("Nation status appears once you leave sanctuary (break).")
+      end
+
       it "leaves the pane alone rather than redirecting when a question is outstanding" do
         allow(EmpireGateway).to receive(:nation)
           .and_raise(EmpireGateway::AwaitingAnswer, "the session is waiting for an answer")

@@ -28,9 +28,13 @@ class MapsController < ApplicationController
       alert: "The map was just refreshed. Try again in a moment.")
   end
 
+  # On the play page the pane says why it's empty, rather than holding its
+  # "Loading…" placeholder until the player leaves sanctuary.
   def report_sanctuary_blocked
-    hold_pane || redirect_to(game_play_path(@game),
-      alert: "Run \"break\" first — the map isn't available until your country leaves sanctuary.")
+    return render(:sanctuary) if turbo_frame_request?
+
+    redirect_to(game_play_path(@game),
+                alert: "Run \"break\" first — the map isn't available until your country leaves sanctuary.")
   end
 
   # Reading the map needs a command prompt, and the player's own command is
