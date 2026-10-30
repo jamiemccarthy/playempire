@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-29 — The sector inspector keeps only Designate, in two columns
+After Jamie's first production game, the sector inspector lost its Distribute,
+Census, Move and Build buttons (and Move's and Build's rows of choices,
+`MapsHelper::SECTOR_COMMANDS` and `SECTOR_BUILD_KINDS`); Designate is the one
+button left. Its figures are two label/value pairs to a row instead of three,
+under short labels with the full name on hover, so the panel's width holds
+them with no scrolling, and it has even padding on all four sides (R-95).
+
 ### 2026-10-29 — Redirection screened where Empire reads it; routes drawn only for a path argument
 The gateway refused any command line holding `>` or `|`, which also refused conditions such as `resource * ?min>50`. It now refuses only a word that starts with one outside double quotes, which is where Empire's own parser reads redirection (D-14, R-4). The play page drew a route for direction letters anywhere after the last coordinate, so `designate 0,-2 g` drew a step west; it now draws one only for letters in the argument the command's form spells `<PATH|DESTINATION>` (R-65).
 

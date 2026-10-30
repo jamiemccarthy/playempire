@@ -116,31 +116,6 @@ module MapsHelper
                                             data: { coordinate_x: cell["x"], coordinate_y: cell["y"] })
   end
 
-  # The sector inspector's buttons: a label and the command line it fills in,
-  # with %s standing for the selected sector's "x,y". Each follows the form in
-  # lib/empire_commands/command_table.rb (`designate <SECTS> <type>`,
-  # `move <COMM> <SECT> ...`, `build <s|l|b|p|n|t> <SECTS> ...`,
-  # `census <SECTS>`, `distribute <SECTS> ...`); the player finishes and sends
-  # the line (D-57).
-  SECTOR_COMMANDS = [
-    [ "Designate", "designate %s " ],
-    [ "Distribute", "distribute %s " ],
-    [ "Census", "census %s" ]
-  ].freeze
-
-  # The two commands whose first argument the player picks from a row of
-  # choices on the card rather than from a default. "move" offers the
-  # commodities the sector holds (the controller builds that row); "build"
-  # offers these, the letters `build` reads as its first argument (buil.c).
-  SECTOR_BUILD_KINDS = [
-    [ "ship", "s" ],
-    [ "land unit", "l" ],
-    [ "plane", "p" ],
-    [ "bridge span", "b" ],
-    [ "nuke", "n" ],
-    [ "tower", "t" ]
-  ].freeze
-
   private
 
   def map_cell_sect_lines(sect)

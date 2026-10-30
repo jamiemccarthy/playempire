@@ -25,8 +25,8 @@ import { routeMobility } from "empire_mobility"
 //    case it only fills. The inspector panel (maps/_inspector.html.erb, always
 //    on the page beside the map, outside the reloading frame) shows the
 //    figures the selected cell already carries when the player owns it (a
-//    placeholder otherwise), and its buttons prefill commands about the sector
-//    through command#prefill.
+//    placeholder otherwise), and its Designate button prefills a command for
+//    the sector through command#prefill.
 //
 // 6. Map layers: the picker colours each owned cell by one figure from its
 //    data-sector (efficiency, mobility, civilians, food). No request.
@@ -73,8 +73,6 @@ export default class extends Controller {
     this.onAsking = this.onAsking.bind(this)
     this.onClick = this.onClick.bind(this)
     this.onFrameLoad = this.onFrameLoad.bind(this)
-    this.onCardClick = this.onCardClick.bind(this)
-    this.onCardKeydown = this.onCardKeydown.bind(this)
     this.onNationLoad = this.onNationLoad.bind(this)
     this.onUnitLink = this.onUnitLink.bind(this)
     this.onDragStart = this.onDragStart.bind(this)
@@ -91,10 +89,6 @@ export default class extends Controller {
     this.element.addEventListener("click", this.onClick)
     this.onCoordinateLink = this.onCoordinateLink.bind(this)
     document.addEventListener("click", this.onCoordinateLink)
-    if (this.card) {
-      this.card.addEventListener("click", this.onCardClick)
-      this.card.addEventListener("keydown", this.onCardKeydown)
-    }
 
     // Re-attach highlight and path after the map turbo-frame reloads.
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
@@ -115,10 +109,6 @@ export default class extends Controller {
     document.removeEventListener("command:asking", this.onAsking)
     this.element.removeEventListener("click", this.onClick)
     document.removeEventListener("click", this.onCoordinateLink)
-    if (this.card) {
-      this.card.removeEventListener("click", this.onCardClick)
-      this.card.removeEventListener("keydown", this.onCardKeydown)
-    }
     const frame = this.element.querySelector("turbo-frame[id='map-pane']")
     if (frame) frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.clearHighlight()
@@ -630,11 +620,14 @@ export default class extends Controller {
 
   // ── Sector inspector ──────────────────────────────────────────────────
 
-  static ITEM_NAMES = {
-    c: "Civilians", m: "Military", u: "Uncompensated workers", f: "Food",
-    s: "Shells", g: "Guns", p: "Petrol", i: "Iron ore", d: "Gold dust",
-    b: "Gold bars", o: "Oil", l: "Light construction materials",
-    h: "Heavy construction materials", r: "Radioactive materials"
+  // Each item's letter, the short label the panel shows (the sector table's
+  // where it has one) and its full name, shown on hover.
+  static ITEMS = {
+    c: ["Civ", "Civilians"], m: ["Mil", "Military"], u: ["Uw", "Uncompensated workers"],
+    f: ["Food", "Food"], s: ["Shell", "Shells"], g: ["Gun", "Guns"], p: ["Pet", "Petrol"],
+    i: ["Iron", "Iron ore"], d: ["Dust", "Gold dust"], b: ["Bar", "Gold bars"], o: ["Oil", "Oil"],
+    l: ["Lcm", "Light construction materials"], h: ["Hcm", "Heavy construction materials"],
+    r: ["Rad", "Radioactive materials"]
   }
 
   select(cell) {
@@ -662,39 +655,37 @@ export default class extends Controller {
     const sector = cell?.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
     const content = this.card.querySelector("[data-inspector-content]")
     content.hidden = !sector
-    if (!sector) {
-      this.closeChoices()
-      return
-    }
+    if (!sector) return
 
     const coords = `${cell.dataset.x},${cell.dataset.y}`
     this.card.querySelector("[data-inspector-field='coords']").textContent = coords
 
+    // [label, value, full name]. Short labels keep two pairs to a row in the
+    // panel's width.
     const rows = [
-      ["Designation", cell.textContent.trim()],
-      ["Efficiency", `${sector.effic ?? 0}%`],
-      ["Mobility", String(sector.mobil ?? 0)]
+      ["Des", cell.textContent.trim(), "Designation"],
+      ["Eff", `${sector.effic ?? 0}%`, "Efficiency"],
+      ["Mob", String(sector.mobil ?? 0), "Mobility"]
     ]
     const items = sector.items || {}
-    const names = this.constructor.ITEM_NAMES
-    for (const letter of ["c", "m", "f"]) rows.push([names[letter], String(items[letter] ?? 0)])
-    for (const [letter, name] of Object.entries(names)) {
+    const named = this.constructor.ITEMS
+    for (const letter of ["c", "m", "f"]) rows.push([named[letter][0], String(items[letter] ?? 0), named[letter][1]])
+    for (const [letter, [label, name]] of Object.entries(named)) {
       if (["c", "m", "f"].includes(letter)) continue
-      if (items[letter]) rows.push([name, String(items[letter])])
+      if (items[letter]) rows.push([label, String(items[letter]), name])
     }
-    // What is in the ground, labelled as in the sector table.
+    // What is in the ground, labeled as in the sector table.
     for (const [label, value] of sector.ground || []) rows.push([label, String(value ?? 0)])
     const list = this.card.querySelector("[data-inspector-field='stats']")
-    list.replaceChildren(...rows.flatMap(([label, value]) => {
+    list.replaceChildren(...rows.flatMap(([label, value, name]) => {
       const dt = document.createElement("dt")
       dt.textContent = label
+      if (name) dt.title = name
       const dd = document.createElement("dd")
       dd.textContent = value
       return [dt, dd]
     }))
 
-    this.closeChoices()
-    this.fillMoveChoices(items, coords)
     for (const button of this.card.querySelectorAll("[data-inspector-text]")) {
       button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
     }
@@ -702,62 +693,10 @@ export default class extends Controller {
   }
 
   // While the server is asking, the command field is an answer field, so the
-  // buttons that fill a command into it are unavailable.
+  // button that fills a command into it is unavailable.
   updateCardButtons() {
     if (!this.card) return
-    const buttons = this.card.querySelectorAll("[data-inspector-text], [data-inspector-picker], [data-inspector-choice]")
-    for (const button of buttons) button.disabled = this.asking
-    if (this.asking) this.closeChoices()
-  }
-
-  // The Move row offers each commodity the sector holds, labelled with its
-  // Empire letter; picking one prefills "move <letter> x,y ".
-  fillMoveChoices(items, coords) {
-    const row = this.card.querySelector("[data-inspector-choices='move']")
-    const names = this.constructor.ITEM_NAMES
-    row.replaceChildren(...Object.entries(names).filter(([letter]) => items[letter] > 0).map(([letter, name]) => {
-      const button = document.createElement("button")
-      button.type = "button"
-      button.className = "pe-btn pe-btn-quiet"
-      button.dataset.action = "command#prefill"
-      button.dataset.inspectorChoice = ""
-      button.dataset.commandTextParam = `move ${letter} ${coords} `
-      button.textContent = `${name.toLowerCase()} (${letter})`
-      return button
-    }))
-  }
-
-  // Opens the named choice row (closing the other); a second press closes it.
-  toggleChoices(picker) {
-    const open = picker.getAttribute("aria-expanded") !== "true"
-    this.closeChoices()
-    if (!open) return
-    picker.setAttribute("aria-expanded", "true")
-    const row = this.card.querySelector(`[data-inspector-choices='${picker.dataset.inspectorPicker}']`)
-    row.hidden = false
-    row.querySelector("button")?.focus()
-  }
-
-  closeChoices() {
-    for (const picker of this.card.querySelectorAll("[data-inspector-picker]")) picker.setAttribute("aria-expanded", "false")
-    for (const row of this.card.querySelectorAll("[data-inspector-choices]")) row.hidden = true
-  }
-
-  onCardClick(event) {
-    const picker = event.target.closest("[data-inspector-picker]")
-    if (picker) this.toggleChoices(picker)
-    if (event.target.closest("[data-inspector-choice]")) this.closeChoices()
-  }
-
-  // Escape closes an open choice row. With none open it is left alone, so a
-  // map opened as a modal still closes on Escape.
-  onCardKeydown(event) {
-    if (event.key !== "Escape") return
-    const open = this.card.querySelector("[data-inspector-picker][aria-expanded='true']")
-    if (!open) return
-    event.preventDefault()
-    this.closeChoices()
-    open.focus()
+    for (const button of this.card.querySelectorAll("[data-inspector-text]")) button.disabled = this.asking
   }
 
   // ── Map layers ────────────────────────────────────────────────────────

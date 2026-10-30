@@ -1053,9 +1053,8 @@ notifications: a checkbox in the Messages pane, kept in this browser's localStor
 
 **sector inspector** — *Serves: G-5.* (`R-95`). A panel always present to the
 right of the map (below it at phone width) shows what the map pane already
-carries for the selected sector the player owns. Its buttons prefill commands
-about that sector (`designate x,y`, `move … x,y`, `build … x,y` and so on). No
-new Empire call.
+carries for the selected sector the player owns. Its one button prefills
+`designate x,y`. No new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
   a fixed size, so the layout never moves; stays in view while the map scrolls; no close button
@@ -1064,18 +1063,13 @@ a cell click or a coordinate-link click that selects (the **map cell click** rul
 selected cell owned by the player → the panel shows coordinates, designation, efficiency,
   mobility, civilians, military, food, any other item above 0, then the in-ground fert,
   ore, gold, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
-  labels and order), as a dense grid of label/value pairs that fits without scrolling;
-  all from the cell's data-sector; no request
+  labels and order), two label/value pairs to a row under short labels (Eff, Civ, Lcm;
+  the full name on hover), fitting with no scrolling either way; all from the cell's
+  data-sector; no request
 nothing selected, or selected cell not owned → the panel is empty, at the same size
-buttons never send, and are disabled while a question is open (an open choice row closes):
-  designate x,y · distribute x,y · census x,y prefill directly (MapsHelper::SECTOR_COMMANDS)
-  Move and Build have no default; each opens a row of choices in the panel and the player picks:
-    Move → each commodity the sector holds above 0, in words with its Empire letter
-           ("civilians (c)") → prefill move <letter> x,y
-    Build → ship s, land unit l, plane p, bridge span b, nuke n, tower t
-           (MapsHelper::SECTOR_BUILD_KINDS) → prefill build <letter> x,y
-  a pick, a second press, or Escape closes the row; Escape with no row open leaves the panel
-    alone (a full-size map closes as usual)
+the Designate button prefills designate x,y; it never sends, and is disabled while a
+  question is open
+Escape in the panel leaves it alone (a full-size map closes as usual)
 ```
 
 **map layers** — *Serves: G-5.* (`R-96`). A picker above the map

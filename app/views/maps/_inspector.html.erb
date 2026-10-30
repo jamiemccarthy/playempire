@@ -1,8 +1,9 @@
-<%# The sector inspector (R-95): an always-present, fixed-size panel beside the map (blank until an owned sector is selected), filled in by map_interaction_controller.js from
-    the selected map cell's data. Its buttons prefill the command field via
-    command#prefill; the controller swaps "%s" for the sector's x,y and
-    disables them while the server is asking a question. Move and Build open a
-    row of choices instead (see below). %>
+<%# The sector inspector (R-95): an always-present, fixed-size panel beside the
+    map (blank until an owned sector is selected), filled in by
+    map_interaction_controller.js from the selected map cell's data. Its
+    Designate button prefills the command field via command#prefill; the
+    controller swaps "%s" for the sector's x,y and disables it while the server
+    is asking a question. %>
 <aside class="pe-inspector" id="sector-inspector" aria-label="Selected sector">
   <div data-inspector-content hidden>
   <header class="pe-inspector__header">
@@ -10,32 +11,9 @@
   </header>
   <dl class="pe-inspector__stats" data-inspector-field="stats"></dl>
   <div class="pe-inspector__commands">
-    <% MapsHelper::SECTOR_COMMANDS.each do |label, text| %>
-      <button type="button" class="pe-btn pe-btn-secondary"
-              data-action="command#prefill"
-              data-inspector-text="<%= text %>"><%= label %></button>
-    <% end %>
-    <button type="button" class="pe-btn pe-btn-secondary" aria-expanded="false"
-            aria-controls="inspector-move-choices"
-            data-inspector-picker="move">Move</button>
-    <button type="button" class="pe-btn pe-btn-secondary" aria-expanded="false"
-            aria-controls="inspector-build-choices"
-            data-inspector-picker="build">Build</button>
-  </div>
-  <%# Move and Build have no default argument: pressing one opens its row and
-      the player picks. A pick prefills "move <letter> x,y " or
-      "build <letter> x,y " and closes the row. The Move row is filled in by
-      the controller from the sector's items. %>
-  <div class="pe-inspector__choices" id="inspector-move-choices" role="group"
-       aria-label="Move what" hidden data-inspector-choices="move"></div>
-  <div class="pe-inspector__choices" id="inspector-build-choices" role="group"
-       aria-label="Build what" hidden data-inspector-choices="build">
-    <% MapsHelper::SECTOR_BUILD_KINDS.each do |label, letter| %>
-      <button type="button" class="pe-btn pe-btn-quiet"
-              data-action="command#prefill"
-              data-inspector-choice
-              data-inspector-text="build <%= letter %> %s "><%= label %></button>
-    <% end %>
+    <button type="button" class="pe-btn pe-btn-secondary"
+            data-action="command#prefill"
+            data-inspector-text="designate %s ">Designate</button>
   </div>
   </div>
 </aside>

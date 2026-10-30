@@ -32,13 +32,4 @@ RSpec.describe MapsHelper, type: :helper do
       expect(table_ground).to eq(ground_labels)
     end
   end
-
-  describe "SECTOR_COMMANDS" do
-    it "puts the selected sector's x,y into each line exactly once" do
-      lines = MapsHelper::SECTOR_COMMANDS.map { |_label, text| format(text, "2,0") }
-
-      expect(lines).to include("designate 2,0 ", "census 2,0")
-      expect(lines).to all(include("2,0"))
-    end
-  end
 end

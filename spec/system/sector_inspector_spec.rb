@@ -44,13 +44,37 @@ RSpec.describe "Sector inspector", type: :system do
     expect(page).to have_css("td[data-x='0'][data-y='0'].pe-map__cell--selected")
     within("#sector-inspector") do
       expect(page).to have_css("h4", text: /sector 0,0/i)
-      expect(page).to have_css("dt", text: "Efficiency")
+      expect(page).to have_css("dt[title='Efficiency']", text: "Eff")
       expect(page).to have_css("dd", text: "80%")
       expect(page).to have_css("dd", text: "55")
-      expect(page).to have_css("dt", text: "Civilians")
+      expect(page).to have_css("dt[title='Civilians']", text: "Civ")
       expect(page).to have_css("dd", text: "400")
-      expect(page).to have_css("dt", text: "Iron ore")
+      expect(page).to have_css("dt[title='Iron ore']", text: "Iron")
     end
+  end
+
+  # R-95
+  it "offers only the Designate button, and fits a sector holding every item with no scrolling" do
+    full = { "effic" => 100, "mobil" => 127, "civil" => 9999, "milit" => 9999, "uw" => 9999, "food" => 9999,
+             "shell" => 9999, "gun" => 9999, "petrol" => 9999, "iron" => 9999, "dust" => 9999, "bar" => 9999,
+             "oil" => 9999, "lcm" => 9999, "hcm" => 9999, "rad" => 9999,
+             "min" => 100, "gold" => 100, "fert" => 100, "ocontent" => 100, "uran" => 100 }
+    allow(EmpireGateway).to receive(:sector_map)
+      .and_return([ { "x" => 6, "y" => 0, "char" => "w", "tier" => "owned", "sect" => full } ])
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    cell(6, 0).click
+
+    within("#sector-inspector") do
+      expect(page).to have_css("dt", count: 3 + 14 + 5)
+      expect(page.all("button").map { |button| button.text.downcase }).to eq([ "designate" ])
+    end
+    overflow = page.evaluate_script(<<~JS)
+      (() => {
+        const card = document.querySelector("#sector-inspector")
+        return [card.scrollWidth - card.clientWidth, card.scrollHeight - card.clientHeight]
+      })()
+    JS
+    expect(overflow).to eq([ 0, 0 ])
   end
 
   # R-95
@@ -152,77 +176,6 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "shows the commodities the sector holds when Move is pressed, and fills nothing" do
-    cell(0, 0).click
-    click_button "Move"
-
-    within("#inspector-move-choices") do
-      expect(page).to have_button("civilians (c)")
-      expect(page).to have_button("military (m)")
-      expect(page).to have_button("food (f)")
-      expect(page).to have_no_button("uncompensated workers (u)")
-      expect(page).to have_no_button("shells (s)")
-    end
-    expect(page).to have_field("command_line", with: "")
-    sleep 0.5
-    expect(EmpireGateway).not_to have_received(:send_line)
-  end
-
-  # R-95
-  it "fills move <letter> x,y from a picked commodity, closes the row and sends nothing" do
-    cell(2, 0).click
-    click_button "Move"
-    within("#inspector-move-choices") { expect(page).to have_no_button("military (m)") }
-    click_button "food (f)"
-
-    expect(page).to have_field("command_line", with: "move f 2,0 ")
-    expect(page).to have_no_css("#inspector-move-choices", visible: :visible)
-    sleep 0.5
-    expect(EmpireGateway).not_to have_received(:send_line)
-  end
-
-  # R-95
-  it "offers the build kinds when Build is pressed and fills build <letter> x,y from a pick" do
-    cell(0, 0).click
-    click_button "Build"
-
-    within("#inspector-build-choices") do
-      %w[ship land\ unit plane bridge\ span nuke tower].each { |kind| expect(page).to have_button(kind) }
-    end
-    expect(page).to have_field("command_line", with: "")
-    click_button "plane"
-
-    expect(page).to have_field("command_line", with: "build p 0,0 ")
-    expect(page).to have_no_css("#inspector-build-choices", visible: :visible)
-    sleep 0.5
-    expect(EmpireGateway).not_to have_received(:send_line)
-  end
-
-  # R-95
-  it "closes the choice row on a second press of Move and on Escape, and disables the choices while a question is open" do
-    cell(0, 0).click
-    click_button "Move"
-    expect(page).to have_css("#inspector-move-choices", visible: :visible)
-    click_button "Move"
-    expect(page).to have_no_css("#inspector-move-choices", visible: :visible)
-
-    click_button "Build"
-    expect(page).to have_css("#inspector-build-choices", visible: :visible)
-    page.find("#inspector-build-choices button", text: /ship/i).send_keys(:escape)
-    expect(page).to have_no_css("#inspector-build-choices", visible: :visible)
-    expect(page).to have_css("#sector-inspector h4")
-
-    click_button "Move"
-    page.execute_script(
-      "document.querySelector('[data-controller~=\"command\"]').dispatchEvent(" \
-      "new CustomEvent('command:asking', { detail: { asking: true }, bubbles: true }))"
-    )
-    expect(page).to have_button("Move", disabled: true)
-    expect(page).to have_button("Build", disabled: true)
-    expect(page).to have_no_css("#inspector-move-choices", visible: :visible)
-  end
-
-  # R-95
   it "disables the card's buttons while the server is asking a question" do
     cell(0, 0).click
     page.execute_script(
@@ -265,9 +218,9 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "keeps the sector on show when Escape is pressed in the panel with no choice row open" do
+  it "keeps the sector on show when Escape is pressed in the panel" do
     cell(2, 0).click
-    page.find("#sector-inspector button", text: /census/i).send_keys(:escape)
+    page.find("#sector-inspector button", text: /designate/i).send_keys(:escape)
 
     expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
     expect(page).to have_css(".pe-map__cell--selected", count: 1)
@@ -299,9 +252,9 @@ RSpec.describe "Sector inspector", type: :system do
     end
 
     # R-95
-    it "leaves the dialog to close on Escape inside the panel when no choice row is open" do
+    it "leaves the dialog to close on Escape inside the panel" do
       cell(2, 0).click
-      page.find("#sector-inspector button", text: /census/i).send_keys(:escape)
+      page.find("#sector-inspector button", text: /designate/i).send_keys(:escape)
 
       expect(page).to have_no_css("dialog[aria-label='World map']:modal")
     end
