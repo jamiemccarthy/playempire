@@ -2130,6 +2130,10 @@ textarea {
   font-size: var(--pe-text-sm);
 }
 
+// With no messages, the summary shows only once the headlines frame brings
+// a headline naming the country.
+.pe-away--quiet:not(:has(.pe-away__headlines li)) { display: none; }
+
 .pe-away__header {
   display: flex;
   align-items: baseline;

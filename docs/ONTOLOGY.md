@@ -1152,8 +1152,9 @@ refreshes with the other panes after output or an update, never on a timer (D-18
 ```
 
 **while you were away** — *Serves: G-4, G-5.* (`R-102`). When a player opens
-the play page after missing updates: how many, messages that arrived, and
-headlines naming their country since. **[D]** `last_seen_turn` and
+the play page after missing updates and something happened to them: messages
+that arrived, or headlines naming their country since. The turns missed are
+the heading's context, not news of their own. **[D]** `last_seen_turn` and
 `last_seen_at` on the country record the turn and the moment the player last
 had the page open.
 ```
@@ -1167,7 +1168,9 @@ headlines: read once, after the other panes (data-pane-once), by AwayHeadlinesCo
   `xdump news` and `news-chr` on the player's own session (0 BTUs, never a deity session)
   keep items whose actor or victim is this country and whose time + duration >= last_seen_at
   word each with its first news-chr wording, %s = the victim's name
-  sanctuary refusal → "appear once you leave sanctuary"; other refusal → "could not be read"
+  none, sanctuary refusal, or other refusal → an empty frame
+shown only when messages arrived or the headlines frame holds a headline (CSS :has on
+  pe-away--quiet); heading "While you were away (turns N–M)"; no line for zero messages
 page open: seen_controller.js posts to SeenController every minute and on pagehide → mark_seen!,
   so a player watching an update live has not missed it
 Dismiss hides the section; the load already recorded the visit, so it stays gone

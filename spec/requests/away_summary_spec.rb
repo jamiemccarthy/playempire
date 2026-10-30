@@ -27,23 +27,26 @@ RSpec.describe "While you were away", type: :request do
     before { country.update_columns(last_seen_turn: 40, last_seen_at: away_since) }
 
     # R-102
-    it "names the updates missed and the turns they brought" do
+    it "names the turns missed in its heading, not as news of its own" do
+      deliver_message(from: rival, at: away_since + 1.hour)
+
       get game_play_path(game)
 
-      expect(response.body).to include("3 updates since you were last here").and include("turns 41–43")
+      expect(response.body).to include("While you were away").and include("(turns 41–43)")
+      expect(response.body).not_to include("since you were last here")
     end
 
     # R-102
-    it "says a single update by its turn" do
+    it "names a single missed turn by itself" do
       country.update_columns(last_seen_turn: 42)
 
       get game_play_path(game)
 
-      expect(response.body).to include("1 update since you were last here").and include("(turn 43)")
+      expect(response.body).to include("(turn 43)")
     end
 
     # R-102
-    it "counts the messages that arrived since, from others only" do
+    it "counts the messages that arrived since, from others only, and shows the summary for them" do
       deliver_message(from: rival, at: away_since + 1.hour)
       deliver_message(from: rival, at: away_since + 2.hours)
       deliver_message(from: rival, at: away_since - 1.hour)
@@ -52,13 +55,16 @@ RSpec.describe "While you were away", type: :request do
       get game_play_path(game)
 
       expect(response.body).to include("2 messages arrived")
+      expect(Nokogiri::HTML5(response.body).at_css("section.pe-away")["class"]).not_to include("pe-away--quiet")
     end
 
     # R-102
-    it "says no messages arrived when there were none" do
+    it "says nothing about messages when none arrived, and waits for headlines before showing" do
       get game_play_path(game)
 
-      expect(response.body).to include("No messages arrived.")
+      section = Nokogiri::HTML5(response.body).at_css("section.pe-away")
+      expect(section.text).not_to match(/message|news/i)
+      expect(section["class"]).to include("pe-away--quiet")
     end
 
     # R-102
@@ -74,7 +80,7 @@ RSpec.describe "While you were away", type: :request do
       get game_play_path(game)
       get game_play_path(game)
 
-      expect(response.body).not_to include("since you were last here")
+      expect(response.body).not_to include("While you were away")
       expect(country.reload.last_seen_turn).to eq(43)
     end
   end
@@ -84,7 +90,7 @@ RSpec.describe "While you were away", type: :request do
     it "shows no summary on a first visit, and records the visit" do
       get game_play_path(game)
 
-      expect(response.body).not_to include("since you were last here")
+      expect(response.body).not_to include("While you were away")
       expect(country.reload.last_seen_turn).to eq(43)
       expect(country.last_seen_at).to be_within(1.minute).of(Time.current)
     end
@@ -96,7 +102,7 @@ RSpec.describe "While you were away", type: :request do
 
       get game_play_path(game)
 
-      expect(response.body).not_to include("since you were last here")
+      expect(response.body).not_to include("While you were away")
       expect(response.body).not_to include("away-headlines")
     end
   end
@@ -149,31 +155,18 @@ RSpec.describe "While you were away", type: :request do
     end
 
     # R-102
-    it "says no headlines name the country when none do" do
-      allow(EmpireGateway).to receive(:news).and_return([])
+    it "comes back empty when no headlines name the country, when the gateway refuses, and in sanctuary" do
+      [ -> { allow(EmpireGateway).to receive(:news).and_return([]) },
+        -> { allow(EmpireGateway).to receive(:news).and_raise(EmpireGateway::Unavailable) },
+        -> { allow(EmpireGateway).to receive(:news).and_raise(EmpireGateway::SanctuaryBlocked) } ].each do |stub|
+        stub.call
+        ActionController::Base.cache_store.clear
 
-      get game_away_headlines_path(game, since: away_since.to_i)
+        get game_away_headlines_path(game, since: away_since.to_i)
 
-      expect(response.body).to include("No headlines name Freedonia.")
-    end
-
-    it "says the headlines could not be read when the gateway refuses" do
-      allow(EmpireGateway).to receive(:news).and_raise(EmpireGateway::Unavailable)
-
-      get game_away_headlines_path(game, since: away_since.to_i)
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("could not be read")
-    end
-
-    it "says headlines wait for leaving sanctuary when Empire refuses the table" do
-      allow(EmpireGateway).to receive(:news).and_raise(EmpireGateway::SanctuaryBlocked)
-
-      get game_away_headlines_path(game, since: away_since.to_i)
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("once you leave sanctuary")
-      expect(response.body).not_to include("could not be read")
+        expect(response).to have_http_status(:ok)
+        expect(Nokogiri::HTML5(response.body).at_css("turbo-frame#away-headlines").text.strip).to eq("")
+      end
     end
   end
 end

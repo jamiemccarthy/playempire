@@ -1,11 +1,8 @@
+<%# Only headlines are worth the player's attention here. With none — none
+    naming the country, sanctuary, or a read that failed — the frame is empty,
+    and the summary stays hidden unless messages arrived. %>
 <%= turbo_frame_tag "away-headlines" do %>
-  <% if @in_sanctuary %>
-    <p class="pe-text-secondary">Headlines appear once you leave sanctuary (<code>break</code>).</p>
-  <% elsif @headlines.nil? %>
-    <p class="pe-text-secondary">Headlines could not be read just now.</p>
-  <% elsif @headlines.empty? %>
-    <p class="pe-text-secondary">No headlines name <%= @country.name %>.</p>
-  <% else %>
+  <% if @headlines.present? %>
     <p class="pe-away__label">Headlines naming <%= @country.name %></p>
     <ul class="pe-away__headlines">
       <% @headlines.each do |headline| %>

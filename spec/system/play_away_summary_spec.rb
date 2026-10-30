@@ -21,12 +21,22 @@ RSpec.describe "The while-you-were-away summary", type: :system do
   end
 
   # R-102
-  it "shows the updates missed and fills in the headlines naming the country" do
+  it "shows the summary once headlines naming the country arrive, with the turns missed" do
     sign_in_as(user)
     visit game_play_path(game)
 
-    expect(page).to have_css(".pe-away", text: "3 updates since you were last here")
     expect(page).to have_css(".pe-away", text: "Sylvania infantry capture Freedonia territory")
+    expect(page).to have_css(".pe-away", text: /While you were away \(turns 41–43\)/i)
+  end
+
+  # R-102
+  it "stays hidden when no messages arrived and no headlines name the country" do
+    allow(EmpireGateway).to receive(:news).and_return([])
+    sign_in_as(user)
+    visit game_play_path(game)
+
+    expect(page).to have_css("turbo-frame#away-headlines[complete]", visible: :all)
+    expect(page).to have_no_css(".pe-away")
   end
 
   # R-102

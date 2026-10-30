@@ -10,7 +10,8 @@ class AwayHeadlinesController < ApplicationController
              by: -> { @country.id }, with: -> { head :no_content }
 
   # A gateway refusal, sanctuary, or a question waiting for an answer all mean
-  # the headlines cannot be read now. The summary says so rather than going blank.
+  # the headlines cannot be read now, which is nothing to tell a returning
+  # player: the frame comes back empty, as it does with no headlines.
   rescue_from EmpireGateway::Error, with: :headlines_unavailable
   rescue_from EmpireGateway::SanctuaryBlocked, with: :headlines_in_sanctuary
 
@@ -24,13 +25,13 @@ class AwayHeadlinesController < ApplicationController
 
   # Empire refuses `xdump news` to a country still in sanctuary.
   def headlines_in_sanctuary
-    @in_sanctuary = true
+    @headlines = []
     render :show
   end
 
   def headlines_unavailable(error)
     Rails.logger.warn("[away-headlines] #{error.class}: #{error.message}")
-    @headlines = nil
+    @headlines = []
     render :show
   end
 end
