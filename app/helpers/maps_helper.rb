@@ -69,12 +69,53 @@ module MapsHelper
   # The layers the map can be coloured by (R-96), in the order the picker
   # lists them. The value is what map_interaction_controller.js switches on.
   MAP_LAYERS = [
-    [ "designation", "Designation" ],
+    [ "none", "None" ],
     [ "efficiency", "Efficiency" ],
     [ "mobility", "Mobility" ],
     [ "civilians", "Civilians" ],
+    [ "military", "Military" ],
     [ "food", "Food" ]
   ].freeze
+
+  # The layers a game offers: food only where Empire says it can run short.
+  def map_layers(food:)
+    food ? MAP_LAYERS : MAP_LAYERS.reject { |value, _| value == "food" }
+  end
+
+  # Line drawings for the map's buttons, on a 16-unit square, stroked in the
+  # text color. Each name is a MAP_LAYERS value, or "open" for the button that
+  # shows the map full-size.
+  MAP_ICON_PATHS = {
+    "none" => "M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2zM3.8 12.2l8.4-8.4",
+    "efficiency" => "M2.5 12a5.5 5.5 0 0 1 11 0M8 12l3-4.5",
+    "mobility" => "M3 4l4 4-4 4M9 4l4 4-4 4",
+    "civilians" => "M8 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 14c0-3 2.2-5 5-5s5 2 5 5",
+    "military" => "M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7-3-1-5.5-3.5-5.5-7v-4z",
+    "food" => "M8 15V2M8 5L5.5 3.5M8 5l2.5-1.5M8 8.5L5.5 7M8 8.5l2.5-1.5M8 12l-2.5-1.5M8 12l2.5-1.5",
+    "open" => "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M2 2l4 4M14 2l-4 4M14 14l-4-4M2 14l4-4"
+  }.freeze
+
+  def map_icon(name)
+    tag.svg(tag.path(d: MAP_ICON_PATHS.fetch(name)),
+            class: "pe-map-controls__icon", viewBox: "0 0 16 16", "aria-hidden": "true",
+            fill: "none", stroke: "currentColor", "stroke-width": "1.5",
+            "stroke-linecap": "round", "stroke-linejoin": "round")
+  end
+
+  # A designation's name for the sector inspector, shortened where the full
+  # name is too wide for the panel's column.
+  DESIGNATION_SHORT_NAMES = {
+    "uranium mine" => "uranium", "defense plant" => "defense", "shell industry" => "shells",
+    "light manufacturing" => "light mfg", "heavy manufacturing" => "heavy mfg",
+    "technical center" => "tech center", "nuclear plant" => "nuclear", "library/school" => "library",
+    "radar installation" => "radar", "headquarters" => "HQ", "enlistment center" => "enlistment",
+    "agribusiness" => "agri"
+  }.freeze
+
+  def designation_name(char)
+    name = EmpireCommands::PromptTranslator::DESIGNATIONS[char]
+    name && DESIGNATION_SHORT_NAMES.fetch(name, name)
+  end
 
   # Item letters (src/lib/global/item.config) and the `xdump sect` field that
   # holds each one's stock.
@@ -96,6 +137,7 @@ module MapsHelper
     {
       effic: sect["effic"], road: sect["road"], mobil: sect["mobil"],
       pending_designation: map_cell_pending_designation(cell),
+      designation_name: designation_name(map_cell_pending_designation(cell) || cell["char"]),
       items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact,
       ground: SECTOR_GROUND_COLUMNS.map { |label, field| [ label, sect[field] ] }
     }.to_json

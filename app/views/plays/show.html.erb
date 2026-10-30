@@ -130,10 +130,6 @@
     <%= render "plays/away", away: @away, game: @game if @away %>
     <section class="pe-shell__map" data-controller="modal" data-modal-url-value="<%= game_map_path(@game) %>"
              data-modal-inline-value="true">
-      <h4 class="pe-shell__pane-title">
-        Map
-        <button type="button" data-action="modal#open" class="pe-btn pe-btn-quiet">Open</button>
-      </h4>
       <div class="pe-shell__map-body"
            data-controller="map-interaction"
            data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>"
@@ -142,7 +138,7 @@
                 data-action="click->modal#clickout close->modal#closed">
           <div class="pe-map-layout">
             <div class="pe-map-layout__map">
-              <%= render "maps/controls" %>
+              <%= render "maps/controls", food: @country.starvation_can_happen? %>
               <div class="pe-modal__scroll">
                 <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
                         pane_url: game_map_path(@game), modal_target: "frame" } do %>

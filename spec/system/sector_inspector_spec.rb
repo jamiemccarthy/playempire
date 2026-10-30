@@ -123,14 +123,77 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "selects a sector that is not the player's and leaves the panel blank" do
+  it "shows a sector in sight that is not the player's as only its coordinates and In sight" do
     cell(0, 0).click
     expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
     cell(4, 0).click
 
     expect(page).to have_css("td[data-x='4'][data-y='0'].pe-map__cell--selected")
+    expect(page).to have_css("#sector-inspector h4", text: /sector 4,0/i)
+    within("#sector-inspector") do
+      expect(page).to have_text("In sight")
+      expect(page).to have_no_css("dt")
+      expect(page).to have_no_button
+    end
+  end
+
+  # R-95
+  it "shows a sector out of sight as only its coordinates" do
+    cell(1, 0).click
+
+    expect(page).to have_css("#sector-inspector h4", text: /sector 1,0/i)
+    expect(page.find("#sector-inspector").text.strip).to match(/\Asector 1,0\z/i)
+  end
+
+  # R-95
+  it "clears the selection when the selected sector is clicked again" do
+    cell(0, 0).click
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+    cell(0, 0).click
+
+    expect(page).to have_no_css(".pe-map__cell--selected")
     expect(page).to have_no_css("#sector-inspector h4")
-    expect(page.find("#sector-inspector").text.strip).to eq("")
+  end
+
+  # R-95
+  it "boxes the selected cell in the inspector's dotted line, keeping a layer's fill" do
+    click_button "Efficiency"
+    fill = cell(0, 0).evaluate_script("getComputedStyle(this).backgroundColor")
+    cell(0, 0).click
+    expect(page).to have_css("td[data-x='0'][data-y='0'].pe-map__cell--selected")
+
+    styles = page.evaluate_script(<<~JS)
+      (() => {
+        const cell = getComputedStyle(document.querySelector(".pe-map__cell--selected"))
+        const card = getComputedStyle(document.querySelector("#sector-inspector"))
+        return [cell.outlineStyle, card.borderTopStyle, cell.backgroundColor, cell.textDecorationLine]
+      })()
+    JS
+    expect(styles).to eq([ "dotted", "dotted", fill, "none" ])
+  end
+
+  # R-95
+  it "spells out the designation under its letter, inside the panel" do
+    cell(2, 0).click
+    expect(page).to have_css("#sector-inspector .pe-inspector__des-name", text: "(mine)")
+
+    # The widest it gets: a twelve-character name, waiting for the update.
+    widest = [ { "x" => 6, "y" => 0, "char" => "-", "new_char" => "@", "tier" => "owned",
+                 "sect" => { "effic" => 40, "mobil" => 10 } } ]
+    allow(EmpireGateway).to receive(:sector_map).and_return(widest)
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    cell(6, 0).click
+
+    expect(page).to have_css("#sector-inspector .pe-inspector__des-name", text: "(→ bridge tower)")
+    inside = page.evaluate_script(<<~JS)
+      (() => {
+        const name = document.querySelector(".pe-inspector__des-name").getBoundingClientRect()
+        const list = document.querySelector(".pe-inspector__stats").getBoundingClientRect()
+        const eff = document.querySelectorAll(".pe-inspector__stats dt")[1].getBoundingClientRect()
+        return name.left >= list.left && name.right <= eff.left
+      })()
+    JS
+    expect(inside).to be(true)
   end
 
   def wait_for_map_argument_type(type)
@@ -240,7 +303,7 @@ RSpec.describe "Sector inspector", type: :system do
 
   describe "with the map opened as a modal" do
     before do
-      within(".pe-shell__map") { click_button "Open" }
+      within(".pe-shell__map") { click_button "Open the map full-size" }
       expect(page).to have_css("dialog[aria-label='World map']:modal")
     end
 

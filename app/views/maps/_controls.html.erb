@@ -1,20 +1,23 @@
-<%# Map layers (R-96) and navigation (R-98; zoom and center, no pan buttons — the map scrolls): worked by map_interaction_controller.js
+<%# Map layers (R-96) and navigation (R-98; zoom and the capital, no pan buttons — the map scrolls): worked by map_interaction_controller.js
     in the browser, from the cells already on the page. Outside the reloading
     frame, so the choice and the view survive each refresh. Buttons only; the
-    keyboard stays with the command field (D-59). %>
+    keyboard stays with the command field (D-59). The last button shows the map
+    full-size (modal_controller.js), and is hidden once it is.
+    food: whether the game can run short of food, which offers the Food layer. %>
 <div class="pe-map-controls" role="group" aria-label="Map view">
-  <label class="pe-map-controls__layer">
-    <span class="pe-label">Color by</span>
-    <select data-map-interaction-target="layer" data-action="change->map-interaction#chooseLayer">
-      <% MapsHelper::MAP_LAYERS.each do |value, label| %>
-        <option value="<%= value %>"><%= label %></option>
-      <% end %>
-    </select>
-  </label>
-  <span class="pe-map-controls__key" data-map-interaction-target="layerKey"></span>
+  <span class="pe-map-controls__layers" role="group" aria-label="Color the map by">
+    <% map_layers(food: food).each do |value, label| %>
+      <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__layer"
+              data-map-interaction-target="layerButton" data-layer="<%= value %>"
+              data-action="map-interaction#chooseLayer" aria-pressed="<%= value == "none" %>"
+              aria-label="<%= label %>" title="<%= label %>"><%= map_icon(value) %></button>
+    <% end %>
+  </span>
   <span class="pe-map-controls__nav">
     <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__zoom" data-action="map-interaction#zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
     <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__zoom" data-action="map-interaction#zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
-    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#centerCapital">Center on my capital</button>
+    <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#centerCapital">Show capital</button>
+    <button type="button" class="pe-btn pe-btn-quiet pe-map-controls__open" data-action="modal#open"
+            aria-label="Open the map full-size" title="Open the map full-size"><%= map_icon("open") %></button>
   </span>
 </div>

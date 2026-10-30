@@ -17,10 +17,10 @@ RSpec.describe "Map layers, units and navigation", type: :system do
       case cell["x"]
       when 0
         cell.merge("char" => "m", "tier" => "owned",
-                   "sect" => { "effic" => 80, "mobil" => 100, "civil" => 400, "food" => 20 })
+                   "sect" => { "effic" => 80, "mobil" => 100, "civil" => 400, "milit" => 5, "food" => 20 })
       when 2
         cell.merge("char" => "a", "tier" => "owned",
-                   "sect" => { "effic" => 20, "mobil" => 10, "civil" => 100, "food" => 40 })
+                   "sect" => { "effic" => 20, "mobil" => 10, "civil" => 100, "milit" => 50, "food" => 40 })
       when 300
         cell.merge("char" => "c", "tier" => "owned",
                    "sect" => { "effic" => 100, "mobil" => 127, "civil" => 10, "food" => 0 })
@@ -94,32 +94,59 @@ RSpec.describe "Map layers, units and navigation", type: :system do
 
   # R-96
   describe "map layers" do
-    it "colours owned sectors by the chosen figure, from the cells' own data" do
-      select "Efficiency", from: "Color by"
+    def pressed_layers
+      page.all(".pe-map-controls__layer[aria-pressed='true']").map { |button| button["aria-label"] }
+    end
 
+    it "colours owned sectors by the chosen figure, from the cells' own data" do
+      expect(pressed_layers).to eq([ "None" ])
+      expect(page).to have_no_css("td[data-layer-fill]")
+
+      click_button "Efficiency"
+      expect(pressed_layers).to eq([ "Efficiency" ])
       expect(cell(0, 0)["data-layer-fill"]).to eq("80")
       expect(cell(2, 0)["data-layer-fill"]).to eq("20")
       expect(page).to have_no_css("td[data-x='4'][data-layer-fill]")
 
-      select "Civilians", from: "Color by"
+      click_button "Civilians"
       expect(cell(0, 0)["data-layer-fill"]).to eq("100")
       expect(cell(2, 0)["data-layer-fill"]).to eq("25")
 
-      select "Designation", from: "Color by"
+      click_button "Military"
+      expect(cell(0, 0)["data-layer-fill"]).to eq("10")
+      expect(cell(2, 0)["data-layer-fill"]).to eq("100")
+
+      click_button "None"
+      expect(pressed_layers).to eq([ "None" ])
       expect(page).to have_no_css("td[data-layer-fill]")
     end
 
-    it "keeps the choice in the browser across a reload" do
-      select "Food", from: "Color by"
+    it "names each layer button on hover" do
+      expect(page.all(".pe-map-controls__layer").map { |button| button["title"] })
+        .to eq(%w[None Efficiency Mobility Civilians Military Food])
+    end
+
+    it "offers no Food layer in a game that needs no food" do
+      country.update!(starvation_output: Country::NO_FOOD_REPLY)
       visit game_play_path(game)
 
-      expect(page).to have_select("Color by", selected: "Food")
+      within(".pe-map-controls") do
+        expect(page).to have_button("Military")
+        expect(page).to have_no_button("Food")
+      end
+    end
+
+    it "keeps the choice in the browser across a reload" do
+      within(".pe-map-controls") { click_button "Food" }
+      visit game_play_path(game)
+
+      expect(pressed_layers).to eq([ "Food" ])
       expect(page).to have_css("td[data-x='2'][data-y='0'][data-layer-fill='100']")
     end
 
     it "makes no Empire call when the layer changes" do
       before_calls = gateway_calls
-      select "Mobility", from: "Color by"
+      click_button "Mobility"
       expect(page).to have_css("td[data-x='0'][data-y='0'][data-layer-fill='79']")
       sleep 0.5 # a request the page wrongly sent would be in flight by now
 
@@ -176,10 +203,10 @@ RSpec.describe "Map layers, units and navigation", type: :system do
       expect(page).to have_button("Zoom out")
     end
 
-    it "centers on the capital" do
+    it "shows the capital" do
       expect(on_screen?(300)).to be(false)
 
-      click_button "Center on my capital"
+      click_button "Show capital"
 
       expect(on_screen?(300)).to be(true)
     end
@@ -187,7 +214,7 @@ RSpec.describe "Map layers, units and navigation", type: :system do
     it "makes no Empire call when the view changes" do
       before_calls = gateway_calls
       click_button "Zoom in"
-      click_button "Center on my capital"
+      click_button "Show capital"
       expect(page).to have_css("td[data-x='300']")
       sleep 0.5 # a request the page wrongly sent would be in flight by now
 

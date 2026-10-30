@@ -4,11 +4,16 @@
   <%= render "manual/masthead" %>
 
   <%= turbo_frame_tag "manual-modal", target: "_top" do %>
+    <div class="pe-manual__lists" data-controller="manual-expert">
     <p class="pe-label">
       Subject &middot; <%= link_to "All pages", manual_path, class: "pe-link-nav" %>
     </p>
-    <h1><%= @subject %></h1>
+    <header class="pe-manual__head">
+      <h1><%= @subject %></h1>
+      <%= render "manual/expert_toggle" %>
+    </header>
 
     <%= render "manual/page_list", pages_by_class: @pages_by_class %>
+    </div>
   <% end %>
 </main>

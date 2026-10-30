@@ -22,19 +22,21 @@ import { routeMobility } from "empire_mobility"
 //
 // 5. Sector inspector: a click on a cell (or coordinate link) selects it,
 //    unless that click is filling a sector argument into the command, in which
-//    case it only fills. The inspector panel (maps/_inspector.html.erb, always
-//    on the page beside the map, outside the reloading frame) shows the
-//    figures the selected cell already carries when the player owns it (a
-//    placeholder otherwise), and its Designate button prefills a command for
-//    the sector through command#prefill.
+//    case it only fills; a second click on the selected cell clears it. The
+//    inspector panel (maps/_inspector.html.erb, always on the page beside the
+//    map, outside the reloading frame) shows the figures the selected cell
+//    already carries when the player owns it (only its coordinates, and
+//    "In sight" if it is, otherwise), and its Designate button prefills a
+//    command for the sector through command#prefill.
 //
-// 6. Map layers: the picker colours each owned cell by one figure from its
-//    data-sector (efficiency, mobility, civilians, food). No request.
+// 6. Map layers: a row of buttons colours each owned cell by one figure from
+//    its data-sector (efficiency, mobility, civilians, military, food), or by
+//    none. No request.
 // 7. Units on the map: the player's ships, planes and land units are drawn as
 //    corner markers in their cells, read from the Nation pane's rows (the
 //    same xdump data, so no extra Empire call). A unit's location link in that
 //    pane also highlights its marker.
-// 8. Map navigation: zoom and "center on my capital" change only the
+// 8. Map navigation: zoom and "Show capital" change only the
 //    view, in the browser.
 //
 // The controller lives on the map's container (outside the turbo-frame
@@ -42,7 +44,7 @@ import { routeMobility } from "empire_mobility"
 // pane refreshes. On each frame reload, the controller re-scans for map
 // cells and redraws any active highlight/path.
 export default class extends Controller {
-  static targets = ["layer", "layerKey"]
+  static targets = ["layerButton"]
   static values = {
     helpUrl: String,
     routePreviewUrl: String
@@ -434,7 +436,7 @@ export default class extends Controller {
 
   onClick(event) {
     const cell = event.target.closest("td[data-x]")
-    if (cell) this.activateCell(cell)
+    if (cell) this.activateCell(cell, { toggle: true })
   }
 
   // A click on a coordinate in the transcript. A sector the map has no cell
@@ -451,12 +453,13 @@ export default class extends Controller {
   }
 
   // What choosing a cell does, whether the player clicked it or a coordinate
-  // link pointed at it.
-  activateCell(cell) {
+  // link pointed at it. toggle: a click on the cell itself, which clears the
+  // selection when the cell is already the selected one.
+  activateCell(cell, { toggle = false } = {}) {
     // A click that fills a sector into the command line only fills; it leaves
     // the inspector panel showing what it showed. Any other click selects.
     const destination = this.asking ? null : this.routeDestinationTarget()
-    if (!this.clickFills()) this.select(cell)
+    if (!this.clickFills()) this.select(cell, { toggle })
     if (this.asking) return
 
     // `move`/`explore` with the amount typed: the click names the destination,
@@ -632,8 +635,9 @@ export default class extends Controller {
     r: ["Rad", "Radioactive materials"]
   }
 
-  select(cell) {
-    this.selected = { x: cell.dataset.x, y: cell.dataset.y }
+  select(cell, { toggle = false } = {}) {
+    const again = this.selected && this.selected.x === cell.dataset.x && this.selected.y === cell.dataset.y
+    this.selected = toggle && again ? null : { x: cell.dataset.x, y: cell.dataset.y }
     this.applySelection()
   }
 
@@ -649,18 +653,22 @@ export default class extends Controller {
     this.renderCard(cell)
   }
 
-  // The panel shows a sector only when the player owns it, from the cell's own
-  // data-sector (maps_helper.rb, map_cell_sector_json); no request is made.
-  // Otherwise it is blank.
+  // The panel shows any selected sector's coordinates. Its figures and the
+  // Designate button only when the player owns it, from the cell's own
+  // data-sector (maps_helper.rb, map_cell_sector_json); a sector in sight says
+  // only that. No request is made. With nothing selected it is blank.
   renderCard(cell) {
     if (!this.card) return
-    const sector = cell?.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
     const content = this.card.querySelector("[data-inspector-content]")
-    content.hidden = !sector
-    if (!sector) return
+    content.hidden = !cell
+    if (!cell) return
 
     const coords = `${cell.dataset.x},${cell.dataset.y}`
     this.card.querySelector("[data-inspector-field='coords']").textContent = coords
+    const sector = cell.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
+    this.card.querySelector("[data-inspector-field='sighted']").hidden = !cell.classList.contains("pe-map__cell--sighted")
+    this.card.querySelector("[data-inspector-field='owned']").hidden = !sector
+    if (!sector) return
 
     // [label, value, full name]. Short labels keep two pairs to a row in the
     // panel's width.
@@ -692,6 +700,14 @@ export default class extends Controller {
       dd.textContent = value
       return [dt, dd]
     }))
+    // The designation spelled out on a line of its own under Des: the one it
+    // will have, when a change is waiting.
+    if (sector.designation_name) {
+      const spelled = document.createElement("span")
+      spelled.className = "pe-inspector__des-name"
+      spelled.textContent = `(${sector.pending_designation ? "→ " : ""}${sector.designation_name})`
+      list.querySelector("dd").append(spelled)
+    }
 
     for (const button of this.card.querySelectorAll("[data-inspector-text]")) {
       button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
@@ -710,13 +726,14 @@ export default class extends Controller {
 
   // Each layer reads one figure off an owned cell's data-sector and the figure
   // is shown as the strength of a fill. Efficiency and mobility have fixed
-  // ceilings; civilians and food scale to the largest owned sector, since a
-  // sector's stock has no ceiling worth shading against.
+  // ceilings; civilians, military and food scale to the largest owned sector,
+  // since a sector's stock has no ceiling worth shading against.
   static LAYERS = {
-    efficiency: { label: "Efficiency", read: sector => sector.effic, max: () => 100 },
-    mobility: { label: "Mobility", read: sector => sector.mobil, max: () => 127 },
-    civilians: { label: "Civilians", read: sector => sector.items?.c, max: null },
-    food: { label: "Food", read: sector => sector.items?.f, max: null }
+    efficiency: { read: sector => sector.effic, max: () => 100 },
+    mobility: { read: sector => sector.mobil, max: () => 127 },
+    civilians: { read: sector => sector.items?.c, max: null },
+    military: { read: sector => sector.items?.m, max: null },
+    food: { read: sector => sector.items?.f, max: null }
   }
 
   restoreLayer() {
@@ -726,13 +743,15 @@ export default class extends Controller {
     } catch {
       stored = null
     }
-    this.layer = stored in this.constructor.LAYERS ? stored : "designation"
-    if (this.hasLayerTarget) this.layerTarget.value = this.layer
+    // A stored layer this game doesn't offer (food, in a game without it)
+    // falls back to none.
+    const offered = this.layerButtonTargets.some(button => button.dataset.layer === stored)
+    this.layer = offered && stored in this.constructor.LAYERS ? stored : "none"
     this.applyLayer()
   }
 
-  chooseLayer() {
-    this.layer = this.layerTarget.value
+  chooseLayer(event) {
+    this.layer = event.currentTarget.dataset.layer
     try {
       window.localStorage.setItem(this.constructor.LAYER_STORAGE_KEY, this.layer)
     } catch {
@@ -748,9 +767,10 @@ export default class extends Controller {
       cell.removeAttribute("data-layer-fill")
       cell.style.removeProperty("--pe-layer-fill")
     }
-    this.element.dataset.mapLayer = spec ? this.layer : "designation"
-    if (this.hasLayerKeyTarget) {
-      this.layerKeyTarget.textContent = spec ? `${spec.label}: stronger fill, higher figure` : ""
+    this.element.dataset.mapLayer = spec ? this.layer : "none"
+    // Exactly one button is pressed.
+    for (const button of this.layerButtonTargets) {
+      button.setAttribute("aria-pressed", String(button.dataset.layer === this.element.dataset.mapLayer))
     }
     if (!spec) return
 

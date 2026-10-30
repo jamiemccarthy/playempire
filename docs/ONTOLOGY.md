@@ -913,6 +913,15 @@ page when nothing is typed or the line is an answer. The front page's search
 field takes the keyboard when it opens there, and searches 300 ms after typing
 stops.
 
+The front page links Sector-types and Syntax on their own above Subjects
+(`ManualController::FRONT_PAGES`); a search lists them in Concepts as usual. An
+Expert checkbox at the top right of the index and of each subject page, off at
+first and kept in the browser (localStorage `pe-manual-expert`), shows the
+pages marked Expert and the Server chapter; unticked, they are left out of
+every chapter, and a chapter left empty is left out too. Pages take Empire's
+level, except where `ManualController::LEVEL_OVERRIDES` sets one (Kill is
+Expert: it is about the connection, not the game) (`R-119`).
+
 ### 4.9 Site gates
 
 **launch gate** — *Serves: G-8.* `ApplicationController#enforce_launch_gate`.
@@ -1061,32 +1070,42 @@ notifications: a checkbox in the Messages pane, kept in this browser's localStor
 
 **sector inspector** — *Serves: G-5.* (`R-95`). A panel always present to the
 right of the map (below it at phone width) shows what the map pane already
-carries for the selected sector the player owns. Its one button prefills
-`designate x,y`. No new Empire call.
+carries for the selected sector. Its one button, for a sector the player owns,
+prefills `designate x,y`. No new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
   a fixed size, so the layout never moves; stays in view while the map scrolls; no close button
 a cell click or a coordinate-link click that selects (the **map cell click** rule):
-  one cell at a time, even while a question is open; re-applied after each map reload
+  one cell at a time, even while a question is open; re-applied after each map reload;
+  a click on the cell already selected clears the selection (a coordinate link never does)
+the selected cell is boxed in a dotted line, the same as the panel's border; a layer's
+  fill still shows under it
 selected cell owned by the player → the panel shows coordinates, designation (with any
-  designation waiting for the next update, "- → h"), efficiency,
+  designation waiting for the next update, "- → h"), the designation's name on a line
+  under its letter ("(harbor)", or "(→ harbor)" for one waiting; MapsHelper::designation_name
+  shortens the names too wide for the column), efficiency,
   mobility, civilians, military, food, any other item above 0, then the in-ground fert,
   ore, gold, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
   labels and order), two label/value pairs to a row under short labels (Eff, Civ, Lcm;
   the full name on hover), fitting with no scrolling either way; all from the cell's
   data-sector; no request
-nothing selected, or selected cell not owned → the panel is empty, at the same size
+selected cell in sight but not owned → "Sector x,y" and "In sight", nothing more
+selected cell out of sight (remembered, or never seen) → "Sector x,y" alone
+nothing selected → the panel is empty, at the same size
 the Designate button prefills designate x,y; it never sends, and is disabled while a
   question is open
 Escape in the panel leaves it alone (a full-size map closes as usual)
 ```
 
-**map layers** — *Serves: G-5.* (`R-96`). A picker above the map
-(`MapsHelper::MAP_LAYERS`) colors each owned sector by designation (the
-default), efficiency, mobility, civilians or food, from the cell's own
-`data-sector`. Efficiency shades against 100 and mobility against 127;
-civilians and food against the largest owned sector. The choice is kept in the
-browser (localStorage `pe-map-layer`). No request is made.
+**map layers** — *Serves: G-5.* (`R-96`). A row of icon buttons above the map
+(`MapsHelper::MAP_LAYERS`), each named on hover, colors each owned sector by
+none (the default), efficiency, mobility, civilians, military or food, from the
+cell's own `data-sector`. Exactly one is pressed. Food is offered only while
+the game can run short of it (`Country#starvation_can_happen?`). Efficiency
+shades against 100 and mobility against 127; civilians, military and food
+against the largest owned sector. The choice is kept in the browser
+(localStorage `pe-map-layer`); a kept choice the game doesn't offer falls back
+to none. No request is made.
 
 **units on the map** — *Serves: G-5.* (`R-97`). The ships, planes and land
 units in the Nation pane's tables (the player's own `xdump` rows, as **nation
@@ -1097,8 +1116,10 @@ is a linked coordinate that also highlights its kind's marker. Markers appear
 once the Nation pane has loaded. No request is made.
 
 **map navigation** — *Serves: G-5.* (`R-98`). Buttons zoom in and out
-(`ZOOM_STEPS` in `map_interaction_controller.js`) and center on the capital
-(the Nation pane's `xcap`/`ycap`, else the first owned `c` sector). The map
+(`ZOOM_STEPS` in `map_interaction_controller.js`) and "Show capital" centers on
+the capital (the Nation pane's `xcap`/`ycap`, else the first owned `c`
+sector). An icon button at the end of the row opens the map full-size; it is
+hidden once the map is. The map
 scrolls; a mouse drag also moves it, and a drag never counts as a click on a
 cell. Over the map the pointer is a pointing hand, since a click selects a
 sector, and the map's text can't be selected. They change

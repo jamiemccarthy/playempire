@@ -12,6 +12,26 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — The manual hides Expert pages unless asked
+The manual's front page links Sector-types and Syntax above Subjects, out of
+Concepts. An Expert checkbox, off at first, hides the pages Empire marks
+Expert and the Server chapter; Kill is marked Expert here although Empire
+calls it Basic (R-119).
+
+### 2026-10-30 — Map layers become buttons; any sector can be inspected
+The map's "Color by" picker and its key line became a row of icon buttons:
+None (now the default), Efficiency, Mobility, Civilians, the new Military, and
+Food only in a game that can run short of food. The Designation layer was
+dropped, since it colored nothing beyond the own/foreign colors every cell
+already has (R-96). The "Map" heading row and its Open button went; an icon
+button at the end of the controls row opens the map full-size, and "Center on
+my capital" became "Show capital" (R-98). A selected cell is boxed in a dotted
+line, as is the inspector, instead of underlined over a background that hid a
+layer's fill. Any sector can be selected now: one in sight shows its
+coordinates and "In sight", one out of sight only its coordinates, and a
+second click clears the selection. The inspector spells out the designation
+under its letter (R-95).
+
 ### 2026-10-29 — The sector inspector keeps only Designate, in two columns
 After Jamie's first production game, the sector inspector lost its Distribute,
 Census, Move and Build buttons (and Move's and Build's rows of choices,

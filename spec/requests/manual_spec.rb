@@ -117,6 +117,38 @@ RSpec.describe "Manual", type: :request do
       expect(response.body).to include(%(href="/manual/landunits"))
     end
 
+    # R-119
+    it "links Sector-types and Syntax above the subjects, not in Concepts" do
+      get manual_path
+      html = Capybara.string(response.body)
+
+      expect(html.all(".pe-manual__front a").map(&:text)).to eq(%w[Sector-types Syntax])
+      concepts = html.find(".pe-manual__chapter--concept")
+      expect(concepts).to have_no_link("Sector-types")
+      expect(concepts).to have_no_link("Syntax")
+      expect(response.body.index("pe-manual__front")).to be < response.body.index(">Subjects<")
+    end
+
+    # R-119
+    it "still finds Syntax under Concepts in a search" do
+      get manual_path, params: { q: "syntax" }
+
+      expect(Capybara.string(response.body).find(".pe-manual__chapter--concept")).to have_link("Syntax")
+      expect(response.body).not_to include("pe-manual__front")
+    end
+
+    # R-119
+    it "marks Expert pages, Kill among them, for the Expert checkbox" do
+      get manual_path
+      html = Capybara.string(response.body)
+
+      expect(html).to have_css(".pe-manual__entry--expert", text: "Kill")
+      expect(html).to have_css(".pe-manual__entry:not(.pe-manual__entry--expert)", text: "move")
+      expect(html).to have_unchecked_field("Expert")
+      get manual_page_path("kill")
+      expect(response.body).to include("Expert")
+    end
+
     it "renders an obsolete page (not excluded from show)" do
       obsolete_names = manual_page_names.select { |n| manual_page_level(n) == "Obsolete" }
       skip "no obsolete pages in generated output" if obsolete_names.empty?

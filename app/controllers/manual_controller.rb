@@ -8,6 +8,14 @@ class ManualController < ApplicationController
     .to_h { |path| [ path.basename(".html.erb").to_s, path ] }.freeze
   CLASSES = %w[Command Concept Introduction Server].freeze
 
+  # Pages the front page links on their own, above the subjects, instead of
+  # in their chapter: the ones a new player needs first.
+  FRONT_PAGES = %w[Sector-types Syntax].freeze
+
+  # Levels set here rather than by Empire's source. Kill is about killing your
+  # own connection, not anything in the game, so it isn't one for a new player.
+  LEVEL_OVERRIDES = { "Kill" => "Expert" }.freeze
+
   # Empire's subject pages: an index of every page whose see-also line names
   # the subject. Empire's build generates them (info/mksubj.pl, with this list
   # from info/subjects.mk), so they have no .t source for manual:generate to
@@ -23,6 +31,9 @@ class ManualController < ApplicationController
     @pages = load_all_pages
     @pages = @pages.reject { |p| p["level"] == "Obsolete" }
     @pages = filter_pages(@pages) if params[:q].present?
+    if params[:q].blank?
+      @front_pages, @pages = @pages.partition { |page| FRONT_PAGES.include?(page["name"]) }
+    end
     @pages_by_class = @pages.group_by { |p| p["klass"] }
   end
 
@@ -38,7 +49,7 @@ class ManualController < ApplicationController
       raise ActionController::RoutingError, "Not Found"
     end
 
-    @page = YAML.safe_load($1)
+    @page = with_level_override(YAML.safe_load($1))
     @body_html = $2.sub(/\A<!-- .*? -->\n/, "")
 
     @overlay_html = OVERLAYS[name]&.read
@@ -61,8 +72,13 @@ class ManualController < ApplicationController
       content = File.read(path)
       next unless content =~ /\A---\n(.*?)\n---\n/m
 
-      YAML.safe_load($1)
+      with_level_override(YAML.safe_load($1))
     end
+  end
+
+  def with_level_override(page)
+    level = LEVEL_OVERRIDES[page["name"]]
+    level ? page.merge("level" => level) : page
   end
 
   def filter_pages(pages)

@@ -1097,8 +1097,8 @@ textarea {
 .pe-map__cell { position: relative; }
 
 // A map layer's fill (R-96): the controller sets --pe-layer-fill on an owned
-// cell. The selected cell keeps its own background.
-.pe-map__cell[data-layer-fill]:not(.pe-map__cell--selected) {
+// cell.
+.pe-map__cell[data-layer-fill] {
   background-color: color-mix(in srgb, var(--pe-text-accent) var(--pe-layer-fill), transparent);
 }
 
@@ -1521,6 +1521,38 @@ textarea {
 
 .pe-manual__empty {
   color: var(--pe-text-secondary);
+}
+
+// The front page's own links, above Subjects.
+.pe-manual__front {
+  margin-bottom: var(--pe-space-8);
+}
+
+// The title row, with the Expert checkbox at its right.
+.pe-manual__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pe-space-3);
+}
+
+.pe-manual__expert {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-1);
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+  white-space: nowrap;
+}
+
+// Expert off (manual_expert_controller.js): no Expert pages, no Server
+// chapter, and no chapter left with nothing in it.
+.pe-manual__lists:not(.pe-manual--expert) {
+  .pe-manual__entry--expert,
+  .pe-manual__chapter--server,
+  .pe-manual__chapter:not(:has(.pe-manual__entry:not(.pe-manual__entry--expert))) {
+    display: none;
+  }
 }
 
 .pe-manual__summary {
@@ -2008,9 +2040,12 @@ textarea {
 
 .pe-map-layout__map { min-width: 0; }
 
-.pe-map__cell--selected {
-  background-color: var(--pe-surface-overlay);
-  text-decoration: underline;
+// The selected cell is boxed in the same dotted line as the inspector's
+// border, which ties the two together. An outline, so a layer's fill shows
+// through; a typed coordinate's highlight wins over it.
+.pe-map__cell--selected:not(.pe-map__cell--highlight) {
+  outline: var(--pe-line-width) dotted var(--pe-text-primary);
+  outline-offset: calc(-1 * var(--pe-line-width));
 }
 
 .pe-inspector {
@@ -2021,10 +2056,26 @@ textarea {
   overflow-y: auto;
   padding: var(--pe-space-2);
   background-color: var(--pe-surface-raised);
-  border: var(--pe-line-width) solid var(--pe-line-strong);
+  border: var(--pe-line-width) dotted var(--pe-text-primary);
   border-radius: var(--pe-radius-sm);
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
+}
+
+.pe-inspector__seen {
+  margin: var(--pe-space-1) 0 0;
+  color: var(--pe-text-secondary);
+}
+
+// The designation's name, on a second line under its letter. It takes no
+// width of its own (contain), so it never widens the column; flex-end lets a
+// long name run left into the empty space under the "Des" label.
+.pe-inspector__des-name {
+  display: flex;
+  justify-content: flex-end;
+  contain: inline-size;
+  white-space: nowrap;
+  color: var(--pe-text-secondary);
 }
 
 .pe-inspector__header {
@@ -2079,13 +2130,34 @@ textarea {
   font-size: var(--pe-text-sm);
 }
 
-.pe-map-controls__layer {
+// The layer buttons: exactly one is pressed (aria-pressed), drawn as the
+// accent so the current choice reads at a glance.
+.pe-map-controls__layers {
   display: flex;
-  align-items: center;
-  gap: var(--pe-space-2);
+  flex-wrap: wrap;
+  gap: var(--pe-space-1);
 }
 
-.pe-map-controls__key { color: var(--pe-text-secondary); }
+.pe-map-controls__layer,
+.pe-map-controls__open {
+  padding: var(--pe-space-1);
+  line-height: 0;
+}
+
+.pe-map-controls__layer[aria-pressed="true"],
+.pe-map-controls__layer[aria-pressed="true"]:hover:not(:disabled) {
+  color: var(--pe-text-on-accent);
+  background-color: var(--pe-surface-accent);
+  border-color: var(--pe-line-accent);
+}
+
+.pe-map-controls__icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+// Full-size already: the button that opens it has nothing to do.
+.pe-modal:modal .pe-map-controls__open { display: none; }
 
 .pe-map-controls__zoom {
   min-width: 2.5rem;
