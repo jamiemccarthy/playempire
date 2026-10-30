@@ -144,8 +144,10 @@ export default class extends Controller {
   // asks for it; a pane refresh redraws in place, so a player who has
   // scrolled away to look at something is not pulled back every few seconds.
   update(text, { follow = false } = {}) {
+    // A redraw of the same text (a map reload, a zoom) keeps whether it was
+    // typed, so a route first drawn once the help reply lands still follows.
+    if (follow || text !== this.lastText) this.lastFollow = follow
     this.lastText = text
-    this.lastFollow = follow
     this.clearHighlight()
     this.removeSvg()
 
