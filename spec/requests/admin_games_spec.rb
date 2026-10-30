@@ -131,6 +131,32 @@ RSpec.describe "Admin game actions", type: :request do
     end
   end
 
+  describe "the game's clock" do
+    it "shows a running game's turn and next update, as Empire last reported them" do
+      game = FactoryBot.create(:game, name: "alpha", status: "running", container_name: nil,
+                                      turn: 12, next_update_at: Time.utc(2026, 10, 29, 22, 10))
+      allow(container_manager).to receive(:availability).and_return(:service_unreachable)
+
+      get admin_game_path(game)
+
+      detail = Nokogiri::HTML5(response.body).at_css("dl.pe-admin-detail")
+      expect(detail.at_xpath(".//dt[.='Turn']/following-sibling::dd[1]").text).to eq("12")
+      expect(detail.at_xpath(".//dt[.='Next update']/following-sibling::dd[1]/time")["datetime"])
+        .to eq("2026-10-29T22:10:00Z")
+    end
+
+    it "says so when the clock has not been read yet" do
+      game = FactoryBot.create(:game, name: "alpha", status: "running", container_name: nil, turn: nil, next_update_at: nil)
+      allow(container_manager).to receive(:availability).and_return(:service_unreachable)
+
+      get admin_game_path(game)
+
+      detail = Nokogiri::HTML5(response.body).at_css("dl.pe-admin-detail")
+      expect(detail.at_xpath(".//dt[.='Turn']/following-sibling::dd[1]").text).to eq("not read yet")
+      expect(detail.at_xpath(".//dt[.='Next update']/following-sibling::dd[1]").text).to eq("not read yet")
+    end
+  end
+
   describe "nations" do
     it "renders the nation table without a password column or value, and never dumps raw nat" do
       game = FactoryBot.create(:game, name: "alpha")

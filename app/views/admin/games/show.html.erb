@@ -29,6 +29,16 @@
       <dt>Set up</dt>
       <dd><%= @game.set_up? ? "yes" : "no" %></dd>
 
+      <%# Read from Empire each minute by GameStatusRefresher, as the play page's
+          clock is. %>
+      <% if @game.running? %>
+        <dt>Turn</dt>
+        <dd><%= @game.turn || "not read yet" %></dd>
+
+        <dt>Next update</dt>
+        <dd><%= @game.next_update_at ? human_timestamp(@game.next_update_at) : "not read yet" %></dd>
+      <% end %>
+
       <dt>World</dt>
       <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %></dd>
 
