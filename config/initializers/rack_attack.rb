@@ -12,9 +12,19 @@ class Rack::Attack
     expected.present? && ActiveSupport::SecurityUtils.secure_compare(provided, expected)
   end
 
-  # Generic IP throttle (catches scanners) — skip /assets so static files aren't counted
+  # The play page looks up command help on each keystroke. The lookup never
+  # reaches Empire, and a fast typist sends hundreds in a few minutes, which
+  # the generic throttle would take for a scan.
+  TYPING_LOOKUP = %r{\A/games/[^/]+/command_help\z}
+
+  # Generic IP throttle (catches scanners). Not counted: static files, typing
+  # lookups, and the /rate_limited page a throttled request is sent to, which
+  # would otherwise be throttled in turn and redirect to itself, each
+  # redirect counting toward the auto-ban below.
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.ip unless req.path.start_with?("/assets")
+    next if req.path.start_with?("/assets") || req.path == "/rate_limited" || TYPING_LOOKUP.match?(req.path)
+
+    req.ip
   end
 
   # Sign-in: 5/min and 20/hour, by IP and by email.

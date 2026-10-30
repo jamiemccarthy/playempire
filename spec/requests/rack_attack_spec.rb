@@ -44,6 +44,30 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
     end
   end
 
+  describe "the generic per-address throttle" do
+    around do |example|
+      travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
+    end
+
+    it "leaves the /rate_limited page itself unthrottled and uncounted toward the auto-ban" do
+      301.times { get "/up" }
+      expect(response).to redirect_to("/rate_limited")
+
+      (Rack::Attack::AUTO_BAN[:maxretry] + 1).times { get "/rate_limited" }
+      expect(response).not_to redirect_to("/rate_limited")
+
+      travel 5.minutes
+      get "/up"
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "does not count the command help lookups the play page sends as the player types" do
+      301.times { get "/games/alpha/command_help", params: { input: "move" } }
+
+      expect(response).not_to redirect_to("/rate_limited")
+    end
+  end
+
   # R-80
   it "throttles forum writes from one address past 30 in 10 minutes, across accounts" do
     category = FactoryBot.create(:forum_category)
