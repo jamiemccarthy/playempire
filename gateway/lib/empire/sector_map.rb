@@ -32,8 +32,11 @@ module Empire
     end
     private_class_method :layer
 
+    # `new_char` is the designation the sector takes at the next update, which
+    # `designate` sets instead of `des` once a sector is 5% efficient.
     def self.owned_layer(sect, mnem_by_uid)
-      { x: sect[:xloc], y: sect[:yloc], char: mnem_by_uid.fetch(sect[:des]), tier: :owned, sect: sect }
+      { x: sect[:xloc], y: sect[:yloc], char: mnem_by_uid.fetch(sect[:des]),
+        new_char: mnem_by_uid[sect[:newdes]], tier: :owned, sect: sect }
     end
     private_class_method :owned_layer
   end

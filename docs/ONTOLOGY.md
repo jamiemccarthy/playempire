@@ -416,6 +416,8 @@ sects = xdump sect *      # first: a sanctuary country is refused here, before m
   refused → SanctuaryBlocked (409)
 chr = xdump sect-chr *; sighted = map *; remembered = bmap *
 composite(remembered < sighted < owned)
+an owned cell carries its designation and, as new_char, the one it takes at the next update
+  (Empire's newdes: `designate` on a sector 5% efficient or more changes only that)
 ```
 
 **nation view** — *Serves: G-5.* `NationView.fetch(session)`: `xdump country *`,
@@ -1061,7 +1063,8 @@ panel: inside the map dialog, so it shows inline and when the map is opened full
   a fixed size, so the layout never moves; stays in view while the map scrolls; no close button
 a cell click or a coordinate-link click that selects (the **map cell click** rule):
   one cell at a time, even while a question is open; re-applied after each map reload
-selected cell owned by the player → the panel shows coordinates, designation, efficiency,
+selected cell owned by the player → the panel shows coordinates, designation (with any
+  designation waiting for the next update, "- → h"), efficiency,
   mobility, civilians, military, food, any other item above 0, then the in-ground fert,
   ore, gold, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
   labels and order), two label/value pairs to a row under short labels (Eff, Civ, Lcm;
@@ -1102,7 +1105,8 @@ player's own sectors, in place of reading `census`, `commodity` and `resource`
 output side by side. It sits under the map inside the map pane and is drawn
 from the same `xdump sect` read the map makes, so it adds no Empire read and
 refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`; the
-coordinate is a linked coordinate. A column heading sorts descending, and a
+coordinate is a linked coordinate, and the designation column shows a change
+waiting for the next update as "- → h". A column heading sorts descending, and a
 second click on it ascending (then toggles), in the browser
 (`sector_table_controller.js`), contacting nothing. The sort is
 kept in `sessionStorage` and re-applied after each map refresh.

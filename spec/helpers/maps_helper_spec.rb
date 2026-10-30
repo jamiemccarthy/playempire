@@ -1,13 +1,31 @@
 require "rails_helper"
 
 RSpec.describe MapsHelper, type: :helper do
+  # R-95
+  describe "a designation that takes effect at the next update" do
+    let(:pending) { { "x" => 4, "y" => 0, "char" => "-", "new_char" => "h", "tier" => "owned", "sect" => { "effic" => 40 } } }
+    let(:settled) { { "x" => 0, "y" => 0, "char" => "c", "new_char" => "c", "tier" => "owned", "sect" => { "effic" => 100 } } }
+
+    it "shows beside the current one in the sector table, the tooltip and the panel's data" do
+      expect(helper.map_cell_designation_text(pending)).to eq("- → h")
+      expect(helper.map_cell_tooltip(pending, 4, 0)).to include("becomes h at the next update")
+      expect(JSON.parse(helper.map_cell_sector_json(pending))["pending_designation"]).to eq("h")
+    end
+
+    it "is left out when the sector already has the designation it will keep" do
+      expect(helper.map_cell_designation_text(settled)).to eq("c")
+      expect(helper.map_cell_tooltip(settled, 0, 0)).not_to include("becomes")
+      expect(JSON.parse(helper.map_cell_sector_json(settled))["pending_designation"]).to be_nil
+    end
+  end
+
   describe "#map_cell_sector_json" do
     it "gives the mobility estimate an owned sector's efficiency, roads, mobility and stock by item letter" do
       cell = { "tier" => "owned", "sect" => { "effic" => 100, "road" => 40, "mobil" => 127,
                                               "civil" => 1000, "milit" => 5, "min" => 30, "gold" => 2 } }
 
       expect(JSON.parse(helper.map_cell_sector_json(cell))).to eq(
-        "effic" => 100, "road" => 40, "mobil" => 127, "items" => { "c" => 1000, "m" => 5 },
+        "effic" => 100, "road" => 40, "mobil" => 127, "pending_designation" => nil, "items" => { "c" => 1000, "m" => 5 },
         "ground" => [ [ "Fert", nil ], [ "Ore", 30 ], [ "Gold", 2 ], [ "Crude", nil ], [ "Uran", nil ] ]
       )
     end

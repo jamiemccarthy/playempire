@@ -20,7 +20,7 @@
             <% sect = cell["sect"] %>
             <tr>
               <td data-sort-coords="<%= format('%06d,%06d', cell['y'] + 100_000, cell['x'] + 100_000) %>"><%= sector_coordinate_button(cell) %></td>
-              <td data-sort-des="<%= cell['char'] %>"><%= cell["char"] %></td>
+              <td data-sort-des="<%= cell['char'] %>"><%= map_cell_designation_text(cell) %></td>
               <% MapsHelper::SECTOR_TABLE_COLUMNS.each do |_label, field| %>
                 <td data-sort-<%= field %>="<%= sect[field] %>"><%= sect[field] %></td>
               <% end %>

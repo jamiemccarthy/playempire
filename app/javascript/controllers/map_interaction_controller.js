@@ -664,8 +664,13 @@ export default class extends Controller {
 
     // [label, value, full name]. Short labels keep two pairs to a row in the
     // panel's width.
+    // A designation set while the sector was 5% efficient or more takes
+    // effect at the next update; show it beside the current one.
+    const designation = cell.textContent.trim()
     const rows = [
-      ["Des", cell.textContent.trim(), "Designation"],
+      sector.pending_designation
+        ? ["Des", `${designation} → ${sector.pending_designation}`, `Designation (becomes ${sector.pending_designation} at the next update)`]
+        : ["Des", designation, "Designation"],
       ["Eff", `${sector.effic ?? 0}%`, "Efficiency"],
       ["Mob", String(sector.mobil ?? 0), "Mobility"]
     ]

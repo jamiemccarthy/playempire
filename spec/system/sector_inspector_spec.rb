@@ -54,6 +54,18 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
+  it "shows a designation that takes effect at the next update beside the current one" do
+    pending = cells + [ { "x" => 4, "y" => 2, "char" => "-", "new_char" => "h", "tier" => "owned",
+                          "sect" => { "effic" => 40, "mobil" => 10 } } ]
+    allow(EmpireGateway).to receive(:sector_map).and_return(pending)
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    cell(4, 2).click
+
+    expect(page).to have_css("#sector-inspector dd", text: "- → h")
+    expect(page).to have_css("#sector-inspector dt[title*='becomes h at the next update']", text: "Des")
+  end
+
+  # R-95
   it "offers only the Designate button, and fits a sector holding every item with no scrolling" do
     full = { "effic" => 100, "mobil" => 127, "civil" => 9999, "milit" => 9999, "uw" => 9999, "food" => 9999,
              "shell" => 9999, "gun" => 9999, "petrol" => 9999, "iron" => 9999, "dust" => 9999, "bar" => 9999,

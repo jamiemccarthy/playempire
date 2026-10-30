@@ -64,5 +64,14 @@ RSpec.describe Empire::SectorMap do
       expect(by_xy[[ 1, 0 ]]).to include(tier: :sighted, char: ".")
       expect(by_xy[[ 2, 0 ]]).to include(tier: :remembered, char: "^")
     end
+
+    it "carries the designation an owned sector takes at the next update" do
+      sect_chr = [ { uid: 4, name: "wilderness", mnem: "-" }, { uid: 14, name: "harbor", mnem: "h" } ]
+      sects = [ { xloc: 4, yloc: 0, des: 4, newdes: 14 } ]
+
+      cells = described_class.composite(sects: sects, sighted: [], remembered: [], sect_chr: sect_chr)
+
+      expect(cells.first).to include(char: "-", new_char: "h")
+    end
   end
 end

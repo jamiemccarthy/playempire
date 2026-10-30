@@ -47,8 +47,23 @@ module MapsHelper
     return "(#{x}, #{y})" if cell.nil?
 
     lines = [ "(#{x}, #{y})  #{TOOLTIP_TIER_LABEL.fetch(cell['tier'], cell['tier'])}" ]
+    pending = map_cell_pending_designation(cell)
+    lines << "becomes #{pending} at the next update" if pending
     lines.concat(map_cell_sect_lines(cell["sect"])) if cell["sect"]
     lines.join("\n")
+  end
+
+  # The designation an owned sector takes at the next update, when it differs
+  # from the one it has: `designate` changes a sector 5% efficient or more only
+  # at the update. Nil otherwise.
+  def map_cell_pending_designation(cell)
+    pending = cell&.dig("new_char")
+    pending if pending.present? && pending != cell["char"]
+  end
+
+  # A designation as the player reads it, with any pending change: "-" or "- → h".
+  def map_cell_designation_text(cell)
+    [ cell["char"], map_cell_pending_designation(cell) ].compact.join(" → ")
   end
 
   # The layers the map can be coloured by (R-96), in the order the picker
@@ -80,6 +95,7 @@ module MapsHelper
 
     {
       effic: sect["effic"], road: sect["road"], mobil: sect["mobil"],
+      pending_designation: map_cell_pending_designation(cell),
       items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact,
       ground: SECTOR_GROUND_COLUMNS.map { |label, field| [ label, sect[field] ] }
     }.to_json
