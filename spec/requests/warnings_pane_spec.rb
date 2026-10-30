@@ -27,6 +27,16 @@ RSpec.describe "Warnings pane", type: :request do
   end
 
   # R-100
+  it "leaves starvation out once Empire says the game needs no food" do
+    country.update!(starvation_output: "No food is required in this game\n", starvation_turn: 47,
+                    starvation_read_at: Time.current)
+
+    expect(pane).not_to include("Starvation")
+    expect(pane).not_to include("No food is required")
+    expect(pane).to include("Budget")
+  end
+
+  # R-100
   it "says budget has not been run when the player never typed it" do
     expect(pane).to include("not run yet")
   end

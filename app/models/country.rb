@@ -52,6 +52,14 @@ class Country < ApplicationRecord
   def renamed? = renamed_at.present?
   def broke_sanctuary? = broke_sanctuary_at.present?
 
+  # What Empire's `starvation` prints when the game's NOFOOD option is on
+  # (src/lib/commands/strv.c), in which case nothing can starve.
+  NO_FOOD_REPLY = "No food is required in this game".freeze
+
+  # False once Empire has said the game needs no food, so the warnings pane
+  # has nothing to say about starvation.
+  def starvation_can_happen? = starvation_output.to_s.strip != NO_FOOD_REPLY
+
   # Records that the player has the play page open at `turn`. Skips validations
   # and callbacks on purpose: this runs every minute a page is open, and
   # nothing about the country's name or owner is being changed.

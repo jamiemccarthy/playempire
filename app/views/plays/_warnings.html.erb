@@ -5,16 +5,18 @@
 <section id="warnings-pane" class="pe-shell__warnings">
   <h4 class="pe-shell__pane-title">Warnings</h4>
   <div class="pe-shell__pane-body">
-    <h5 class="pe-label">
-      Starvation
-      <span class="pe-text-secondary"><%= if country.starvation_turn then "as of turn #{country.starvation_turn}" elsif country.starvation_read_at then "turn unknown" else "not read yet" end %></span>
-    </h5>
-    <% if country.starvation_read_at && country.starvation_output.present? %>
-      <%= safe_join(country.starvation_output.lines.map { |line| tag.div(empire_linked_coordinates(line.chomp), class: "pe-transcript__line") }) %>
-    <% elsif country.starvation_read_at %>
-      <p class="pe-text-secondary">Empire printed nothing.</p>
-    <% else %>
-      <p class="pe-text-secondary">Empire's starvation report appears here after each update. It costs no BTUs.</p>
+    <% if country.starvation_can_happen? %>
+      <h5 class="pe-label">
+        Starvation
+        <span class="pe-text-secondary"><%= if country.starvation_turn then "as of turn #{country.starvation_turn}" elsif country.starvation_read_at then "turn unknown" else "not read yet" end %></span>
+      </h5>
+      <% if country.starvation_read_at && country.starvation_output.present? %>
+        <%= safe_join(country.starvation_output.lines.map { |line| tag.div(empire_linked_coordinates(line.chomp), class: "pe-transcript__line") }) %>
+      <% elsif country.starvation_read_at %>
+        <p class="pe-text-secondary">Empire printed nothing.</p>
+      <% else %>
+        <p class="pe-text-secondary">Empire's starvation report appears here after each update. It costs no BTUs.</p>
+      <% end %>
     <% end %>
 
     <h5 class="pe-label">

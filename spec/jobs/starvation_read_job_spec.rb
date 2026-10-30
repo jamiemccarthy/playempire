@@ -45,6 +45,15 @@ RSpec.describe StarvationReadJob, type: :job do
   end
 
   # R-100
+  it "stops reading once Empire has said the game needs no food" do
+    country.update!(starvation_output: "No food is required in this game", starvation_read_at: 1.hour.ago)
+
+    described_class.perform_now(country)
+
+    expect(EmpireGateway).not_to have_received(:run_command)
+  end
+
+  # R-100
   it "reads nothing for a country nobody has claimed" do
     country.update!(user: nil)
 

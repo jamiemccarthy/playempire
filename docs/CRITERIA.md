@@ -174,7 +174,7 @@ table disagree.
 | R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | automated |
 | R-98 | zoom and "center on my capital" | change only the view; no Empire call | automated |
 | R-99 | the sector table | lists only the player's own sectors, from their own `xdump sect`; sorting contacts nothing | automated |
-| R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | automated |
+| R-100 | the warnings pane | after an update, `starvation` runs on the player's own session within the per-country read limit, and the section is left out once Empire says the game needs no food; the budget section shows the player's own latest `budget` output and refreshes when they type it; each section names its turn | automated |
 | R-101 | the news and relations pane | reads only the player's own `xdump news` and `xdump relat`, never a deity session | automated |
 | R-102 | a player returning after missed updates | the summary names the updates missed, messages since, and headlines naming their country since | automated |
 | R-103 | an open question with a fixed set of answers | each answer shows as a button that fills the answer field without sending | automated |

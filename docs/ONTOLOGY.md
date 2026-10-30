@@ -1118,13 +1118,15 @@ starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued
   runs `starvation` on the country's own session (never a deity session)
   stores output, game turn and time on the country, then replaces the pane over the country's stream
   a refused read (player mid-question, gateway down) keeps the earlier output, labeled with its own turn
+  Empire's "No food is required in this game" (its NOFOOD option) → no starvation section at all,
+    and no further reads for that country
 budget (costs a BTU, so never run by the page; D-58):
   shown from the country's latest `commands` row whose first word is a prefix of `budget`
     (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
   CommandJournal.record of such a row → replace the pane over the country's stream
 both sections: Empire's text, escaped, one line per row; sector coordinates become the
-  buttons of linked coordinates (R-93); each section heads "as of turn N", "turn unknown"
-  or "not run yet"
+  buttons of linked coordinates (R-93); each section heads "as of turn N", "turn unknown",
+  or, before any output, "not read yet" (starvation) or "not run yet" (budget)
 ```
 
 **news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
