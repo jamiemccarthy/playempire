@@ -33,7 +33,7 @@ RSpec.describe "Warnings pane", type: :request do
 
   # R-100
   it "names the turn of the stored starvation output, and says so when there is none" do
-    expect(pane).to include("turn unknown").and include("Read after the next update.")
+    expect(pane).to include("not read yet").and include("Empire's starvation report appears here after each update.")
 
     country.update!(starvation_output: "Famine!", starvation_turn: 47, starvation_read_at: Time.current)
 
