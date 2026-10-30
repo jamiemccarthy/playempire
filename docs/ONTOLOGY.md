@@ -1309,6 +1309,7 @@ The code constant is the source. Refer to these by name.
 | rack-attack `forum/ip` | 30 per 10 min | per address | all forum writes |
 | `command_controller.js` `paneReloadInterval` | 6000 | ms | pane refresh throttle |
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
+| `command_controller.js` `PANE_RETRY_FIRST_MS` / `PANE_RETRY_MAX_MS` | 15000 / 120000 | ms | retry of a pane whose first load failed, doubling up to the maximum; the pane says "Couldn't be read just now. Trying again shortly." meanwhile, and a pane that loaded once keeps its content through a refused refresh |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
 | `StarvationReadJob::MIN_INTERVAL` | 30 | s | shortest gap between one country's automatic `starvation` reads (**warnings pane**) |
 | `NewsRelationsController::HEADLINE_LIMIT` | 8 | headlines | how many recent headlines **news and relations** shows |

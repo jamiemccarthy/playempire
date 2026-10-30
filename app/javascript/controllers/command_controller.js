@@ -39,6 +39,8 @@ export default class extends Controller {
   // which is earlier than connect() runs.
   initialize() {
     this.paneLoadChain = Promise.resolve()
+    // Per pane: the wait before retrying a first load that failed, and its timer.
+    this.paneRetries = new Map()
     this.asking = this.askingValue
     this.history = [...this.historyValue]
     this.resetHistoryStepping()
@@ -60,6 +62,7 @@ export default class extends Controller {
   disconnect() {
     this.observer?.disconnect()
     if (this.pendingPaneReload) clearTimeout(this.pendingPaneReload)
+    for (const { timer } of this.paneRetries.values()) clearTimeout(timer)
     document.removeEventListener("keydown", this.shortcutToFocus)
   }
 
@@ -372,25 +375,65 @@ export default class extends Controller {
 
     return new Promise((resolve) => {
       let settled = false
-      // A frame that errors out (gateway refusal, network trouble) may never
-      // dispatch turbo:frame-load, so this can't wait on it alone — that
-      // would wedge every pane load queued after it.
-      const giveUp = setTimeout(() => {
-        settled = true
-        resolve()
-      }, 8000)
-      frame.addEventListener("turbo:frame-load", () => {
+      // A response with no matching frame (a refusal, an error page, a
+      // rate-limit page) would otherwise replace the pane with Turbo's
+      // "Content missing"; the pane keeps what it showed instead.
+      const missing = (event) => event.preventDefault()
+      const settle = () => {
         if (settled) return
         settled = true
         clearTimeout(giveUp)
+        frame.removeEventListener("turbo:frame-missing", missing)
+        this.notePaneOutcome(frame)
         resolve()
-      }, { once: true })
+      }
+      // A frame that errors out (gateway refusal, network trouble) may never
+      // dispatch turbo:frame-load, so this can't wait on it alone — that
+      // would wedge every pane load queued after it.
+      const giveUp = setTimeout(settle, 8000)
+      frame.addEventListener("turbo:frame-missing", missing)
+      frame.addEventListener("turbo:frame-load", settle, { once: true })
+      frame.addEventListener("turbo:fetch-request-error", settle, { once: true })
 
       if (frame.src) {
         frame.reload()
       } else {
         frame.src = frame.dataset.paneUrl
       }
+      // An empty 204 (the server leaving the pane as it is) ends the request
+      // with no frame-load; the fetch finishing is enough to know.
+      frame.addEventListener("turbo:before-fetch-response", (event) => {
+        if (event.detail.fetchResponse.response.status === 204) setTimeout(settle)
+      }, { once: true })
     })
+  }
+
+  // A pane still showing only its first "Loading…" after a load attempt never
+  // got its content (a refused or failed request, or a reply leaving it as it
+  // was). Rather than leave it loading forever, it says so and tries again,
+  // waiting longer each time, up to PANE_RETRY_MAX_MS. A pane that has loaded
+  // once keeps that content through a failed refresh.
+  static PANE_RETRY_FIRST_MS = 15000
+  static PANE_RETRY_MAX_MS = 120000
+
+  notePaneOutcome(frame) {
+    const placeholder = frame.querySelector(".pe-shell__pane-loading")
+    const retry = this.paneRetries.get(frame)
+    if (!placeholder) {
+      if (retry) clearTimeout(retry.timer)
+      this.paneRetries.delete(frame)
+      return
+    }
+
+    placeholder.textContent = "Couldn't be read just now. Trying again shortly."
+    if (retry?.timer) clearTimeout(retry.timer)
+    const wait = retry ? Math.min(retry.wait * 2, this.constructor.PANE_RETRY_MAX_MS) : this.constructor.PANE_RETRY_FIRST_MS
+    const timer = setTimeout(() => {
+      // Mid-question, a pane read can't succeed; the answer's prompt
+      // refreshes every pane anyway.
+      if (this.asking) return this.notePaneOutcome(frame)
+      this.queuePaneLoad(frame)
+    }, wait)
+    this.paneRetries.set(frame, { wait, timer })
   }
 }

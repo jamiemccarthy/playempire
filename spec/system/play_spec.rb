@@ -21,6 +21,53 @@ RSpec.describe "Playing a game", type: :system do
     allow(EmpireGateway).to receive(:send_line)
   end
 
+  it "says a pane couldn't be read, rather than loading forever, and fills it once a read succeeds" do
+    allow(EmpireGateway).to receive(:nation).and_raise(EmpireGateway::Unavailable, "The game server is not responding.")
+    allow(EmpireGateway).to receive(:sector_map).and_return([])
+    sign_in_as(user)
+    visit game_play_path(game)
+    wait_for_subscription
+
+    expect(page).to have_css("#nation-pane", text: "Couldn't be read just now. Trying again shortly.")
+    expect(page).to have_no_css("#nation-pane", text: "Loading")
+    retry_wait = page.evaluate_script(<<~JS)
+      (() => {
+        const element = document.querySelector('[data-controller~="command"]')
+        const controller = window.Stimulus.getControllerForElementAndIdentifier(element, "command")
+        return controller.paneRetries.get(document.getElementById("nation-pane"))?.wait
+      })()
+    JS
+    expect(retry_wait).to be > 0
+
+    allow(EmpireGateway).to receive(:nation)
+      .and_return({ "country" => { "money" => 27_487 }, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })
+    page.execute_script("document.getElementById('nation-pane').reload()")
+
+    expect(page).to have_css("#nation-pane", text: "27,487")
+  end
+
+  it "keeps a pane's content when a refresh is refused with a page that isn't the pane" do
+    allow(EmpireGateway).to receive(:nation)
+      .and_return({ "country" => { "money" => 27_487 }, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })
+    allow(EmpireGateway).to receive(:sector_map).and_return([])
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_css("#nation-pane", text: "27,487")
+
+    # What rack-attack's blocklist sends: a plain-text 403.
+    page.execute_script(<<~JS)
+      const realFetch = window.fetch
+      window.fetch = (url, options) => String(url).includes("/nation")
+        ? Promise.resolve(new Response("Forbidden\\n", { status: 403, headers: { "Content-Type": "text/plain" } }))
+        : realFetch(url, options)
+      document.getElementById("nation-pane").reload()
+    JS
+
+    expect(page).to have_no_css("#nation-pane[busy]", visible: :all)
+    expect(page).to have_no_content("Content missing")
+    expect(page).to have_css("#nation-pane", text: "27,487")
+  end
+
   it "shows the game and country" do
     sign_in_as(user)
     visit game_play_path(game)
