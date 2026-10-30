@@ -7,7 +7,7 @@
         "country": "Telegrams"
       },
       "result": {
-        "id": "375a0f2b91c0cb7363511ecf0183dbd1",
+        "id": "355a5dc8150838942a1c0d02c9c977a6",
         "game": "alpha",
         "country": "Telegrams",
         "deity": false,
@@ -15,7 +15,8 @@
         "awaiting": null,
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:07Z"
+        "btus": null,
+        "opened_at": "2026-10-30T13:04:15Z"
       }
     },
     {
@@ -42,7 +43,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "375a0f2b91c0cb7363511ecf0183dbd1"
+            "session_id": "355a5dc8150838942a1c0d02c9c977a6"
           }
         },
         {
@@ -55,7 +56,7 @@
                 "kind": "data",
                 "runs": [
                   {
-                    "text": "Private messages are sent and read in the web client, not here.",
+                    "text": "Messages to other countries are sent and read in the Messages pane.",
                     "highlight": false
                   }
                 ]
@@ -69,10 +70,10 @@
             "journal": {
               "sequence": 1,
               "command": "telegram Telegrams",
-              "issued_at": "2026-10-29 23:14:07 UTC",
+              "issued_at": "2026-10-30 13:04:15 UTC",
               "intercepted": true
             },
-            "session_id": "375a0f2b91c0cb7363511ecf0183dbd1"
+            "session_id": "355a5dc8150838942a1c0d02c9c977a6"
           }
         }
       ]

@@ -506,6 +506,14 @@ module EmpireCommands
       fixed("New range?", "How far should these planes go on missions? It can't exceed each plane's maximum range.",
             "a number"),
 
+      # rea.c: asked after the telegrams are shown, in one of two wordings
+      # picked at random. Only an answer starting with y deletes them.
+      fixed("Shall I burn it?", "Delete this telegram?", "y deletes it; anything else keeps it", YES_NO),
+      fixed("Forget this one?", "Delete this telegram?", "y deletes it; anything else keeps it", YES_NO),
+      fixed("Can I throw away these old love letters?", "Delete these telegrams?",
+            "y deletes them; anything else keeps them", YES_NO),
+      fixed("Into the shredder, boss?", "Delete these telegrams?", "y deletes them; anything else keeps them", YES_NO),
+
       # reje.c
       fixed("reject or accept?", "Start refusing, or accept again?", "r reject or a accept",
             [ Choice.new("Reject", "r"), Choice.new("Accept", "a") ]),

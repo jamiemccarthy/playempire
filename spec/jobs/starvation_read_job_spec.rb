@@ -5,7 +5,7 @@ RSpec.describe StarvationReadJob, type: :job do
 
   let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: Time.current, turn: 42) }
   let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia", number: 1) }
-  let(:batch) { { "lines" => [ { "runs" => [ { "text" => "Famine at 4,2 <b>" } ] } ] } }
+  let(:batch) { { "lines" => [ { "runs" => [ { "text" => "   4,2    m    100% will starve 3 people. 1 more food needed <b>" } ] } ] } }
 
   before do
     allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "sess-1" })
@@ -20,7 +20,7 @@ RSpec.describe StarvationReadJob, type: :job do
       .with(game: "alpha", country: "Freedonia", password: country.empire_password)
     expect(EmpireGateway).to have_received(:run_command)
       .with(game: "alpha", session_id: "sess-1", line: "starvation")
-    expect(country.reload).to have_attributes(starvation_output: "Famine at 4,2 <b>", starvation_turn: 42)
+    expect(country.reload).to have_attributes(starvation_output: "   4,2    m    100% will starve 3 people. 1 more food needed <b>", starvation_turn: 42)
   end
 
   # R-100

@@ -6,15 +6,46 @@ module EmpireHelper
   # number run ("1.5,2") matches.
   EMPIRE_COORDINATE = /(?<![\w:,.\-])(-?\d{1,5}),(-?\d{1,5})(?![\w:]|\.\d|,[\d-])/
 
+  # Empire's notice that its mailbox holds something: "You have a new telegram
+  # waiting ...", "You have two new telegrams waiting ..." after a command, or
+  # "[new tele]", "[3 new teles]" when one arrives (src/lib/player/player.c,
+  # src/lib/subs/wu.c). The match is the words that become the link.
+  EMPIRE_TELEGRAM_NOTICE = /new telegrams?(?= waiting \.\.\.)|(?<=\[)(?:\d+ )?new teles?(?=\])/
+
+  # The gateway's answer to `telegram`, `announce`, `wall` and the like names
+  # the pane where players' messages are (gateway/lib/empire/interceptions.rb).
+  MESSAGES_PANE = /\bMessages pane\b/
+
+  TRANSCRIPT_LINK = Regexp.union(EMPIRE_TELEGRAM_NOTICE, MESSAGES_PANE)
+
   # Empire sends a line as runs of text, some of them highlighted. Building the
   # tags here rather than in ERB keeps stray whitespace out of the transcript,
   # which renders in a monospace element where one spurious space is visible
   # and misaligns a map.
   def empire_runs(runs)
     safe_join(Array(runs).map { |run|
-      text = empire_linked_coordinates(run[:text].to_s)
+      text = empire_linked_text(run[:text].to_s)
       run[:highlight] ? tag.em(text, class: "pe-transcript__own") : text
     })
+  end
+
+  # Text with its links. Empire's new-telegram notice becomes a button that
+  # puts `read` in the command field, leaving sending to the player (D-57);
+  # "Messages pane" opens that pane's modal (command#openMessages); each sector
+  # coordinate becomes a button for the map pane.
+  def empire_linked_text(text)
+    pieces = []
+    position = 0
+    text.scan(TRANSCRIPT_LINK) do
+      match = Regexp.last_match
+      pieces << empire_linked_coordinates(text[position...match.begin(0)])
+      pieces << empire_transcript_link(match[0])
+      position = match.end(0)
+    end
+    return empire_linked_coordinates(text) if pieces.empty?
+
+    pieces << empire_linked_coordinates(text[position..])
+    safe_join(pieces)
   end
 
   # Text with each sector coordinate turned into a button that the map pane
@@ -57,7 +88,7 @@ module EmpireHelper
         safe_join([ "#{payload[:question].to_s.rstrip} ", tag.span(payload[:text].to_s, class: "pe-transcript__answer") ])
       end
     when "flash", "inform", "exit"
-      empire_message(empire_linked_coordinates(payload[:text].to_s), payload[:kind], alert: alert)
+      empire_message(empire_linked_text(payload[:text].to_s), payload[:kind], alert: alert)
     else
       "".html_safe
     end
@@ -75,7 +106,7 @@ module EmpireHelper
         # The player's own echoed command ("> move ...") is not Empire's output.
         tag.div(line, class: "pe-transcript__line")
       else
-        tag.div(empire_linked_coordinates(line), class: "pe-transcript__line")
+        tag.div(empire_linked_text(line), class: "pe-transcript__line")
       end
     })
   end
@@ -96,6 +127,15 @@ module EmpireHelper
   end
 
   private
+
+  def empire_transcript_link(words)
+    if words.match?(MESSAGES_PANE)
+      tag.button(words, type: "button", class: "pe-transcript__link", data: { action: "command#openMessages" })
+    else
+      tag.button(words, type: "button", class: "pe-transcript__link", title: "Put read in the command field",
+                        data: { action: "command#prefill", command_text_param: "read" })
+    end
+  end
 
   def empire_transcript_line(runs)
     tag.div(empire_runs(runs), class: "pe-transcript__line")

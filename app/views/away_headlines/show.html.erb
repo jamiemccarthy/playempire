@@ -5,9 +5,7 @@
   <% if @headlines.present? %>
     <p class="pe-away__label">Headlines naming <%= @country.name %></p>
     <ul class="pe-away__headlines">
-      <% @headlines.each do |headline| %>
-        <li><%= headline %></li>
-      <% end %>
+      <%= safe_join(@headlines.map { |headline| news_headline_item(headline) }) %>
     </ul>
   <% end %>
 <% end %>

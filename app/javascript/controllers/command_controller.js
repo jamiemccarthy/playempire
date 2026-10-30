@@ -207,6 +207,12 @@ export default class extends Controller {
     this.inputTarget.focus()
   }
 
+  // "Messages pane" in the transcript (EmpireHelper) opens that pane's modal,
+  // which listens for this event on window (plays/show.html.erb).
+  openMessages() {
+    window.dispatchEvent(new CustomEvent("messages:open"))
+  }
+
   // Frames carry their URL in data-pane-url rather than src, so Turbo doesn't
   // fetch them the instant they connect — this queues each one instead,
   // which keeps the very first page load serialized too.

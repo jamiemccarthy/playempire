@@ -496,7 +496,10 @@ textarea {
   // changes the width the panes lay out in.
   scrollbar-gutter: stable;
   padding: var(--pe-space-4);
-  border-right: var(--pe-line-width) solid var(--pe-line-hairline);
+  // A panel beside the map, which keeps the page's base and the chart behind
+  // it; the transcript below the map is raised the same way. Depth is
+  // luminance, so no line between them.
+  background-color: var(--pe-surface-raised);
   display: flex;
   flex-direction: column;
   gap: var(--pe-space-6);
@@ -599,9 +602,7 @@ textarea {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding-bottom: var(--pe-space-4);
   margin-bottom: var(--pe-space-4);
-  border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
 }
 
 // Inline, the map dialog fills the pane: the controls row stays put at the
@@ -667,8 +668,6 @@ textarea {
   }
 
   .pe-shell__sidebar {
-    border-right: none;
-    border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
     max-height: 40vh;
   }
 }
@@ -703,6 +702,10 @@ textarea {
 .pe-transcript {
   flex: 1;
   min-height: 0;
+  // A raised panel below the map, like the sidebar (.pe-shell__sidebar).
+  padding: var(--pe-space-2) var(--pe-space-3);
+  background-color: var(--pe-surface-raised);
+  border-radius: var(--pe-radius-sm);
   // `scroll` rather than `auto`, and the pseudo-elements below, so the
   // scrollbar is a permanent reading aid — how far into the session this is —
   // rather than something that only appears on hover under an OS set to hide
@@ -745,7 +748,12 @@ textarea {
 // takes exactly the width of the characters (no padding, border or margin) and
 // the character grid stays aligned; underlined, since color alone is not an
 // affordance (see Links in the styleguide).
-.pe-transcript__coord {
+// A coordinate, Empire's new-telegram notice, and "Messages pane": buttons
+// drawn as inline links (EmpireHelper). The first-session checklist's command
+// names are drawn the same way.
+.pe-transcript__coord,
+.pe-transcript__link,
+.pe-checklist__command {
   all: unset;
   cursor: pointer;
   color: var(--pe-text-accent);
@@ -1797,7 +1805,7 @@ textarea {
 .pe-cmdhelp__synopsis {
   margin: var(--pe-space-1) 0;
   padding: var(--pe-space-1);
-  background: var(--pe-surface-raised);
+  background: var(--pe-surface-overlay);
   border-radius: var(--pe-radius-sm);
 
   code {
@@ -1810,7 +1818,7 @@ textarea {
 .pe-cmdhelp__overlay {
   padding: var(--pe-space-2);
   margin: var(--pe-space-2) 0;
-  background: var(--pe-surface-raised);
+  background: var(--pe-surface-overlay);
   border: var(--pe-line-width) solid var(--pe-line-hairline);
   border-radius: var(--pe-radius-sm);
   font-size: var(--pe-text-xs);
@@ -1831,7 +1839,7 @@ textarea {
   pre {
     margin: var(--pe-space-1) 0;
     padding: var(--pe-space-1);
-    background: var(--pe-surface-raised);
+    background: var(--pe-surface-overlay);
     border-radius: var(--pe-radius-sm);
     font-family: var(--pe-font-mono);
     white-space: pre-wrap;
@@ -2279,6 +2287,10 @@ textarea {
 
 .pe-checklist__text {
   flex: 1;
+}
+
+.pe-checklist__command {
+  font-family: var(--pe-font-mono);
 }
 
 .pe-checklist__step--done .pe-checklist__text {

@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — `read` reaches Empire again
+`read` was intercepted with the other communication commands, which left
+Empire's own notices (attacks, sales, a deity's changes) with no reader. It
+now goes through to Empire, whose mailbox holds nothing else once `telegram`
+is intercepted (D-40). Empire's new-telegram notice in the transcript puts
+`read` in the command field, and the communication replies name the Messages
+pane and open it (R-120).
+
 ### 2026-10-30 — The map's controls stay put; the manual lists Introductions first
 The map pane no longer scrolls as a whole: the controls row stays at its top
 and the map and sector table scroll beneath it, inline as already happened

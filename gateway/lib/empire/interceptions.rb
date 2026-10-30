@@ -80,35 +80,33 @@ module Empire
     # interceptions answer with where the capability went, the same way
     # `players` and `country` are answered today. `declare` and `consider`
     # are deliberately absent — they are gameplay that sets relations, not
-    # free-form text, and are handled separately (D-40).
+    # free-form text, and are handled separately (D-40). So is `read`: with
+    # `telegram` caught here, Empire's mailbox holds only the notices Empire
+    # writes itself, and `read` is how a player sees them.
     COMMUNICATION = [
       Session::Interception.new(
         command: "telegram", minimum_abbreviation: 3,
-        respond: ->(_line) { [ "Private messages are sent and read in the web client, not here." ] }
+        respond: ->(_line) { [ "Messages to other countries are sent and read in the Messages pane." ] }
       ),
       Session::Interception.new(
         command: "announce", minimum_abbreviation: 3,
-        respond: ->(_line) { [ "Announcements are posted in the web client, not here." ] }
+        respond: ->(_line) { [ "Announcements are sent and read in the Messages pane." ] }
       ),
       Session::Interception.new(
         command: "flash", minimum_abbreviation: 3,
-        respond: ->(_line) { [ "Flashes are sent in the web client, not here." ] }
+        respond: ->(_line) { [ "Flashes aren't available. Send a message from the Messages pane instead." ] }
       ),
       Session::Interception.new(
         command: "wall", minimum_abbreviation: 2,
-        respond: ->(_line) { [ "Messages to your allies are sent in the web client, not here." ] }
+        respond: ->(_line) { [ "Messages to your allies are sent and read in the Messages pane." ] }
       ),
       Session::Interception.new(
         command: "pray", minimum_abbreviation: 3,
-        respond: ->(_line) { [ "Messages to the game team are sent through the web client, not here." ] }
-      ),
-      Session::Interception.new(
-        command: "read", minimum_abbreviation: 4,
-        respond: ->(_line) { [ "Your messages are read in the web client, not here." ] }
+        respond: ->(_line) { [ "Messages to the game team can't be sent from a game yet." ] }
       ),
       Session::Interception.new(
         command: "wire", minimum_abbreviation: 3,
-        respond: ->(_line) { [ "Announcements are read in the web client, not here." ] }
+        respond: ->(_line) { [ "Announcements are read in the Messages pane." ] }
       )
     ].freeze
 

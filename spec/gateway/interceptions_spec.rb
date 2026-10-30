@@ -108,12 +108,6 @@ RSpec.describe Empire::Interceptions do
       end
     end
 
-    it "catches every abbreviation of read the server would accept" do
-      %w[read READ].each do |line|
-        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
-      end
-    end
-
     it "catches every abbreviation of wire the server would accept" do
       %w[wir wire].each do |line|
         expect(reaches_server?(line)).to be(false), "#{line} reached the server"
@@ -126,15 +120,23 @@ RSpec.describe Empire::Interceptions do
     end
 
     it "answers each communication command with where the capability went" do
-      described_class::COMMUNICATION.each do |interception|
+      described_class::COMMUNICATION.reject { |interception| interception.command == "pray" }.each do |interception|
         expect(interception.respond.call(interception.command))
-          .to be_any { |t| t.include?("web client") }
+          .to be_any { |t| t.include?("Messages pane") }
       end
     end
   end
 
   # R-5
   describe "what it lets through" do
+    # Empire's mailbox holds only the notices Empire writes, once players'
+    # telegrams go through Rails (D-40).
+    it "forwards read, which shows Empire's own notices" do
+      %w[read READ].each do |line|
+        expect(reaches_server?(line)).to be(true), "#{line} was intercepted"
+      end
+    end
+
     it "forwards an abbreviation too short to reach any of them" do
       # The server answers "Command "c" is ambiguous" itself.
       expect(reaches_server?("c")).to be(true)

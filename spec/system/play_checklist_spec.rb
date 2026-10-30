@@ -31,7 +31,7 @@ RSpec.describe "The first-session checklist", type: :system do
   it "ticks a step live when the player's command is journaled" do
     sign_in_as(user)
     visit_play_page
-    expect(page).to have_css("#checklist-pane .pe-checklist__step", count: 6)
+    expect(page).to have_css("#checklist-pane .pe-checklist__step", count: FirstSessionChecklist::STEPS.size)
     expect(page).to have_no_css(".pe-checklist__step--done")
 
     journal(1, "cen")
@@ -41,11 +41,11 @@ RSpec.describe "The first-session checklist", type: :system do
   end
 
   # R-104
-  it "prefills the command field from a step without sending it" do
+  it "prefills the command field from a step's command name without sending it" do
     sign_in_as(user)
     visit_play_page
 
-    within(".pe-checklist__step", text: "explore") { click_button "Fill in" }
+    within(".pe-checklist__step", text: "explore") { click_button "explore" }
 
     expect(page).to have_field("command_line", with: "explore ")
     expect(EmpireGateway).not_to have_received(:send_line)

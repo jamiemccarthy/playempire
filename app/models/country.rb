@@ -60,6 +60,14 @@ class Country < ApplicationRecord
   # has nothing to say about starvation.
   def starvation_can_happen? = starvation_output.to_s.strip != NO_FOOD_REPLY
 
+  # What Empire's `starvation` prints for each sector, ship or unit that will
+  # lose people at the next update (starv_people in src/lib/commands/strv.c).
+  STARVING_LINE = " will starve ".freeze
+
+  # Whether the last `starvation` read found anything starving, so the warnings
+  # pane has something to warn about.
+  def starving? = starvation_output.to_s.include?(STARVING_LINE)
+
   # Records that the player has the play page open at `turn`. Skips validations
   # and callbacks on purpose: this runs every minute a page is open, and
   # nothing about the country's name or owner is being changed.

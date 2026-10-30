@@ -54,8 +54,9 @@
       </dialog>
     </section>
 
+    <%# messages:open comes from "Messages pane" in the transcript (command#openMessages). %>
     <section data-controller="modal tab-alerts" data-modal-url-value="<%= game_messages_path(@game) %>"
-             data-tab-alerts-game-value="<%= @game.name %>">
+             data-tab-alerts-game-value="<%= @game.name %>" data-action="messages:open@window->modal#open">
       <span id="tab-alert-feed" hidden></span>
       <h4 class="pe-shell__pane-title">
         Messages

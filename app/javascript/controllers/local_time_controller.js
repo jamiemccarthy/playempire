@@ -5,7 +5,8 @@ const AP_MONTHS = ["Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug
 const REFRESH_MS = 30 * 1000
 
 // Replaces a <time datetime="..."> element's UTC text with the same instant
-// in the viewer's own time zone.
+// in the viewer's own time zone. An element that isn't a <time> carries the
+// instant in data-local-time-datetime-value instead.
 //
 // Default format: medium date and short time, naming the zone.
 // format="time": the time of day to the second, naming the zone.
@@ -13,14 +14,21 @@ const REFRESH_MS = 30 * 1000
 // hours), then "Oct. 21 14:51" in the viewer's zone. The friendly text is
 // refreshed every 30 seconds while the element is on the page, and the exact
 // time (with zone) goes in the title.
+// format="title": the text is left alone, and the title gets the date and
+// time naming the zone; with data-local-time-until-value, "<first> to <until>".
 export default class extends Controller {
-  static values = { format: String }
+  static values = { format: String, datetime: String, until: String }
 
   connect() {
-    this.date = new Date(this.element.getAttribute("datetime"))
+    this.date = new Date(this.datetimeValue || this.element.getAttribute("datetime"))
     if (isNaN(this.date)) return
 
-    if (this.formatValue === "friendly") {
+    if (this.formatValue === "title") {
+      const until = new Date(this.untilValue)
+      this.element.title = this.untilValue && !isNaN(until)
+        ? `${mediumTime(this.date)} to ${mediumTime(until)}`
+        : mediumTime(this.date)
+    } else if (this.formatValue === "friendly") {
       this.element.title = this.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" })
       this.renderFriendly()
       this.timer = setInterval(() => this.renderFriendly(), REFRESH_MS)
@@ -29,9 +37,7 @@ export default class extends Controller {
         timeStyle: "long"
       })
     } else {
-      this.element.textContent = this.date.toLocaleString(undefined, {
-        dateStyle: "medium", timeStyle: "short", timeZoneName: "short"
-      })
+      this.element.textContent = mediumTime(this.date)
     }
   }
 
@@ -42,6 +48,15 @@ export default class extends Controller {
   renderFriendly() {
     this.element.textContent = friendlyTime(this.date, new Date())
   }
+}
+
+// Medium date and short time, naming the zone: "Oct 30, 2026, 9:12 AM EDT".
+// Spelled out field by field because dateStyle and timeStyle can't be
+// combined with timeZoneName.
+function mediumTime(date) {
+  return date.toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short"
+  })
 }
 
 export function friendlyTime(date, now) {

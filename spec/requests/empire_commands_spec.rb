@@ -226,13 +226,31 @@ RSpec.describe "Empire commands from the play page", type: :request do
       expect(prompt).to eq([ "argument", "0,0 100% capital  desig? " ])
     end
 
-    it "keeps telegram to the web client's own messages" do
+    it "keeps telegram to the Messages pane" do
       @replies = EmpireReplies.use(self, "empire_commands/telegram_intercepted", &break_sanctuary("Telegrams"))
       play_as("Telegrams")
 
       type("telegram Telegrams")
 
-      expect(transcript).to include("Private messages are sent and read in the web client, not here.")
+      expect(transcript).to include("Messages to other countries are sent and read in the Messages pane.")
+      expect(prompt.first).to eq("command")
+    end
+
+    # Empire's mailbox holds the notices Empire writes itself, such as the one
+    # a deity's edit sends; `read` shows them and asks whether to delete them.
+    it "reads Empire's own notices, and deletes them when told to" do
+      @replies = EmpireReplies.use(self, "empire_commands/read") do |world|
+        world.country("Mailbox", "break")
+        world.deity("edit c Mailbox b 600")
+      end
+      play_as("Mailbox")
+
+      type("read")
+      expect(transcript).to include("by an act of")
+      expect(prompt.first).to eq("argument")
+      expect(EmpireCommands::PromptTranslator.translate(prompt.last, command: "read").meaning).to eq("Delete this telegram?")
+
+      type("y")
       expect(prompt.first).to eq("command")
     end
 

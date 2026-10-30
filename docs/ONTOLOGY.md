@@ -979,7 +979,7 @@ the number of games.
 ### 4.10 Play-page aids
 
 **[D]** (D-56). All built: **game clock**, **command history**,
-**linked coordinates**, **hidden-tab alerts**, **sector inspector**,
+**linked coordinates**, **transcript links**, **hidden-tab alerts**, **sector inspector**,
 **map layers**, **units on the map**, **map navigation**, **sector table**,
 **warnings pane**, **news and relations**, **while you were away**,
 **question choices** and **first-session checklist**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
@@ -1052,6 +1052,15 @@ each link is a <button> carrying the coordinate; a click finds the map cell, scr
   and runs the same activateCell path as a click on the cell (map_interaction_controller.js)
 no map cell at that coordinate → nothing happens
 ```
+
+**transcript links** — *Serves: G-5.* (`R-120`). Two more phrases in the
+transcript are buttons. Empire's notice that its mailbox holds something
+("You have a new telegram waiting ...", "[new tele]") puts `read` in the
+command field and leaves sending to the player (D-57); `read` shows the
+notices Empire writes itself, such as combat and market reports and a deity's
+changes. "Messages pane", in the gateway's answer to `telegram`, `announce`,
+`wall`, `flash` and `wire`, opens the Messages modal, where players' messages
+are (D-40). Same places and escaping as **linked coordinates**.
 
 **hidden-tab alerts** — *Serves: G-4.* (`R-94`). While the page is hidden, the
 tab title counts unread messages and `flash` / `inform` payloads ("(2)
@@ -1153,15 +1162,16 @@ starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued
   runs `starvation` on the country's own session (never a deity session)
   stores output, game turn and time on the country, then replaces the pane over the country's stream
   a refused read (player mid-question, gateway down) keeps the earlier output, labeled with its own turn
-  Empire's "No food is required in this game" (its NOFOOD option) → no starvation section at all,
-    and no further reads for that country
+  Empire's "No food is required in this game" (its NOFOOD option) → no further reads for that country
+  the section shows only when the stored output has a " will starve " line (Country#starving?);
+    otherwise the pane says "(none)" above the budget section
 budget (costs a BTU, so never run by the page; D-58):
   shown from the country's latest `commands` row whose first word is a prefix of `budget`
     (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
   CommandJournal.record of such a row → replace the pane over the country's stream
 both sections: Empire's text, escaped, one line per row; sector coordinates become the
-  buttons of linked coordinates (R-93); each section heads "as of turn N", "turn unknown",
-  or, before any output, "not read yet" (starvation) or "not run yet" (budget)
+  buttons of linked coordinates (R-93); each section heads "as of turn N" or "turn unknown",
+  and budget, before any output, "not run yet"
 ```
 
 **news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
@@ -1170,6 +1180,8 @@ own `xdump relat` shows, which Empire masks the way it would for that country.
 ```
 NewsRelationsController (one request, the player's own session, rate limited per country):
   news: NewsHeadlines.recent — the newest HEADLINE_LIMIT world headlines, newest first, worded with country names
+    a name change by the deity (how this app claims and renames countries) reads "A country is claimed or renamed"
+    hovering a headline shows when it happened (first and latest if repeated), in the viewer's zone; here and in **while you were away**
   relations: `xdump relat` via the gateway's own-relations read (PlayerRelationsView);
     RelationsSummary gives, per other country, the stance held toward them and back;
     a value Empire masks (-1 under the HIDDEN option) reads "unknown"
@@ -1227,7 +1239,7 @@ step done ⇔ a commands row for this country whose first word w has
             len(w) >= PrefixResolver.minimum_abbreviation(step.command) and step.command starts with w
 visible   ⇔ checklist_dismissed_at is nil and some step is not done
 CommandJournal.record, unless dismissed → replace #checklist-pane over the country's stream
-each step not done: a button → command#prefill "<command> " (fills, never sends)
+each step's command name: a button drawn as a link → command#prefill "<command> " (fills, never sends)
 Dismiss → ChecklistDismissalsController sets checklist_dismissed_at on the signed-in player's own country
 never contacts Empire
 ```
@@ -1297,7 +1309,7 @@ through the player's own session instead.
 | `GameContainerRemovalJob` | after **admin destroy** | the game-containers service | removes the container and its volumes |
 | Gateway keepalive | every `EMPIRE_KEEPALIVE_SECONDS` | — | `version`, output dropped |
 
-Schedules are in `config/recurring.yml` (production only).
+Schedules are in `config/recurring.yml`. Development runs only `GameStatusRefreshJob`, so a local game's clock moves.
 
 ---
 

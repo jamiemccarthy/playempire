@@ -37,6 +37,30 @@ RSpec.describe "News and relations pane", type: :request do
   end
 
   # R-101
+  it "gives each headline when it happened, in UTC until the browser shows the viewer's zone" do
+    news[1]["duration"] = 120
+    get game_news_relations_path(game)
+    items = Nokogiri::HTML5(response.body).css(".pe-away__headlines li[data-controller='local-time']")
+
+    expect(items.map { |li| li["title"] }).to eq(
+      [ "1970-01-01 00:03 UTC to 1970-01-01 00:05 UTC", "1970-01-01 00:01 UTC" ]
+    )
+    expect(items.first["data-local-time-datetime-value"]).to eq("1970-01-01T00:03:20Z")
+    expect(items.first["data-local-time-until-value"]).to eq("1970-01-01T00:05:20Z")
+    expect(items.last["data-local-time-until-value"]).to be_nil
+  end
+
+  # R-101
+  it "says a country was claimed or renamed, which Empire credits to the deity" do
+    news << { "actor" => 0, "action" => NewsHeadlines::NAME_CHANGE, "victim" => 0, "times" => 2, "duration" => 0,
+              "time" => 300, "story" => [ "goes through a name change", "adopts a new country name" ] }
+    get game_news_relations_path(game)
+
+    expect(response.body).to include("A country is claimed or renamed (2 times)")
+    expect(response.body).not_to include("Someone")
+  end
+
+  # R-101
   it "shows what this country holds toward each other country and what it holds back, unknown where masked" do
     get game_news_relations_path(game)
 

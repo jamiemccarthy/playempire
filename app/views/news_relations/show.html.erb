@@ -8,9 +8,7 @@
     <p class="pe-text-secondary">No news yet.</p>
   <% else %>
     <ul class="pe-away__headlines">
-      <% @headlines.each do |headline| %>
-        <li><%= headline %></li>
-      <% end %>
+      <%= safe_join(@headlines.map { |headline| news_headline_item(headline) }) %>
     </ul>
   <% end %>
 

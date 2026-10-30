@@ -74,6 +74,10 @@ semantic names below are the interface.
 | `--pe-surface-overlay` | A panel sitting on a panel — a dialog, a popover. |
 | `--pe-surface-accent` | A magenta-filled block. Rare, and never large. |
 
+On the play page the sidebar and the transcript are raised panels, and the map
+sits on the base with the chart behind it. They are told apart by luminance
+alone, with no line between them, so a box inside the sidebar uses overlay.
+
 **Text**
 
 | Token | Use |

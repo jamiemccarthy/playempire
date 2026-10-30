@@ -122,4 +122,19 @@ RSpec.describe "Messages arrive live", type: :system do
       expect(page).to have_no_text("second wave")
     end
   end
+
+  # R-113
+  it "shows when a message was sent in the browser's own time zone" do
+    MessageDealer.deliver(game: game, sender: freedonia, kind: "direct", body: "hello", to: [ sylvania ])
+    sign_in_as(recipient_user)
+    visit game_messages_path(game)
+
+    time = find(".pe-messages__item time[data-controller='local-time']")
+    expected = page.evaluate_script(<<~JS, time[:datetime])
+      new Date(arguments[0]).toLocaleString(undefined, {
+        year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short"
+      })
+    JS
+    expect(time).to have_text(expected, exact: true)
+  end
 end

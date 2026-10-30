@@ -36,7 +36,7 @@ module EmpireCommands
 
     # Commands the gateway answers itself, so their questions never reach a
     # player (gateway/lib/empire/interceptions.rb).
-    INTERCEPTED = %w[telegram announce flash wall pray read wire players country change info help].freeze
+    INTERCEPTED = %w[telegram announce flash wall pray wire players country change info help].freeze
 
     def self.extract(root)
       new(root).entries

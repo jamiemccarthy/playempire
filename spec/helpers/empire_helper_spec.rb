@@ -73,6 +73,31 @@ RSpec.describe EmpireHelper, type: :helper do
   end
 end
 
+RSpec.describe EmpireHelper, "transcript links", type: :helper do
+  def links(html) = Capybara.string(html.to_s).all("button.pe-transcript__link").map { |b| [ b.text, b[:"data-action"] ] }
+
+  def batch(text) = { kind: "batch", lines: [ { runs: [ { text: text } ] } ] }
+
+  # R-120
+  it "links each wording of Empire's new-telegram notice to read, and nothing else" do
+    expect(links(helper.empire_output(batch("You have a new telegram waiting ...")))).to eq([ [ "new telegram", "command#prefill" ] ])
+    expect(links(helper.empire_output(batch("You have two new telegrams waiting ...")))).to eq([ [ "new telegrams", "command#prefill" ] ])
+    expect(links(helper.empire_output({ kind: "inform", text: "[new tele]" }))).to eq([ [ "new tele", "command#prefill" ] ])
+    expect(links(helper.empire_output({ kind: "inform", text: "[3 new teles]" }))).to eq([ [ "3 new teles", "command#prefill" ] ])
+    expect(links(helper.empire_scrollback("You have a new telegram waiting ...\n"))).to eq([ [ "new telegram", "command#prefill" ] ])
+    expect(links(helper.empire_output(batch("a new telegram arrived")))).to eq([])
+  end
+
+  # R-120
+  it "links the Messages pane, and keeps linking coordinates on the same line" do
+    html = helper.empire_output(batch("Messages pane, and sector 2,0"))
+
+    expect(links(html)).to eq([ [ "Messages pane", "command#openMessages" ] ])
+    expect(Capybara.string(html)).to have_css("button.pe-transcript__coord", text: "2,0")
+    expect(Capybara.string(html).text).to eq("Messages pane, and sector 2,0")
+  end
+end
+
 RSpec.describe EmpireHelper, "alert marker", type: :helper do
   def marked(html) = Nokogiri::HTML.fragment(html).css("[data-alert]").map { |node| node["data-alert"] }
 

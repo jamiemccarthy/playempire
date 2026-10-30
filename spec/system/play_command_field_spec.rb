@@ -226,4 +226,32 @@ RSpec.describe "The play page command field", type: :system do
       expect(active_id).to eq("command_line")
     end
   end
+
+  describe "links in the transcript" do
+    def put_transcript_line(text)
+      html = ApplicationController.helpers.empire_output({ kind: "batch", lines: [ { runs: [ { text: text } ] } ] })
+      page.execute_script("document.querySelector('#empire-transcript').insertAdjacentHTML('beforeend', arguments[0])", html)
+    end
+
+    # R-120
+    it "puts read in the command field from Empire's new-telegram notice, without sending it" do
+      open_play_page
+      put_transcript_line("You have a new telegram waiting ...")
+
+      find("#empire-transcript button.pe-transcript__link", text: "new telegram").click
+
+      expect(page).to have_field("command_line", with: "read")
+      expect(EmpireGateway).not_to have_received(:send_line)
+    end
+
+    # R-120
+    it "opens the Messages pane from its name" do
+      open_play_page
+      put_transcript_line("Messages to other countries are sent and read in the Messages pane.")
+
+      find("#empire-transcript button.pe-transcript__link", text: "Messages pane").click
+
+      expect(page).to have_css("dialog[aria-label='Message log'][open]")
+    end
+  end
 end

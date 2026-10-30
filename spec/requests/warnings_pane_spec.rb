@@ -42,17 +42,26 @@ RSpec.describe "Warnings pane", type: :request do
   end
 
   # R-100
-  it "names the turn of the stored starvation output, and says so when there is none" do
-    expect(pane).to include("not read yet").and include("Empire's starvation report appears here after each update.")
+  it "says (none) until Empire's starvation report names something that will starve" do
+    expect(pane).to include("(none)")
+    expect(pane).not_to include("Starvation")
 
-    country.update!(starvation_output: "Famine!", starvation_turn: 47, starvation_read_at: Time.current)
+    # What `starvation` prints when nothing will starve (src/lib/commands/strv.c).
+    country.update!(starvation_output: "Thu Oct 30 12:00:00 2026\n: No sector(s)\n: No ship(s)\n: No unit(s)\n",
+                    starvation_turn: 46, starvation_read_at: Time.current)
+    expect(pane).to include("(none)")
+    expect(pane).not_to include("No sector(s)")
 
-    expect(pane).to include("Famine!").and include("as of turn 47")
+    country.update!(starvation_output: "   0,0    c    100% will starve 30 people. 12 more food needed\n1 sector\n",
+                    starvation_turn: 47, starvation_read_at: Time.current)
+    expect(pane).to include("will starve 30 people").and include("as of turn 47")
+    expect(pane).not_to include("(none)")
   end
 
   # R-100
   it "turns sector coordinates in both sections into the transcript's coordinate buttons, escaping the rest" do
-    country.update!(starvation_output: "Famine at 4,2 <b>", starvation_turn: 50, starvation_read_at: Time.current)
+    country.update!(starvation_output: "   4,2    m    100% will starve 3 people. 1 more food needed <b>",
+                    starvation_turn: 50, starvation_read_at: Time.current)
     journal(1, "budget", "Deficit at 6,0")
 
     html = pane

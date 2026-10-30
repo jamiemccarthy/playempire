@@ -29,6 +29,21 @@ RSpec.describe "The while-you-were-away summary", type: :system do
     expect(page).to have_css(".pe-away", text: /While you were away \(turns 41–43\)/i)
   end
 
+  # R-101
+  it "shows when a headline happened, in the browser's own time zone, on hover" do
+    sign_in_as(user)
+    visit game_play_path(game)
+    item = find(".pe-away__headlines li", text: "Sylvania infantry capture Freedonia territory")
+
+    expected = page.evaluate_script(<<~JS, item["data-local-time-datetime-value"])
+      new Date(arguments[0]).toLocaleString(undefined, {
+        year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short"
+      })
+    JS
+    expect(item[:title]).to eq(expected)
+    expect(item[:title]).not_to match(/\A\d{4}-\d{2}-\d{2}/)
+  end
+
   # R-102
   it "stays hidden when no messages arrived and no headlines name the country" do
     allow(EmpireGateway).to receive(:news).and_return([])

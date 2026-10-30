@@ -36,3 +36,11 @@ production:
   reconcile_game_containers:
     class: GameReconciliationJob
     schedule: every 10 minutes
+
+# Only what the play page needs to move: the game clock and the reads that
+# follow an update (StarvationReadJob) hang off GameStatusRefreshJob. The rest
+# stay production-only (backups and snapshots write to R2).
+development:
+  refresh_game_status:
+    class: GameStatusRefreshJob
+    schedule: every minute

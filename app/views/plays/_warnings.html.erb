@@ -1,22 +1,20 @@
 <%# Empire's own starvation and budget output, as Empire printed it (D-17).
-    Replaced in place over the country's stream; reads only this country's
-    stored rows and never contacts Empire. %>
+    Starvation shows only when Empire's report names something that will
+    starve; with nothing to warn about, the pane says "(none)". Replaced in
+    place over the country's stream; reads only this country's stored rows and
+    never contacts Empire. %>
 <% budget = Command.latest_budget(country) %>
 <section id="warnings-pane" class="pe-shell__warnings">
   <h4 class="pe-shell__pane-title">Warnings</h4>
   <div class="pe-shell__pane-body">
-    <% if country.starvation_can_happen? %>
+    <% if country.starving? %>
       <h5 class="pe-label">
         Starvation
-        <span class="pe-text-secondary"><%= if country.starvation_turn then "as of turn #{country.starvation_turn}" elsif country.starvation_read_at then "turn unknown" else "not read yet" end %></span>
+        <span class="pe-text-secondary"><%= country.starvation_turn ? "as of turn #{country.starvation_turn}" : "turn unknown" %></span>
       </h5>
-      <% if country.starvation_read_at && country.starvation_output.present? %>
-        <%= safe_join(country.starvation_output.lines.map { |line| tag.div(empire_linked_coordinates(line.chomp), class: "pe-transcript__line") }) %>
-      <% elsif country.starvation_read_at %>
-        <p class="pe-text-secondary">Empire printed nothing.</p>
-      <% else %>
-        <p class="pe-text-secondary">Empire's starvation report appears here after each update. It costs no BTUs.</p>
-      <% end %>
+      <%= safe_join(country.starvation_output.lines.map { |line| tag.div(empire_linked_coordinates(line.chomp), class: "pe-transcript__line") }) %>
+    <% else %>
+      <p class="pe-text-secondary">(none)</p>
     <% end %>
 
     <h5 class="pe-label">
