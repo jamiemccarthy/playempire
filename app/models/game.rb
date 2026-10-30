@@ -125,11 +125,6 @@ class Game < ApplicationRecord
 
   def joinable? = join_refusal.nil?
 
-  # Empire refills a country's BTUs instead of refusing a command it cannot
-  # afford when BLITZ is on, so the number in every prompt is a figure the
-  # player will never actually reach. Worth showing only when it constrains.
-  def btus_matter? = !blitz?
-
   # When the reminder email should go out, relative to starts_at. Returns
   # nil if starts_at is not set.
   def reminder_time

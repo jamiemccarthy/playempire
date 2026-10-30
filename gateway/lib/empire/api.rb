@@ -227,6 +227,9 @@ module Empire
         # show the question again and say which command asked it.
         question: entry.session.question,
         command: entry.session.running_command,
+        # BTUs left at the last command prompt, so a page loaded between
+        # commands can show them; nil before the first one.
+        btus: entry.session.prompt&.btus,
         opened_at: entry.opened_at.utc.iso8601
       }
     end

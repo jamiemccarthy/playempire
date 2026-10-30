@@ -791,9 +791,9 @@ textarea {
   color: var(--pe-text-primary);
 }
 
-.pe-prompt__btus {
-  margin-left: auto;
+.pe-command__btus {
   color: var(--pe-text-primary);
+  white-space: nowrap;
 }
 
 // Empire is waiting on the player to answer a question mid-command. Amber is

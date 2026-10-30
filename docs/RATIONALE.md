@@ -109,7 +109,7 @@ C source (`~/Projects/empserver-docker`).
 - **What a game container can still reach:** the gateway's API, which needs `EMPIRE_GATEWAY_SECRET`, and other games' port 6665, which offers only Empire's login.
 
 ### D-21 BLITZ is chosen per game and always written out — *Decided*
-- **Why:** BLITZ does four unrelated things: BTUs never run out, everyone sees who's online, a `sanc` command appears, and renames are free. It's fixed for a game's life (econfig is read only at startup). Leaving it out isn't neutral: Empire compiles it in as on. The prompt hides BTUs when it's on, since they never constrain.
+- **Why:** BLITZ does four unrelated things: BTUs never run out, everyone sees who's online, a `sanc` command appears, and renames are free. It's fixed for a game's life (econfig is read only at startup). Leaving it out isn't neutral: Empire compiles it in as on. The BTU count beside the Send button shows in a blitz too: Jamie wanted it there while playing one, though a blitz refills BTUs rather than refusing a command.
 
 ### D-22 Setup creates every country from fairland's plan and proves each can log in — *Decided*
 - **Alternatives:** run fairland's `newcap_script` through `execute`; repair partial setups.

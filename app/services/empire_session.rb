@@ -44,5 +44,8 @@ class EmpireSession
   def question = payload["question"]
   def running_command = payload["command"]
 
+  # BTUs left at the last command prompt; nil before the first one.
+  def btus = payload["btus"]
+
   def playing? = phase.to_s == "playing"
 end

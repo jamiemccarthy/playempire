@@ -173,7 +173,7 @@
   <footer class="pe-shell__footer">
     <%# The gateway keeps the open question and the command that asked it, so
         a reload mid-question shows the same thing the broadcast did. %>
-    <%= render "empire/outputs/prompt", game: @game,
+    <%= render "empire/outputs/prompt",
                prompt: { type: @session.awaiting_argument? ? "argument" : "command",
                          text: @session.question, command: @session.running_command } %>
 
@@ -197,6 +197,7 @@
                     action: "input->command#inputChanged keydown.tab->command#autocomplete keydown.up->command#historyBack keydown.down->command#historyForward" } %>
       <%= form.submit asking ? "Answer" : "Send", class: "pe-btn pe-btn-primary",
                       data: { command_target: "sendButton" } %>
+      <%= render "empire/outputs/btus", btus: @session.btus %>
     <% end %>
     <%# Refusals of a command land here, not in the transcript (D-61); the next
         command sent clears it (command_controller.js). %>

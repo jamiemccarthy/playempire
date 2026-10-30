@@ -85,6 +85,15 @@ RSpec.describe Empire::API do
       expect(body["session"]["phase"]).to eq("playing")
     end
 
+    it "reports the BTUs from the last command prompt" do
+      session = open_session
+      wait_until { registry.find(session["id"]).session.idle? }
+
+      _status, body = call("GET", "/games/alpha/sessions")
+
+      expect(body["sessions"].map { |each| each["btus"] }).to eq([ 640 ])
+    end
+
     # R-78
     it "never echoes the password back" do
       _status, body = call("POST", "/games/alpha/sessions",

@@ -22,20 +22,6 @@ RSpec.describe Game, type: :model do
     end
   end
 
-  describe "#btus_matter?" do
-    # With BLITZ on, a country that cannot afford a command has its BTUs
-    # refilled rather than the command refused, so the number in the prompt is
-    # a limit nobody reaches. Showing it would be telling the player about a
-    # constraint that isn't there.
-    it "is false for a blitz, where BTUs are refilled rather than spent" do
-      expect(FactoryBot.build(:game, blitz: true).btus_matter?).to be(false)
-    end
-
-    it "is true for an ordinary game" do
-      expect(FactoryBot.build(:game, blitz: false).btus_matter?).to be(true)
-    end
-  end
-
   describe "defaults" do
     it "creates an ordinary game rather than a blitz, unlike Empire's own default" do
       expect(FactoryBot.create(:game).blitz).to be(false)

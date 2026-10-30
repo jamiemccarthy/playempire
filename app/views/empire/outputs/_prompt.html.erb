@@ -45,8 +45,5 @@
     </dl>
   <% else %>
     <span class="pe-label">Ready for a new command</span>
-    <% if game&.btus_matter? && prompt[:btus].present? %>
-      <span class="pe-readout pe-prompt__btus"><%= prompt[:btus] %> BTU</span>
-    <% end %>
   <% end %>
 </div>

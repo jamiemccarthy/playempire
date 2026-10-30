@@ -24,6 +24,7 @@ class EmpireOutputBroadcast
 
   TRANSCRIPT = "empire-transcript".freeze
   PROMPT = "empire-prompt".freeze
+  BTUS = "command-btus".freeze
   # The last line of the transcript while a question is waiting: the question,
   # marked as open. Broadcast only, never saved to the scrollback — the saved
   # form is the "answer" line that replaces it.
@@ -131,7 +132,7 @@ class EmpireOutputBroadcast
     # A batch ends at a prompt, and the prompt is what the input needs to know:
     # whether the server wants a command or the answer to a question, and how
     # many BTUs are left to spend.
-    broadcast_prompt(stream, game, payload[:prompt]) if payload[:prompt].present?
+    broadcast_prompt(stream, payload[:prompt]) if payload[:prompt].present?
     broadcast_open_question(stream, payload[:prompt]) if payload.dig(:prompt, :type).to_s == "argument"
 
     true
@@ -164,12 +165,14 @@ class EmpireOutputBroadcast
   end
   private_class_method :broadcast_open_question
 
-  def self.broadcast_prompt(stream, game_name, prompt)
+  def self.broadcast_prompt(stream, prompt)
     Turbo::StreamsChannel.broadcast_replace_to(
-      stream,
-      target: PROMPT,
-      partial: "empire/outputs/prompt",
-      locals: { prompt: prompt, game: Game.find_by(name: game_name) }
+      stream, target: PROMPT, partial: "empire/outputs/prompt", locals: { prompt: prompt }
+    )
+    return if prompt[:btus].nil?
+
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream, target: BTUS, partial: "empire/outputs/btus", locals: { btus: prompt[:btus] }
     )
   end
   private_class_method :broadcast_prompt

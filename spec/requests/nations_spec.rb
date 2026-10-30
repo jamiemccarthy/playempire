@@ -49,6 +49,15 @@ RSpec.describe "Nations", type: :request do
       expect(response.body).to include("No planes built yet")
     end
 
+    it "leaves BTUs to the readout beside the command field" do
+      allow(EmpireGateway).to receive(:nation).and_return(nation)
+      sign_in
+
+      get game_nation_path(game)
+
+      expect(response.body).not_to include("BTU")
+    end
+
     # R-17
     it "sends the player back to play with guidance when sanctuary blocks the nation page" do
       allow(EmpireGateway).to receive(:nation)

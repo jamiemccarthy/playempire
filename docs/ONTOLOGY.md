@@ -443,6 +443,7 @@ append to scrollback; observe sanctuary break
 if answer or any prompt: remove the open-question line
 append the payload to the transcript (flash and inform marked as alerts unless the player paused alerts)
 if prompt: replace the prompt element
+if command prompt: replace the BTU count beside Send (kept as it is while a question is open)
 if argument prompt: append the open-question line (not saved to scrollback)
 ```
 
@@ -1376,7 +1377,8 @@ edit; forum categories;
 | `DELETE …/sessions/:id` | close → 204 | |
 
 A session is described as `{id, game, country, deity, phase, awaiting,
-question, command, opened_at}`. Never a password.
+question, command, btus, opened_at}`, where `btus` is the count from the last
+command prompt. Never a password.
 
 ### 7.5 Game-containers API (Rails → game-containers, shared secret except `/up`)
 
@@ -1416,6 +1418,7 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 | `warnings-pane` | replace | a new `starvation` read is stored, or a `budget` command is journaled (**warnings pane**) |
 | `checklist-pane` | replace | a command is journaled and the checklist isn't dismissed (**first-session checklist**) |
 | `empire-prompt` | replace | a payload with a prompt |
+| `command-btus` | replace | a payload with a command prompt (the BTU count beside Send) |
 | `empire-open-question` | append / remove | a question opens / is answered or a new prompt arrives |
 | `messages-unread-count` | replace | a message arrives |
 

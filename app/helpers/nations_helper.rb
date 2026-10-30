@@ -6,7 +6,6 @@ module NationsHelper
     [ "Research", "research", :nation_decimal ],
     [ "Education", "education", :nation_decimal ],
     [ "Happiness", "happiness", :nation_decimal ],
-    [ "BTUs", "btu", :nation_number ],
     [ "Military reserve", "milreserve", :nation_number ],
     [ "Last login", "login", :nation_timestamp ]
   ].freeze

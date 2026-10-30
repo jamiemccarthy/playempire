@@ -88,11 +88,25 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
   describe "broadcasting" do
     before { with_secret(secret) }
 
-    # Three: any open question is cleared, the lines go onto the transcript,
-    # and the prompt element is replaced with what the server is now waiting for.
-    it "sends a batch to that country's stream as three actions" do
+    # Four: any open question is cleared, the lines go onto the transcript,
+    # the prompt element is replaced with what the server is now waiting for,
+    # and the BTU count beside Send is replaced from the command prompt.
+    it "sends a batch to that country's stream as four actions" do
       expect { post path, params: batch, as: :json, headers: headers }
-        .to have_broadcasted_to(stream).exactly(3).times
+        .to have_broadcasted_to(stream).exactly(4).times
+    end
+
+    # R-34
+    it "updates the BTU count beside Send from a command prompt, and leaves it alone at a question" do
+      btu_updates = -> { sent_html.select { |html| html.include?(%(target="command-btus")) } }
+      post path, params: batch, as: :json, headers: headers
+      expect(btu_updates.call).to contain_exactly(a_string_including("640 BTU"))
+
+      question = { output: { kind: "batch", lines: [],
+                             prompt: { type: "argument", text: "(sects)? ", command: "designate" } } }
+      post path, params: question, as: :json, headers: headers
+
+      expect(btu_updates.call.size).to eq(1)
     end
 
     # R-34

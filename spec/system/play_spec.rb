@@ -86,7 +86,7 @@ RSpec.describe "Playing a game", type: :system do
     )
 
     expect(page).to have_css(".pe-transcript__own", text: "c")
-    expect(page).to have_css("#empire-prompt", text: "640 BTU")
+    expect(page).to have_css("#command-btus", text: "640 BTU")
   end
 
   it "asks for an answer when the server is part way through a command" do
@@ -209,21 +209,31 @@ RSpec.describe "Playing a game", type: :system do
     end
   end
 
-  # With BLITZ on, a country that cannot afford a command has its BTUs refilled
-  # rather than the command refused, so the figure is a limit nobody reaches.
-  it "leaves the BTU figure off a blitz, where it would mean nothing" do
+  it "shows the BTUs beside Send from the page's first load, in a blitz too, and keeps them through a question" do
     game.update!(blitz: true)
+    allow(EmpireGateway).to receive(:open_session)
+      .and_return({ "id" => "sess-1", "phase" => "playing", "awaiting" => "command", "btus" => 637 })
     sign_in_as(user)
     visit game_play_path(game)
     wait_for_subscription
+
+    expect(page).to have_css("form.pe-command #command-btus", text: "637 BTU")
+    send_left = page.evaluate_script("document.querySelector('form.pe-command [type=submit]').getBoundingClientRect().right")
+    btus_left = page.evaluate_script("document.querySelector('#command-btus').getBoundingClientRect().left")
+    expect(btus_left).to be > send_left
 
     EmpireOutputBroadcast.deliver(
       game: "alpha", country: "Freedonia",
       payload: { kind: "batch", lines: [], prompt: { type: "command", minutes: 0, btus: 640 } }
     )
+    expect(page).to have_css("#command-btus", text: "640 BTU")
 
-    expect(page).to have_css("#empire-prompt")
-    expect(page).to have_no_content("640 BTU")
+    EmpireOutputBroadcast.deliver(
+      game: "alpha", country: "Freedonia",
+      payload: { kind: "batch", lines: [], prompt: { type: "argument", text: "(sects)? ", command: "designate" } }
+    )
+    expect(page).to have_css("#empire-prompt.pe-prompt--asking")
+    expect(page).to have_css("#command-btus", text: "640 BTU")
   end
 
   describe "command help pane" do
