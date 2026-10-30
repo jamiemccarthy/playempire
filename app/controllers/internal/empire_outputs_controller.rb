@@ -12,7 +12,9 @@ module Internal
     before_action :authenticate_gateway
 
     def create
-      output = output_params
+      # Plain hashes from here on: the journal stores the lines as JSON, which
+      # can't encode ActionController::Parameters.
+      output = output_params.to_h
 
       # A terminal command batch may carry the gateway's journal record for the
       # command that produced it. Persist it as this country's history before

@@ -71,4 +71,14 @@ RSpec.describe CommandJournal, type: :service do
     expect(described_class.record(game: game, country: country, sequence: 1,
                                   issued_at: issued_at, command: "", output: output)).to be_nil
   end
+
+  it "refuses output that isn't plain JSON data, rather than storing its inspect text" do
+    lines = ActionController::Parameters.new(lines: output).permit(lines: [ [ :kind, { runs: [ [ :text, :highlight ] ] } ] ])[:lines]
+
+    expect {
+      described_class.record(game: game, country: country, sequence: 1,
+                             issued_at: issued_at, command: "move", output: lines)
+    }.to raise_error(ArgumentError, /plain JSON data/)
+    expect(Command.count).to eq(0)
+  end
 end

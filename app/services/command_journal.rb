@@ -11,6 +11,7 @@
 class CommandJournal
   def self.record(game:, country:, sequence:, issued_at:, command:, output:, intercepted: false)
     return nil if sequence.nil? || command.blank?
+    raise ArgumentError, "output must be plain JSON data, not #{output.class}" unless json_data?(output)
 
     game = resolve_game(game)
     country = resolve_country(country, game)
@@ -39,6 +40,18 @@ class CommandJournal
     # winner wrote.
     Command.find_by(game: game, country: country, sequence: sequence)
   end
+
+  # Only hashes, arrays, strings, numbers, booleans and nil, which JSON
+  # round-trips. Anything else (ActionController::Parameters, say) would be
+  # stored as its Ruby inspect text.
+  def self.json_data?(value)
+    case value
+    when Hash then value.all? { |key, each| (key.is_a?(String) || key.is_a?(Symbol)) && json_data?(each) }
+    when Array then value.all? { |each| json_data?(each) }
+    else [ String, Integer, Float, true, false, nil ].any? { |type| type === value }
+    end
+  end
+  private_class_method :json_data?
 
   def self.resolve_game(game)
     return game if game.is_a?(Game)

@@ -64,7 +64,6 @@ RSpec.describe "Empire commands from the play page", type: :request do
     end
 
     it "keeps the command and Empire's output in the country's command history" do
-      pending "#84: the output is stored as Ruby's text dump of the request parameters, not JSON"
       @replies = EmpireReplies.use(self, "empire_commands/census_journal")
       play_as("Journal")
 
