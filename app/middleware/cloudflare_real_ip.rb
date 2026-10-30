@@ -68,21 +68,27 @@ class CloudflareRealIp
     claimed
   end
 
-  # The peer is the last entry in the incoming X-Forwarded-For chain: whatever
-  # a client sends arrives first, and kamal-proxy appends the address it
-  # actually accepted the connection from. Earlier entries are client-supplied
-  # and prove nothing. REMOTE_ADDR is no use here — behind kamal-proxy it is
-  # the proxy's own container address, never a Cloudflare one.
+  # The peer is the last public entry in the incoming X-Forwarded-For chain:
+  # whatever a client sends arrives first, kamal-proxy appends the address it
+  # accepted the connection from, and Thruster (in front of Puma in the
+  # container) appends kamal-proxy's own private address after that. So
+  # private and loopback entries at the end are our own hops, and are skipped;
+  # earlier entries are client-supplied and prove nothing. REMOTE_ADDR is no
+  # use here — behind the proxies it is a container address, never a
+  # Cloudflare one.
   def from_cloudflare?(env)
-    peer = env[FORWARDED_FOR].to_s.split(",").map(&:strip).reject(&:empty?).last
-    return false unless peer
-
-    address = parse(peer)
+    addresses = env[FORWARDED_FOR].to_s.split(",").map { |entry| parse(entry.strip) }
+    addresses.pop while addresses.last && own_hop?(addresses.last)
+    address = addresses.last
     return false unless address
 
     CLOUDFLARE_RANGES.any? do |range|
       range.family == address.family && range.include?(address)
     end
+  end
+
+  def own_hop?(address)
+    ActionDispatch::RemoteIp::TRUSTED_PROXIES.any? { |range| range.family == address.family && range.include?(address) }
   end
 
   def parse(string)

@@ -27,6 +27,20 @@ RSpec.describe CloudflareRealIp do
       expect(env["HTTP_X_FORWARDED_FOR"]).to eq("203.0.113.9")
     end
 
+    # Production's chain: kamal-proxy appends the Cloudflare edge it accepted
+    # the connection from, then Thruster, in front of Puma, appends
+    # kamal-proxy's own container address.
+    it "looks past our own proxies' private addresses at the end of the chain" do
+      env = call_with(
+        "REMOTE_ADDR" => "127.0.0.1",
+        "HTTP_X_FORWARDED_FOR" => "#{cloudflare_edge}, 172.18.0.5",
+        "HTTP_CF_CONNECTING_IP" => "203.0.113.9"
+      )
+
+      expect(env["REMOTE_ADDR"]).to eq("203.0.113.9")
+      expect(env["HTTP_X_FORWARDED_FOR"]).to eq("203.0.113.9")
+    end
+
     it "ignores client-supplied entries earlier in the forwarded chain" do
       env = call_with(
         "REMOTE_ADDR" => "172.17.0.3",
@@ -70,6 +84,26 @@ RSpec.describe CloudflareRealIp do
       )
 
       expect(env["REMOTE_ADDR"]).to eq("172.17.0.3")
+    end
+
+    it "refuses a direct connection even behind our own proxies' private hops" do
+      env = call_with(
+        "REMOTE_ADDR" => "127.0.0.1",
+        "HTTP_X_FORWARDED_FOR" => "#{not_cloudflare}, 172.18.0.5",
+        "HTTP_CF_CONNECTING_IP" => "203.0.113.9"
+      )
+
+      expect(env["REMOTE_ADDR"]).to eq("127.0.0.1")
+    end
+
+    it "refuses a chain of nothing but private hops" do
+      env = call_with(
+        "REMOTE_ADDR" => "127.0.0.1",
+        "HTTP_X_FORWARDED_FOR" => "10.0.0.1, 172.18.0.5",
+        "HTTP_CF_CONNECTING_IP" => "203.0.113.9"
+      )
+
+      expect(env["REMOTE_ADDR"]).to eq("127.0.0.1")
     end
 
     it "leaves the request alone when there is no forwarded chain at all" do
