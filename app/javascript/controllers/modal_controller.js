@@ -75,6 +75,8 @@ export default class extends Controller {
   // turbo:before-frame-render: set the scroll as the new page goes in, so it
   // is never seen at the old page's position. A page reached forward starts
   // at its top; the page Back returned to goes back to where it was left.
+  // A field the page marks data-modal-focus (the manual's search) then takes
+  // the keyboard, without scrolling to it.
   pageRendering(event) {
     const render = event.detail.render
     const scroll = this.goingBack ? this.history.at(-1)?.scroll || 0 : 0
@@ -83,6 +85,7 @@ export default class extends Controller {
       await render(current, next)
       const scroller = this.scroller()
       if (scroller) scroller.scrollTop = scroll
+      this.frameTarget.querySelector("[data-modal-focus]")?.focus({ preventScroll: true })
     }
   }
 

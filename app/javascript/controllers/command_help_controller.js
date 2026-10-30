@@ -70,6 +70,7 @@ export default class extends Controller {
   // Called when the command input changes, via the command_controller's
   // custom event.
   onInputChanged(text) {
+    this.typed = text
     if (this.asking) return
 
     this.clearTimer()
@@ -79,6 +80,20 @@ export default class extends Controller {
     }
 
     this.debounceTimer = setTimeout(() => this.fetchHelp(text), this.debounceMs)
+  }
+
+  // The pane's Open button: the manual at the page for the command being
+  // typed, or at the index when there is none (or the line is an answer).
+  // A reply not yet fetched for the latest text is fetched first.
+  async open(event) {
+    const url = event.params.indexUrl
+    const text = this.asking ? "" : (this.typed || "").trim()
+    if (text && this.lastText !== this.typed) {
+      this.clearTimer()
+      await this.fetchHelp(this.typed)
+    }
+    const page = text && this.lastText === this.typed ? this.lastData?.manual_page : null
+    this.dispatch("manual", { detail: { url: page ? `/manual/${encodeURIComponent(page)}` : url } })
   }
 
   async fetchHelp(text) {

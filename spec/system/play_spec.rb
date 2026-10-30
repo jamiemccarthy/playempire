@@ -513,6 +513,40 @@ RSpec.describe "Playing a game", type: :system do
         expect(page).to have_no_button("Back")
       end
 
+      it "opens at the page for the command being typed, even before the pane has looked it up" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        type_command("cen *")
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+
+        expect(page).to have_css("dialog:modal h1", text: "CENSUS")
+        click_button "Close"
+
+        type_command("")
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+      end
+
+      it "puts what the player types on the manual's front page into its search field" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal .pe-manual__subjects")
+        expect(page).to have_css("#manual-search:focus")
+        page.send_keys("mo")
+
+        expect(page).to have_field("manual-search", with: "mo")
+        expect(page).to have_field("command_line", with: "", visible: :all)
+      end
+
       it "searches as the player types, keeping the field, with the searches as one step for Back" do
         sign_in_as(user)
         visit game_play_path(game)

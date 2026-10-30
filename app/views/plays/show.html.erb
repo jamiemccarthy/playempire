@@ -27,7 +27,7 @@
     <%= render "plays/clock", game: @game %>
 
     <%# Manual links in the pane (command-help:manual) open the manual modal at
-        that page; Open starts it at the index. %>
+        that page; Open starts it at the typed command's page, or the index. %>
     <section class="pe-shell__cmdhelp"
              data-controller="command-help modal"
              data-command-help-url-value="<%= game_command_help_path(@game) %>"
@@ -35,7 +35,7 @@
              data-action="command-help:manual->modal#openAt">
       <h4 class="pe-shell__pane-title">
         Command help
-        <button type="button" data-action="modal#openAt" data-modal-url-param="<%= manual_path %>"
+        <button type="button" data-action="command-help#open" data-command-help-index-url-param="<%= manual_path %>"
                 class="pe-btn pe-btn-quiet">Open</button>
       </h4>
       <div class="pe-cmdhelp" data-command-help-target="output"></div>

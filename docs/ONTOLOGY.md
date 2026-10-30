@@ -906,7 +906,12 @@ coordinate goes in and Empire routes when the command runs.
 hand-written overlays; see-also lists and inline `info <topic>` become links;
 subject pages are built from the see-also lists
 (`ManualController::SUBJECTS`). Readable signed out. `info` and `help` are
-intercepted in the gateway; the help pane shows the page.
+intercepted in the gateway; the help pane shows the page. On the play page the
+Command help pane's Open shows the manual in a modal, at the page for the
+command being typed (looked up first if the pane hasn't yet), or at the front
+page when nothing is typed or the line is an answer. The front page's search
+field takes the keyboard when it opens there, and searches 300 ms after typing
+stops.
 
 ### 4.9 Site gates
 

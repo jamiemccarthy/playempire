@@ -15,7 +15,7 @@
     <%= form_with url: manual_path, method: :get, local: true, class: "pe-manual__search" do |form| %>
       <%= form.search_field :q, value: params[:q], placeholder: "Search pages…",
                             autocomplete: "off", "aria-label": "Search the manual",
-                            id: "manual-search", data: { turbo_permanent: true,
+                            id: "manual-search", data: { turbo_permanent: true, modal_focus: true,
                             controller: "search-as-you-type", action: "input->search-as-you-type#typed" } %>
     <% end %>
 
