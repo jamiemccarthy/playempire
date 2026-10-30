@@ -134,7 +134,7 @@ RSpec.describe "Map and command line wiring", type: :system do
 
     def scroll_map_to(position)
       page.execute_script(<<~JS)
-        const body = document.querySelector(".pe-shell__map-body")
+        const body = document.querySelector(".pe-shell__map-body .pe-modal__scroll")
         body.scrollTop = #{position == :bottom ? "body.scrollHeight" : 0}
       JS
     end
@@ -151,7 +151,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       sign_in_and_visit
       expect(page).to have_css("td[data-x='0'][data-y='0']")
       expect(page.evaluate_script(
-        "(b => b.scrollHeight > b.clientHeight)(document.querySelector('.pe-shell__map-body'))"
+        "(b => b.scrollHeight > b.clientHeight)(document.querySelector('.pe-shell__map-body .pe-modal__scroll'))"
       )).to be(true)
 
       # Drawn while scrolled down, then scrolled back: the overlay has to stay
@@ -181,7 +181,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       # Scrolls the pane so the cell's bottom edge sits on the pane's bottom edge.
       def put_at_bottom_of_pane(x, y)
         page.execute_script(<<~JS)
-          const body = document.querySelector(".pe-shell__map-body")
+          const body = document.querySelector(".pe-shell__map-body .pe-modal__scroll")
           const cell = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]')
           body.scrollTop += cell.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom
         JS
@@ -192,7 +192,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       def rows_above_pane_bottom(x, y)
         page.evaluate_script(<<~JS)
           (() => {
-            const body = document.querySelector(".pe-shell__map-body")
+            const body = document.querySelector(".pe-shell__map-body .pe-modal__scroll")
             const cell = document.querySelector('td[data-x="#{x}"][data-y="#{y}"]').getBoundingClientRect()
             const visibleBottom = body.getBoundingClientRect().top + body.clientTop + body.clientHeight
             return (visibleBottom - cell.bottom) / cell.height
@@ -201,7 +201,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       end
 
       def map_scroll_top
-        page.evaluate_script("document.querySelector('.pe-shell__map-body').scrollTop")
+        page.evaluate_script("document.querySelector('.pe-shell__map-body .pe-modal__scroll').scrollTop")
       end
 
       it "scrolls the pane as a typed route heads past its bottom edge" do

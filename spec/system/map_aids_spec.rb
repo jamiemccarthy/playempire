@@ -177,6 +177,31 @@ RSpec.describe "Map layers, units and navigation", type: :system do
   end
 
   # R-98
+  it "keeps the controls in view above the map as the pane scrolls, with the zoom buttons the layer buttons' size" do
+    tall = (0..60).map { |y| { "x" => y.even? ? 0 : 1, "y" => y, "char" => ".", "tier" => "sighted", "sect" => nil } }
+    allow(EmpireGateway).to receive(:sector_map).and_return(tall)
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    expect(page).to have_css("td[data-x='1'][data-y='59']")
+
+    controls_top = -> { page.evaluate_script("document.querySelector('.pe-map-controls').getBoundingClientRect().top") }
+    top = controls_top.call
+    page.execute_script(<<~JS)
+      const scroller = document.querySelector(".pe-shell__map-body .pe-modal__scroll")
+      scroller.scrollTop = scroller.scrollHeight
+    JS
+    expect(page.evaluate_script("document.querySelector('.pe-shell__map-body .pe-modal__scroll').scrollTop")).to be > 0
+    expect(controls_top.call).to eq(top)
+
+    sizes = page.evaluate_script(<<~JS)
+      [".pe-map-controls__layer", ".pe-map-controls__zoom"].map(selector => {
+        const box = document.querySelector(selector).getBoundingClientRect()
+        return [box.width, box.height]
+      })
+    JS
+    expect(sizes.uniq.size).to eq(1)
+  end
+
+  # R-98
   describe "map navigation" do
     def zoom
       page.evaluate_script("getComputedStyle(document.querySelector('.pe-shell__map-body')).getPropertyValue('--pe-map-zoom')").to_f

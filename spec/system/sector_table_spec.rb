@@ -78,6 +78,28 @@ RSpec.describe "Sector table", type: :system do
   end
 
   # R-99
+  it "leaves the pane where it is when a sector far below the map is clicked in the table" do
+    tall = (0..60).map do |y|
+      { "x" => y.even? ? 0 : 1, "y" => y, "char" => "m", "tier" => "owned", "sect" => { "effic" => 50, "mobil" => 10 } }
+    end
+    allow(EmpireGateway).to receive(:sector_map).and_return(tall)
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    expect(page).to have_css(".pe-sectors tbody tr", count: 61)
+
+    page.execute_script(<<~JS)
+      const scroller = document.querySelector(".pe-shell__map-body .pe-modal__scroll")
+      scroller.scrollTop = scroller.scrollHeight
+    JS
+    before = page.evaluate_script("document.querySelector('.pe-shell__map-body .pe-modal__scroll').scrollTop")
+    expect(before).to be > 0
+    page.find(".pe-sectors button", text: "1,59").click
+
+    expect(page).to have_css("td[data-x='1'][data-y='59'].pe-map__cell--selected")
+    expect(page).to have_css("#sector-inspector h4", text: /sector 1,59/i)
+    expect(page.evaluate_script("document.querySelector('.pe-shell__map-body .pe-modal__scroll').scrollTop")).to eq(before)
+  end
+
+  # R-99
   it "keeps the chosen sort when the map pane refreshes" do
     click_button "Eff"
     click_button "Eff"

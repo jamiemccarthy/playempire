@@ -30,6 +30,8 @@
         <% end %>
       </ul>
 
+      <%= render "manual/page_list", pages_by_class: @pages_by_class, classes: %w[Introduction] %>
+
       <section class="pe-manual__section">
         <h2 class="pe-manual__class-title">Subjects</h2>
         <ul class="pe-manual__subjects">
@@ -38,9 +40,11 @@
           <% end %>
         </ul>
       </section>
-    <% end %>
 
-    <%= render "manual/page_list", pages_by_class: @pages_by_class %>
+      <%= render "manual/page_list", pages_by_class: @pages_by_class, classes: ManualController::CLASSES - %w[Introduction] %>
+    <% else %>
+      <%= render "manual/page_list", pages_by_class: @pages_by_class %>
+    <% end %>
 
     <% if @pages.empty? %>
       <p class="pe-manual__empty">No pages found.</p>

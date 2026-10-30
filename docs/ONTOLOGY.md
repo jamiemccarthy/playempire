@@ -913,8 +913,9 @@ page when nothing is typed or the line is an answer. The front page's search
 field takes the keyboard when it opens there, and searches 300 ms after typing
 stops.
 
-The front page links Sector-types and Syntax on their own above Subjects
-(`ManualController::FRONT_PAGES`); a search lists them in Concepts as usual. An
+The front page links Sector-types and Syntax on their own at the top
+(`ManualController::FRONT_PAGES`; a search lists them in Concepts as usual),
+then lists Introductions, Subjects, Concepts, Commands and Servers. An
 Expert checkbox at the top right of the index and of each subject page, off at
 first and kept in the browser (localStorage `pe-manual-expert`), shows the
 pages marked Expert and the Server chapter; unticked, they are left out of
@@ -1074,7 +1075,8 @@ carries for the selected sector. Its one button, for a sector the player owns,
 prefills `designate x,y`. No new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
-  a fixed size, so the layout never moves; stays in view while the map scrolls; no close button
+  a fixed size, so the layout never moves, but never taller than the map's scrolling space
+  beside it, so its bottom edge shows; beside the scrolling map, not in it; no close button
 a cell click or a coordinate-link click that selects (the **map cell click** rule):
   one cell at a time, even while a question is open; re-applied after each map reload;
   a click on the cell already selected clears the selection (a coordinate link never does)
@@ -1119,7 +1121,9 @@ once the Nation pane has loaded. No request is made.
 (`ZOOM_STEPS` in `map_interaction_controller.js`) and "Show capital" centers on
 the capital (the Nation pane's `xcap`/`ycap`, else the first owned `c`
 sector). An icon button at the end of the row opens the map full-size; it is
-hidden once the map is. The map
+hidden once the map is. The row of layer, zoom, capital and full-size buttons
+stays in view above the map, which scrolls with the sector table beneath it,
+inline and full-size alike. The map
 scrolls; a mouse drag also moves it, and a drag never counts as a click on a
 cell. Over the map the pointer is a pointing hand, since a click selects a
 sector, and the map's text can't be selected. They change
@@ -1131,7 +1135,8 @@ player's own sectors, in place of reading `census`, `commodity` and `resource`
 output side by side. It sits under the map inside the map pane and is drawn
 from the same `xdump sect` read the map makes, so it adds no Empire read and
 refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`; the
-coordinate is a linked coordinate, and the designation column shows a change
+coordinate is a linked coordinate (a click selects the sector without scrolling
+the pane, so the reader stays at the table), and the designation column shows a change
 waiting for the next update as "- → h". A column heading sorts descending, and a
 second click on it ascending (then toggles), in the browser
 (`sector_table_controller.js`), contacting nothing. The sort is

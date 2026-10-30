@@ -604,18 +604,42 @@ textarea {
   border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
 }
 
+// Inline, the map dialog fills the pane: the controls row stays put at the
+// top, the map and sector table scroll beneath it (.pe-modal__scroll), and the
+// inspector beside them is no taller than that space. Full-size, the modal
+// rules further down do the same within the dialog.
 .pe-shell__map-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--pe-text-disabled) transparent;
+  display: flex;
+  flex-direction: column;
 
-  &::-webkit-scrollbar { width: 10px; height: 10px; }
-  &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb {
-    background: var(--pe-text-disabled);
-    border-radius: var(--pe-radius-sm);
+  > .pe-modal[open]:not(:modal) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+
+    .pe-map-layout {
+      flex: 1;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .pe-modal__scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--pe-text-disabled) transparent;
+
+      &::-webkit-scrollbar { width: 10px; height: 10px; }
+      &::-webkit-scrollbar-track { background: transparent; }
+      &::-webkit-scrollbar-thumb {
+        background: var(--pe-text-disabled);
+        border-radius: var(--pe-radius-sm);
+      }
+    }
   }
 }
 
@@ -2035,10 +2059,21 @@ textarea {
 
   @media (max-width: 48rem) {
     grid-template-columns: minmax(0, 1fr);
+    // The inline pane's single row becomes two: the map, then the inspector.
+    .pe-shell__map-body > .pe-modal[open]:not(:modal) & {
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
   }
 }
 
-.pe-map-layout__map { min-width: 0; }
+// The controls row, then the scrolling map; see .pe-shell__map-body.
+.pe-map-layout__map {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
 
 // The selected cell is boxed in the same dotted line as the inspector's
 // border, which ties the two together. An outline, so a layer's fill shows
@@ -2049,12 +2084,16 @@ textarea {
 }
 
 .pe-inspector {
-  position: sticky;
-  top: 0;
-  // Fixed height: the panel is the same size blank or filled.
+  // Fixed height: the panel is the same size blank or filled. Never taller
+  // than the map's space beside it, so its bottom edge stays in view.
   height: min(70vh, 32rem);
+  max-height: 100%;
   overflow-y: auto;
-  padding: var(--pe-space-2);
+  padding: var(--pe-space-3) var(--pe-space-2);
+
+  @media (max-width: 48rem) {
+    height: 10rem;
+  }
   background-color: var(--pe-surface-raised);
   border: var(--pe-line-width) dotted var(--pe-text-primary);
   border-radius: var(--pe-radius-sm);
@@ -2122,6 +2161,7 @@ textarea {
 // letter, not only its own colour.
 
 .pe-map-controls {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2139,6 +2179,7 @@ textarea {
 }
 
 .pe-map-controls__layer,
+.pe-map-controls__zoom,
 .pe-map-controls__open {
   padding: var(--pe-space-1);
   line-height: 0;
@@ -2159,17 +2200,10 @@ textarea {
 // Full-size already: the button that opens it has nothing to do.
 .pe-modal:modal .pe-map-controls__open { display: none; }
 
-.pe-map-controls__zoom {
-  min-width: 2.5rem;
-  justify-content: center;
-  padding: var(--pe-space-1) var(--pe-space-3);
-  font-size: var(--pe-text-base);
-  line-height: 1;
-}
-
 .pe-map-controls__nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--pe-space-1);
   margin-left: auto;
 }

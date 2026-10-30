@@ -2,7 +2,8 @@
     in the browser, from the cells already on the page. Outside the reloading
     frame, so the choice and the view survive each refresh. Buttons only; the
     keyboard stays with the command field (D-59). The last button shows the map
-    full-size (modal_controller.js), and is hidden once it is.
+    full-size (modal_controller.js), and is hidden once it is. The row stays in
+    view above the scrolling map and sector table (.pe-map-layout__map).
     food: whether the game can run short of food, which offers the Food layer. %>
 <div class="pe-map-controls" role="group" aria-label="Map view">
   <span class="pe-map-controls__layers" role="group" aria-label="Color the map by">
@@ -14,8 +15,10 @@
     <% end %>
   </span>
   <span class="pe-map-controls__nav">
-    <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__zoom" data-action="map-interaction#zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
-    <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__zoom" data-action="map-interaction#zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+    <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__zoom" data-action="map-interaction#zoomOut"
+            aria-label="Zoom out" title="Zoom out"><%= map_icon("zoom_out") %></button>
+    <button type="button" class="pe-btn pe-btn-secondary pe-map-controls__zoom" data-action="map-interaction#zoomIn"
+            aria-label="Zoom in" title="Zoom in"><%= map_icon("zoom_in") %></button>
     <button type="button" class="pe-btn pe-btn-quiet" data-action="map-interaction#centerCapital">Show capital</button>
     <button type="button" class="pe-btn pe-btn-quiet pe-map-controls__open" data-action="modal#open"
             aria-label="Open the map full-size" title="Open the map full-size"><%= map_icon("open") %></button>

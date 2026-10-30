@@ -112,6 +112,18 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
+  it "keeps the panel's bottom edge inside the map pane" do
+    bottoms = page.evaluate_script(<<~JS)
+      (() => {
+        const pane = document.querySelector(".pe-shell__map-body").getBoundingClientRect()
+        const card = document.querySelector("#sector-inspector").getBoundingClientRect()
+        return [card.bottom, pane.bottom]
+      })()
+    JS
+    expect(bottoms[0]).to be <= bottoms[1]
+  end
+
+  # R-95
   it "moves the selection and the card to the next clicked sector" do
     cell(0, 0).click
     cell(2, 0).click

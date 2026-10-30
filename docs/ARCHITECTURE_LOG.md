@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — The map's controls stay put; the manual lists Introductions first
+The map pane no longer scrolls as a whole: the controls row stays at its top
+and the map and sector table scroll beneath it, inline as already happened
+full-size. The inspector beside them is no taller than that space, so its
+bottom edge shows (R-95, R-98). Route drawing and keeping a route in sight
+scroll the map's own containers rather than the pane. A coordinate clicked in
+the sector table selects the sector without scrolling the pane (R-99). The
+zoom buttons became icons the size of the layer buttons. The manual's index
+lists Introductions, Subjects, Concepts, then Commands (R-119).
+
 ### 2026-10-30 — The manual hides Expert pages unless asked
 The manual's front page links Sector-types and Syntax above Subjects, out of
 Concepts. An Expert checkbox, off at first, hides the pages Empire marks

@@ -130,6 +130,14 @@ RSpec.describe "Manual", type: :request do
     end
 
     # R-119
+    it "lists Introductions, then Subjects, then Concepts and Commands" do
+      get manual_path
+      headings = Capybara.string(response.body).all("h2.pe-manual__class-title").map(&:text)
+
+      expect(headings.first(4)).to eq(%w[Introductions Subjects Concepts Commands])
+    end
+
+    # R-119
     it "still finds Syntax under Concepts in a search" do
       get manual_path, params: { q: "syntax" }
 

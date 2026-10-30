@@ -297,15 +297,19 @@ export default class extends Controller {
     const cell = points.map(p => this.cellAt(p.x, p.y)).filter(Boolean).pop()
     if (!cell) return
 
-    const host = this.element
     const cellRect = cell.getBoundingClientRect()
-    const hostRect = host.getBoundingClientRect()
-    const top = cellRect.top - hostRect.top - host.clientTop
-    const left = cellRect.left - hostRect.left - host.clientLeft
-
-    const dy = this.distanceOutside(top, cellRect.height, host.clientHeight, cellRect.height * 2)
-    const dx = this.distanceOutside(left, cellRect.width, host.clientWidth, cellRect.width * 2)
-    if (dx || dy) host.scrollBy(dx, dy)
+    for (const axis of ["x", "y"]) {
+      const host = this.scrollerFor(axis)
+      if (!host) continue
+      const hostRect = host.getBoundingClientRect()
+      const start = axis === "x"
+        ? cellRect.left - hostRect.left - host.clientLeft
+        : cellRect.top - hostRect.top - host.clientTop
+      const size = axis === "x" ? cellRect.width : cellRect.height
+      const visible = axis === "x" ? host.clientWidth : host.clientHeight
+      const distance = this.distanceOutside(start, size, visible, size * 2)
+      if (distance) this.setScroll(host, axis, this.axisState(host, axis).position + distance)
+    }
   }
 
   // How far a cell at `start` (of length `size`) sits past the band `margin`
@@ -328,15 +332,16 @@ export default class extends Controller {
     svg.classList.add("pe-map__path")
     svg.setAttribute("fill", "none")
 
-    // The overlay is positioned inside this.element, which is the map's
-    // scroll container, so it scrolls with the map and its offsets are in
-    // the container's content coordinates: the on-screen gap to the table
+    // The overlay is positioned inside the table's own container, so it
+    // scrolls with the map whichever way the map scrolls, and its offsets are
+    // in the container's content coordinates: the on-screen gap to the table
     // plus however far the container is scrolled. Points inside the overlay
     // are relative to the table, whose top-left corner the overlay sits on.
+    const host = table.parentElement
     const tableRect = table.getBoundingClientRect()
-    const hostRect = this.element.getBoundingClientRect()
-    const offsetX = tableRect.left - hostRect.left - this.element.clientLeft + this.element.scrollLeft
-    const offsetY = tableRect.top - hostRect.top - this.element.clientTop + this.element.scrollTop
+    const hostRect = host.getBoundingClientRect()
+    const offsetX = tableRect.left - hostRect.left - host.clientLeft + host.scrollLeft
+    const offsetY = tableRect.top - hostRect.top - host.clientTop + host.scrollTop
 
     svg.style.position = "absolute"
     svg.style.left = `${offsetX}px`
@@ -383,8 +388,8 @@ export default class extends Controller {
     arrow.setAttribute("opacity", "0.7")
     svg.appendChild(arrow)
 
-    this.element.style.position = "relative"
-    this.element.appendChild(svg)
+    host.style.position = "relative"
+    host.appendChild(svg)
     this.svgOverlay = svg
   }
 
@@ -439,8 +444,11 @@ export default class extends Controller {
     if (cell) this.activateCell(cell, { toggle: true })
   }
 
-  // A click on a coordinate in the transcript. A sector the map has no cell
-  // for (not yet loaded, or not one the player can see) does nothing.
+  // A click on a coordinate in the transcript or the sector table. A sector
+  // the map has no cell for (not yet loaded, or not one the player can see)
+  // does nothing. From the transcript, the map scrolls to show the cell; from
+  // the sector table, which scrolls with the map, nothing moves, so the
+  // player stays where they were reading.
   onCoordinateLink(event) {
     const link = event.target.closest("[data-coordinate-x]")
     if (!link) return
@@ -448,7 +456,7 @@ export default class extends Controller {
     const cell = this.cellAt(link.dataset.coordinateX, link.dataset.coordinateY)
     if (!cell) return
 
-    cell.scrollIntoView({ block: "nearest", inline: "nearest" })
+    if (!this.element.contains(link)) cell.scrollIntoView({ block: "nearest", inline: "nearest" })
     this.activateCell(cell)
   }
 
@@ -905,7 +913,8 @@ export default class extends Controller {
   }
 
   // The nearest ancestor of the map that can scroll along an axis: the map's
-  // pane in the sidebar, the dialog's scroll area when it is open as a modal.
+  // own box sideways, and the scroll area under the controls row up and down,
+  // inline or full-size.
   scrollerFor(axis) {
     let node = this.element.querySelector("table.pe-map")
     while (node && node !== document.body) {

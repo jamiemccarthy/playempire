@@ -1,8 +1,9 @@
 <%# The manual's pages grouped by chapter, as the index and each subject page
-    list them. pages_by_class: { "Command" => [front matter, ...], ... }
+    list them. pages_by_class: { "Command" => [front matter, ...], ... };
+    classes: which chapters, in order (all of them unless given).
     Expert pages and the Server chapter are hidden unless the reader ticks
     Expert (manual_expert_controller.js and the .pe-manual__lists rules). %>
-<% ManualController::CLASSES.each do |klass| %>
+<% (local_assigns[:classes] || ManualController::CLASSES).each do |klass| %>
   <% pages = pages_by_class[klass] %>
   <% next if pages.blank? %>
   <section class="pe-manual__section pe-manual__chapter pe-manual__chapter--<%= klass.downcase %>">

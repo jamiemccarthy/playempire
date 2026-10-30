@@ -83,8 +83,8 @@ module MapsHelper
   end
 
   # Line drawings for the map's buttons, on a 16-unit square, stroked in the
-  # text color. Each name is a MAP_LAYERS value, or "open" for the button that
-  # shows the map full-size.
+  # text color. Each name is a MAP_LAYERS value, a zoom direction, or "open"
+  # for the button that shows the map full-size.
   MAP_ICON_PATHS = {
     "none" => "M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2zM3.8 12.2l8.4-8.4",
     "efficiency" => "M2.5 12a5.5 5.5 0 0 1 11 0M8 12l3-4.5",
@@ -92,6 +92,8 @@ module MapsHelper
     "civilians" => "M8 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 14c0-3 2.2-5 5-5s5 2 5 5",
     "military" => "M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7-3-1-5.5-3.5-5.5-7v-4z",
     "food" => "M8 15V2M8 5L5.5 3.5M8 5l2.5-1.5M8 8.5L5.5 7M8 8.5l2.5-1.5M8 12l-2.5-1.5M8 12l2.5-1.5",
+    "zoom_out" => "M3 8h10",
+    "zoom_in" => "M3 8h10M8 3v10",
     "open" => "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M2 2l4 4M14 2l-4 4M14 14l-4-4M2 14l4-4"
   }.freeze
 

@@ -6,7 +6,8 @@ class ManualController < ApplicationController
   # by building a path from the request, so only these files can be read.
   OVERLAYS = Rails.root.glob("app/views/manual/overlays/*.html.erb")
     .to_h { |path| [ path.basename(".html.erb").to_s, path ] }.freeze
-  CLASSES = %w[Command Concept Introduction Server].freeze
+  # The chapters in the order the index lists them, a new player's first.
+  CLASSES = %w[Introduction Concept Command Server].freeze
 
   # Pages the front page links on their own, above the subjects, instead of
   # in their chapter: the ones a new player needs first.
