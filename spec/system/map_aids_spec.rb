@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe "Map layers, units and navigation", type: :system do
   let(:user) { FactoryBot.create(:user) }
-  let(:game) { FactoryBot.create(:game, name: "alpha") }
+  let(:game) { FactoryBot.create(:game, name: "alpha", settings: { "needs_food" => true }) }
   let!(:country) do
     FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
                                  broke_sanctuary_at: Time.current)
@@ -127,7 +127,7 @@ RSpec.describe "Map layers, units and navigation", type: :system do
     end
 
     it "offers no Food layer in a game that needs no food" do
-      country.update!(starvation_output: Country::NO_FOOD_REPLY)
+      game.update!(settings: {})
       visit game_play_path(game)
 
       within(".pe-map-controls") do

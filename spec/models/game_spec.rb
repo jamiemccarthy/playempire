@@ -28,6 +28,30 @@ RSpec.describe Game, type: :model do
     end
   end
 
+  # R-19
+  describe "settings" do
+    it "needs no food when the game never set needs_food, as Empire's own default has it" do
+      expect(FactoryBot.create(:game).needs_food?).to be(false)
+    end
+
+    it "needs food when the setting says so, however its key was written" do
+      expect(FactoryBot.create(:game, settings: { "needs_food" => true }).needs_food?).to be(true)
+      expect(FactoryBot.create(:game, settings: { needs_food: true }).reload.needs_food?).to be(true)
+      expect(FactoryBot.build(:game, settings: { needs_food: true }).needs_food?).to be(true)
+    end
+
+    it "keeps settings it has no reader for" do
+      game = FactoryBot.create(:game, settings: { "needs_food" => true, "something_new" => 3 })
+
+      expect(game.reload.settings).to eq({ "needs_food" => true, "something_new" => 3 })
+    end
+
+    it "refuses settings that aren't an object, or a needs_food that isn't true or false" do
+      expect(FactoryBot.build(:game, settings: [])).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "needs_food" => "yes" })).not_to be_valid
+    end
+  end
+
   describe "#country_for" do
     it "finds the country a user holds in this game" do
       game = FactoryBot.create(:game)

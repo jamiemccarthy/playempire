@@ -62,6 +62,12 @@
       </div>
 
       <div>
+        <%= form.label :needs_food, "Needs food" %>
+        <%= form.check_box :needs_food, checked: p[:needs_food] == "1" %>
+        <p class="pe-field-hint">On, people eat, and a sector without enough food starves at the next update. Off, nobody eats or starves. Fixed for the game's life.</p>
+      </div>
+
+      <div>
         <%= form.label :starts_at do %>Starts at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= p[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
         <%= form.datetime_local_field :starts_at, value: p[:starts_at],
               data: { action: "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release" } %>

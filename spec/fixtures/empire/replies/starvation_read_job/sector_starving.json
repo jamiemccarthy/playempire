@@ -1,0 +1,102 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Hungry"
+      },
+      "result": {
+        "id": "4d224aafc69562c13ab16302ace6a697",
+        "game": "alpha",
+        "country": "Hungry",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T02:30:34Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "starvation"
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Sat Oct 31 02:30:34 2026",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Starvation",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "  sect         eff ",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "   0,0    c    100% will starve 565 people. 34 more food needed",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "1 sector",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "*: No ship(s)",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "*: No unit(s)",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 639
+        },
+        "discarded": null
+      }
+    }
+  ]
+}

@@ -46,6 +46,17 @@ RSpec.describe "Admin game actions", type: :request do
     end
   end
 
+  describe "whether the game needs food" do
+    it "creates a game that needs food when the box is ticked, and one that doesn't otherwise" do
+      post admin_games_path, params: { game: valid_game_params(name: "hungry", needs_food: "1") }
+      post admin_games_path, params: { game: valid_game_params(name: "fed") }
+
+      expect(Game.find_by!(name: "hungry")).to be_needs_food
+      expect(Game.find_by!(name: "fed")).not_to be_needs_food
+      expect(GameProvisionJob).to have_been_enqueued.with(Game.find_by!(name: "hungry"), hash_including(needs_food: true))
+    end
+  end
+
   describe "start and stop" do
     let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", container_name: "playempire-game-1") }
 

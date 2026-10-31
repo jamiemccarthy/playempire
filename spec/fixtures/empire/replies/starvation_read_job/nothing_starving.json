@@ -7,7 +7,7 @@
         "country": "WellFed"
       },
       "result": {
-        "id": "a77f991f19c7a442a597702886f72505",
+        "id": "05f3b79ec6ac991625c9178f319e37a5",
         "game": "alpha",
         "country": "WellFed",
         "deity": false,
@@ -16,7 +16,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T02:02:20Z"
+        "opened_at": "2026-10-31T02:30:34Z"
       }
     },
     {
@@ -30,7 +30,34 @@
             "kind": "data",
             "runs": [
               {
-                "text": "No food is required in this game",
+                "text": "Sat Oct 31 02:30:34 2026",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": ": No sector(s)",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "*: No ship(s)",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "*: No unit(s)",
                 "highlight": false
               }
             ]

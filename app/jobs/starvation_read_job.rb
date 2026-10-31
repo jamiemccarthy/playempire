@@ -13,8 +13,8 @@ class StarvationReadJob < ApplicationJob
   def perform(country)
     return unless country.user_id && country.game.running?
     return if country.starvation_read_at && country.starvation_read_at > MIN_INTERVAL.ago
-    # NOFOOD is fixed for a game's life, so once Empire has said it, every
-    # later read would say the same.
+    # In a game that needs no food, Empire answers only "No food is required
+    # in this game".
     return unless country.starvation_can_happen?
 
     game = country.game

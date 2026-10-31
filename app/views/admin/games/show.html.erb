@@ -40,7 +40,7 @@
       <% end %>
 
       <dt>World</dt>
-      <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %></dd>
+      <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %>, <%= @game.needs_food? ? "needs food" : "no food needed" %></dd>
 
       <dt>Countries</dt>
       <dd><%= @game.countries.count %></dd>

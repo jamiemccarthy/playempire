@@ -45,6 +45,17 @@ class Game < ApplicationRecord
   validates :ending_rule, inclusion: { in: ENDING_RULES }, allow_nil: true
   validates :reminder_offset_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
+  # Settings that change how this game plays, chosen when it is created (D-71).
+  # Free-form, so a game can carry options of its own; each reader below names
+  # its key and what a game without that key gets. Keys are kept as strings, the
+  # way they come back from the database.
+  normalizes :settings, with: ->(settings) { settings.respond_to?(:deep_stringify_keys) ? settings.deep_stringify_keys : settings }
+  validate :settings_are_an_object
+
+  # Whether people eat: Empire's NOFOOD 0. A game without the key needs no food,
+  # which is Empire's compiled-in default.
+  def needs_food? = settings.fetch("needs_food", false)
+
   def running? = status == "running"
   def finished? = status == "finished"
 
@@ -208,6 +219,16 @@ class Game < ApplicationRecord
   end
 
   private
+
+  def settings_are_an_object
+    unless settings.is_a?(Hash)
+      errors.add(:settings, "must be a JSON object")
+      return
+    end
+    unless [ true, false ].include?(settings.fetch("needs_food", false))
+      errors.add(:settings, "needs_food must be true or false")
+    end
+  end
 
   def relative_time(time)
     now = Time.current

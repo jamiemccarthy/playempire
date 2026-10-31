@@ -28,8 +28,9 @@ module EmpireReplies
     SECRET = "empire-replies-recording".freeze
 
     # Bigger than a default game, so each example can have a country of its
-    # own and recordings don't depend on what ran before them.
-    WORLD = { world_x: 128, world_y: 64, num_countries: 30 }.freeze
+    # own and recordings don't depend on what ran before them. Needs food
+    # (Empire's NOFOOD 0), so a recording can show starvation.
+    WORLD = { world_x: 128, world_y: 64, num_countries: 30, needs_food: true }.freeze
 
     # The game name the world's own setup sessions use. The gateway keys
     # sessions by game and country, so these never share one with a spec, and

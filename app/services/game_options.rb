@@ -10,6 +10,7 @@ class GameOptions
     etu_per_update: 60,
     max_btus: 640,
     blitz: false,
+    needs_food: false,
     update_minutes: 10,
     num_countries: 10,
     reminder_offset_minutes: 1440
@@ -25,7 +26,7 @@ class GameOptions
   PAST_START_LIMIT = 1.hour
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
-              :blitz, :update_minutes, :starts_at, :ends_at,
+              :blitz, :needs_food, :update_minutes, :starts_at, :ends_at,
               :num_countries, :ending_rule, :reminder_offset_minutes
 
   # Rebuilds options that were already checked when the game was created, as
@@ -43,6 +44,7 @@ class GameOptions
     @etu_per_update = opts.fetch(:etu_per_update, DEFAULTS[:etu_per_update])
     @max_btus = opts.fetch(:max_btus, DEFAULTS[:max_btus])
     @blitz = opts.fetch(:blitz, DEFAULTS[:blitz])
+    @needs_food = opts.fetch(:needs_food, DEFAULTS[:needs_food])
     @update_minutes = opts.fetch(:update_minutes, DEFAULTS[:update_minutes])
     @starts_at = restoring ? opts[:starts_at] : recent_past_as_now(opts[:starts_at])
     @ends_at = opts[:ends_at]
@@ -62,6 +64,8 @@ class GameOptions
       "EMPIRE_ETU_PER_UPDATE" => etu_per_update.to_s,
       "EMPIRE_MAX_BTUS" => max_btus.to_s,
       "EMPIRE_BLITZ" => blitz ? "1" : "0",
+      # Empire's option is the negative one: NOFOOD 1 means no food is needed.
+      "EMPIRE_NOFOOD" => needs_food ? "0" : "1",
       "EMPIRE_UPDATE_MINUTES" => update_minutes.to_s,
       "EMPIRE_PRIVNAME" => PRIVNAME,
       "EMPIRE_PRIVLOG" => PRIVLOG,
@@ -90,7 +94,7 @@ class GameOptions
   def to_h
     {
       name: name, world_x: world_x, world_y: world_y, etu_per_update: etu_per_update,
-      max_btus: max_btus, blitz: blitz, update_minutes: update_minutes,
+      max_btus: max_btus, blitz: blitz, needs_food: needs_food, update_minutes: update_minutes,
       starts_at: starts_at, ends_at: ends_at, num_countries: num_countries,
       ending_rule: ending_rule, reminder_offset_minutes: reminder_offset_minutes
     }
@@ -107,6 +111,7 @@ class GameOptions
       max_btus: max_btus,
       update_minutes: update_minutes,
       blitz: blitz,
+      settings: { "needs_food" => needs_food },
       status: "pending",
       ending_rule: ending_rule,
       reminder_offset_minutes: reminder_offset_minutes
@@ -154,6 +159,10 @@ class GameOptions
 
     unless [ true, false ].include?(blitz)
       errors << "blitz must be boolean (got: #{blitz.inspect})"
+    end
+
+    unless [ true, false ].include?(needs_food)
+      errors << "needs_food must be boolean (got: #{needs_food.inspect})"
     end
 
     unless starts_at.nil? || starts_at.respond_to?(:iso8601)

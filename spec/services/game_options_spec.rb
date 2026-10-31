@@ -12,6 +12,7 @@ RSpec.describe GameOptions, type: :service do
       expect(options.etu_per_update).to eq(60)
       expect(options.max_btus).to eq(640)
       expect(options.blitz).to be(false)
+      expect(options.needs_food).to be(false)
       expect(options.update_minutes).to eq(10)
       expect(options.num_countries).to eq(10)
       expect(options.starts_at).to be_nil
@@ -83,6 +84,10 @@ RSpec.describe GameOptions, type: :service do
       expect { GameOptions.new(name: "alpha", blitz: "true") }.to raise_error(GameOptions::Invalid, /blitz/)
     end
 
+    it "rejects a non-boolean needs_food" do
+      expect { GameOptions.new(name: "alpha", needs_food: "1") }.to raise_error(GameOptions::Invalid, /needs_food/)
+    end
+
     it "rejects blitz as 1" do
       expect { GameOptions.new(name: "alpha", blitz: 1) }.to raise_error(GameOptions::Invalid, /blitz/)
     end
@@ -133,6 +138,7 @@ RSpec.describe GameOptions, type: :service do
         "EMPIRE_ETU_PER_UPDATE" => "60",
         "EMPIRE_MAX_BTUS" => "640",
         "EMPIRE_BLITZ" => "0",
+        "EMPIRE_NOFOOD" => "1",
         "EMPIRE_UPDATE_MINUTES" => "10",
         "EMPIRE_PRIVNAME" => "playempire",
         "EMPIRE_PRIVLOG" => "deity@mail.playempire.net",
@@ -159,6 +165,15 @@ RSpec.describe GameOptions, type: :service do
       expect(content).to include("etu_per_update 60")
       expect(content).to include("max_btus 640")
       expect(content).to include("BLITZ 0")
+      # Empire's own default is NOFOOD on, so it is always written out.
+      expect(content).to include("NOFOOD 1")
+    end
+
+    it "turns NOFOOD off for a game that needs food" do
+      options = GameOptions.new(name: "alpha", needs_food: true)
+
+      expect(options.container_env["EMPIRE_NOFOOD"]).to eq("0")
+      expect(options.econfig_content).to include("NOFOOD 0")
     end
 
     it "substitutes blitz as 1 for a blitz game" do
@@ -211,6 +226,7 @@ RSpec.describe GameOptions, type: :service do
         max_btus: 640,
         update_minutes: 10,
         blitz: false,
+        settings: { "needs_food" => false },
         status: "pending",
         ending_rule: "admin_declared"
       )
@@ -294,6 +310,16 @@ RSpec.describe GameOptions, type: :service do
       blitz_value = options.game_attributes[:blitz] ? "1" : "0"
       expect(blitz_value).to eq(options.container_env["EMPIRE_BLITZ"])
       expect(options.econfig_content).to include("BLITZ #{blitz_value}")
+    end
+
+    it "game_attributes and econfig_content agree on needs_food" do
+      [ true, false ].each do |needs_food|
+        options = GameOptions.new(name: "alpha", needs_food: needs_food)
+
+        expect(options.game_attributes[:settings]).to eq({ "needs_food" => needs_food })
+        expect(options.econfig_content).to include("NOFOOD #{needs_food ? 0 : 1}")
+        expect(GameOptions.restore(**options.to_h).needs_food).to be(needs_food)
+      end
     end
   end
 end

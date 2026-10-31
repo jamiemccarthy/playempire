@@ -52,13 +52,10 @@ class Country < ApplicationRecord
   def renamed? = renamed_at.present?
   def broke_sanctuary? = broke_sanctuary_at.present?
 
-  # What Empire's `starvation` prints when the game's NOFOOD option is on
-  # (src/lib/commands/strv.c), in which case nothing can starve.
-  NO_FOOD_REPLY = "No food is required in this game".freeze
-
-  # False once Empire has said the game needs no food: the map then offers no
-  # Food layer, and StarvationReadJob stops reading.
-  def starvation_can_happen? = starvation_output.to_s.strip != NO_FOOD_REPLY
+  # Whether anyone in this country's game can starve: only in a game that
+  # needs food (Game#needs_food?, Empire's NOFOOD 0, D-71). Otherwise the map
+  # offers no Food layer and StarvationReadJob never reads.
+  def starvation_can_happen? = game.needs_food?
 
   # What Empire's `starvation` prints for each sector, ship or unit that will
   # lose people at the next update (starv_people in src/lib/commands/strv.c).

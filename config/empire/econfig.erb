@@ -48,6 +48,11 @@ max_btus <%= ENV.fetch("EMPIRE_MAX_BTUS") %>
 # is free.
 BLITZ <%= ENV.fetch("EMPIRE_BLITZ") %>
 
+# Whether people eat (Game#needs_food?, D-71). Stated explicitly because the
+# compiled-in default is on, which means no food is needed: people don't eat,
+# nobody starves, and births aren't held back by food (src/lib/update/human.c).
+NOFOOD <%= ENV.fetch("EMPIRE_NOFOOD") %>
+
 # Empire's own daily play limit, in minutes. 1440 turns it off; any real
 # policy belongs in the web client, where it can say something useful.
 m_m_p_d 1440

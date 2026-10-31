@@ -3,7 +3,10 @@ require "rails_helper"
 RSpec.describe StarvationReadJob, type: :job do
   include ActionCable::TestHelper
 
-  let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: Time.current, turn: 42) }
+  let(:game) do
+    FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: Time.current, turn: 42,
+                             settings: { "needs_food" => true })
+  end
   let(:country) { FactoryBot.create(:country, game: game, name: "Freedonia", number: 1) }
   let(:batch) { { "lines" => [ { "runs" => [ { "text" => "   4,2    m    100% will starve 3 people. 1 more food needed <b>" } ] } ] } }
 
@@ -23,24 +26,34 @@ RSpec.describe StarvationReadJob, type: :job do
     expect(country.reload).to have_attributes(starvation_output: "   4,2    m    100% will starve 3 people. 1 more food needed <b>", starvation_turn: 42)
   end
 
-  # Against a reply recorded from a real game, so the stored output is what
-  # Empire's `starvation` really prints. Games here leave Empire's NOFOOD
-  # option at its default, on, so Empire says no food is needed.
+  # Against replies recorded from a real game that needs food, so the stored
+  # output is what Empire's `starvation` really prints.
   context "from a real game" do
     let(:fed) { FactoryBot.create(:country, game: game, name: "WellFed", number: 2) }
+    let(:hungry) { FactoryBot.create(:country, game: game, name: "Hungry", number: 3) }
 
     # R-100
-    it "keeps Empire's no-food reply, after which nothing can starve and no read runs again" do
-      EmpireReplies.use(self, "starvation_read_job/no_food_needed") { |world| world.country("WellFed", "break") }
+    it "keeps Empire's report of nothing starving, which the pane reads as nothing to warn about" do
+      EmpireReplies.use(self, "starvation_read_job/nothing_starving") { |world| world.country("WellFed", "break") }
 
       described_class.perform_now(fed)
 
-      expect(fed.reload).not_to be_starvation_can_happen
+      expect(fed.reload.starvation_output).to include("No sector(s)")
       expect(fed).not_to be_starving
       expect(fed.starvation_turn).to eq(42)
+    end
 
-      fed.update!(starvation_read_at: 1.hour.ago)
-      described_class.perform_now(fed)
+    # R-100
+    it "keeps Empire's report of a sector that will starve, which the pane shows" do
+      # The capital's food moved out to 2,0 leaves its people with none.
+      EmpireReplies.use(self, "starvation_read_job/sector_starving") do |world|
+        world.country("Hungry", "break", "move f 0,0 9999 jh")
+      end
+
+      described_class.perform_now(hungry)
+
+      expect(hungry.reload).to be_starving
+      expect(hungry.starvation_output).to match(/will starve/)
     end
   end
 
@@ -66,8 +79,8 @@ RSpec.describe StarvationReadJob, type: :job do
   end
 
   # R-100
-  it "stops reading once Empire has said the game needs no food" do
-    country.update!(starvation_output: "No food is required in this game", starvation_read_at: 1.hour.ago)
+  it "reads nothing in a game that needs no food" do
+    game.update!(settings: {})
 
     described_class.perform_now(country)
 
