@@ -1,4 +1,9 @@
 module SystemAuthenticationHelpers
+  # Longer than Capybara.default_max_wait_time: a sign-in can be the first
+  # request a CI runner's server answers, and a cold first render may outlast
+  # the default wait. #75 is a sign-in that hadn't finished within it.
+  SIGN_IN_WAIT = 15
+
   def sign_in_as(user, password: "passwordnjR5ywKTD9IX")
     allow(RecaptchaVerifier).to receive(:verify).and_return(true)
     visit new_session_path
@@ -10,21 +15,23 @@ module SystemAuthenticationHelpers
     # arrives unauthenticated. Wait for the masthead's Sign out button, which
     # only a signed-in page has, rather than for the sign-in form to go away:
     # see the rails-turbo skill's references/system-specs.md for why.
-    return if page.has_button?("Sign out", wait: Capybara.default_max_wait_time)
+    return if page.has_button?("Sign out", wait: SIGN_IN_WAIT)
 
     # Say which way it went wrong, so a CI failure explains itself from the
     # log: an emptied password field or a flash means the server answered with
     # the form again; a still-filled field and no flash means the submit never
-    # left the page.
+    # left the page, or is still waiting for its answer, which Turbo marks by
+    # setting aria-busy on the form.
     field = if page.has_field?("Password", wait: 0)
       find_field("Password").value.present? ? "still filled" : "empty"
     else
       "not on the page"
     end
+    busy = page.has_css?("form[aria-busy='true']", wait: 0) ? "waiting for the server" : "not waiting"
     flashes = page.all(".pe-flash").map(&:text)
     RSpec::Expectations.fail_with(
       "sign_in_as: no Sign out button at #{page.current_url} after " \
-      "#{Capybara.default_max_wait_time}s; password field #{field}; " \
+      "#{SIGN_IN_WAIT}s; password field #{field}; form #{busy}; " \
       "flash: #{flashes.empty? ? 'none' : flashes.join(' | ')}"
     )
   end
