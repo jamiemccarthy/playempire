@@ -3,7 +3,8 @@
 #
 # Drift is logged and sent to Sentry; an admin decides whether to fix it,
 # because stopping or destroying a container is a human act when a game is
-# running.
+# running. The same listing keeps the history of crashes Docker restarted
+# (ContainerRestart, D-73).
 class GameReconciliationJob < ApplicationJob
   queue_as :default
 
@@ -11,7 +12,9 @@ class GameReconciliationJob < ApplicationJob
     manager = ContainerManager.new
     return unless manager.available?
 
-    drift = GameReconciler.new(container_lister: manager).call
+    containers = manager.list
+    ContainerRestart.record(containers)
+    drift = GameReconciler.new(container_lister: AdminAnomalies::CachedListing.new(list: containers)).call
 
     return unless drift.any?
 

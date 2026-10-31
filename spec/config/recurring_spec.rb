@@ -41,4 +41,12 @@ RSpec.describe "Recurring job schedule" do
     expect(task).not_to be_nil
     expect(interval_minutes(task)).to be <= 60
   end
+
+  # R-125
+  it "sends the admin summary once a week" do
+    task = task_for(WeeklyAdminSummaryJob)
+
+    expect(task).not_to be_nil
+    expect(interval_minutes(task)).to eq(7 * 24 * 60)
+  end
 end

@@ -36,6 +36,10 @@ production:
   reconcile_game_containers:
     class: GameReconciliationJob
     schedule: every 10 minutes
+  # Monday morning on the US east coast (D-73).
+  weekly_admin_summary:
+    class: WeeklyAdminSummaryJob
+    schedule: every monday at 13:00 UTC
 
 # Only what the play page needs to move: the game clock and the reads that
 # follow an update (StarvationReadJob) hang off GameStatusRefreshJob. The rest

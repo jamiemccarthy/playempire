@@ -254,7 +254,7 @@ overlays.
 
 ### 1.12 Game container
 
-*Serves: G-8.* Outside the app. One per game, named `playempire-game-<id>`,
+*Serves: G-8.* Outside the app; its crash history is kept as **ContainerRestart** rows (`container_restarts`: `game_id`, Docker's `restart_count` when seen, `restarts` new since the last row, `created_at`). One per game, named `playempire-game-<id>`,
 created by the game-containers service (`GameContainers::Docker`) with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits, and `GameContainers::Docker::SECURITY_OPTIONS`. The game image is built on an empty base and holds only Empire's programs, the C libraries they load, and `empire-backup`, which is also its `/bin/sh`; it has no shell and no other tools (`R-88`). It runs as the unprivileged user `empire` (uid 10001), which owns the data and backup directories. The short-lived helpers that write and read volume files run a separate tools image, which has a shell, as the same uid, with the volume at `/volume`. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `GameContainers::DEV_PORT_BASE` + the game's id. `.kamal/hooks/pre-app-boot` pulls `GameContainers::Docker::PRODUCTION_IMAGE` and the tools image on every deploy (`R-86`).
 
 ---
@@ -987,6 +987,17 @@ changes nothing. It finds:
   `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` for a game with no
   `update_minutes`.
 
+**admin weekly summary** — *Serves: G-8.* (`R-124`, `R-125`, D-73).
+`GameReconciliationJob` passes its container listing to
+`ContainerRestart.record`, which keeps a row for each game container whose
+Docker restart count changed since its last row: the count, and how many
+restarts are new (all of it when the count went down, since Docker resets it
+when a container is started by request). `WeeklyAdminSummaryJob` mails every
+admin `AdminMailer#weekly_summary` for the `AdminWeeklySummary::PERIOD` ending
+when it runs: new restarts per game, the games created, started
+(`Game#started_running_at`) and finished in it, and `AdminAnomalies.all` as it
+reads at sending.
+
 **admin recent players** — *Serves: G-8.* (`R-83`). The admin dashboard lists
 every user with a session used within
 `Admin::DashboardController::RECENT_PLAYERS_WINDOW` (`User.active_since`),
@@ -1329,7 +1340,8 @@ through the player's own session instead.
 | `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at` |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
 | `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity | `ending_checked_turn`, finish |
-| `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry |
+| `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry, container restarts |
+| `WeeklyAdminSummaryJob` | Mondays 13:00 UTC | container restarts, games, the dashboard's findings | mail to each admin |
 | `BackupUploadJob` | every 10 minutes | backup volume | R2 |
 | `BackupFreshnessJob` | every 10 minutes | container logs | logs, Sentry |
 | `ScrollbackSweepJob` | every 2 minutes | scrollbacks | scrollbacks |
@@ -1396,6 +1408,7 @@ The code constant is the source. Refer to these by name.
 | `Admin::DashboardController::RECENT_PLAYERS_WINDOW` | 7 | days | how far back the recent-players list looks |
 | `AdminAnomalies::BACKUP_MINIMUM_WAIT` | 30 | min | the shortest wait before a missing backup counts |
 | `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` | 1 | day | interval assumed for a game without `update_minutes` |
+| `AdminWeeklySummary::PERIOD` | 1 | week | how far back the weekly admin summary reaches |
 | `AdminAnomalies::RESTART_WINDOW` | 1 | hour | how recently Docker must have restarted a crashed game container for the dashboard to report it |
 | `User::DISPLAY_NAME_LENGTH` | 3..`NameFormat::MAX_LENGTH` | characters | a display name |
 | `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |

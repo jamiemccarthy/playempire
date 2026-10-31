@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-31 — A weekly summary email to admins
+Each admin gets a weekly mail with the week's container crashes per game, the
+games created, started and finished, and the dashboard's findings when it's sent
+(D-73, R-124, R-125). The reconciler now keeps a history of Docker restarts
+(`ContainerRestart`), since Docker's own count resets when a container is
+started by request.
+
 ### 2026-10-31 — Each game says whether it needs food
 Games left Empire's NOFOOD option at its compiled-in default, on, so nobody
 in any game could starve. `Game#needs_food?` now records the choice, made with

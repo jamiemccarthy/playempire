@@ -131,6 +131,8 @@ table disagree.
 | R-82 | the admin dashboard | lists anomalies first, each linked to its game or labeled as the site's: the game-containers service unreachable, Docker not answering it, or the gateway unreachable, each check bounded in time; a container whose game no longer exists, a game whose container is gone, or one whose container's state doesn't match its status; a game whose deity lock expired without being released; a running game whose update is overdue or that hasn't updated for several intervals; a running game with no backup in R2 for several intervals; a game container Docker is restarting after crashes, or restarted within a set window, with its restart count, from the same one listing; says so when there are none | automated |
 | R-83 | the admin dashboard | lists users with a session used in the last week, most recent first, with that time and their countries; leaves out anyone idle longer | automated |
 | R-84 | the admin dashboard | each listed game shows who plays it and who is signed up without a country; the page's query count doesn't grow with the number of games | automated |
+| R-124 | the reconciler's container listing | each game container whose Docker restart count changed since the last look is recorded with the count and how many restarts are new; a lower count starts over; nothing for a count unchanged, zero from the start, or a container with no game | automated |
+| R-125 | the weekly admin summary | once a week each admin, and no one else, is mailed the same week: new container restarts per game, the games created, started and finished in it, and the dashboard's findings when sent, with "(none)" where there is nothing | automated |
 
 ### Help
 

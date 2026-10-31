@@ -316,7 +316,12 @@ C source (`~/Projects/empserver-docker`).
 ### D-68 The admin dashboard reports game containers that crash — *Decided*
 - **What:** a container Docker is restarting after a crash, or restarted within `AdminAnomalies::RESTART_WINDOW`, is listed with its restart count, from Docker's own `RestartCount` and state.
 - **Why:** Docker's restart policy brings a crashed game back quietly, so a game crashing every few minutes looks merely slow from the outside (G-8).
-- **Alternatives:** reading crash lines from the container log, which depends on wording; a stored history of restarts, which a future weekly admin email will need (#80) but the dashboard doesn't.
+- **Alternatives:** reading crash lines from the container log, which depends on wording; a stored history of restarts, which the weekly admin summary keeps (D-73) but the dashboard doesn't need.
+
+### D-73 A weekly email tells each admin what happened and what looks wrong — *Proposed*
+- **What:** every Monday at 13:00 UTC (morning on the US east coast), each admin gets one mail covering the past week: game containers that crashed and were restarted by Docker, with counts per game; the games created, started and finished; and whatever the admin dashboard flags at that moment. The crash counts come from `ContainerRestart`, which the reconciler fills every 10 minutes from the listing it already makes.
+- **Why:** the dashboard shows anomalies only while someone is looking, and Docker restarts a crashed game quietly (D-68). Docker's own count resets when a container is started by request, so a week of crashes needs a history kept by the app. A crash and a reset to a higher count between two looks would be undercounted; at 10 minutes apart that is rare.
+- **Alternatives:** a daily mail, more than the admin needs while games are few; storing the last seen count on the game row, which would put a monitoring field on every game.
 
 ### D-69 Players are known by country during a game, and by country and display name after it — *Decided*
 - **What:** while a game runs, every page names a player only by their country, to everyone but the deity and the admin. Once it is finished, the game page's standings show each country with its player's display name beside it. A player's email address never appears on either.

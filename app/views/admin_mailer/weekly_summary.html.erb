@@ -1,0 +1,32 @@
+<p>Playempire, <%= @summary.from.utc.strftime("%Y-%m-%d %H:%M") %> to <%= @summary.to.utc.strftime("%Y-%m-%d %H:%M") %> UTC.</p>
+
+<h2>Game containers that crashed and were restarted by Docker</h2>
+<% if @summary.crashes.empty? %>
+  <p>(none)</p>
+<% else %>
+  <ul>
+    <% @summary.crashes.each do |game, count| %>
+      <li><%= game.name %>: <%= pluralize(count, "time") %></li>
+    <% end %>
+  </ul>
+<% end %>
+
+<h2>Games</h2>
+<ul>
+  <li>Created: <%= @summary.created.map(&:name).join(", ").presence || "(none)" %></li>
+  <li>Started: <%= @summary.started.map(&:name).join(", ").presence || "(none)" %></li>
+  <li>Finished: <%= @summary.finished.map(&:name).join(", ").presence || "(none)" %></li>
+</ul>
+
+<h2>What the admin dashboard flags now</h2>
+<% if @summary.findings.empty? %>
+  <p>(nothing)</p>
+<% else %>
+  <ul>
+    <% @summary.findings.each do |finding| %>
+      <li><%= finding.game ? finding.game.name : "Site" %>: <%= finding.message %></li>
+    <% end %>
+  </ul>
+<% end %>
+
+<p><%= link_to "Admin dashboard", admin_root_url %></p>

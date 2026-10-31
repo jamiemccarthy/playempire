@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_31_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_31_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -110,6 +110,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_000000) do
     t.index ["game_id", "country_id", "issued_at"], name: "index_commands_on_game_id_and_country_id_and_issued_at"
     t.index ["game_id", "country_id", "sequence"], name: "index_commands_on_game_id_and_country_id_and_sequence", unique: true
     t.index ["game_id", "turn"], name: "index_commands_on_game_id_and_turn"
+  end
+
+  create_table "container_restarts", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "game_id", null: false
+    t.integer "restart_count", null: false
+    t.integer "restarts", null: false
+    t.index ["game_id", "created_at"], name: "index_container_restarts_on_game_id_and_created_at"
+    t.check_constraint "restart_count >= 0", name: "container_restarts_restart_count_non_negative"
+    t.check_constraint "restarts >= 0", name: "container_restarts_restarts_non_negative"
   end
 
   create_table "countries", force: :cascade do |t|
@@ -549,6 +559,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_000000) do
   add_foreign_key "blocks", "users", column: "blocker_id"
   add_foreign_key "commands", "countries"
   add_foreign_key "commands", "games"
+  add_foreign_key "container_restarts", "games"
   add_foreign_key "countries", "games"
   add_foreign_key "countries", "users"
   add_foreign_key "forum_posts", "forum_threads", column: "thread_id"
