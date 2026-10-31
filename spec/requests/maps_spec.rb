@@ -3,7 +3,10 @@ require "rails_helper"
 RSpec.describe "Maps", type: :request do
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }
-  let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia") }
+  # Each recorded example names its own country, so it gets a fresh capital in
+  # the recording world (the empire-server skill, testing-with-recorded-replies.md).
+  let(:country_name) { "Freedonia" }
+  let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: country_name) }
   let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "command" } }
 
   def sign_in
@@ -23,20 +26,21 @@ RSpec.describe "Maps", type: :request do
     end
 
     # R-79
-    it "opens the country's own session and renders the composited cells" do
-      cells = [
-        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => { "civil" => 1000 } },
-        { "x" => 1, "y" => 0, "char" => ".", "tier" => "sighted", "sect" => nil }
-      ]
-      expect(EmpireGateway).to receive(:sector_map)
-        .with(game: "alpha", session_id: "sess-1")
-        .and_return(cells)
-      sign_in
+    context "after the country has left sanctuary" do
+      let(:country_name) { "MapBroken" }
 
-      get game_map_path(game)
+      it "opens the country's own session and renders the composited cells" do
+        EmpireReplies.use(self, "maps/after_break") { |world| world.country("MapBroken", "break") }
+        sign_in
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(">c<")
+        get game_map_path(game)
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML5(response.body)
+        # Leaving sanctuary leaves the capital at 0,0, and the land around it in sight.
+        expect(page.at_css("td[data-x='0'][data-y='0']").text.strip).to eq("c")
+        expect(page.css("td.pe-map__cell").size).to be > 2
+      end
     end
 
     it "shows a message rather than an empty table when nothing has been seen" do
@@ -49,15 +53,18 @@ RSpec.describe "Maps", type: :request do
     end
 
     # R-17
-    it "sends the player back to play with guidance when sanctuary blocks the map" do
-      allow(EmpireGateway).to receive(:sector_map)
-        .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")
-      sign_in
+    context "in sanctuary" do
+      let(:country_name) { "MapSanctuary" }
 
-      get game_map_path(game)
+      it "sends the player back to play with guidance when sanctuary blocks the map" do
+        EmpireReplies.use(self, "maps/in_sanctuary")
+        sign_in
 
-      expect(response).to redirect_to(game_play_path(game))
-      expect(flash[:alert]).to match(/break/i)
+        get game_map_path(game)
+
+        expect(response).to redirect_to(game_play_path(game))
+        expect(flash[:alert]).to match(/break/i)
+      end
     end
 
     it "tells the player when the gateway is not answering" do
@@ -99,16 +106,19 @@ RSpec.describe "Maps", type: :request do
       let(:frame) { { "Turbo-Frame" => "map-pane" } }
 
       # R-17
-      it "says the pane fills once the country leaves sanctuary" do
-        allow(EmpireGateway).to receive(:sector_map)
-          .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")
-        sign_in
+      context "in sanctuary" do
+        let(:country_name) { "MapPaneSanctuary" }
 
-        get game_map_path(game), headers: frame
+        it "says the pane fills once the country leaves sanctuary" do
+          EmpireReplies.use(self, "maps/pane_in_sanctuary")
+          sign_in
 
-        expect(response).to have_http_status(:ok)
-        frame_element = Nokogiri::HTML5(response.body).at_css("turbo-frame#map-pane")
-        expect(frame_element.text).to include("The map appears once you leave sanctuary (break).")
+          get game_map_path(game), headers: frame
+
+          expect(response).to have_http_status(:ok)
+          frame_element = Nokogiri::HTML5(response.body).at_css("turbo-frame#map-pane")
+          expect(frame_element.text).to include("The map appears once you leave sanctuary (break).")
+        end
       end
 
       it "leaves the pane alone rather than redirecting when a question is outstanding" do

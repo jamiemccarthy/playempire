@@ -80,18 +80,6 @@ RSpec.describe "News and relations pane", type: :request do
   end
 
   # R-101
-  it "says plainly that both appear after leaving sanctuary" do
-    allow(EmpireGateway).to receive(:news).and_raise(EmpireGateway::SanctuaryBlocked)
-    allow(EmpireGateway).to receive(:own_relations).and_raise(EmpireGateway::SanctuaryBlocked)
-
-    get game_news_relations_path(game)
-
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include("Headlines appear once you leave sanctuary")
-    expect(response.body).to include("Relations appear once you leave sanctuary")
-  end
-
-  # R-101
   it "still shows relations when the news cannot be read" do
     allow(EmpireGateway).to receive(:news).and_raise(EmpireGateway::Error, "boom")
 
@@ -108,5 +96,53 @@ RSpec.describe "News and relations pane", type: :request do
     get game_news_relations_path(game)
 
     expect(response).to redirect_to(game_path(game))
+  end
+end
+
+# The same pane against replies recorded from a real game, so the headlines
+# and relations are worded from what Empire's news and relations tables
+# really hold (the empire-server skill, testing-with-recorded-replies.md).
+RSpec.describe "News and relations pane, from a real game", type: :request do
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha") }
+
+  # Numbered as the recording world numbered them, so Empire's country numbers
+  # in news and relations name these rows.
+  def play_as(name, replies, others: [])
+    country = FactoryBot.create(:country, game: game, user: user, number: replies.country_number(name), name: name)
+    others.each { |other| FactoryBot.create(:country, game: game, number: replies.country_number(other), name: other) }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
+    country
+  end
+
+  before { ActionController::Base.cache_store.clear }
+
+  # R-101
+  it "words a declaration of war with both countries' names, and shows the relation each holds" do
+    replies = EmpireReplies.use(self, "news_relations/declares_war") do |world|
+      world.country("Warmonger", "break")
+      world.country("Target", "break")
+      world.country("Warmonger", "declare war Target")
+    end
+    play_as("Warmonger", replies, others: [ "Target" ])
+
+    get game_news_relations_path(game)
+
+    page = Nokogiri::HTML5(response.body)
+    headlines = page.css(".pe-away__headlines").first.css("li").map(&:text)
+    expect(headlines).to include(a_string_matching(/\AWarmonger .*Target/))
+    expect(response.body).to include("Target: you at war")
+  end
+
+  # R-101
+  it "says plainly that both appear after leaving sanctuary" do
+    replies = EmpireReplies.use(self, "news_relations/in_sanctuary")
+    play_as("NewsSanctuary", replies)
+
+    get game_news_relations_path(game)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Headlines appear once you leave sanctuary")
+    expect(response.body).to include("Relations appear once you leave sanctuary")
   end
 end

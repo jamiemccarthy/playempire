@@ -63,9 +63,14 @@ module EmpireReplies
 
   def self.path(name) = File.join(DIR, "#{name}.json")
 
+  # Replaces every stub the spec already put on EmpireGateway (often an
+  # `allow(EmpireGateway).to receive(:open_session)` in a shared `before`), so
+  # the recording is the only thing answering, and a recording run reaches the
+  # real methods rather than calling those stubs.
   def self.use(example, name, &setup)
     raise ArgumentError, "a recording is already in use in this example" if @current
 
+    RSpec::Mocks.space.proxy_for(EmpireGateway).reset
     @current = recording? ? Recorder.new(example, name, &setup) : Player.new(example, name)
   end
 
@@ -111,7 +116,9 @@ module EmpireReplies
         raise Mismatch, "No Empire recording at #{path}. Record it with EMPIRE_RECORD=1 (see spec/support/empire_replies.rb)."
       end
 
-      @calls = JSON.parse(File.read(path)).fetch("calls")
+      recording = JSON.parse(File.read(path))
+      @calls = recording.fetch("calls")
+      @numbers = recording.fetch("countries", {})
       @position = 0
       METHODS.each do |method|
         example.allow(EmpireGateway).to example.receive(method) { |**arguments| answer(method, arguments) }
@@ -129,6 +136,14 @@ module EmpireReplies
 
       @position += 1
       EmpireReplies.post_to_rails(@example, call.fetch("posts"))
+    end
+
+    # The number the recording world gave this country, as saved when it was
+    # recorded.
+    def country_number(name)
+      @numbers.fetch(name) do
+        raise Mismatch, "#{@name}: the recording has no number for #{name}. Re-record it if the spec changed on purpose."
+      end
     end
 
     def finish(failed:)
@@ -201,6 +216,14 @@ module EmpireReplies
       EmpireReplies.post_to_rails(@example, posts)
     end
 
+    # The number the recording world gives this country (adding it if need
+    # be), saved in the recording so a replay answers the same. A spec sets
+    # its own country rows to these, so Empire's numbers in what it reads
+    # (news, relations) name the spec's countries.
+    def country_number(name)
+      (@numbers ||= {})[name] = @world.number(name)
+    end
+
     # Saved even when the example failed: what Empire said is still what it
     # said, and replaying it is how the failure gets fixed.
     def finish(failed:)
@@ -209,7 +232,10 @@ module EmpireReplies
 
       path = EmpireReplies.path(@name)
       FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, JSON.pretty_generate("image" => @world.image, "calls" => @calls) + "\n")
+      recording = { "image" => @world.image }
+      recording["countries"] = @numbers if @numbers
+      recording["calls"] = @calls
+      File.write(path, JSON.pretty_generate(recording) + "\n")
     end
 
     private

@@ -1,0 +1,31 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "NationSanctuary"
+      },
+      "result": {
+        "id": "94944c72dec577e93f6083e819a5222c",
+        "game": "alpha",
+        "country": "NationSanctuary",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:54:28Z"
+      }
+    },
+    {
+      "method": "nation",
+      "arguments": {},
+      "error": {
+        "class": "EmpireGateway::SanctuaryBlocked",
+        "message": "This country has not broken sanctuary yet."
+      }
+    }
+  ]
+}

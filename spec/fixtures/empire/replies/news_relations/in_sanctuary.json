@@ -1,0 +1,42 @@
+{
+  "image": "empserver:4.4.1",
+  "countries": {
+    "NewsSanctuary": 1
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "NewsSanctuary"
+      },
+      "result": {
+        "id": "e70963751fd320da3cb8faab5799fcc3",
+        "game": "alpha",
+        "country": "NewsSanctuary",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:56:20Z"
+      }
+    },
+    {
+      "method": "news",
+      "arguments": {},
+      "error": {
+        "class": "EmpireGateway::SanctuaryBlocked",
+        "message": "This country has not broken sanctuary yet."
+      }
+    },
+    {
+      "method": "own_relations",
+      "arguments": {},
+      "error": {
+        "class": "EmpireGateway::SanctuaryBlocked",
+        "message": "This country has not broken sanctuary yet."
+      }
+    }
+  ]
+}

@@ -1211,8 +1211,8 @@ NewsRelationsController (one request, the player's own session, rate limited per
     a name change by the deity (how this app claims and renames countries) reads "A country is claimed or renamed"
     hovering a headline shows when it happened (first and latest if repeated), in the viewer's zone; here and in **while you were away**
   relations: `xdump relat` via the gateway's own-relations read (PlayerRelationsView);
-    RelationsSummary gives, per other country, the stance held toward them and back;
-    a value Empire masks (-1 under the HIDDEN option) reads "unknown"
+    RelationsSummary gives, per other country, the stance held toward them and back,
+    in Empire's words ("at-war" read as "at war"); a value Empire masks (-1 under the HIDDEN option) reads "unknown"
   each half on its own: sanctuary → "appears once you leave sanctuary"; a failed read blanks only its half
 refreshes with the other panes after output or an update, never on a timer (D-18)
 ```

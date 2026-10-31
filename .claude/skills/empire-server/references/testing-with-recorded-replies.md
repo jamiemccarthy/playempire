@@ -80,6 +80,32 @@ recording world doesn't know them. While recording:
   in with the password the world gave it. Name the factory country whatever
   the spec needs.
 
+`EmpireReplies.use` first removes every stub the spec had already put on
+`EmpireGateway`, such as an `allow(EmpireGateway).to receive(:open_session)`
+in a shared `before`. The recording is then the only thing answering, and a
+recording run reaches the real methods rather than those stubs. Examples in
+the same file that don't call `use` keep their stubs.
+
+Empire numbers each country by its capital, in the order the run creates
+them, so the numbers differ between recordings. A spec whose code reads them
+(headlines and relations name countries by number) asks the recording for
+them and numbers its own rows to match:
+
+```ruby
+replies = EmpireReplies.use(self, "news_relations/declares_war") do |world|
+  world.country("Warmonger", "break")
+  world.country("Target", "break")
+  world.country("Warmonger", "declare war Target")
+end
+FactoryBot.create(:country, game: game, user: user, name: "Warmonger",
+                            number: replies.country_number("Warmonger"))
+```
+
+While recording, `country_number` asks the world (adding the country if it
+isn't there yet) and saves the answer in the file's `countries`; on replay it
+reads it back. Create those rows inside the example, after `use`, so a
+`let!` row's number can't collide with one the world hands out.
+
 A spec that needs the world in some state first passes a block. It runs only
 while recording, before the spec's calls, and isn't recorded:
 
@@ -131,6 +157,7 @@ the capital, and a new country also holds the sanctuary sector at 2,0.
 ```json
 {
   "image": "empserver:4.4.1",
+  "countries": { "Warmonger": 2, "Target": 3 },
   "calls": [
     { "method": "open_session", "arguments": { "country": "POGO", "deity": true }, "result": { "id": "…" } },
     { "method": "run_command", "arguments": { "line": "xdump game *" }, "result": { "lines": [ … ], "prompt": { … } } },
@@ -154,8 +181,10 @@ what Empire printed is worth noticing before you accept it.
   is random (fairland picks a new seed each run unless given `-R`), and the turn,
   the timestamps and the coordinates change on every recording. Assert that a
   turn was saved and is an Integer, not that it is 1. Where a value matters,
-  read it out of the recording file in the spec, rather than copying it into
-  the assertion.
+  check its shape on the page (`Money` is a delimited number above zero), not
+  a copy of the recorded value. Don't read the recording file from inside the
+  example: a recording run writes it only after the example ends, so the spec
+  would read the previous recording, or none.
 - **Times in a recording are fixed.** A recorded "next update" is in the past
   by the time the spec replays it, so don't compare it to now.
 - **A recording records failures too.** The file is written even when the

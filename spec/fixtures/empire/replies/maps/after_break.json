@@ -1,0 +1,481 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MapBroken"
+      },
+      "result": {
+        "id": "826d93d41da0937eeeef7477745f0abd",
+        "game": "alpha",
+        "country": "MapBroken",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:53:11Z"
+      }
+    },
+    {
+      "method": "sector_map",
+      "arguments": {},
+      "result": [
+        {
+          "x": -3,
+          "y": -3,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -1,
+          "y": -3,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 1,
+          "y": -3,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 3,
+          "y": -3,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 5,
+          "y": -3,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -4,
+          "y": -2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -2,
+          "y": -2,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 0,
+          "y": -2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 2,
+          "y": -2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 4,
+          "y": -2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 6,
+          "y": -2,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -5,
+          "y": -1,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -3,
+          "y": -1,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -1,
+          "y": -1,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 1,
+          "y": -1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 3,
+          "y": -1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 5,
+          "y": -1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 7,
+          "y": -1,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -6,
+          "y": 0,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -2,
+          "y": 0,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "char": "c",
+          "new_char": "c",
+          "tier": "owned",
+          "sect": {
+            "owner": 3,
+            "xloc": 0,
+            "yloc": 0,
+            "des": 5,
+            "effic": 100,
+            "mobil": 127,
+            "off": 0,
+            "terr0": 0,
+            "terr1": 0,
+            "terr2": 0,
+            "terr3": 0,
+            "xdist": 0,
+            "ydist": 0,
+            "avail": 0,
+            "work": 100,
+            "coastal": 1,
+            "newdes": 5,
+            "min": 100,
+            "gold": 100,
+            "fert": 100,
+            "ocontent": 100,
+            "uran": 100,
+            "oldown": 3,
+            "civil": 1000,
+            "milit": 55,
+            "shell": 0,
+            "gun": 0,
+            "petrol": 0,
+            "iron": 0,
+            "dust": 0,
+            "bar": 0,
+            "food": 0,
+            "oil": 0,
+            "lcm": 0,
+            "hcm": 0,
+            "uw": 75,
+            "rad": 0,
+            "c_dist": 0,
+            "m_dist": 0,
+            "s_dist": 0,
+            "g_dist": 0,
+            "p_dist": 0,
+            "i_dist": 0,
+            "d_dist": 0,
+            "b_dist": 0,
+            "f_dist": 0,
+            "o_dist": 0,
+            "l_dist": 0,
+            "h_dist": 0,
+            "u_dist": 0,
+            "r_dist": 0,
+            "c_del": 0,
+            "m_del": 0,
+            "s_del": 0,
+            "g_del": 0,
+            "p_del": 0,
+            "i_del": 0,
+            "d_del": 0,
+            "b_del": 0,
+            "f_del": 0,
+            "o_del": 0,
+            "l_del": 0,
+            "h_del": 0,
+            "u_del": 0,
+            "r_del": 0,
+            "fallout": 0,
+            "access": 0,
+            "road": 0,
+            "rail": 0,
+            "dfense": 0
+          }
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "c",
+          "new_char": "c",
+          "tier": "owned",
+          "sect": {
+            "owner": 3,
+            "xloc": 2,
+            "yloc": 0,
+            "des": 5,
+            "effic": 100,
+            "mobil": 127,
+            "off": 0,
+            "terr0": 0,
+            "terr1": 0,
+            "terr2": 0,
+            "terr3": 0,
+            "xdist": 2,
+            "ydist": 0,
+            "avail": 0,
+            "work": 100,
+            "coastal": 0,
+            "newdes": 5,
+            "min": 100,
+            "gold": 100,
+            "fert": 100,
+            "ocontent": 100,
+            "uran": 100,
+            "oldown": 3,
+            "civil": 1000,
+            "milit": 55,
+            "shell": 0,
+            "gun": 0,
+            "petrol": 0,
+            "iron": 0,
+            "dust": 0,
+            "bar": 0,
+            "food": 0,
+            "oil": 0,
+            "lcm": 0,
+            "hcm": 0,
+            "uw": 75,
+            "rad": 0,
+            "c_dist": 0,
+            "m_dist": 0,
+            "s_dist": 0,
+            "g_dist": 0,
+            "p_dist": 0,
+            "i_dist": 0,
+            "d_dist": 0,
+            "b_dist": 0,
+            "f_dist": 0,
+            "o_dist": 0,
+            "l_dist": 0,
+            "h_dist": 0,
+            "u_dist": 0,
+            "r_dist": 0,
+            "c_del": 0,
+            "m_del": 0,
+            "s_del": 0,
+            "g_del": 0,
+            "p_del": 0,
+            "i_del": 0,
+            "d_del": 0,
+            "b_del": 0,
+            "f_del": 0,
+            "o_del": 0,
+            "l_del": 0,
+            "h_del": 0,
+            "u_del": 0,
+            "r_del": 0,
+            "fallout": 0,
+            "access": 0,
+            "road": 0,
+            "rail": 0,
+            "dfense": 0
+          }
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -5,
+          "y": 1,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -3,
+          "y": 1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -1,
+          "y": 1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 5,
+          "y": 1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 7,
+          "y": 1,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -4,
+          "y": 2,
+          "char": ".",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -2,
+          "y": 2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 6,
+          "y": 2,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -3,
+          "y": 3,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": -1,
+          "y": 3,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 3,
+          "y": 3,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "char": "-",
+          "tier": "sighted",
+          "sect": null
+        }
+      ]
+    }
+  ]
+}

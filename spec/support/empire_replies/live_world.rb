@@ -49,6 +49,7 @@ module EmpireReplies
       @docker = GameContainers::Docker.new
       @game_id = GAME_ID_BASE + rand(100)
       @countries = {}
+      @numbers = {}
       @posts = []
       @posts_lock = Mutex.new
       @original_settings = ENV.to_h.slice(*GATEWAY_SETTINGS)
@@ -84,6 +85,13 @@ module EmpireReplies
       @docker.remove_volumes(container_name)
     rescue GameContainers::Docker::Error => error
       warn "EmpireReplies: couldn't remove #{container_name}: #{error.message}"
+    end
+
+    # The country number this world gave a country of this name, adding the
+    # country first if this world doesn't have it yet.
+    def number(name)
+      ensure_country(name)
+      @numbers.fetch(name)
     end
 
     # Runs lines as the deity, outside any recording.
@@ -223,6 +231,7 @@ module EmpireReplies
     def ensure_country(name)
       @countries[name] ||= begin
         capital = @capitals[@countries.size] or raise "this world has no capital left for #{name}"
+        @numbers[name] = capital.number
         password = SecureRandom.alphanumeric(12)
         quoted = name.include?(" ") ? %("#{name}") : name
         deity("add #{capital.number} #{quoted} #{password} p", "newcap #{capital.number} #{capital.x},#{capital.y}")

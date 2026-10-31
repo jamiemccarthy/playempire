@@ -1,0 +1,39 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Wanderer"
+      },
+      "result": {
+        "id": "fafb5ba06b6156c82ed9e3f6994cdcd2",
+        "game": "alpha",
+        "country": "Wanderer",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:56:56Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "bestpath 0,0 20,0",
+        "timeout": 5
+      },
+      "result": {
+        "lines": [],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    }
+  ]
+}

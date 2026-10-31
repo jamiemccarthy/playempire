@@ -1,0 +1,63 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "NationBroken"
+      },
+      "result": {
+        "id": "90c887d0b68587b2ed213bc0fb2100eb",
+        "game": "alpha",
+        "country": "NationBroken",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:54:27Z"
+      }
+    },
+    {
+      "method": "nation",
+      "arguments": {},
+      "result": {
+        "country": {
+          "cnum": 1,
+          "flags": [
+            "flash",
+            "beep",
+            "coastwatch",
+            "sonar",
+            "techlists"
+          ],
+          "ip": "172.17.0.1",
+          "userid": "",
+          "xcap": 0,
+          "ycap": 0,
+          "update": 0,
+          "tgms": 0,
+          "ann": 0,
+          "timeused": 15,
+          "btu": 640,
+          "access": 0,
+          "milreserve": 0,
+          "money": 25000,
+          "login": 1793411667,
+          "logout": 1793411667,
+          "newstim": 0,
+          "annotim": 0,
+          "tech": 0.0,
+          "research": 0.0,
+          "education": 0.0,
+          "happiness": 0.0
+        },
+        "ships": [],
+        "planes": [],
+        "land": [],
+        "nukes": []
+      }
+    }
+  ]
+}

@@ -34,6 +34,38 @@ RSpec.describe "Route preview", type: :request do
     expect(EmpireGateway).to have_received(:open_session).with(hash_including(country: country.gateway_name))
   end
 
+  # Against replies recorded from a real game: a new country owns its capital
+  # at 0,0 and, once it leaves sanctuary, the sector at 2,0 too.
+  context "from a real game" do
+    def play_as(name)
+      FactoryBot.create(:country, game: game, user: other_player, number: 2, name: name)
+      sign_in(other_player)
+    end
+
+    let(:other_player) { FactoryBot.create(:user) }
+
+    # R-75
+    it "returns the letters of Empire's own route between two owned sectors" do
+      EmpireReplies.use(self, "route_previews/owned_route") { |world| world.country("Pathfinder", "break") }
+      play_as("Pathfinder")
+
+      post game_route_preview_path(game), params: { from_x: 0, from_y: 0, to_x: 2, to_y: 0 }, as: :json
+
+      expect(response.parsed_body["path"]).to match(/\A[yugjbn]+h\z/)
+    end
+
+    # R-75
+    it "returns no path to a sector the country doesn't own, where Empire prints nothing" do
+      EmpireReplies.use(self, "route_previews/unowned_destination") { |world| world.country("Wanderer", "break") }
+      play_as("Wanderer")
+
+      post game_route_preview_path(game), params: { from_x: 0, from_y: 0, to_x: 20, to_y: 0 }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq({ "path" => nil })
+    end
+  end
+
   # R-75
   it "returns no path when Empire says none exists" do
     allow(EmpireGateway).to receive(:run_command).and_return(batch("No owned path from 0,0 to 4,2 exists!"))

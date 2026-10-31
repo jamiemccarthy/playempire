@@ -3,7 +3,10 @@ require "rails_helper"
 RSpec.describe "Nations", type: :request do
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }
-  let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia") }
+  # Each recorded example names its own country, so it gets a fresh capital in
+  # the recording world (the empire-server skill, testing-with-recorded-replies.md).
+  let(:country_name) { "Freedonia" }
+  let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: country_name) }
   let(:session) { { "id" => "sess-1", "phase" => "playing", "awaiting" => "command" } }
 
   let(:nation) do
@@ -35,18 +38,32 @@ RSpec.describe "Nations", type: :request do
     end
 
     # R-79
-    it "opens the country's own session and renders the summary and roster" do
-      expect(EmpireGateway).to receive(:nation)
-        .with(game: "alpha", session_id: "sess-1")
-        .and_return(nation)
+    context "after the country has left sanctuary" do
+      let(:country_name) { "NationBroken" }
+
+      it "opens the country's own session and renders the summary and roster" do
+        EmpireReplies.use(self, "nations/after_break") { |world| world.country("NationBroken", "break") }
+        sign_in
+
+        get game_nation_path(game)
+
+        expect(response).to have_http_status(:ok)
+        stats = Nokogiri::HTML5(response.body).css(".pe-nation__stat").to_h { |stat| [ stat.at_css("dt").text, stat.at_css("dd").text ] }
+        # Empire starts a country with money, and none of the rest yet.
+        expect(stats["Money"]).to match(/\A\d{1,3}(,\d{3})*\z/)
+        expect(stats["Money"].delete(",").to_i).to be > 0
+        # A new country starts with no units of any kind.
+        expect(response.body).to include("No ships built yet").and include("No planes built yet")
+      end
+    end
+
+    it "lists the country's ships by name" do
+      allow(EmpireGateway).to receive(:nation).and_return(nation)
       sign_in
 
       get game_nation_path(game)
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("27,487")
       expect(response.body).to include("Nellie")
-      expect(response.body).to include("No planes built yet")
     end
 
     it "leaves BTUs to the readout beside the command field" do
@@ -59,15 +76,18 @@ RSpec.describe "Nations", type: :request do
     end
 
     # R-17
-    it "sends the player back to play with guidance when sanctuary blocks the nation page" do
-      allow(EmpireGateway).to receive(:nation)
-        .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")
-      sign_in
+    context "in sanctuary" do
+      let(:country_name) { "NationSanctuary" }
 
-      get game_nation_path(game)
+      it "sends the player back to play with guidance when sanctuary blocks the nation page" do
+        EmpireReplies.use(self, "nations/in_sanctuary")
+        sign_in
 
-      expect(response).to redirect_to(game_play_path(game))
-      expect(flash[:alert]).to match(/break/i)
+        get game_nation_path(game)
+
+        expect(response).to redirect_to(game_play_path(game))
+        expect(flash[:alert]).to match(/break/i)
+      end
     end
 
     it "tells the player when the gateway is not answering" do
@@ -109,16 +129,19 @@ RSpec.describe "Nations", type: :request do
       let(:frame) { { "Turbo-Frame" => "nation-pane" } }
 
       # R-17
-      it "says the pane fills once the country leaves sanctuary" do
-        allow(EmpireGateway).to receive(:nation)
-          .and_raise(EmpireGateway::SanctuaryBlocked, "This country has not broken sanctuary yet.")
-        sign_in
+      context "in sanctuary" do
+        let(:country_name) { "NationPaneSanctuary" }
 
-        get game_nation_path(game), headers: frame
+        it "says the pane fills once the country leaves sanctuary" do
+          EmpireReplies.use(self, "nations/pane_in_sanctuary")
+          sign_in
 
-        expect(response).to have_http_status(:ok)
-        frame_element = Nokogiri::HTML5(response.body).at_css("turbo-frame#nation-pane")
-        expect(frame_element.text).to include("Nation status appears once you leave sanctuary (break).")
+          get game_nation_path(game), headers: frame
+
+          expect(response).to have_http_status(:ok)
+          frame_element = Nokogiri::HTML5(response.body).at_css("turbo-frame#nation-pane")
+          expect(frame_element.text).to include("Nation status appears once you leave sanctuary (break).")
+        end
       end
 
       it "leaves the pane alone rather than redirecting when a question is outstanding" do

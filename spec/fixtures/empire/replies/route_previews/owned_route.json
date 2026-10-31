@@ -1,0 +1,49 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Pathfinder"
+      },
+      "result": {
+        "id": "082038265b9e85d17bdee084003d1983",
+        "game": "alpha",
+        "country": "Pathfinder",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:56:56Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "bestpath 0,0 2,0",
+        "timeout": 5
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Best path from 0,0 to 2,0 is jh (cost 0.200)",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    }
+  ]
+}

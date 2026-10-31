@@ -1,0 +1,31 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "MapPaneSanctuary"
+      },
+      "result": {
+        "id": "dcd82a64fdb209568a693c96c65e128d",
+        "game": "alpha",
+        "country": "MapPaneSanctuary",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T01:53:10Z"
+      }
+    },
+    {
+      "method": "sector_map",
+      "arguments": {},
+      "error": {
+        "class": "EmpireGateway::SanctuaryBlocked",
+        "message": "This country has not broken sanctuary yet."
+      }
+    }
+  ]
+}

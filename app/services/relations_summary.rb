@@ -17,8 +17,10 @@ class RelationsSummary
     end
   end
 
+  # Empire's names for relations are single words except "at-war", which
+  # reads as two.
   def self.stance(value)
-    value.presence || "unknown"
+    value.presence&.tr("-", " ") || "unknown"
   end
   private_class_method :stance
 end
