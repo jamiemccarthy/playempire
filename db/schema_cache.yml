@@ -846,6 +846,45 @@ columns:
     collation:
     comment:
   - *15
+  container_restarts:
+  - *5
+  - *18
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function: nextval('container_restarts_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: restart_count
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: restarts
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
   countries:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
@@ -1609,6 +1648,18 @@ columns:
     sql_type_metadata: *8
     'null': true
     default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: settings
+    cast_type: *23
+    sql_type_metadata: *24
+    'null': false
+    default: "{}"
     default_function:
     collation:
     comment:
@@ -3055,6 +3106,7 @@ primary_keys:
   ar_internal_metadata: key
   blocks: id
   commands: id
+  container_restarts: id
   countries: id
   email_addresses: id
   flipper_features: id
@@ -3100,6 +3152,7 @@ data_sources:
   ar_internal_metadata: true
   blocks: true
   commands: true
+  container_restarts: true
   countries: true
   email_addresses: true
   flipper_features: true
@@ -3419,6 +3472,24 @@ indexes:
     columns:
     - game_id
     - turn
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
+  container_restarts:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: container_restarts
+    name: index_container_restarts_on_game_id_and_created_at
+    unique: false
+    columns:
+    - game_id
+    - created_at
     lengths: {}
     orders: {}
     opclasses: {}
@@ -4685,4 +4756,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261022130100
+version: 20261031010000
