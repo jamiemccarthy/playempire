@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-31 — Answers to the ontology review's questions
+A pane whose first load fails now retries at most `PANE_RETRY_LIMIT` times,
+then says it will be tried again after the next command; it retried forever
+before. D-18 and the client contract say that retrying a failed first load
+isn't polling. "Won" (a sole first place in the final standings) moves from
+D-66 (proposed) into D-33 (decided), and the non-goal about win conditions now
+says the app doesn't decide a winner during a game but may later. G-3 and
+D-72 say a game varies only in configuration, never in the server's code.
+
 ### 2026-10-31 — Ontology review: wording and completeness
 No behavior changed. The options invariant now includes whether a game uses
 food (R-19). **refresh status** says it runs in development too, queues the

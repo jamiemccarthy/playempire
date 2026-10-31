@@ -46,6 +46,30 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_css("#nation-pane", text: "27,487")
   end
 
+  it "stops retrying a pane that never loads after PANE_RETRY_LIMIT tries, until the next command" do
+    allow(EmpireGateway).to receive(:nation).and_raise(EmpireGateway::Unavailable, "The game server is not responding.")
+    allow(EmpireGateway).to receive(:sector_map).and_return([])
+    sign_in_as(user)
+    visit game_play_path(game)
+    expect(page).to have_css("#nation-pane", text: "Couldn't be read just now. Trying again shortly.")
+
+    # Short waits, so the real retries run in a moment; then start them again.
+    limit = page.evaluate_script(<<~JS)
+      (() => {
+        const element = document.querySelector('[data-controller~="command"]')
+        const controller = window.Stimulus.getControllerForElementAndIdentifier(element, "command")
+        controller.constructor.PANE_RETRY_FIRST_MS = 50
+        controller.constructor.PANE_RETRY_MAX_MS = 50
+        controller.notePaneOutcome(document.getElementById("nation-pane"))
+        return controller.constructor.PANE_RETRY_LIMIT
+      })()
+    JS
+
+    expect(page).to have_css("#nation-pane", text: "Couldn't be read. It will be tried again after your next command.")
+    sleep 0.5
+    expect(EmpireGateway).to have_received(:nation).exactly(limit + 1).times
+  end
+
   it "keeps a pane's content when a refresh is answered with a page that isn't the pane" do
     allow(EmpireGateway).to receive(:nation)
       .and_return({ "country" => { "money" => 27_487 }, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })

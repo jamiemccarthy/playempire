@@ -38,7 +38,7 @@ nothing is hidden or revealed beyond what the game itself would show.
 
 - **G-1 Secrets stay secret.** No Empire password, a country's or the deity's, reaches a browser, a log, the transcript, the command journal, a snapshot, or any Rails object other than its encrypted column.
 - **G-2 Fog of war holds.** A player sees exactly what Empire shows their own country. Deity data never feeds a player's view, with one exception: the game clock (the turn and the next update), which the deity session reads and every player is shown, as Empire shows every country the same clock. A running game's history is visible only to admins.
-- **G-3 Real Empire, unmodified.** Game mechanics come from the server. The app adds presentation and help around them and doesn't reimplement or override them.
+- **G-3 Real Empire, unmodified.** Game mechanics come from the server. The app adds presentation and help around them and doesn't reimplement or override them. A game can differ from another only in Empire's configuration options (D-72), never in the server's code.
 - **G-4 Live.** Output, messages and the side panes update without reloading the page.
 - **G-5 Approachable.** The manual, the help pane, plain-English questions, and the map wired to the command line.
 - **G-6 Safe to talk.** Free text between players is stored in Rails, where it can be moderated.
@@ -48,7 +48,9 @@ nothing is hidden or revealed beyond what the game itself would show.
 **When goals conflict**, the lower number wins. G-1 and G-2 are first because
 a leak can't be undone.
 
-**Non-goals for now**: win conditions inside Empire; players choosing their
+**Non-goals for now**: deciding who has won a game while it runs (every other
+country without a capital it can rebuild, surrender, and the like), though a
+future game may; players choosing their
 starting country; an LLM moderation pass; the costed in-game rename; the auth
 features the `rails-authentication` skill leaves out (account deletion, change
 email, 2FA and the rest).
@@ -1035,7 +1037,8 @@ still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
 session can see (G-2), and any that asks Empire for data goes through a
 per-country limited route like **map view** and refreshes after output or an
-update lands, never on a timer (D-18).
+update lands, never on a timer (D-18). A pane whose first load failed retries
+a few times on its own (`PANE_RETRY_LIMIT`), which is recovery, not polling.
 
 The **Nation pane** and **command status line** rules below are parts of the
 play page that D-56 doesn't list; they sit here beside the aids they appear with.
@@ -1335,7 +1338,7 @@ from their countries each time (`User#games_started_count`,
 started  = countries held (a country is claimed only as its game starts, or while it runs)
 finished = those whose game is finished
 won      = finished games where the player's country is first in the standings and alone
-           there (more sectors than the next); a tie at the top is nobody's win [P, D-66]
+           there (more sectors than the next); a tie at the top is nobody's win (D-33)
 ```
 
 ---
@@ -1409,6 +1412,7 @@ The code constant is the source. Refer to these by name.
 | `command_controller.js` `paneReloadInterval` | 6000 | ms | pane refresh throttle |
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
 | `command_controller.js` `PANE_RETRY_FIRST_MS` / `PANE_RETRY_MAX_MS` | 15000 / 120000 | ms | retry of a pane whose first load failed, doubling up to the maximum; the pane says "Couldn't be read just now. Trying again shortly." meanwhile, and a pane that loaded once keeps its content through a refused refresh |
+| `command_controller.js` `PANE_RETRY_LIMIT` | 5 | retries | timed retries of a pane that never loaded; after them it says it will be tried again after the next command, and waits for that refresh (D-18) |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
 | `StarvationReadJob::MIN_INTERVAL` | 30 | s | shortest gap between one country's automatic `starvation` reads (**warnings pane**) |
 | `NewsRelationsController::HEADLINE_LIMIT` | 8 | headlines | how many recent headlines **news and relations** shows |
@@ -1540,7 +1544,7 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 
 ### 7.7 What a client may and may not do
 
-- The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer.
+- The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer. The one exception is a pane whose first load failed, which retries at most `PANE_RETRY_LIMIT` times (D-18).
 - Nothing in a browser receives an Empire password, a deity record, or another country's session data.
 - Command help, autocomplete, route drawing and the mobility estimate run without contacting Empire.
 - No page shows a player where any country's capital is, except their own through the Nation pane's `xdump` (G-2, `R-115`). Capitals come from fairland's plan, which only the deity knows.

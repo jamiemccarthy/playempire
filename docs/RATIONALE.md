@@ -91,6 +91,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-18 The map is three tiers composited in the gateway, and never polled on a timer — *Decided*
 - **Why:** ownership is narrower than knowledge, and explored-but-unowned terrain exists only in Empire's `map` and `bmap` memory. Running `map` writes that memory to disk, so reads happen on demand, limited per country, and the panes reload one at a time after output lands, throttled by `paneReloadInterval` (G-4 without hammering the server).
+- **Retrying a failed first load isn't polling.** A pane that has never loaded tries again after a growing wait, at most `PANE_RETRY_LIMIT` times, and then waits for the next command's refresh. That is recovery from a failure, bounded, not a timer that keeps a working pane fresh.
 
 ## Games
 
@@ -118,7 +119,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-72 Settings that change how a game plays live in one free-form JSON column — *Decided*
 - **What:** `Game#settings` (jsonb, an object) holds per-game settings such as `uses_food`. Each has a reader on `Game` that names its key and its default, so a game created before a setting existed reads as that default and needs no migration.
-- **Why:** In the Empire games of the '90s and '00s the deity often changed the code and the config for each game, so games differed from one another, sometimes in new ways. There's no plan to offer that yet, but the app should stay able to. Most such settings will be booleans and small numbers, and a column per setting would mean a migration for each one.
+- **Why:** In the Empire games of the '90s and '00s the deity often changed the code and the config for each game, so games differed from one another, sometimes in new ways. The app stays able to vary a game's configuration that way. It doesn't vary the server's code: every game runs the same unmodified Empire (G-3), and changing that would be a decision of its own. Most such settings will be booleans and small numbers, and a column per setting would mean a migration for each one.
 - **Alternatives:** a boolean or integer column per setting, which is what BLITZ and the world size use (D-21, D-19). They stay columns; nothing yet calls for moving them.
 
 ### D-22 Setup creates every country from fairland's plan and proves each can log in — *Decided*
@@ -158,8 +159,9 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** leave the status alone and let the container's state say it; work out the status to return to from `set_up_at` and `starts_at`.
 - **Why:** so the status matches the container and the reconciler doesn't report a deliberate stop as drift. The status before the stop is stored (`status_before_stop`) because a set-up game whose start time has passed may be either running or still waiting for `GameStartJob`, and nothing else on the row tells them apart.
 
-### D-33 A finished game's page is public and shows standings, not a winner — *Decided*
-- **Why:** history is public after the finish (D-36), and Empire names no winner, so countries are ranked by sectors owned at the final snapshot under the plain heading "Standings".
+### D-33 A finished game's page is public and shows standings; a sole first place is a win — *Decided*
+- **Why:** history is public after the finish (D-36), and Empire names no winner, so countries are ranked by sectors owned at the final snapshot under the plain heading "Standings". A player's record counts a game as won when their country is alone at the top of those standings; a shared top place is nobody's win.
+- **Left open:** the app doesn't decide a winner while a game runs. Other ways to win, such as every other country having lost its capital with no way to build another, or a surrender option, may come later.
 
 ### D-55 Destroying a game deletes its whole record, and is meant to be rare — *Decided*
 - **Alternatives:** refuse to destroy a game with history; keep the history rows with no game; soft-delete the game.
@@ -299,8 +301,8 @@ C source (`~/Projects/empserver-docker`).
 - **In games:** see D-69.
 
 ### D-66 Display name details — *Proposed*
-- **What:** at least 3 characters; unique ignoring case; a short reserved list (`admin`, `deity`, `pogo` and similar); refused if the word lists would mask it. A game is won when the player's country is alone at the top of the final standings.
-- **Why:** the reserved list keeps a player from passing as staff or the deity; the word lists apply as they do to ship names. A shared top place isn't a win for either player.
+- **What:** at least 3 characters; unique ignoring case; a short reserved list (`admin`, `deity`, `pogo` and similar); refused if the word lists would mask it.
+- **Why:** the reserved list keeps a player from passing as staff or the deity; the word lists apply as they do to ship names.
 
 ### D-70 Display names and country names share one shape, and posting needs a display name — *Decided*
 - **What:** at most `NameFormat::MAX_LENGTH` characters of ASCII letters and digits, in words separated by single spaces, starting with a letter, with no space at either end. The length is Empire's own limit for a country name. What a player types is squished rather than refused for its spacing. A player sets a display name before starting a forum thread or replying.

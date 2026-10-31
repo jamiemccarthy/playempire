@@ -417,10 +417,13 @@ export default class extends Controller {
   // A pane still showing only its first "Loading…" after a load attempt never
   // got its content (a refused or failed request, or a reply leaving it as it
   // was). Rather than leave it loading forever, it says so and tries again,
-  // waiting longer each time, up to PANE_RETRY_MAX_MS. A pane that has loaded
-  // once keeps that content through a failed refresh.
+  // waiting longer each time, up to PANE_RETRY_MAX_MS, at most
+  // PANE_RETRY_LIMIT times. After that it waits for the refresh that follows
+  // the player's next command. A pane that has loaded once keeps that content
+  // through a failed refresh.
   static PANE_RETRY_FIRST_MS = 15000
   static PANE_RETRY_MAX_MS = 120000
+  static PANE_RETRY_LIMIT = 5
 
   notePaneOutcome(frame) {
     const placeholder = frame.querySelector(".pe-shell__pane-loading")
@@ -431,15 +434,26 @@ export default class extends Controller {
       return
     }
 
-    placeholder.textContent = "Couldn't be read just now. Trying again shortly."
     if (retry?.timer) clearTimeout(retry.timer)
+    const attempts = retry?.attempts ?? 0
+    if (attempts >= this.constructor.PANE_RETRY_LIMIT) {
+      placeholder.textContent = "Couldn't be read. It will be tried again after your next command."
+      this.paneRetries.set(frame, { ...retry, timer: null })
+      return
+    }
+
+    placeholder.textContent = "Couldn't be read just now. Trying again shortly."
     const wait = retry ? Math.min(retry.wait * 2, this.constructor.PANE_RETRY_MAX_MS) : this.constructor.PANE_RETRY_FIRST_MS
     const timer = setTimeout(() => {
       // Mid-question, a pane read can't succeed; the answer's prompt
-      // refreshes every pane anyway.
-      if (this.asking) return this.notePaneOutcome(frame)
+      // refreshes every pane anyway. Waiting out a question isn't a retry.
+      if (this.asking) {
+        this.paneRetries.set(frame, { wait, timer: null, attempts })
+        return this.notePaneOutcome(frame)
+      }
+      this.paneRetries.set(frame, { wait, timer: null, attempts: attempts + 1 })
       this.queuePaneLoad(frame)
     }, wait)
-    this.paneRetries.set(frame, { wait, timer })
+    this.paneRetries.set(frame, { wait, timer, attempts })
   }
 }
