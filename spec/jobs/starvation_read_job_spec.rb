@@ -54,6 +54,8 @@ RSpec.describe StarvationReadJob, type: :job do
 
       expect(hungry.reload).to be_starving
       expect(hungry.starvation_output).to match(/will starve/)
+      pane = ApplicationController.render(partial: "plays/warnings", locals: { country: hungry })
+      expect(pane).to include("will starve").and include('data-coordinate-x="0"')
     end
   end
 
