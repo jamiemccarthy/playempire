@@ -46,7 +46,7 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_css("#nation-pane", text: "27,487")
   end
 
-  it "keeps a pane's content when a refresh is refused with a page that isn't the pane" do
+  it "keeps a pane's content when a refresh is answered with a page that isn't the pane" do
     allow(EmpireGateway).to receive(:nation)
       .and_return({ "country" => { "money" => 27_487 }, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })
     allow(EmpireGateway).to receive(:sector_map).and_return([])
@@ -54,15 +54,24 @@ RSpec.describe "Playing a game", type: :system do
     visit game_play_path(game)
     expect(page).to have_css("#nation-pane", text: "27,487")
 
-    # What rack-attack's blocklist sends: a plain-text 403.
+    # An HTML page with no matching frame, such as the page a throttled
+    # request is sent to, which Turbo would show as "Content missing". (Turbo
+    # ignores a reply that isn't HTML, such as rack-attack's plain-text 403.)
+    # The refresh goes through the controller, as the page's own refreshes do,
+    # and the body is marked once Turbo has found the frame missing, so the
+    # checks below wait for the refresh rather than pass before it starts.
     page.execute_script(<<~JS)
+      document.addEventListener("turbo:frame-missing", () => document.body.dataset.frameMissing = "", { once: true })
       const realFetch = window.fetch
       window.fetch = (url, options) => String(url).includes("/nation")
-        ? Promise.resolve(new Response("Forbidden\\n", { status: 403, headers: { "Content-Type": "text/plain" } }))
+        ? Promise.resolve(new Response("<html><body><h1>Slow down</h1></body></html>",
+                                       { status: 429, headers: { "Content-Type": "text/html" } }))
         : realFetch(url, options)
-      document.getElementById("nation-pane").reload()
+      const element = document.querySelector('[data-controller~="command"]')
+      window.Stimulus.getControllerForElementAndIdentifier(element, "command").reloadPanesNow()
     JS
 
+    expect(page).to have_css("body[data-frame-missing]", visible: :all)
     expect(page).to have_no_css("#nation-pane[busy]", visible: :all)
     expect(page).to have_no_content("Content missing")
     expect(page).to have_css("#nation-pane", text: "27,487")
