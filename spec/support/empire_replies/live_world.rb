@@ -13,6 +13,8 @@ module EmpireReplies
   # One world serves the whole run and is removed when the process exits, so
   # countries a spec creates are still there for the next spec. A recording
   # that cares about what came before should set that up in its own block.
+  # A recording that asks for other options (`world: { uses_food: false }`)
+  # gets a second world built with them, shared the same way.
   #
   # Needs Docker and the development images GameContainers::Docker::DEV_IMAGE
   # and DEV_TOOLS_IMAGE (built from the empserver-docker repo).
@@ -28,9 +30,10 @@ module EmpireReplies
     SECRET = "empire-replies-recording".freeze
 
     # Bigger than a default game, so each example can have a country of its
-    # own and recordings don't depend on what ran before them. Needs food
-    # (Empire's NOFOOD 0), so a recording can show starvation.
-    WORLD = { world_x: 128, world_y: 64, num_countries: 30, needs_food: true }.freeze
+    # own and recordings don't depend on what ran before them. Uses food
+    # (Empire's NOFOOD 0), so a recording can show starvation. A recording's
+    # `world:` options are merged over these.
+    WORLD = { world_x: 128, world_y: 64, num_countries: 30, uses_food: true }.freeze
 
     # The game name the world's own setup sessions use. The gateway keys
     # sessions by game and country, so these never share one with a spec, and
@@ -39,16 +42,21 @@ module EmpireReplies
 
     GATEWAY_SETTINGS = %w[EMPIRE_GATEWAY_URL EMPIRE_GATEWAY_SECRET].freeze
 
-    def self.instance
-      @instance ||= new.tap do |world|
+    # The world for these options (merged over WORLD), built on first use.
+    def self.instance(options = {})
+      @instances ||= {}
+      @instances[options] ||= new(options, taken: @instances.values.map(&:game_id)).tap do |world|
         world.boot
         at_exit { world.shut_down }
       end
     end
 
-    def initialize
+    attr_reader :game_id
+
+    def initialize(options = {}, taken: [])
+      @options = WORLD.merge(options)
       @docker = GameContainers::Docker.new
-      @game_id = GAME_ID_BASE + rand(100)
+      @game_id = (GAME_ID_BASE...(GAME_ID_BASE + 100)).to_a.excluding(taken).sample
       @countries = {}
       @numbers = {}
       @posts = []
@@ -65,7 +73,7 @@ module EmpireReplies
     def boot
       raise "Docker isn't running, so nothing can be recorded" unless @docker.available?
 
-      options = GameOptions.new(name: "recording", update_minutes: UPDATE_MINUTES, **WORLD)
+      options = GameOptions.new(name: "recording", update_minutes: UPDATE_MINUTES, **@options)
       @docker.write_config(container_name, {
         "econfig" => options.econfig_content,
         "schedule" => ScheduleRenderer.new(options, anchor: Time.current).render

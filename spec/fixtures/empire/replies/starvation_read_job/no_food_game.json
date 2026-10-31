@@ -1,0 +1,7 @@
+{
+  "image": "empserver:4.4.1",
+  "world": {
+    "uses_food": false
+  },
+  "calls": []
+}

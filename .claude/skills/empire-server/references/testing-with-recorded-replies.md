@@ -69,6 +69,19 @@ country one spec creates is still there for the next. Give each example a
 country of its own name (a fresh capital), so its recording doesn't depend on
 what ran before it, and keep a file's examples under 30 countries in all.
 
+The world uses food (Empire's `NOFOOD 0`). A recording that needs other game
+options asks for them with `world:`, merged over `LiveWorld::WORLD`, and a
+second world is built with them for the rest of the run:
+
+```ruby
+EmpireReplies.use(self, "starvation_read_job/no_food_game", world: { uses_food: false }) do |world|
+  world.country("Unfed", "break")
+end
+```
+
+The recording saves those options, and a replay that asks for different ones
+fails with `EmpireReplies::Mismatch` until it is re-recorded.
+
 ## Countries, passwords and setup
 
 The spec's factories have their own country names and passwords, and the

@@ -7,7 +7,7 @@
         "country": "WellFed"
       },
       "result": {
-        "id": "05f3b79ec6ac991625c9178f319e37a5",
+        "id": "810c68e779f4d174fe722bcab4aaba65",
         "game": "alpha",
         "country": "WellFed",
         "deity": false,
@@ -16,7 +16,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T02:30:34Z"
+        "opened_at": "2026-10-31T15:01:51Z"
       }
     },
     {
@@ -30,7 +30,7 @@
             "kind": "data",
             "runs": [
               {
-                "text": "Sat Oct 31 02:30:34 2026",
+                "text": "Sat Oct 31 15:01:51 2026",
                 "highlight": false
               }
             ]

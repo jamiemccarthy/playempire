@@ -67,11 +67,16 @@ module EmpireReplies
   # `allow(EmpireGateway).to receive(:open_session)` in a shared `before`), so
   # the recording is the only thing answering, and a recording run reaches the
   # real methods rather than calling those stubs.
-  def self.use(example, name, &setup)
+  #
+  # `world:` asks for a recording world built with other game options than
+  # LiveWorld::WORLD, such as `{ uses_food: false }`. The recording keeps them,
+  # and a replay asking for different ones fails until it is re-recorded.
+  def self.use(example, name, world: {}, &setup)
     raise ArgumentError, "a recording is already in use in this example" if @current
 
     RSpec::Mocks.space.proxy_for(EmpireGateway).reset
-    @current = recording? ? Recorder.new(example, name, &setup) : Player.new(example, name)
+    world = JSON.parse(JSON.generate(world))
+    @current = recording? ? Recorder.new(example, name, world: world, &setup) : Player.new(example, name, world: world)
   end
 
   # Called after every example (see the hook at the bottom of this file).
@@ -108,7 +113,7 @@ module EmpireReplies
 
   # Answers from a recording.
   class Player
-    def initialize(example, name)
+    def initialize(example, name, world: {})
       @example = example
       @name = name
       path = EmpireReplies.path(name)
@@ -117,6 +122,10 @@ module EmpireReplies
       end
 
       recording = JSON.parse(File.read(path))
+      if recording.fetch("world", {}) != world
+        raise Mismatch, "#{name} was recorded in a world with #{recording.fetch("world", {}).inspect}, " \
+                        "but the spec asks for #{world.inspect}. Re-record it with EMPIRE_RECORD=1."
+      end
       @calls = recording.fetch("calls")
       @numbers = recording.fetch("countries", {})
       @position = 0
@@ -184,13 +193,14 @@ module EmpireReplies
 
   # Sends the calls to a real game and writes down what came back.
   class Recorder
-    def initialize(example, name, &setup)
+    def initialize(example, name, world: {}, &setup)
       require_relative "empire_replies/live_world"
 
       @example = example
       @name = name
       @calls = []
-      @world = LiveWorld.instance
+      @world_options = world
+      @world = LiveWorld.instance(world.symbolize_keys)
       setup&.call(@world)
       @world.take_posts
 
@@ -233,6 +243,7 @@ module EmpireReplies
       path = EmpireReplies.path(@name)
       FileUtils.mkdir_p(File.dirname(path))
       recording = { "image" => @world.image }
+      recording["world"] = @world_options if @world_options.any?
       recording["countries"] = @numbers if @numbers
       recording["calls"] = @calls
       File.write(path, JSON.pretty_generate(recording) + "\n")

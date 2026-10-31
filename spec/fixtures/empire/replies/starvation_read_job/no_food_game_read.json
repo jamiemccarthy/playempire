@@ -1,0 +1,51 @@
+{
+  "image": "empserver:4.4.1",
+  "world": {
+    "uses_food": false
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "UnfedRead"
+      },
+      "result": {
+        "id": "ca89a43692d86cb16f340d52942c4040",
+        "game": "alpha",
+        "country": "UnfedRead",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T15:01:49Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "starvation"
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "No food is required in this game",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 639
+        },
+        "discarded": null
+      }
+    }
+  ]
+}
