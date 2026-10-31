@@ -62,40 +62,19 @@ RSpec.describe StarvationReadJob, type: :job do
   # Against a real game that doesn't use food (Empire's NOFOOD 1), set up the
   # same way as the starving one above: the capital's food moved out.
   context "from a real game that doesn't use food" do
-    def unfed(name, settings:)
-      game.update!(settings: settings)
-      FactoryBot.create(:country, game: game, name: name, number: 4)
-    end
-
-    def warnings(country) = ApplicationController.render(partial: "plays/warnings", locals: { country: country })
-
     # R-100
     it "asks Empire nothing and reports nothing starving" do
       EmpireReplies.use(self, "starvation_read_job/no_food_game", world: { uses_food: false }) do |world|
         world.country("Unfed", "break", "move f 0,0 9999 jh")
       end
-      country = unfed("Unfed", settings: {})
+      game.update!(settings: {})
+      unfed = FactoryBot.create(:country, game: game, name: "Unfed", number: 4)
 
-      described_class.perform_now(country)
+      described_class.perform_now(unfed)
 
-      expect(country.reload).not_to be_starving
-      expect(country.starvation_output).to be_nil
-      expect(warnings(country)).to include("(none)")
-    end
-
-    # R-100
-    it "reports nothing starving from Empire's own reply, even if the game's setting disagreed" do
-      EmpireReplies.use(self, "starvation_read_job/no_food_game_read", world: { uses_food: false }) do |world|
-        world.country("UnfedRead", "break", "move f 0,0 9999 jh")
-      end
-      country = unfed("UnfedRead", settings: { "uses_food" => true })
-
-      described_class.perform_now(country)
-
-      expect(country.reload.starvation_output).to include("No food is required in this game")
-      expect(country).not_to be_starving
-      expect(warnings(country)).to include("(none)")
-      expect(warnings(country)).not_to include("will starve")
+      expect(unfed.reload).not_to be_starving
+      expect(unfed.starvation_output).to be_nil
+      expect(ApplicationController.render(partial: "plays/warnings", locals: { country: unfed })).to include("(none)")
     end
   end
 

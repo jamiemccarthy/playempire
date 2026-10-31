@@ -46,14 +46,56 @@ RSpec.describe "Admin game actions", type: :request do
     end
   end
 
+  # Through the form to the container: the game row, and the econfig and
+  # environment GameProvisionJob gives the game's container.
   describe "whether the game uses food" do
-    it "creates a game that uses food when the box is ticked, and one that doesn't otherwise" do
-      post admin_games_path, params: { game: valid_game_params(name: "hungry", uses_food: "1") }
-      post admin_games_path, params: { game: valid_game_params(name: "fed") }
+    include ActiveJob::TestHelper
 
-      expect(Game.find_by!(name: "hungry")).to be_uses_food
-      expect(Game.find_by!(name: "fed")).not_to be_uses_food
-      expect(GameProvisionJob).to have_been_enqueued.with(Game.find_by!(name: "hungry"), hash_including(uses_food: true))
+    newcap_script = <<~SCRIPT
+      add 1 1 1 p
+      newcap 1 10,4
+      add 2 2 2 p
+      newcap 2 -20,8
+      add 3 3 3 p
+      newcap 3 30,-6
+      add 4 4 4 p
+      newcap 4 -30,-6
+      add 5 visitor visitor v
+    SCRIPT
+
+    before do
+      allow(container_manager).to receive_messages(status_for: nil, write_config: nil, create_world: nil,
+                                                   create: "container-abc", start: nil,
+                                                   logs: "Listening on 0.0.0.0\n", read_newcap_script: newcap_script)
+    end
+
+    def create_game(name, params)
+      perform_enqueued_jobs(only: GameProvisionJob) do
+        post admin_games_path, params: { game: valid_game_params(name: name, **params) }
+      end
+      Game.find_by!(name: name)
+    end
+
+    it "creates a game that uses food when the box is ticked" do
+      game = create_game("hungry", uses_food: "1")
+
+      expect(game.settings).to eq({ "uses_food" => true })
+      expect(game).to be_uses_food
+      expect(container_manager).to have_received(:write_config)
+        .with(game.container_name, hash_including("econfig" => a_string_matching(/^NOFOOD 0$/)))
+      expect(container_manager).to have_received(:create)
+        .with(game_id: game.id, env: hash_including("EMPIRE_NOFOOD" => "0"))
+    end
+
+    it "creates a game that doesn't use food when the box is left alone" do
+      game = create_game("fed", {})
+
+      expect(game.settings).to eq({ "uses_food" => false })
+      expect(game).not_to be_uses_food
+      expect(container_manager).to have_received(:write_config)
+        .with(game.container_name, hash_including("econfig" => a_string_matching(/^NOFOOD 1$/)))
+      expect(container_manager).to have_received(:create)
+        .with(game_id: game.id, env: hash_including("EMPIRE_NOFOOD" => "1"))
     end
   end
 
