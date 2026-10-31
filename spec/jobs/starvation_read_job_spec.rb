@@ -23,6 +23,27 @@ RSpec.describe StarvationReadJob, type: :job do
     expect(country.reload).to have_attributes(starvation_output: "   4,2    m    100% will starve 3 people. 1 more food needed <b>", starvation_turn: 42)
   end
 
+  # Against a reply recorded from a real game, so the stored output is what
+  # Empire's `starvation` really prints. Games here leave Empire's NOFOOD
+  # option at its default, on, so Empire says no food is needed.
+  context "from a real game" do
+    let(:fed) { FactoryBot.create(:country, game: game, name: "WellFed", number: 2) }
+
+    # R-100
+    it "keeps Empire's no-food reply, after which nothing can starve and no read runs again" do
+      EmpireReplies.use(self, "starvation_read_job/no_food_needed") { |world| world.country("WellFed", "break") }
+
+      described_class.perform_now(fed)
+
+      expect(fed.reload).not_to be_starvation_can_happen
+      expect(fed).not_to be_starving
+      expect(fed.starvation_turn).to eq(42)
+
+      fed.update!(starvation_read_at: 1.hour.ago)
+      described_class.perform_now(fed)
+    end
+  end
+
   # R-100
   it "never opens a deity session and never runs budget" do
     described_class.perform_now(country)

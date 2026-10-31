@@ -1,0 +1,48 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "WellFed"
+      },
+      "result": {
+        "id": "a77f991f19c7a442a597702886f72505",
+        "game": "alpha",
+        "country": "WellFed",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T02:02:20Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "starvation"
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "No food is required in this game",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    }
+  ]
+}
