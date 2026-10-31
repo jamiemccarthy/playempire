@@ -19,15 +19,15 @@ games created, started and finished, and the dashboard's findings when it's sent
 (`ContainerRestart`), since Docker's own count resets when a container is
 started by request.
 
-### 2026-10-31 — Each game says whether it needs food
+### 2026-10-31 — Each game says whether it uses food
 Games left Empire's NOFOOD option at its compiled-in default, on, so nobody
-in any game could starve. `Game#needs_food?` now records the choice, made with
+in any game could starve. `Game#uses_food?` now records the choice, made with
 a checkbox when the game is created and kept in `Game#settings`, a new
 free-form JSON column for per-game settings (D-72). The econfig always writes
 `NOFOOD` (D-71). Whether the starvation read runs and the map offers a Food layer
 follow the game row, which replaced matching Empire's "No food is required in
-this game" reply. Existing games keep needing no food. The recording world
-for specs needs food, so a real starving sector is recorded.
+this game" reply. Existing games don't use food. The recording world
+for specs uses food, so a real starving sector is recorded.
 
 ### 2026-10-30 — Admins change display names on a page
 Changing a display name a player had set (D-65) was done from the Rails

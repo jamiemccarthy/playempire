@@ -46,14 +46,14 @@ RSpec.describe "Admin game actions", type: :request do
     end
   end
 
-  describe "whether the game needs food" do
-    it "creates a game that needs food when the box is ticked, and one that doesn't otherwise" do
-      post admin_games_path, params: { game: valid_game_params(name: "hungry", needs_food: "1") }
+  describe "whether the game uses food" do
+    it "creates a game that uses food when the box is ticked, and one that doesn't otherwise" do
+      post admin_games_path, params: { game: valid_game_params(name: "hungry", uses_food: "1") }
       post admin_games_path, params: { game: valid_game_params(name: "fed") }
 
-      expect(Game.find_by!(name: "hungry")).to be_needs_food
-      expect(Game.find_by!(name: "fed")).not_to be_needs_food
-      expect(GameProvisionJob).to have_been_enqueued.with(Game.find_by!(name: "hungry"), hash_including(needs_food: true))
+      expect(Game.find_by!(name: "hungry")).to be_uses_food
+      expect(Game.find_by!(name: "fed")).not_to be_uses_food
+      expect(GameProvisionJob).to have_been_enqueued.with(Game.find_by!(name: "hungry"), hash_including(uses_food: true))
     end
   end
 

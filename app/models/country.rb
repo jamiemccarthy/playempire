@@ -53,9 +53,9 @@ class Country < ApplicationRecord
   def broke_sanctuary? = broke_sanctuary_at.present?
 
   # Whether anyone in this country's game can starve: only in a game that
-  # needs food (Game#needs_food?, Empire's NOFOOD 0, D-71). Otherwise the map
+  # uses food (Game#uses_food?, Empire's NOFOOD 0, D-71). Otherwise the map
   # offers no Food layer and StarvationReadJob never reads.
-  def starvation_can_happen? = game.needs_food?
+  def starvation_can_happen? = game.uses_food?
 
   # What Empire's `starvation` prints for each sector, ship or unit that will
   # lose people at the next update (starv_people in src/lib/commands/strv.c).

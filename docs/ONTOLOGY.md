@@ -85,7 +85,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
 | `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency (when nil, shown as "every <`etu_per_update`> ETUs"); kept in step by **edit schedule** |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
-| `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `needs_food` (`needs_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve |
+| `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `uses_food` (`uses_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
 | `reminder_offset_minutes` | integer ≥ 0 | how long before `starts_at` the reminder mail goes out |
@@ -234,7 +234,7 @@ file is an Active Storage attachment.
 
 *Serves: G-8.* Used while creating a game, then not read again.
 
-- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `needs_food`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `needs_food` goes into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
+- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `uses_food`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `uses_food` goes into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` fairland writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
 - **Config volume**: `<name>-config`, holding `econfig` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
 
@@ -1146,7 +1146,7 @@ Escape in the panel leaves it alone (a full-size map closes as usual)
 (`MapsHelper::MAP_LAYERS`), each named on hover, colors each owned sector by
 none (the default), efficiency, mobility, civilians, military or food, from the
 cell's own `data-sector`. Exactly one is pressed. Food is offered only while
-the game needs food (`Game#needs_food?`, D-71). Efficiency
+the game uses food (`Game#uses_food?`, D-71). Efficiency
 shades against 100 and mobility against 127; civilians, military and food
 against the largest owned sector. The choice is kept in the browser
 (localStorage `pe-map-layer`); a kept choice the game doesn't offer falls back
@@ -1196,7 +1196,7 @@ starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued
   runs `starvation` on the country's own session (never a deity session)
   stores output, game turn and time on the country, then replaces the pane over the country's stream
   a refused read (player mid-question, gateway down) keeps the earlier output, labeled with its own turn
-  never runs in a game that doesn't need food (Game#needs_food? false, D-71)
+  never runs in a game that doesn't use food (Game#uses_food? false, D-71)
 shown only when the stored output has a " will starve " line (Country#starving?): Empire's text,
   escaped, one line per row, sector coordinates as the buttons of linked coordinates (R-93),
   headed "as of turn N" or "turn unknown"
@@ -1361,7 +1361,7 @@ The code constant is the source. Refer to these by name.
 
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
-| `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, no food needed, 10 min updates, 10 countries, 1440 min reminder | | a new game's defaults |
+| `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, no food, 10 min updates, 10 countries, 1440 min reminder | | a new game's defaults |
 | `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
 | `GameOptions::CONTINENT_SIZE` / `ISLAND_SIZE` | 30 / 2 | sectors | fairland |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |

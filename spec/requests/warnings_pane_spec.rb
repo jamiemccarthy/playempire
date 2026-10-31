@@ -7,7 +7,7 @@ RSpec.describe "Warnings pane", type: :request do
   def pane = ApplicationController.render(partial: "plays/warnings", locals: { country: country })
 
   # R-100
-  it "says (none) in a game that needs no food, where Empire's only reply is that" do
+  it "says (none) in a game that doesn't use food, where Empire's only reply is that" do
     country.update!(starvation_output: "No food is required in this game\n", starvation_turn: 47,
                     starvation_read_at: Time.current)
 

@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe "Map layers, units and navigation", type: :system do
   let(:user) { FactoryBot.create(:user) }
-  let(:game) { FactoryBot.create(:game, name: "alpha", settings: { "needs_food" => true }) }
+  let(:game) { FactoryBot.create(:game, name: "alpha", settings: { "uses_food" => true }) }
   let!(:country) do
     FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia",
                                  broke_sanctuary_at: Time.current)
@@ -126,7 +126,7 @@ RSpec.describe "Map layers, units and navigation", type: :system do
         .to eq(%w[None Efficiency Mobility Civilians Military Food])
     end
 
-    it "offers no Food layer in a game that needs no food" do
+    it "offers no Food layer in a game that doesn't use food" do
       game.update!(settings: {})
       visit game_play_path(game)
 

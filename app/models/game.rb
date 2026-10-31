@@ -53,9 +53,9 @@ class Game < ApplicationRecord
   normalizes :settings, with: ->(settings) { settings.respond_to?(:deep_stringify_keys) ? settings.deep_stringify_keys : settings }
   validate :settings_are_an_object
 
-  # Whether people eat: Empire's NOFOOD 0. A game without the key needs no food,
+  # Whether people eat: Empire's NOFOOD 0. A game without the key doesn't use food,
   # which is Empire's compiled-in default.
-  def needs_food? = settings.fetch("needs_food", false)
+  def uses_food? = settings.fetch("uses_food", false)
 
   def running? = status == "running"
   def finished? = status == "finished"
@@ -226,8 +226,8 @@ class Game < ApplicationRecord
       errors.add(:settings, "must be a JSON object")
       return
     end
-    unless [ true, false ].include?(settings.fetch("needs_food", false))
-      errors.add(:settings, "needs_food must be true or false")
+    unless [ true, false ].include?(settings.fetch("uses_food", false))
+      errors.add(:settings, "uses_food must be true or false")
     end
   end
 

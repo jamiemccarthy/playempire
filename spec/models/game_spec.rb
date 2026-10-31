@@ -30,25 +30,25 @@ RSpec.describe Game, type: :model do
 
   # R-19
   describe "settings" do
-    it "needs no food when the game never set needs_food, as Empire's own default has it" do
-      expect(FactoryBot.create(:game).needs_food?).to be(false)
+    it "doesn't use food when the game never set uses_food, as Empire's own default has it" do
+      expect(FactoryBot.create(:game).uses_food?).to be(false)
     end
 
-    it "needs food when the setting says so, however its key was written" do
-      expect(FactoryBot.create(:game, settings: { "needs_food" => true }).needs_food?).to be(true)
-      expect(FactoryBot.create(:game, settings: { needs_food: true }).reload.needs_food?).to be(true)
-      expect(FactoryBot.build(:game, settings: { needs_food: true }).needs_food?).to be(true)
+    it "uses food when the setting says so, however its key was written" do
+      expect(FactoryBot.create(:game, settings: { "uses_food" => true }).uses_food?).to be(true)
+      expect(FactoryBot.create(:game, settings: { uses_food: true }).reload.uses_food?).to be(true)
+      expect(FactoryBot.build(:game, settings: { uses_food: true }).uses_food?).to be(true)
     end
 
     it "keeps settings it has no reader for" do
-      game = FactoryBot.create(:game, settings: { "needs_food" => true, "something_new" => 3 })
+      game = FactoryBot.create(:game, settings: { "uses_food" => true, "something_new" => 3 })
 
-      expect(game.reload.settings).to eq({ "needs_food" => true, "something_new" => 3 })
+      expect(game.reload.settings).to eq({ "uses_food" => true, "something_new" => 3 })
     end
 
-    it "refuses settings that aren't an object, or a needs_food that isn't true or false" do
+    it "refuses settings that aren't an object, or a uses_food that isn't true or false" do
       expect(FactoryBot.build(:game, settings: [])).not_to be_valid
-      expect(FactoryBot.build(:game, settings: { "needs_food" => "yes" })).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "uses_food" => "yes" })).not_to be_valid
     end
   end
 

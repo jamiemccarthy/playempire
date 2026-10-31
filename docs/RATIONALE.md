@@ -111,13 +111,13 @@ C source (`~/Projects/empserver-docker`).
 ### D-21 BLITZ is chosen per game and always written out — *Decided*
 - **Why:** BLITZ does four unrelated things: BTUs never run out, everyone sees who's online, a `sanc` command appears, and renames are free. It's fixed for a game's life (econfig is read only at startup). Leaving it out isn't neutral: Empire compiles it in as on. The BTU count beside the Send button shows in a blitz too: Jamie wanted it there while playing one, though a blitz refills BTUs rather than refusing a command.
 
-### D-71 Whether a game needs food is chosen per game, recorded on the game, and always written out — *Decided*
-- **What:** `Game#needs_food?`, read from the game's `settings` (D-72), set when the game is created and fixed for its life, renders into the econfig as `NOFOOD 0` (needs food) or `NOFOOD 1`. The game row, not Empire's reply to `starvation`, decides whether anything about starvation shows: the starvation read, the Warnings pane's starvation section and the map's Food layer.
-- **Why:** Empire's compiled-in default is NOFOOD on, so a game that leaves it out needs no food: people don't eat, nobody starves, and births aren't held back by food. Every game here ran that way without anyone choosing it. Like BLITZ (D-21), leaving it out isn't neutral, so it's always written. Keeping it on the row means the app knows without asking Empire, and stops matching Empire's "No food is required in this game" reply.
-- **Default:** off (no food needed), which is how every earlier game was created; a game whose `settings` has no `needs_food` key gets the same.
+### D-71 Whether a game uses food is chosen per game, recorded on the game, and always written out — *Decided*
+- **What:** `Game#uses_food?`, read from the game's `settings` (D-72), set when the game is created and fixed for its life, renders into the econfig as `NOFOOD 0` (uses food) or `NOFOOD 1`. The game row, not Empire's reply to `starvation`, decides whether anything about starvation shows: the starvation read, the Warnings pane's starvation section and the map's Food layer.
+- **Why:** Empire's compiled-in default is NOFOOD on, so a game that leaves it out doesn't use food: people don't eat, nobody starves, and births aren't held back by food. Every game here ran that way without anyone choosing it. Like BLITZ (D-21), leaving it out isn't neutral, so it's always written. Keeping it on the row means the app knows without asking Empire, and stops matching Empire's "No food is required in this game" reply.
+- **Default:** off (the game doesn't use food), which is how every earlier game was created; a game whose `settings` has no `uses_food` key gets the same.
 
 ### D-72 Settings that change how a game plays live in one free-form JSON column — *Decided*
-- **What:** `Game#settings` (jsonb, an object) holds per-game settings such as `needs_food`. Each has a reader on `Game` that names its key and its default, so a game created before a setting existed reads as that default and needs no migration.
+- **What:** `Game#settings` (jsonb, an object) holds per-game settings such as `uses_food`. Each has a reader on `Game` that names its key and its default, so a game created before a setting existed reads as that default and needs no migration.
 - **Why:** In the Empire games of the '90s and '00s the deity often changed the code and the config for each game, so games differed from one another, sometimes in new ways. There's no plan to offer that yet, but the app should stay able to. Most such settings will be booleans and small numbers, and a column per setting would mean a migration for each one.
 - **Alternatives:** a boolean or integer column per setting, which is what BLITZ and the world size use (D-21, D-19). They stay columns; nothing yet calls for moving them.
 
@@ -318,7 +318,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** Docker's restart policy brings a crashed game back quietly, so a game crashing every few minutes looks merely slow from the outside (G-8).
 - **Alternatives:** reading crash lines from the container log, which depends on wording; a stored history of restarts, which the weekly admin summary keeps (D-73) but the dashboard doesn't need.
 
-### D-73 A weekly email tells each admin what happened and what looks wrong — *Proposed*
+### D-73 A weekly email tells each admin what happened and what looks wrong — *Decided*
 - **What:** every Monday at 13:00 UTC (morning on the US east coast), each admin gets one mail covering the past week: game containers that crashed and were restarted by Docker, with counts per game; the games created, started and finished; and whatever the admin dashboard flags at that moment. The crash counts come from `ContainerRestart`, which the reconciler fills every 10 minutes from the listing it already makes.
 - **Why:** the dashboard shows anomalies only while someone is looking, and Docker restarts a crashed game quietly (D-68). Docker's own count resets when a container is started by request, so a week of crashes needs a history kept by the app. A crash and a reset to a higher count between two looks would be undercounted; at 10 minutes apart that is rare.
 - **Alternatives:** a daily mail, more than the admin needs while games are few; storing the last seen count on the game row, which would put a monitoring field on every game.
