@@ -52,6 +52,26 @@ RSpec.describe RelationsRead, type: :service do
       expect(RelationsRead.allies(game: game, sender: freedonia)).to be_empty
     end
 
+    # Against Empire's real relations table, recorded from a game in which
+    # one country has declared an alliance with another.
+    it "finds an alliance Empire records, read through the deity's relations table" do
+      replies = EmpireReplies.use(self, "relations_read/declared_alliance") do |world|
+        world.country("Allying", "break")
+        world.country("Ally", "break")
+        world.country("Bystander", "break")
+        world.country("Allying", "declare alliance Ally")
+      end
+      # A game of its own, so the countries above can't hold the numbers the
+      # recording world gave these.
+      recorded_game = FactoryBot.create(:game)
+      allying, ally, bystander = %w[Allying Ally Bystander].map do |name|
+        FactoryBot.create(:country, game: recorded_game, number: replies.country_number(name), name: name)
+      end
+
+      expect(RelationsRead.allies(game: recorded_game, sender: allying)).to contain_exactly(ally)
+      expect(RelationsRead.allies(game: recorded_game, sender: bystander)).to be_empty
+    end
+
     it "returns an empty set when the gateway is down, rather than raising" do
       allow(EmpireGateway).to receive(:open_session).and_raise(EmpireGateway::Unavailable.new("down"))
 
