@@ -106,6 +106,11 @@ isn't there yet) and saves the answer in the file's `countries`; on replay it
 reads it back. Create those rows inside the example, after `use`, so a
 `let!` row's number can't collide with one the world hands out.
 
+A spec that renames a country (the deity's `edit c <n> n <name>`) tells the
+world first, in the setup block, so a session opened under the new name logs
+in as that country rather than adding a new one:
+`world.also_known_as("New Renamee", "Renamee")`.
+
 A spec that needs the world in some state first passes a block. It runs only
 while recording, before the spec's calls, and isn't recorded:
 

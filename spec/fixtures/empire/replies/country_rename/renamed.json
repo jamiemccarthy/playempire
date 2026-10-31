@@ -1,0 +1,80 @@
+{
+  "image": "empserver:4.4.1",
+  "countries": {
+    "Renamee": 3
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "POGO",
+        "deity": true
+      },
+      "result": {
+        "id": "9d11870c842828c2e1801773877692c9",
+        "game": "alpha",
+        "country": "POGO",
+        "deity": true,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T02:03:22Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "edit c 3 n \"New Renamee\""
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Country name of Renamee (#3) changed from Renamee to New Renamee",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 1,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "New Renamee"
+      },
+      "result": {
+        "id": "12904d92bcfb512093cb970b5b5c0d4c",
+        "game": "alpha",
+        "country": "New Renamee",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T02:03:22Z"
+      }
+    },
+    {
+      "method": "close_session",
+      "arguments": {},
+      "result": true
+    },
+    {
+      "method": "close_session",
+      "arguments": {},
+      "result": true
+    }
+  ]
+}

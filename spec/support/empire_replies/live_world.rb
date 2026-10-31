@@ -94,6 +94,14 @@ module EmpireReplies
       @numbers.fetch(name)
     end
 
+    # Tells this world that the spec is about to rename a country, so a
+    # session opened under the new name logs in as that country rather than
+    # adding a new one. Adds the country first if this world doesn't have it.
+    def also_known_as(new_name, old_name)
+      @countries[new_name] = ensure_country(old_name)
+      @numbers[new_name] = @numbers.fetch(old_name)
+    end
+
     # Runs lines as the deity, outside any recording.
     def deity(*lines)
       with_rails_pointed_here { run_as(Game::DEITY_NAME, Game::DEITY_STARTING_PASSWORD, lines, deity: true) }

@@ -1,0 +1,66 @@
+{
+  "image": "empserver:4.4.1",
+  "countries": {
+    "Holdout": 2
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "POGO",
+        "deity": true
+      },
+      "result": {
+        "id": "ff962d77f6f8f9d641a6a5aa166539ad",
+        "game": "alpha",
+        "country": "POGO",
+        "deity": true,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T02:03:22Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "edit c 2 n \"Squatter\""
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Country #1 is already called `Squatter'",
+                "highlight": false
+              }
+            ]
+          },
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Usage: edit <l|s|p|u|n|c> <SECTS|SHIPS|PLANES|LANDS|NUKES|NATS> [<KEY> <VALUE>]...",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    },
+    {
+      "method": "close_session",
+      "arguments": {},
+      "result": true
+    }
+  ]
+}

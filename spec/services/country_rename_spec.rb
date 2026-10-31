@@ -106,6 +106,34 @@ RSpec.describe CountryRename, type: :service do
     end
   end
 
+  # Against replies recorded from a real game: what the deity's `edit`
+  # prints, and whether the new name then logs in, are Empire's answers.
+  context "from a real game" do
+    def claimed(name, replies)
+      FactoryBot.create(:country, game: game, user: user, name: name, number: replies.country_number(name))
+    end
+
+    it "renames the country to a name with a space, which then logs in" do
+      replies = EmpireReplies.use(self, "country_rename/renamed") do |world|
+        world.also_known_as("New Renamee", "Renamee")
+      end
+      renamee = claimed("Renamee", replies)
+
+      described_class.new(country: renamee, name: "New Renamee").call
+
+      expect(renamee.reload).to have_attributes(name: "New Renamee", renamed_at: be_present)
+    end
+
+    it "passes Empire's reason along when another country already has the name" do
+      replies = EmpireReplies.use(self, "country_rename/name_taken") { |world| world.country("Squatter") }
+      holdout = claimed("Holdout", replies)
+
+      expect { described_class.new(country: holdout, name: "Squatter").call }
+        .to raise_error(described_class::NameRejected, /Squatter/)
+      expect(holdout.reload).to have_attributes(name: "Holdout", renamed_at: nil)
+    end
+  end
+
   describe "when the renamed country cannot log in" do
     before do
       allow(EmpireGateway).to receive(:open_session) do |country:, **|
