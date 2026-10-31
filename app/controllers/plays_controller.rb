@@ -13,9 +13,11 @@ class PlaysController < ApplicationController
   rescue_from EmpireGateway::Error, with: :report_gateway_trouble
 
   # Empire charges BTUs for nearly everything, which is the throttle for
-  # ordinary play. These few commands cost nothing there, so they are held to a
-  # rate here instead. Both limits are per country rather than per address, so
-  # sending from somewhere else buys nothing.
+  # ordinary play. These commands cost nothing there, so they are held to a
+  # rate here instead (EmpireCommandLimit). Every limit is per country rather
+  # than per address, so sending from somewhere else buys nothing. The strict
+  # and relaxed tiers count each command on its own; the listing tier counts
+  # all its commands together.
   rate_limit to: 3, within: 10.minutes, name: "empire-strict", only: :create,
              by: -> { empire_limit_key }, with: -> { refuse_too_fast },
              if: -> { empire_limit&.tier == EmpireCommandLimit::STRICT }
@@ -23,6 +25,10 @@ class PlaysController < ApplicationController
   rate_limit to: 20, within: 10.minutes, name: "empire-relaxed", only: :create,
              by: -> { empire_limit_key }, with: -> { refuse_too_fast },
              if: -> { empire_limit&.tier == EmpireCommandLimit::RELAXED }
+
+  rate_limit to: 100, within: 10.minutes, name: "empire-listing", only: :create,
+             by: -> { empire_limit_key }, with: -> { refuse_too_fast },
+             if: -> { empire_limit&.tier == EmpireCommandLimit::LISTING }
 
   def show
     @stream = EmpireOutputBroadcast.stream_name(
@@ -104,18 +110,26 @@ class PlaysController < ApplicationController
     @empire_limit = @session&.awaiting_command? ? EmpireCommandLimit.for(command_line) : nil
   end
 
-  def empire_limit_key = "#{@country.id}:#{empire_limit.command}"
+  def empire_limit_key = "#{@country.id}:#{empire_limit.allowance}"
 
   def refuse_too_fast
     EmpireOutputBroadcast.deliver(
       game: @game.name,
       country: @country.gateway_name,
       payload: { kind: "refused",
-                 text: "You are sending #{empire_limit.command} too often. Try again in a few minutes." }
+                 text: "You are sending #{too_often_subject} too often. Try again in a few minutes." }
     )
     # 204, the same answer a command that was sent gets. The explanation is
     # already in the status line, and the page should stay where it is.
     head :no_content
+  end
+
+  def too_often_subject
+    if empire_limit.tier == EmpireCommandLimit::LISTING
+      "#{empire_limit.command} and the other map and listing commands"
+    else
+      empire_limit.command
+    end
   end
 
   def report_gateway_trouble(error)

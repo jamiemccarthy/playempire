@@ -475,8 +475,12 @@ send line, with the prompt it was checked against (a command prompt, or the open
 **rate-limit free commands** — *Serves: G-6.* `EmpireCommandLimit::ALL`
 names each command and a tier, and takes each command's shortest unambiguous
 abbreviation from `PrefixResolver.minimum_abbreviation` (D-53). Tiers:
-strict (`apropos`, `announce`, `name`) or relaxed (`telegram`, `flash`,
-`wall`, `declare`, `xdump`). Applied only at a command prompt.
+strict (`apropos`, `announce`, `name`), relaxed (`telegram`, `flash`,
+`wall`, `declare`, `xdump`), or listing (the free commands that draw a map or
+print a line per sector or unit, such as `map`, `census`, `ship` and `dump`,
+and `newspaper`). Strict and relaxed count each command on its own; listing
+counts all its commands as one (`EmpireCommandLimit#allowance`), so switching
+between them buys nothing. Applied only at a command prompt.
 
 **moderate name** — *Serves: G-6.* `name <SHIP> <NAME>` is refused if masking
 `<NAME>` would change it, and so is the whole answer to the `Name?` question
@@ -1343,6 +1347,7 @@ The code constant is the source. Refer to these by name.
 | `EmpireGateway::VIEW_READ_TIMEOUT` | 25 | s | map and nation |
 | `EmpireGateway::SETUP_READ_TIMEOUT` / `SNAPSHOT_READ_TIMEOUT` | 60 / 60 | s | setup commands, world capture |
 | `PlaysController` strict / relaxed limits | 3 / 20 per 10 min | per country per command | free commands |
+| `PlaysController` listing limit | 100 per 10 min | per country, all listing commands together | free maps and listings |
 | `MapsController` / `NationsController` / `NewsRelationsController` limits | 12 per min | per country | map, nation, and news and relations reads |
 | `AwayHeadlinesController` limit | 6 per min | per country | **while you were away** headline reads |
 | `RoutePreviewsController` limit | 30 per min | per country | **path from Empire** requests |

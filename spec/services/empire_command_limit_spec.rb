@@ -40,7 +40,7 @@ RSpec.describe EmpireCommandLimit, type: :service do
     end
 
     it "leaves ordinary play alone" do
-      %w[census version move attack sail nation report bmap].each do |line|
+      %w[version move attack sail nation report explore designate].each do |line|
         expect(EmpireCommandLimit.for(line)).to be_nil, "expected #{line} to be unlimited"
       end
     end
@@ -68,6 +68,24 @@ RSpec.describe EmpireCommandLimit, type: :service do
       %w[telegram flash wall xdump declare].each do |command|
         expect(EmpireCommandLimit.for(command).tier).to eq(EmpireCommandLimit::RELAXED)
       end
+    end
+
+    it "holds the free maps and listings to the listing tier, however abbreviated" do
+      %w[map bm cen dump shi car news sinf].each do |line|
+        expect(EmpireCommandLimit.for(line).tier).to eq(EmpireCommandLimit::LISTING), "expected #{line} to be a listing"
+      end
+    end
+
+    it "counts the listing tier as one allowance and the others per command" do
+      expect(%w[map census dump].map { |command| EmpireCommandLimit.for(command).allowance }.uniq).to eq([ "listing" ])
+      expect(EmpireCommandLimit.for("telegram").allowance).to eq("telegram")
+      expect(EmpireCommandLimit.for("announce").allowance).to eq("announce")
+    end
+
+    # Each entry's minimum abbreviation comes from PrefixResolver; a command it
+    # doesn't know would get none, and then nothing would match it.
+    it "knows a minimum abbreviation for every limited command" do
+      expect(EmpireCommandLimit::ALL.reject(&:minimum_abbreviation).map(&:command)).to be_empty
     end
   end
 end

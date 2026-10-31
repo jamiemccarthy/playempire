@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — Free maps and listings are rate-limited
+Empire charges nothing for `map`, `census`, `dump` and the other commands
+that print a line per sector or unit, so only the site-wide per-address
+throttle held them back. They now form a third tier in `EmpireCommandLimit`,
+listing, at 100 per 10 minutes per country, counted together rather than per
+command (R-38, D-43).
+
 ### 2026-10-30 — Budget gets its own pane
 The warnings pane held both Empire's `starvation` report and the player's
 latest `budget`. Budget isn't a warning and was always there, so it moved to

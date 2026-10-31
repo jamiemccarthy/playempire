@@ -199,7 +199,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
 
 ### D-43 A few free commands are rate-limited here — *Decided*
-- **Why:** Empire's BTU cost is the throttle for most commands. These cost nothing (or, for `declare`, too little) and either read the container's files, put text everyone sees, or read whole tables. The limits are per country so moving to another address buys nothing, and they apply only at a command prompt, because at a question the first word is prose.
+- **Why:** Empire's BTU cost is the throttle for most commands. These cost nothing (or, for `declare`, too little) and either read the container's files, put text everyone sees, or read whole tables. The free maps and listings (`map`, `census`, `dump` and the rest) are ordinary play when typed, but scripted they write a steady stream of large broadcasts to the database every game shares; they share one generous allowance, so a player can't get more by switching between them. The limits are per country so moving to another address buys nothing, and they apply only at a command prompt, because at a question the first word is prose.
 
 ### D-54 Forum posting is limited per player and per address — *Decided*
 - **Alternatives:** the generic per-address throttle alone (300 requests in 5 minutes, far above any person's posting rate); per-address only, in rack-attack.
@@ -370,9 +370,9 @@ finishes, and its history becomes public.
 | Two players grabbing the same country | `FOR UPDATE SKIP LOCKED` | R-25 |
 | Spamming someone with relation-change notices | `declare` rate-limited; alerts can be paused | R-38, R-39, R-34 |
 | Flooding announcements, flashes, telegrams or `xdump` | strict / relaxed limits per country | R-38, R-39 |
+| Flooding the shared database with broadcasts from free big-output commands (`dump`, `census`, `map`) | one listing limit per country across all of them | R-38, R-39 |
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
 | Filling the web threads every game shares, so the gateway's output posts time out and are dropped | none yet; known gap, #81 | none |
-| Flooding the shared database with broadcasts from free big-output commands (`dump`, `census`, `map`) | only the `req/ip` throttle; known gap, #82 | none |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
 | Offensive ship or unit names | `name` refused when masked | R-48 |
 | Smuggling markup through game text into linked coordinates (D-56) | output escaped before any link is added | R-93 |

@@ -394,9 +394,29 @@ RSpec.describe "Plays", type: :request do
     end
 
     it "leaves ordinary play unlimited" do
-      30.times { send_command("census") }
+      120.times { send_command("move c 0,0 5 jj") }
 
-      expect(EmpireGateway).to have_received(:send_line).exactly(30).times
+      expect(EmpireGateway).to have_received(:send_line).exactly(120).times
+    end
+
+    # The free maps and listings share one allowance, so switching between
+    # them buys nothing.
+    it "refuses maps and listings together after a hundred in ten minutes" do
+      %w[map census dump cen].cycle.first(100).each { |line| send_command(line) }
+      expect(EmpireGateway).to have_received(:send_line).exactly(100).times
+
+      send_command("sdump")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(100).times
+      expect(last_broadcast).to include("You are sending sdump and the other map and listing commands too often")
+    end
+
+    it "keeps the listing allowance apart from the others" do
+      100.times { send_command("census") }
+
+      send_command("telegram 3")
+
+      expect(EmpireGateway).to have_received(:send_line).exactly(101).times
     end
 
     it "gives each country its own allowance" do
