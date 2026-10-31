@@ -77,6 +77,7 @@ table disagree.
 | R-115 | a running game's page | lists the countries with no capital locations | automated |
 | R-116 | a signed-in player on the account page | sets a display name once (spaces squished; length checked; ASCII letters and digits with single spaces between words, starting with a letter; unique ignoring case; reserved names and words the lists mask refused); a second try is refused with "ask an admin"; the page shows games started, finished and won, a tie at the top winning nothing | automated |
 | R-117 | the forum | names each author by display name and never by email address; a player with no display name is sent to set one before starting a thread or replying | automated |
+| R-123 | an admin on the players page | lists every player; changes or clears any player's display name with the account page's checks; a non-admin gets 404 and changes nothing | automated |
 | R-118 | a game's page | while the game runs, names no player, only countries; once finished, the standings show each claimed country with its player's display name, and nothing for a country with no player or a player with none; never an email address | automated |
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |

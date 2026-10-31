@@ -1,0 +1,23 @@
+<% content_for :title, "Admin — Change display name — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Change display name</h1>
+    <p class="pe-text-secondary"><%= @user.email_address %></p>
+
+    <%= form_with url: admin_user_path(@user), method: :patch, scope: :user, local: true do |form| %>
+      <div>
+        <%= form.label :display_name, "Display name" %>
+        <%= form.text_field :display_name, value: @user.display_name, maxlength: NameFormat::MAX_LENGTH,
+              autocomplete: "off", spellcheck: false %>
+        <p class="pe-field-hint">Leave it empty to clear the name; the player then chooses a new one before they next post.</p>
+      </div>
+
+      <%= form.submit "Save", class: "pe-btn pe-btn-primary" %>
+    <% end %>
+
+    <%= link_to "Back", admin_users_path, class: "pe-link-nav" %>
+  </main>
+</div>

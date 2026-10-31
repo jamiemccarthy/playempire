@@ -1284,7 +1284,7 @@ JavaScript the UTC text stays. A relative time ("3 hours ago") or a countdown
 needs no zone. Views never format a time themselves. Mail has no browser
 zone, so it gives times in UTC.
 
-**display name** — **[D]** *Serves: G-6.* (`R-116`, `R-118`, D-65, D-66, D-69).
+**display name** — **[D]** *Serves: G-6.* (`R-116`, `R-118`, `R-123`, D-65, D-66, D-69).
 A player's public name, set on the account page (`AccountsController`). The
 forum shows it as the author, and a player sets one before posting
 (`DisplayNameRequired`). A running game's pages name players only by country;
@@ -1295,7 +1295,8 @@ set (signed-in player): refused once display_name is set — "ask an admin"
   squish spaces; length User::DISPLAY_NAME_LENGTH; NameFormat::PATTERN, as country names (D-70)
   unique ignoring case (index on lower(display_name)); not in User::RESERVED_DISPLAY_NAMES [P];
     refused if Masking would change it, like a ship name
-an admin changes it from the Rails console; no page does
+an admin changes or clears it at /admin/users (Admin::UsersController, R-123), with the same checks;
+  a cleared name means the player chooses again before their next post
 ```
 
 **player record** — **[D]** *Serves: G-7.* (`R-116`, D-65). The account page
@@ -1436,7 +1437,7 @@ The code constant is the source. Refer to these by name.
 
 Dashboard; moderation queue and resolve; games index/new/create/show/destroy,
 start, stop, finish (with a reason), nations (decoded, no `passwd`), schedule
-edit; forum categories;
+edit; forum categories; players index and display name edit (**display name**);
 `/admin/jobs` (mission_control-jobs).
 
 ### 7.3 Internal routes (gateway → Rails, shared secret)

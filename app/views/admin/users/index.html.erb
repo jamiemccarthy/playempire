@@ -1,0 +1,27 @@
+<% content_for :title, "Admin — Players — Playempire" %>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>Players</h1>
+
+    <table class="pe-admin-table">
+      <thead>
+        <tr><th>Display name</th><th>Email address</th><th>Joined</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% @users.each do |user| %>
+          <tr>
+            <td><%= user.display_name || "none set" %></td>
+            <td><%= user.email_address %></td>
+            <td><%= local_time_tag(user.created_at) %></td>
+            <td><%= link_to "Change name", edit_admin_user_path(user), class: "pe-link-nav" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+
+    <%= link_to "Back", admin_root_path, class: "pe-link-nav" %>
+  </main>
+</div>

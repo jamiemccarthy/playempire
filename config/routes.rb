@@ -140,6 +140,7 @@ Rails.application.routes.draw do
       end
     end
     resources :categories, only: %i[index new create destroy]
+    resources :users, only: %i[index edit update]
 
     mount MissionControl::Jobs::Engine, at: "/jobs"
   end

@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — Admins change display names on a page
+Changing a display name a player had set (D-65) was done from the Rails
+console. `/admin/users` now lists every player, and an admin changes or clears
+a name there, with the account page's checks (R-123).
+
 ### 2026-10-30 — Pane reads leave web threads for output posts
 The web role ran Puma's default 3 threads, shared by every game's pages and
 the gateway's output posts, and a few slow pane reads could fill them; the
