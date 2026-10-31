@@ -114,11 +114,11 @@ module EmpireCommands
       "STOCKPILE" => { description: "A stockpile number.", manual_page: "stockpile" },
 
       # ── Countries ───────────────────────────────────────────────────
-      "NAT" => { description: "A country number or name.", manual_page: "country" },
-      "NATS" => { description: "One or more country numbers or names.", manual_page: "country" },
-      "COUNTRY" => { description: "A country name or number.", manual_page: "country" },
+      "NAT" => { description: "A country number or name. A name with a space goes in double quotes, such as \"New Sylvania\".", manual_page: "country" },
+      "NATS" => { description: "One or more country numbers or names. A name with a space goes in double quotes, such as \"New Sylvania\".", manual_page: "country" },
+      "COUNTRY" => { description: "A country name or number. A name with a space goes in double quotes, such as \"New Sylvania\".", manual_page: "country" },
       "country" => { description: "A country name or number (used with change or power).", manual_page: "country" },
-      "CNUM/CNAME" => { description: "A country number or name.", manual_page: "country" },
+      "CNUM/CNAME" => { description: "A country number or name. A name with a space goes in double quotes, such as \"New Sylvania\".", manual_page: "country" },
       "REP" => { description: "A representative password.", manual_page: nil },
       "representative" => { description: "The representative role, used with change.", manual_page: "change" },
 

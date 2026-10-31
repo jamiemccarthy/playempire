@@ -139,7 +139,7 @@ table disagree.
 | R-58 | a typed prefix and a country's state | resolves as `comtch` does against only the commands that country can see; `x` → `xdump`; deity commands invisible to players | automated |
 | R-59 | every command form | parses into ordered arguments with optional and repeatable flags; every placeholder has a glossary entry | automated |
 | R-60 | the help endpoint | never contacts Empire; `info`/`help <topic>` returns that manual page; otherwise arguments with the next one marked | automated |
-| R-61 | typed argument words | each checked by the server's own rule for its kind; a word still being typed checked only as a prefix; unknown kinds unchecked | automated |
+| R-61 | typed argument words | split as the server splits them, a double-quoted name being one word; each checked by the server's own rule for its kind; a word still being typed checked only as a prefix; unknown kinds unchecked | automated |
 | R-62 | the prompt catalog | every sample translates or names why not; the catalog matches the C source when the checkout is present | automated |
 | R-63 | the manual | every `.t` page parses with no unhandled marker; every see-also and inline link resolves to a page or subject page | automated |
 | R-119 | the manual's front page and subject pages | Sector-types and Syntax are linked at the top and not in Concepts (a search still lists them there), followed by Introductions, Subjects, Concepts and Commands in that order; the Expert checkbox is unticked at first, and unticked leaves out every Expert page (Kill among them) and the Server chapter; ticked shows them; the browser keeps the choice | automated |

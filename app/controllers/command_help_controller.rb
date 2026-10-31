@@ -118,12 +118,14 @@ class CommandHelpController < ApplicationController
   # While any word is invalid, no argument is current.
   #
   # Words are matched to arguments by position, which is how the server reads
-  # them (player->argp[1], argp[2], ...). A word with no space after it is
-  # still being typed, so its own argument is current, not the next one.
+  # them (player->argp[1], argp[2], ...), split as the server splits them, so a
+  # quoted country name is one word. A word with no space after it, or inside
+  # a quote not yet closed, is still being typed, so its own argument is
+  # current, not the next one.
   def help_payload(command, input)
     parsed = EmpireCommands::FormParser.parse(command.form)
-    typed_args = input.split(/\s+/).drop(1) # drop the command name
-    still_typing = typed_args.any? && !input.match?(/\s\z/)
+    typed_args = EmpireCommands::LineWords.split(input).drop(1) # drop the command name
+    still_typing = typed_args.any? && (!input.match?(/\s\z/) || EmpireCommands::LineWords.open_quote?(input))
     current_index = still_typing ? typed_args.size - 1 : typed_args.size
 
     invalid_index, problem = first_invalid_argument(parsed.arguments, typed_args, still_typing)

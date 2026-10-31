@@ -35,6 +35,25 @@ RSpec.describe "CommandHelp", type: :request do
       expect(current["alternatives"]).to include("PATH", "DESTINATION")
     end
 
+    # R-61
+    it "reads a quoted country name with a space as one word, as Empire does" do
+      # Split at the space, "Sylvania\"" would land on NUM and fail its check.
+      get "/games/alpha/command_help", params: { input: %(offer loan "New Sylvania" 500 ) }
+
+      arguments = JSON.parse(response.body)["arguments"]
+      expect(arguments.none? { |a| a["invalid"] || a["blocked"] }).to be(true)
+      expect(arguments.find { |a| a["name"] == "NAT" }["description"]).to include("double quotes")
+      expect(arguments.find { |a| a["current"] }["name"]).to eq("DAYS")
+    end
+
+    # R-61
+    it "keeps a quoted name current while its quote is open" do
+      get "/games/alpha/command_help", params: { input: %(declare war "New ) }
+
+      current = JSON.parse(response.body)["arguments"].find { |a| a["current"] }
+      expect(current["name"]).to eq("NATS")
+    end
+
     it "keeps the argument being typed current until a space follows it" do
       get "/games/alpha/command_help", params: { input: "move c 1" }
 
