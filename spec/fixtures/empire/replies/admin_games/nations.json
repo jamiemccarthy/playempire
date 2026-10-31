@@ -1,0 +1,105 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "POGO",
+        "deity": true
+      },
+      "result": {
+        "id": "b3083f210c0b51ef3486e8e23caf865e",
+        "game": "alpha",
+        "country": "POGO",
+        "deity": true,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T02:05:11Z"
+      }
+    },
+    {
+      "method": "nations",
+      "arguments": {},
+      "result": {
+        "nations": [
+          {
+            "cnum": 0,
+            "stat": "deity",
+            "flags": [
+              "flash",
+              "beep",
+              "coastwatch",
+              "sonar",
+              "techlists"
+            ],
+            "cname": "POGO",
+            "ip": "172.17.0.1",
+            "userid": "",
+            "xcap": 0,
+            "ycap": 0,
+            "xorg": 0,
+            "yorg": 0,
+            "update": 0,
+            "tgms": 0,
+            "ann": 0,
+            "timeused": 15,
+            "btu": 640,
+            "access": 0,
+            "milreserve": 0,
+            "money": 123456789,
+            "login": 1793412311,
+            "logout": 1793412311,
+            "newstim": 0,
+            "annotim": 0,
+            "tech": 0.0,
+            "research": 0.0,
+            "education": 0.0,
+            "happiness": 0.0
+          },
+          {
+            "cnum": 1,
+            "stat": "sanctuary",
+            "flags": [
+              "flash",
+              "beep",
+              "coastwatch",
+              "sonar",
+              "techlists"
+            ],
+            "cname": "AdminListed",
+            "ip": "172.17.0.1",
+            "userid": "",
+            "xcap": -17,
+            "ycap": 29,
+            "xorg": -17,
+            "yorg": 29,
+            "update": 0,
+            "tgms": 0,
+            "ann": 0,
+            "timeused": 15,
+            "btu": 640,
+            "access": 0,
+            "milreserve": 0,
+            "money": 25000,
+            "login": 1793412311,
+            "logout": 1793412311,
+            "newstim": 0,
+            "annotim": 0,
+            "tech": 0.0,
+            "research": 0.0,
+            "education": 0.0,
+            "happiness": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "method": "close_session",
+      "arguments": {},
+      "result": true
+    }
+  ]
+}

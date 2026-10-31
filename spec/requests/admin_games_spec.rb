@@ -176,6 +176,19 @@ RSpec.describe "Admin game actions", type: :request do
       expect(EmpireGateway).not_to have_received(:run_command)
       expect(EmpireGateway).to have_received(:close_session).with(game: "alpha", session_id: "s1")
     end
+
+    # Empire's real nation table carries every country's password; the page
+    # has to show the countries and none of that.
+    it "shows Empire's real nation table without any country's password" do
+      game = FactoryBot.create(:game, name: "alpha")
+      EmpireReplies.use(self, "admin_games/nations") { |world| world.country("AdminListed") }
+
+      get nations_admin_game_path(game)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("AdminListed").and include("POGO")
+      expect(response.body).not_to match(/passwd|password/i)
+    end
   end
 
   describe "schedule edit" do
