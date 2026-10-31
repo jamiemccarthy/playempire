@@ -468,3 +468,46 @@ RSpec.describe "Plays", type: :request do
     end
   end
 end
+
+# The play page against replies recorded from a real game (EmpireReplies;
+# re-record with EMPIRE_RECORD=1), for what depends on how the gateway reports
+# a question Empire is asking.
+RSpec.describe "Plays, from a real game", type: :request do
+  include ActionCable::TestHelper
+
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: Time.current) }
+
+  def play_as(name)
+    @country = FactoryBot.create(:country, game: game, user: user, number: 1, name: name)
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
+  end
+
+  def stream = EmpireOutputBroadcast.stream_name(game: game.name, country: @country.name)
+
+  def type(line)
+    post game_play_input_path(game), params: { command: { line: line } },
+                                     headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+    expect(response).to have_http_status(:no_content)
+    @replies.deliver_gateway_posts
+  end
+
+  # U-2
+  it "comes back mid-question after a reload, naming the command and showing its question" do
+    @replies = EmpireReplies.use(self, "plays/reload_mid_question") { |world| world.country("Reloader", "break") }
+    play_as("Reloader")
+    type("move c 0,0 1")
+
+    get game_play_path(game)
+
+    expect(response.body).to include('data-command-asking-value="true"')
+    expect(response.body).to include('data-prompt-type="argument"')
+    expect(response.body).to include("Move in progress")
+    expect(response.body).to include("&lt;127.0: c 0,0&gt;")
+
+    type("jh")
+
+    sent = broadcasts(stream).map { |message| ActiveSupport::JSON.decode(message) }
+    expect(sent).to include(a_string_including(%(&lt;127.0: c 0,0&gt; <span class="pe-transcript__answer">jh</span>)))
+  end
+end

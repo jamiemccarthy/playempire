@@ -1,0 +1,184 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Reloader"
+      },
+      "result": {
+        "id": "0608cd6600a0466af2dbef99750d5927",
+        "game": "alpha",
+        "country": "Reloader",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T14:13:36Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "move c 0,0 1",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Reloader",
+          "output": {
+            "kind": "batch",
+            "lines": [],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "0608cd6600a0466af2dbef99750d5927"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Reloader",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "    . -      eff   mob   civ  mil   uw food  work  avail",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "   - c c     100   127   999   55   75  550   100     0",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "    - -",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "argument",
+              "text": "<127.0: c 0,0> ",
+              "command": "move"
+            },
+            "session_id": "0608cd6600a0466af2dbef99750d5927"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Reloader"
+      },
+      "result": {
+        "id": "0608cd6600a0466af2dbef99750d5927",
+        "game": "alpha",
+        "country": "Reloader",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "<127.0: c 0,0> ",
+        "command": "move",
+        "btus": 640,
+        "opened_at": "2026-10-31T14:13:36Z"
+      }
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Reloader"
+      },
+      "result": {
+        "id": "0608cd6600a0466af2dbef99750d5927",
+        "game": "alpha",
+        "country": "Reloader",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "<127.0: c 0,0> ",
+        "command": "move",
+        "btus": 640,
+        "opened_at": "2026-10-31T14:13:36Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "jh",
+        "expect": {
+          "awaiting": "argument",
+          "question": "<127.0: c 0,0> "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Reloader",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "No mobility used",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "127 mob left in 0,0",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 639
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "move c 0,0 1",
+              "issued_at": "2026-10-31 14:13:36 UTC"
+            },
+            "session_id": "0608cd6600a0466af2dbef99750d5927"
+          }
+        }
+      ]
+    }
+  ]
+}
