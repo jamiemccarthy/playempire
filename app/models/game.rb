@@ -48,9 +48,8 @@ class Game < ApplicationRecord
 
   # Settings that change how this game plays, chosen when it is created (D-71).
   # Free-form, so a game can carry options of its own; each reader below names
-  # its key and what a game without that key gets. Keys are kept as strings, the
-  # way they come back from the database.
-  normalizes :settings, with: ->(settings) { settings.respond_to?(:deep_stringify_keys) ? settings.deep_stringify_keys : settings }
+  # its key and what a game without that key gets. The jsonb type stores keys
+  # as strings, however they were written.
   validate :settings_are_an_object
 
   # Whether people eat: Empire's NOFOOD 0. A game without the key doesn't use food,
