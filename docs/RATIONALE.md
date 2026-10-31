@@ -372,7 +372,7 @@ finishes, and its history becomes public.
 | Flooding announcements, flashes, telegrams or `xdump` | strict / relaxed limits per country | R-38, R-39 |
 | Flooding the shared database with broadcasts from free big-output commands (`dump`, `census`, `map`) | one listing limit per country across all of them | R-38, R-39 |
 | Hammering the map so the server keeps writing to disk | map and nation reads limited per country; panes reload after output, throttled | R-17 |
-| Filling the web threads every game shares, so the gateway's output posts time out and are dropped | none yet; known gap, #81 | none |
+| Filling the web threads every game shares, so the gateway's output posts time out and are dropped | 10 web threads, of which pane reads may hold all but two at once | R-122 |
 | Harassing a player by message | block (both ways, silent); report; serious list recorded | R-43, R-45, R-46, R-47 |
 | Offensive ship or unit names | `name` refused when masked | R-48 |
 | Smuggling markup through game text into linked coordinates (D-56) | output escaped before any link is added | R-93 |

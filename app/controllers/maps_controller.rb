@@ -3,6 +3,7 @@
 # rendered as a grid rather than left as `map`/`bmap` prose in the transcript.
 class MapsController < ApplicationController
   include EmpireSessionScoped
+  include GatewayReadSlots
 
   # `map` and `bmap` rewrite the player's own map file on the server, so this
   # is a deliberate poll, never something to put behind Turbo on a timer

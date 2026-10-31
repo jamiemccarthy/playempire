@@ -23,6 +23,13 @@ servers:
       # references/configuration.md § Core dumps.
       ulimit: core=0
     env:
+      clear:
+        # One Puma process serves every game's pages and the gateway's output
+        # posts. Most requests wait on the gateway rather than use the CPU, so
+        # threads are cheap here; GatewayReadSlots keeps pane reads off two of
+        # them so output posts always find one. The database pool follows this
+        # (config/database.yml).
+        RAILS_MAX_THREADS: 10
       secret:
         # Only web and game-containers hold it, so nothing else on the kamal
         # network, the gateway included, can ask for a game container.

@@ -4,6 +4,7 @@
 # `census`/`nation` prose in the transcript.
 class NationsController < ApplicationController
   include EmpireSessionScoped
+  include GatewayReadSlots
 
   rate_limit to: 12, within: 1.minute, name: "empire-nation",
              by: -> { @country.id }, with: -> { report_too_fast }

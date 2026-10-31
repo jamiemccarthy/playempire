@@ -8,6 +8,7 @@
 # The browser then inserts the bare coordinate instead.
 class RoutePreviewsController < ApplicationController
   include EmpireSessionScoped
+  include GatewayReadSlots
 
   COORDINATE_LIMIT = 100_000
 

@@ -5,11 +5,17 @@
 # the gateway runs one command at a time per session.
 class NewsRelationsController < ApplicationController
   include EmpireSessionScoped
+  include GatewayReadSlots
 
   HEADLINE_LIMIT = 8
 
   rate_limit to: 12, within: 1.minute, name: "empire-news-relations",
              by: -> { @country.id }, with: -> { head :no_content }
+
+  # Neither read was tried: the session couldn't be opened, or no read slot was
+  # free. A refresh answers 204, which leaves the pane showing what it had; a
+  # full page says both halves couldn't be read.
+  rescue_from EmpireGateway::Error, with: :pane_unavailable
 
   def show
     @headlines = read(:news) do
@@ -23,6 +29,14 @@ class NewsRelationsController < ApplicationController
   end
 
   private
+
+  def pane_unavailable(error)
+    Rails.logger.warn("[news-relations] #{error.class}: #{error.message}")
+    return head :no_content if turbo_frame_request?
+
+    @headlines = @relations = nil
+    render :show
+  end
 
   # Runs one read. Empire refuses both tables to a country in sanctuary, so
   # that is reported as :sanctuary; any other gateway refusal, or a question

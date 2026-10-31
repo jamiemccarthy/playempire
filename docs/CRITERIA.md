@@ -86,6 +86,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
+| R-122 | pane reads while every read slot is taken | each pane answers at once without asking the gateway, keeping what it shows; play input still goes through; a slot is given back after every read, including one that fails | automated |
 | R-34 | an output payload | unknown kinds, and the app's own turn and hint kinds, refused (422); appended to the transcript; prompt replaced; the BTU count beside Send replaced at a command prompt and kept at a question; open-question line added at a question and removed at the answer or next prompt; a flash or inform to a player who paused alerts still appears, unmarked as an alert | automated |
 | R-35 | payloads for a country | **scrollback** gets the plain text of each; a sweep moves `recent` into the gzipped archive past `Scrollback::SWEEP_THRESHOLD` and leaves smaller rows alone | automated |
 | R-36 | a batch with the sanctuary-break line | `broke_sanctuary_at` stamped once; other output ignored | automated |

@@ -30,6 +30,10 @@ class EmpireGateway
   # command prompt, so neither can be read until they answer.
   class AwaitingAnswer < Error; end
 
+  # Every pane-read slot on this web process is taken (GatewayReadSlots), so
+  # the read wasn't tried. Raised in Rails, never by the gateway.
+  class Busy < Error; end
+
   # The session's country has not run `break` yet. `xdump sect`, `map` and
   # `bmap` all refuse a sanctuary country, so there is no map to show.
   class SanctuaryBlocked < Error; end

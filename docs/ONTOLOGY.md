@@ -449,6 +449,21 @@ if command prompt: replace the BTU count beside Send (kept as it is while a ques
 if argument prompt: append the open-question line (not saved to scrollback)
 ```
 
+**pane read slots** — *Serves: G-4.* (`R-122`). One Puma process serves every
+game's pages and the gateway's output posts, and a pane read (map, nation, news
+and relations, away headlines, route preview) holds a web thread while the
+gateway runs commands, up to `EmpireGateway::VIEW_READ_TIMEOUT`. The gateway
+drops an output post that waits too long, so pane reads may hold only
+`GatewayReadSlots::SLOTS` threads at once, leaving `RESERVED_THREADS` for
+output posts, play input and ordinary pages.
+```
+before a pane read, after the country and session are found: take a slot, or fail at once
+  (EmpireGateway::Busy, handled as any gateway refusal: a pane refresh answers 204 and keeps
+  what it shows, a route preview offers no path, the away headlines come back empty)
+give the slot back when the read ends, however it ends
+play input (PlaysController) and the internal endpoints take no slot
+```
+
 **record command** — *Serves: G-7.* `CommandJournal.record`: find or create by
 `(game, country, sequence)`; stamp `turn` from `games.turn`; a lost
 uniqueness race re-finds the winner's row.
@@ -1346,6 +1361,8 @@ The code constant is the source. Refer to these by name.
 | `EmpireGateway::OPEN_TIMEOUT` / `READ_TIMEOUT` | 2 / 10 | s | Rails → gateway |
 | `EmpireGateway::VIEW_READ_TIMEOUT` | 25 | s | map and nation |
 | `EmpireGateway::SETUP_READ_TIMEOUT` / `SNAPSHOT_READ_TIMEOUT` | 60 / 60 | s | setup commands, world capture |
+| web role `RAILS_MAX_THREADS` (`config/deploy.yml`) | 10 | threads | one Puma process's threads, and its database pool |
+| `GatewayReadSlots::RESERVED_THREADS` | 2 | threads | web threads pane reads never take (**pane read slots**); `SLOTS` is the rest, at least 2 |
 | `PlaysController` strict / relaxed limits | 3 / 20 per 10 min | per country per command | free commands |
 | `PlaysController` listing limit | 100 per 10 min | per country, all listing commands together | free maps and listings |
 | `MapsController` / `NationsController` / `NewsRelationsController` limits | 12 per min | per country | map, nation, and news and relations reads |

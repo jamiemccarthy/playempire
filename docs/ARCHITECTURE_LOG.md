@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — Pane reads leave web threads for output posts
+The web role ran Puma's default 3 threads, shared by every game's pages and
+the gateway's output posts, and a few slow pane reads could fill them; the
+gateway then dropped output for every game. The web role now runs 10, and
+pane reads may hold all but `GatewayReadSlots::RESERVED_THREADS` of them at
+once. A read that finds no slot free fails at once, as a gateway refusal
+(R-122). The output posts still share the process rather than getting one of
+their own, which would cost a second Rails process's memory on the VM.
+
 ### 2026-10-30 — Free maps and listings are rate-limited
 Empire charges nothing for `map`, `census`, `dump` and the other commands
 that print a line per sector or unit, so only the site-wide per-address

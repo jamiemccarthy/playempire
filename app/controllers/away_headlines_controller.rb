@@ -5,6 +5,7 @@
 # session.
 class AwayHeadlinesController < ApplicationController
   include EmpireSessionScoped
+  include GatewayReadSlots
 
   rate_limit to: 6, within: 1.minute, name: "empire-away-headlines",
              by: -> { @country.id }, with: -> { head :no_content }
