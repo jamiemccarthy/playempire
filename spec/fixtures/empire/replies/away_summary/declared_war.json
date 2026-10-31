@@ -1,0 +1,69 @@
+{
+  "image": "empserver:4.4.1",
+  "countries": {
+    "Dove": 3,
+    "Hawk": 2
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Dove"
+      },
+      "result": {
+        "id": "95456f91ccb5d450eed02953c05ceede",
+        "game": "alpha",
+        "country": "Dove",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T17:36:43Z"
+      }
+    },
+    {
+      "method": "news",
+      "arguments": {},
+      "result": [
+        {
+          "actor": 2,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 3,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 2,
+          "action": 28,
+          "victim": 3,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "declares TOTAL WAR on %s",
+            "gets serious with %s and declares WAR"
+          ]
+        }
+      ]
+    }
+  ]
+}

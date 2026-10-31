@@ -1,0 +1,34 @@
+{
+  "image": "empserver:4.4.1",
+  "countries": {
+    "Sheltered": 1
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Sheltered"
+      },
+      "result": {
+        "id": "7a38f7930a79c8dc40c0afa00ee9419a",
+        "game": "alpha",
+        "country": "Sheltered",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T17:36:43Z"
+      }
+    },
+    {
+      "method": "news",
+      "arguments": {},
+      "error": {
+        "class": "EmpireGateway::SanctuaryBlocked",
+        "message": "This country has not broken sanctuary yet."
+      }
+    }
+  ]
+}

@@ -227,9 +227,6 @@ R-93 — a click on a link is checked in a browser; Enter on a focused link is
 not (it is a native `<button>`, so Enter fires the same click).
 R-98 — the specs give the capital `xcap`/`ycap` stubbed values; the field
 names are checked against a captured `xdump` header, not a live capital.
-R-102 — the away-headline specs read a hand-written `xdump news` fixture;
-they can now be recorded from a real game (`EmpireReplies`, with a setup
-block that runs `break`), but haven't been.
 R-101 — the masked `xdump relat` fixture is a captured deity dump with one
 country's values set to -1 by hand, since capturing a player's needs that
 player's password.

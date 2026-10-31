@@ -170,3 +170,66 @@ RSpec.describe "While you were away", type: :request do
     end
   end
 end
+
+# The headlines against replies recorded from a real game (EmpireReplies;
+# re-record with EMPIRE_RECORD=1), so they are worded from what Empire's news
+# table really holds. Which items are recent enough is the app's own filter,
+# checked above with made-up items; here `since` is long before the recording.
+RSpec.describe "While you were away, from a real game", type: :request do
+  let(:user) { FactoryBot.create(:user) }
+  let(:game) { FactoryBot.create(:game, name: "alpha", turn: 43) }
+
+  # Numbered as the recording world numbered them, so Empire's country numbers
+  # in the news name these rows.
+  def play_as(name, replies, others: [])
+    FactoryBot.create(:country, game: game, user: user, number: replies.country_number(name), name: name)
+    others.each { |other| FactoryBot.create(:country, game: game, number: replies.country_number(other), name: other) }
+    post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
+  end
+
+  def headlines = Nokogiri::HTML5(response.body).css("turbo-frame#away-headlines li").map { |li| li.text.squish }
+
+  before { ActionController::Base.cache_store.clear }
+
+  # R-102
+  it "lists a declaration of war against the country, worded with both names" do
+    replies = EmpireReplies.use(self, "away_summary/declared_war") do |world|
+      world.country("Hawk", "break")
+      world.country("Dove", "break")
+      world.country("Hawk", "declare war Dove")
+    end
+    play_as("Dove", replies, others: [ "Hawk" ])
+
+    get game_away_headlines_path(game, since: 1)
+
+    expect(headlines).to contain_exactly("Hawk declares TOTAL WAR on Dove", "Dove breaks sanctuary")
+  end
+
+  # R-102
+  it "lists only the headlines naming the country, here its own break from sanctuary" do
+    replies = EmpireReplies.use(self, "away_summary/not_named") do |world|
+      world.country("Falcon", "break")
+      world.country("Sparrow", "break")
+      world.country("Falcon", "declare war Sparrow")
+      world.country("Onlooker", "break")
+    end
+    play_as("Onlooker", replies, others: [ "Falcon", "Sparrow" ])
+
+    get game_away_headlines_path(game, since: 1)
+
+    # Empire's news also holds both other countries' breaks, Falcon's
+    # declaration of war and Sparrow's relations falling to hostile.
+    expect(headlines).to eq([ "Onlooker breaks sanctuary" ])
+  end
+
+  # R-102
+  it "comes back empty for a country in sanctuary, which Empire refuses the news" do
+    replies = EmpireReplies.use(self, "away_summary/in_sanctuary")
+    play_as("Sheltered", replies)
+
+    get game_away_headlines_path(game, since: 1)
+
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML5(response.body).at_css("turbo-frame#away-headlines").text.strip).to eq("")
+  end
+end

@@ -1,0 +1,130 @@
+{
+  "image": "empserver:4.4.1",
+  "countries": {
+    "Onlooker": 6,
+    "Falcon": 4,
+    "Sparrow": 5
+  },
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Onlooker"
+      },
+      "result": {
+        "id": "3d7b1d143d42fc20213696e9f04c17eb",
+        "game": "alpha",
+        "country": "Onlooker",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-10-31T17:36:43Z"
+      }
+    },
+    {
+      "method": "news",
+      "arguments": {},
+      "result": [
+        {
+          "actor": 2,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 3,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 2,
+          "action": 28,
+          "victim": 3,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "declares TOTAL WAR on %s",
+            "gets serious with %s and declares WAR"
+          ]
+        },
+        {
+          "actor": 4,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 5,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 4,
+          "action": 28,
+          "victim": 5,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "declares TOTAL WAR on %s",
+            "gets serious with %s and declares WAR"
+          ]
+        },
+        {
+          "actor": 5,
+          "action": 66,
+          "victim": 4,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "downgrades relations with %s to hostile",
+            "is suspicious that %s has hostile intentions"
+          ]
+        },
+        {
+          "actor": 6,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793468203,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        }
+      ]
+    }
+  ]
+}

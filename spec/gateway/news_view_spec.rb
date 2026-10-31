@@ -13,9 +13,10 @@ RSpec.describe Empire::NewsView do
     { lines: lines, prompt: { type: :command, minutes: 30, btus: 500 }, discarded: nil }
   end
 
-  # news.txt is hand-written in the format `xdump news` prints (a player's
-  # session is refused the table until it leaves sanctuary, so no live dump was
-  # available); the meta and news-chr fixtures are captured from the dev server.
+  # Captured from a real game on 2026-10-31, as country 2 after both countries
+  # broke sanctuary and country 1 declared war on it; the meta
+  # fixtures are captured from the dev server. The headlines are made up, in
+  # the layout of Empire's (D-2).
   def routes
     FixtureXdumpRunner::ROUTES.merge(
       "xdump meta news" => "meta_news.txt",
@@ -40,10 +41,10 @@ RSpec.describe Empire::NewsView do
       items = described_class.fetch(session)
 
       expect(items.size).to eq(3)
-      expect(items.first).to include(actor: 1, action: 28, victim: 2, times: 1, duration: 0, time: 1_792_540_000)
-      expect(items.first[:story]).to eq([ "quarrels with %s", "is no friend of %s" ])
-      expect(items[1]).to include(actor: 2, victim: 1, times: 3, duration: 600)
-      expect(items[1][:story].first).to eq("sends %s a postcard")
+      expect(items.first).to include(actor: 1, action: 15, victim: 0, times: 1, duration: 0, time: 1_793_468_256)
+      expect(items.first[:story]).to eq([ "opens its borders", "is open to visitors" ])
+      expect(items.last).to include(actor: 1, action: 28, victim: 2, times: 1)
+      expect(items.last[:story]).to eq([ "quarrels with %s", "is no friend of %s" ])
     end
 
     it "returns nothing when there is no news" do
