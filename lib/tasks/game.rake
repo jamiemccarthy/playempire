@@ -192,7 +192,8 @@ namespace :game do
     puts "Per-turn volume:"
     printf "%-6s %-9s %s\n", "Turn", "Commands", "Stored"
     puts "-" * 40
-    Command.where(game: game).group(:turn).count.sort.each do |turn, count|
+    # Commands stored with no turn sort last, shown as "nil".
+    Command.where(game: game).group(:turn).count.sort_by { |turn, _count| turn || Float::INFINITY }.each do |turn, count|
       bytes = Command.where(game: game, turn: turn).sum { |c| c.output.bytesize }
       printf "%-6s %-9d %s\n", turn || "nil", count, ActiveSupport::NumberHelper.number_to_human_size(bytes)
     end
