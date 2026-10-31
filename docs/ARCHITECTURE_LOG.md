@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-31 — Ontology review: wording and completeness
+No behavior changed. The options invariant now includes whether a game uses
+food (R-19). **refresh status** says it runs in development too, queues the
+starvation reads and replaces the game clock. **play input** points to all
+three rate-limit tiers. `Game`'s associations and **admin destroy**'s list are
+complete, and ContainerRestart has its own field table. The display-name
+checks and the meaning of "won" that D-66 proposes are tagged [P]. R-22 names
+the `restarting` status. CRITERIA's "Decided, not built" heading, whose rows are
+all built, is now "Play-page aids", and its Status drops the `bestpath` note
+that recordings answered.
+
 ### 2026-10-31 — A weekly summary email to admins
 Each admin gets a weekly mail with the week's container crashes per game, the
 games created, started and finished, and the dashboard's findings when it's sent

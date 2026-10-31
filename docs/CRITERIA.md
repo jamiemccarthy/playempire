@@ -52,7 +52,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update, BLITZ and whether food is needed (NOFOOD); `max_btus` reaches all three; the schedule and `Game` carry the same `update_minutes` | automated |
+| R-19 | a set of game options | invalid options raise with every problem named; the container environment, econfig and `Game` attributes carry the same world size, ETUs per update, BLITZ and whether the game uses food (NOFOOD); `max_btus` reaches all three; the schedule and `Game` carry the same `update_minutes` | automated |
 | R-20 | options with and without `starts_at` / `ends_at`, and a creation-time anchor | **render schedule** produces the three shapes, a game with no `starts_at` counting from its creation minute; times in `YYYY-MM-DD HH:MM` UTC; Empire's own parser (`empsched`) reads each as intended, and an anchored schedule keeps the same update times whenever it is read | automated |
 | R-21 | create-game options | the request writes a `pending` row and queues provisioning with the options; a duplicate name refused with an error the form shows, including one created between the check and the insert; provisioning writes the config files, builds the world with `files` and `fairland` only when the data volume has no `newcap_script`, creates a labeled container once, runs again until "Listening on", then queues setup | automated |
 | R-107 | a game created with a past `starts_at`; a local `starts_at` / `ends_at` with a browser zone name | a start more than `GameOptions::PAST_START_LIMIT` in the past is refused with a message saying to pick a later time or leave it blank, and no game is created; a start within that limit, or now, is stored blank, so the game starts once set up; a future start is kept; options rebuilt by `GameOptions.restore` keep the stored start; a local time is stored as the UTC instant that zone has on that date, including either side of a daylight-saving change; a missing or unknown zone is refused; the form keeps what was typed | automated |
@@ -60,7 +60,7 @@ table disagree.
 | R-113 | a time on any page, player or admin | rendered as a `<time>` the browser rewrites into the viewer's zone, with UTC as the text without JavaScript (a time of day alone when asked for); the admin game page adds Rails' relative phrase; no view formats a time itself | automated |
 | R-76 | creating a game | provisioning reads `newcap_script` from the game's data volume and stores its capitals once as `planned_capitals`, refusing a count other than `num_countries`; setup reads them from there | automated |
 | R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
-| R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running` / `exited`; missing container → `NotFound` | automated |
+| R-22 | container manager calls | create uses only the fixed template (image, mounts, limits, label); list parses status to `running`, `restarting` or `exited`; missing container → `NotFound` | automated |
 | R-23 | a booted world | **set up game** stores the deity password before sending it; creates each missing country with `add` and `newcap`; a question mid-command raises `Interrupted` with the password redacted; logs in as every country; goes `running`, or stays `pending` with start and reminder jobs scheduled; a second run refuses | automated |
 | R-24 | country attributes | name ≤ `Country::NAME_LENGTH`, ASCII letters and digits with single spaces between words, starting with a letter, stray spaces squished, unique in the game, not `POGO` in any case; number in `Country::NUMBERS`; one country per user per game; password generated on create | automated |
 | R-25 | a claim | the lowest unclaimed country is taken with `SKIP LOCKED`; the name is checked locally, then renamed on the server, then logged in under; only then is the row written; Empire's refusal text becomes the reason; nothing is written on failure | automated |
@@ -165,7 +165,7 @@ table disagree.
 | R-105 | every command the app sends without the player typing it (pane reads, keepalive, play-page aids) | each costs no BTUs in the command table | automated |
 | R-86 | the game images in production | the pre-app-boot hook pulls `GameContainers::Docker::PRODUCTION_IMAGE` and `PRODUCTION_TOOLS_IMAGE` onto each host before anything boots | automated |
 
-### Decided, not built
+### Play-page aids
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
@@ -215,7 +215,7 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-10-22)
+## Status (2026-10-31)
 
 **Not yet covered**: X-1, X-3 (no game has finished yet).
 
@@ -227,10 +227,9 @@ R-93 — a click on a link is checked in a browser; Enter on a focused link is
 not (it is a native `<button>`, so Enter fires the same click).
 R-98 — the specs give the capital `xcap`/`ycap` stubbed values; the field
 names are checked against a captured `xdump` header, not a live capital.
-R-102 — the headline specs read a hand-written `xdump news` fixture, because
-no development country had left sanctuary to capture one.
-R-75 — the `bestpath` replies the parser spec reads are written from
-`best.c`, not captured from a running game.
+R-102 — the away-headline specs read a hand-written `xdump news` fixture;
+they can now be recorded from a real game (`EmpireReplies`, with a setup
+block that runs `break`), but haven't been.
 R-101 — the masked `xdump relat` fixture is a captured deity dump with one
 country's values set to -1 by hand, since capturing a player's needs that
 player's password.

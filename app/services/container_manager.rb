@@ -72,7 +72,7 @@ class ContainerManager
   def remove_volumes(container_name) = call(Net::HTTP::Delete, "#{game_path(container_name)}/volumes")
 
   # Every container labeled empire.game_id, as hashes with :id, :name,
-  # :labels and :status ("running" or "exited").
+  # :labels and :status ("running", "restarting" or "exited").
   def list
     body(call(Net::HTTP::Get, "/containers", read_timeout: LIST_TIMEOUT))["containers"].map do |container|
       container.transform_keys(&:to_sym)

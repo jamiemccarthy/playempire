@@ -102,8 +102,10 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `empire_host`, `empire_port` | string, integer | where the gateway connects; set by `GameProvisionJob` with the container; when empty, `config.x.empire_default_host` (127.0.0.1 in development, none in production) and 6665 |
 | `container_name` | string, nullable | `playempire-game-<id>`; nil until `GameProvisionJob` creates the container |
 
-Has many: countries, game reservations, commands, messages, world snapshots,
-slices. The deity country (number 0, `Game::DEITY_NAME` = `POGO`) has no row.
+Has many: countries, game reservations, planned capitals, commands, messages,
+world snapshots, slices, serious matches, container restarts, and reports
+(kept with no game when the game is destroyed). The deity country (number 0,
+`Game::DEITY_NAME` = `POGO`) has no row.
 
 ### 1.3 Country
 
@@ -254,8 +256,18 @@ overlays.
 
 ### 1.12 Game container
 
-*Serves: G-8.* Outside the app; its crash history is kept as **ContainerRestart** rows (`container_restarts`: `game_id`, Docker's `restart_count` when seen, `restarts` new since the last row, `created_at`). One per game, named `playempire-game-<id>`,
+*Serves: G-8.* Outside the app. One per game, named `playempire-game-<id>`,
 created by the game-containers service (`GameContainers::Docker`) with label `empire.game_id`, volumes `<name>-config`, `<name>-data` and `<name>-backup`, `--restart unless-stopped`, memory and CPU limits, and `GameContainers::Docker::SECURITY_OPTIONS`. The game image is built on an empty base and holds only Empire's programs, the C libraries they load, and `empire-backup`, which is also its `/bin/sh`; it has no shell and no other tools (`R-88`). It runs as the unprivileged user `empire` (uid 10001), which owns the data and backup directories. The short-lived helpers that write and read volume files run a separate tools image, which has a shell, as the same uid, with the volume at `/volume`. With `EMPIRE_CONTAINER_NETWORK` set (production: `playempire-games`) it joins that network and the gateway connects by container name; without it (development, gateway on the host) it publishes 6665 on 127.0.0.1 at `GameContainers::DEV_PORT_BASE` + the game's id. `.kamal/hooks/pre-app-boot` pulls `GameContainers::Docker::PRODUCTION_IMAGE` and the tools image on every deploy (`R-86`).
+
+**ContainerRestart** (`container_restarts`): the container's crash history,
+which Docker itself doesn't keep (**admin weekly summary**, D-73).
+
+| Field | Notes |
+|---|---|
+| `game_id` | FK |
+| `restart_count` | Docker's restart count for the container when this row was written |
+| `restarts` | how many of those are new since the game's previous row; all of them when the count went down |
+| `created_at` | when the reconciler saw the change |
 
 ---
 
@@ -278,7 +290,7 @@ Each is checked by the CRITERIA row named.
 - **The game image holds no shell and no program but Empire's own and its backup** (G-1). Its `/bin/sh` runs only the backup. `R-88`.
 - **Only the game-containers service has Docker access**, and it manages game containers and nothing else (G-1). It takes a game id and checked data, never an image, mount, network or capability; only the web role shares its secret; it returns no container's environment. `R-89`.
 - **Every container the game-containers service runs, game or helper, runs unprivileged** (G-1): as the image's `empire` user, with no Linux capabilities, no way to gain privileges, a read-only filesystem outside its volumes, a process limit and no core dumps (`GameContainers::Docker::SECURITY_OPTIONS`). `R-87`.
-- **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs and BLITZ. `R-19`.
+- **The `Game` row, the container environment and the econfig agree** on world size, ETUs per update, maximum BTUs, BLITZ and whether the game uses food. `R-19`.
 - **Status moves `pending` → `running` → `finished`.** `stopped` is entered from `pending` or `running` when an admin stops the container and left for the same status when they start it (`R-73`).
 - **A `(game, country, sequence)` journal key is written at most once.** `R-37`.
 
@@ -482,7 +494,7 @@ uniqueness race re-finds the winner's row.
 ```
 session = open session for (game, current user's country)
 empty line and not at a question → do nothing
-at a command prompt: apply the strict / relaxed rate limit for the command, per country
+at a command prompt: apply the command's rate limit, per country (**rate-limit free commands**)
 name moderation refuses → the command status line says so; send nothing
 echo the line (or show it on the question's line when answering)
 send line, with the prompt it was checked against (a command prompt, or the open question)
@@ -632,11 +644,13 @@ a signed-in player with no country in the game:
 `:f202608_country_rename`. Once per country (`renamed_at`), the same
 server-first steps as claiming.
 
-**refresh status** — *Serves: G-4.* `GameStatusRefreshJob`, every minute in
-production: for each running, set-up game, read `xdump game` (turn) and
-`xdump updates` (next update) on a deity session and write them to the row.
+**refresh status** — *Serves: G-4.* `GameStatusRefreshJob`, every minute
+(in development too): for each running, set-up game, read `xdump game` (turn)
+and `xdump updates` (next update) on a deity session and write them to the row.
 When the turn has advanced, also write `last_update_at`: the `next_update_at`
-it replaces, or now if that was unknown.
+it replaces, or now if that was unknown, and queue a `StarvationReadJob` for
+each claimed country (**warnings pane**). A changed reading replaces the
+**game clock** on every country's stream.
 
 **evaluate ending** — *Serves: G-7.* `GameEnder#call`.
 ```
@@ -644,7 +658,7 @@ return unless running and ending_rule
 scheduled:     ends_at passed → finish game
 last_standing: return if turn unknown or turn == ending_checked_turn
                read the world; on success ending_checked_turn = turn
-               more than one country, and at most one holds any sector → finish game
+               the game has more than one country row, and at most one country holds any sector → finish game
 admin_declared: nothing here
 ```
 `GameEvaluationJob` runs it every minute for each running game with an ending
@@ -696,9 +710,9 @@ start: docker start; if stopped: status = status_before_stop, status_before_stop
 The last line is there because `GameStartJob` skips a game that isn't
 pending, so a start time that passed while the game was stopped needs another
 run. Jobs that act on running games skip a stopped one. Destroy (D-55) needs the game's name typed to confirm; it deletes
-the row and everything recorded about the game (countries, messages,
-commands, snapshots, slices, serious matches), keeps the game's reports with
-no game, then queues `GameContainerRemovalJob` to remove the container and
+the row and everything recorded about the game (every association on `Game`:
+countries, reservations, capital plan, messages, commands, snapshots, slices,
+serious matches, container restarts), keeps the game's reports with no game, then queues `GameContainerRemovalJob` to remove the container and
 its `-config`, `-data` and `-backup` volumes (`remove_volumes` refuses any name but
 `playempire-game-<id>`). A job queued for the destroyed game
 (start, reminder) is dropped when it runs.
@@ -946,7 +960,7 @@ every chapter, and a chapter left empty is left out too. Pages take Empire's
 level, except where `ManualController::LEVEL_OVERRIDES` sets one (Kill is
 Expert: it is about the connection, not the game) (`R-119`).
 
-### 4.9 Site gates
+### 4.9 Site gates and admin pages
 
 **launch gate** — *Serves: G-8.* `ApplicationController#enforce_launch_gate`.
 While `:f202608_launched` is off, outside development, for non-admins: `/`
@@ -1304,9 +1318,11 @@ a finished game's standings show each country with its player's display name
 (`GamesHelper#player_names`). No player page shows an email address.
 ```
 set (signed-in player): refused once display_name is set — "ask an admin"
-  squish spaces; length User::DISPLAY_NAME_LENGTH; NameFormat::PATTERN, as country names (D-70)
-  unique ignoring case (index on lower(display_name)); not in User::RESERVED_DISPLAY_NAMES [P];
-    refused if Masking would change it, like a ship name
+  squish spaces; NameFormat::PATTERN, as country names (D-70)
+  length User::DISPLAY_NAME_LENGTH, at least 3 [P, D-66]
+  unique ignoring case (index on lower(display_name)) [P, D-66]
+  not in User::RESERVED_DISPLAY_NAMES [P, D-66]
+  refused if Masking would change it, like a ship name [P, D-66]
 an admin changes or clears it at /admin/users (Admin::UsersController, R-123), with the same checks;
   a cleared name means the player chooses again before their next post
 ```
@@ -1319,7 +1335,7 @@ from their countries each time (`User#games_started_count`,
 started  = countries held (a country is claimed only as its game starts, or while it runs)
 finished = those whose game is finished
 won      = finished games where the player's country is first in the standings and alone
-           there (more sectors than the next); a tie at the top is nobody's win [P]
+           there (more sectors than the next); a tie at the top is nobody's win [P, D-66]
 ```
 
 ---
@@ -1337,7 +1353,7 @@ through the player's own session instead.
 | `GameSetupJob` | after the container is ready | deity session | countries, game |
 | `GameStartJob` | at `starts_at` | reservations; deity session through claim | countries, game status |
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
-| `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at` |
+| `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at`; the game clock; queues `StarvationReadJob` when the turn advances |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
 | `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity | `ending_checked_turn`, finish |
 | `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry, container restarts |

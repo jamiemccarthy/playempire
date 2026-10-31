@@ -163,7 +163,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-55 Destroying a game deletes its whole record, and is meant to be rare — *Decided*
 - **Alternatives:** refuse to destroy a game with history; keep the history rows with no game; soft-delete the game.
-- **Why:** finishing is how a game normally ends, and a finished game keeps everything for its page and the forums. Destroy is for a game that should leave no trace, so every association on `Game` is `dependent: :destroy`, and the admin types the game's name before the button works. Reports are the exception: they are kept with no game, because a report outlives the text it flags (D-41). The row goes first and `GameContainerRemovalJob` then removes the container and its named volumes, so a Docker failure is retried and never leaves a row pointing at nothing. `ContainerManager#remove_volumes` accepts only an app-created game container's name, so a bug can't remove any other volume on the host. Destroy is an admin page action only; no API should offer it.
+- **Why:** finishing is how a game normally ends, and a finished game keeps everything for its page and the forums. Destroy is for a game that should leave no trace, so every association on `Game` is deleted with it, and the admin types the game's name before the button works. Reports are the exception: they are kept with no game, because a report outlives the text it flags (D-41). The row goes first and `GameContainerRemovalJob` then removes the container and its named volumes, so a Docker failure is retried and never leaves a row pointing at nothing. `ContainerManager#remove_volumes` accepts only an app-created game container's name, so a bug can't remove any other volume on the host. Destroy is an admin page action only; no API should offer it.
 
 ## History
 
@@ -370,7 +370,8 @@ C source (`~/Projects/empserver-docker`).
 
 **Normal use.** An admin creates a game; players reserve a country and get a
 reminder; at the start time the reservations become countries and updates
-begin. Each player plays from one page: the transcript, the map and nation
+begin. A game started at once, or one with free countries, takes players who
+join until some country leaves sanctuary. Each player plays from one page: the transcript, the map and nation
 panes, messages, and help as they type. When the ending rule is met the game
 finishes, and its history becomes public.
 
