@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-10-30 — Budget gets its own pane
+The warnings pane held both Empire's `starvation` report and the player's
+latest `budget`. Budget isn't a warning and was always there, so it moved to
+its own **budget pane** (R-121, its own `budget-pane` stream target). The
+warnings pane now shows starvation only when the report names something that
+will starve, and "(none)" otherwise (R-100). The first-session checklist's
+command names became the buttons that fill the command field, and its `sect`
+step was dropped.
+
 ### 2026-10-30 — `read` reaches Empire again
 `read` was intercepted with the other communication commands, which left
 Empire's own notices (attacks, sales, a deity's changes) with no reader. It

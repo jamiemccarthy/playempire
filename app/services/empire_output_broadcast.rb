@@ -16,6 +16,7 @@ class EmpireOutputBroadcast
 
   CLOCK = "game-clock".freeze
   WARNINGS = "warnings-pane".freeze
+  BUDGET = "budget-pane".freeze
   CHECKLIST = "checklist-pane".freeze
   COMMAND_STATUS = "command-status".freeze
   # Where a new-message alert is appended: an element outside the transcript
@@ -75,7 +76,8 @@ class EmpireOutputBroadcast
     )
   end
 
-  # Swaps the warnings pane for a freshly rendered one on the country's page.
+  # Swaps the warnings pane (starvation, R-100) for a freshly rendered one on
+  # the country's page.
   def self.warnings(game:, country:)
     record = Country.joins(:game).find_by(games: { name: game }, name: country)
     return unless record
@@ -84,6 +86,19 @@ class EmpireOutputBroadcast
       stream_name(game: game, country: country),
       target: WARNINGS,
       partial: "plays/warnings",
+      locals: { country: record }
+    )
+  end
+
+  # Swaps the budget pane for a freshly rendered one (R-121).
+  def self.budget(game:, country:)
+    record = Country.joins(:game).find_by(games: { name: game }, name: country)
+    return unless record
+
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream_name(game: game, country: country),
+      target: BUDGET,
+      partial: "plays/budget",
       locals: { country: record }
     )
   end

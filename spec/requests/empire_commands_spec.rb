@@ -254,7 +254,7 @@ RSpec.describe "Empire commands from the play page", type: :request do
       expect(prompt.first).to eq("command")
     end
 
-    it "runs budget, which reaches the warnings pane" do
+    it "runs budget, which reaches the budget pane" do
       @replies = EmpireReplies.use(self, "empire_commands/budget", &break_sanctuary("Budget"))
       play_as("Budget")
 

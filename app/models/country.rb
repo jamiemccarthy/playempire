@@ -56,8 +56,8 @@ class Country < ApplicationRecord
   # (src/lib/commands/strv.c), in which case nothing can starve.
   NO_FOOD_REPLY = "No food is required in this game".freeze
 
-  # False once Empire has said the game needs no food, so the warnings pane
-  # has nothing to say about starvation.
+  # False once Empire has said the game needs no food: the map then offers no
+  # Food layer, and StarvationReadJob stops reading.
   def starvation_can_happen? = starvation_output.to_s.strip != NO_FOOD_REPLY
 
   # What Empire's `starvation` prints for each sector, ship or unit that will

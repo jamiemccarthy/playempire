@@ -1,0 +1,18 @@
+<%# The player's latest `budget` output, as Empire printed it (R-121, D-17).
+    Never run by the page, since it costs a BTU (D-58): it fills when the player
+    types it. Replaced in place over the country's stream; reads only this
+    country's stored rows and never contacts Empire. %>
+<% budget = Command.latest_budget(country) %>
+<section id="budget-pane" class="pe-shell__budget">
+  <h4 class="pe-shell__pane-title">
+    Budget
+    <span class="pe-text-secondary"><%= budget ? "as of turn #{budget.turn || 'unknown'}" : "not run yet" %></span>
+  </h4>
+  <div class="pe-shell__pane-body">
+    <% if budget %>
+      <%= safe_join(budget.output_text.lines.map { |line| tag.div(empire_linked_coordinates(line.chomp), class: "pe-transcript__line") }) %>
+    <% else %>
+      <p class="pe-text-secondary">Type <code>budget</code> to fill this in. It costs 1 BTU.</p>
+    <% end %>
+  </div>
+</section>

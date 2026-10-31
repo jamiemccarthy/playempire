@@ -30,8 +30,8 @@ class CommandJournal
       command: command,
       output: Command.gzip(JSON.generate(output))
     )
-    # Typing `budget` is what fills the warnings pane's budget section (R-100).
-    EmpireOutputBroadcast.warnings(game: game.name, country: country.gateway_name) if Command.budget?(command)
+    # Typing `budget` is what fills the budget pane (R-121).
+    EmpireOutputBroadcast.budget(game: game.name, country: country.gateway_name) if Command.budget?(command)
     # Each typed command may tick a step of the first-session checklist (R-104).
     EmpireOutputBroadcast.checklist(game: game.name, country: country.gateway_name) unless FirstSessionChecklist.new(country).dismissed?
     command_row

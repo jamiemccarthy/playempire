@@ -981,7 +981,7 @@ the number of games.
 **[D]** (D-56). All built: **game clock**, **command history**,
 **linked coordinates**, **transcript links**, **hidden-tab alerts**, **sector inspector**,
 **map layers**, **units on the map**, **map navigation**, **sector table**,
-**warnings pane**, **news and relations**, **while you were away**,
+**warnings pane**, **budget pane**, **news and relations**, **while you were away**,
 **question choices** and **first-session checklist**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
@@ -1151,10 +1151,10 @@ second click on it ascending (then toggles), in the browser
 (`sector_table_controller.js`), contacting nothing. The sort is
 kept in `sessionStorage` and re-applied after each map refresh.
 
-**warnings pane** — *Serves: G-5.* (`R-100`). Empire's own `starvation` and
-`budget` output, shown as Empire printed it (G-3: Empire does the calculation;
-D-17: nothing is parsed). Each section names the turn its output is from, so
-old output reads as old.
+**warnings pane** — *Serves: G-5.* (`R-100`). Empire's own `starvation`
+report, shown as Empire printed it (G-3: Empire does the calculation; D-17:
+nothing is parsed), and only when it names something that will starve. It
+names the turn the report is from, so an old report reads as old.
 ```
 starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued by
   GameStatusRefresher when the turn advances
@@ -1163,15 +1163,21 @@ starvation (costs no BTUs): StarvationReadJob, one per claimed country, enqueued
   stores output, game turn and time on the country, then replaces the pane over the country's stream
   a refused read (player mid-question, gateway down) keeps the earlier output, labeled with its own turn
   Empire's "No food is required in this game" (its NOFOOD option) → no further reads for that country
-  the section shows only when the stored output has a " will starve " line (Country#starving?);
-    otherwise the pane says "(none)" above the budget section
-budget (costs a BTU, so never run by the page; D-58):
-  shown from the country's latest `commands` row whose first word is a prefix of `budget`
-    (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
-  CommandJournal.record of such a row → replace the pane over the country's stream
-both sections: Empire's text, escaped, one line per row; sector coordinates become the
-  buttons of linked coordinates (R-93); each section heads "as of turn N" or "turn unknown",
-  and budget, before any output, "not run yet"
+shown only when the stored output has a " will starve " line (Country#starving?): Empire's text,
+  escaped, one line per row, sector coordinates as the buttons of linked coordinates (R-93),
+  headed "as of turn N" or "turn unknown"
+otherwise the pane says "(none)"
+```
+
+**budget pane** — *Serves: G-5.* (`R-121`). The player's latest `budget`
+output, shown as Empire printed it, with the turn it is from. Budget costs a
+BTU, so the page never runs it (D-58); it fills when the player types it.
+```
+shown from the country's latest `commands` row whose first word is a prefix of `budget`
+  (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
+CommandJournal.record of such a row → replace #budget-pane over the country's stream
+Empire's text, escaped, one line per row; sector coordinates as the buttons of linked coordinates (R-93)
+headed "as of turn N" or "as of turn unknown"; before any output, "not run yet" and how to fill it
 ```
 
 **news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
@@ -1468,7 +1474,8 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 | `command-status` | replace | a `refused` payload; cleared by the browser on the next send |
 | `tab-alert-feed` | append | a message arrives (a hidden alert, counted by **hidden-tab alerts**) |
 | `game-clock` | replace | the turn or next update changes (**game clock**) |
-| `warnings-pane` | replace | a new `starvation` read is stored, or a `budget` command is journaled (**warnings pane**) |
+| `warnings-pane` | replace | a new `starvation` read is stored (**warnings pane**) |
+| `budget-pane` | replace | a `budget` command is journaled (**budget pane**) |
 | `checklist-pane` | replace | a command is journaled and the checklist isn't dismissed (**first-session checklist**) |
 | `empire-prompt` | replace | a payload with a prompt |
 | `command-btus` | replace | a payload with a command prompt (the BTU count beside Send) |
