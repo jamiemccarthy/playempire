@@ -74,9 +74,11 @@ server source; `info Update-sequence` describes it too):
    reserve shrinks; countries far behind the leader may catch up a little.
 8. **Mobility** added to every sector and unit.
 
-A country whose treasury is below zero skips step 3's building and
-production and step 5's deliveries and distribution entirely: "industries
-are on strike".
+A country whose treasury goes below zero is on strike ("industries are on
+strike"). The update keeps a running balance as it goes, so a country can go
+broke partway through: from then on it skips step 3's building and
+production and step 5's deliveries and distribution (`economy.md` § Taxes
+and budget).
 
 ## The four national levels
 

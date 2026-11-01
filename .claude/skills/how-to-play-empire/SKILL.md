@@ -152,14 +152,20 @@ After breaking:
    moves out of it until the next update, and it counts as founded by you, so
    it needs no garrison. Civilians and military claim land alike; civilians
    then work fully and pay tax, while a soldier does the work of 0.4 of a
-   civilian and costs ten times a civilian's tax in pay. A sector left with
-   no one in it is no longer yours (`move` asks before it empties one).
+   civilian and costs ten times a civilian's tax in pay, and only civilians
+   breed. A sector left with no civilians, military or land units of yours
+   is no longer yours (`move` asks before it empties one). `explore` needs
+   an active capital and money in the bank; without either it answers
+   `"explore" is not a legal command`.
 4. **`designate`** — sets what a sector you own is *for* (see Sectors,
    below); it needs no military there. Newly explored land is wilderness,
    which produces nothing; designating it a mine, an agribusiness (food), or
    another working type is what makes it start earning. It prints nothing
-   when it works; `census` shows a pending change as a second letter, and
-   `nmap` maps the new designations.
+   when it works. A sector under 5% efficiency changes at once; a built-up
+   one keeps its old letter on the map (and in `census`'s first letter)
+   while the old buildings come down over the next updates, with the new
+   type shown as `census`'s second letter, and `nmap` maps the new
+   designations.
 5. **`census x,y`** — one sector's figures: designation, efficiency,
    mobility, people, food and work. `commodity` shows its other goods and
    `resource` its ground.
@@ -211,7 +217,8 @@ from 0%. `show sect build` prints what each designation costs to build.
 
 Every sector's population is one of three items:
 
-- **civ** — civilians. They pay taxes, work, and grow, and their loyalty
+- **civ** — civilians. They pay taxes, work, and grow (military don't
+  breed), and their loyalty
   depends on your country's happiness level (see
   `references/nation-levels.md`).
 - **mil** — military. They cost ten times what a civilian pays in tax. In a
@@ -320,7 +327,7 @@ actually reaches for:
 | `build` | Construct a ship, plane, land unit, or nuke. |
 | `work` | Spend an engineer land unit's mobility to raise a sector's efficiency faster than the update would. |
 | `show` | Look up reference tables — sector build costs, item stats, ship/plane/land-unit stats, product formulas. Doesn't touch your own data; it's the in-game manual. |
-| `nation` | Your country's summary: capital, tech, research, education, happiness, money, reserve. |
+| `nation` | Your country's summary: capital, tech, research, education, happiness, money, reserve. Free (0 BTU), as are `census` and `map`. |
 | `version` | Server version and a few global constants (like the tech factor). |
 
 `show` is worth learning early and often — `show sect build`, `show ship
@@ -340,7 +347,9 @@ gateway intercepts Empire's own `telegram`, `announce`, `flash`, `wall` and
 player writes to *a country*, *every country*, or *your allies* (the countries
 you've declared Allied). Relations don't limit who can be written to;
 blocking another player does, both ways (`references/playempire-screen.md` §
-Sidebar panes). Empire's `read` still works, but its mailbox holds only
+Sidebar panes). Messages aren't end-to-end encrypted, and the site's admins
+can read them, so tell players not to put real-world passwords or personal
+secrets in one. Empire's `read` still works, but its mailbox holds only
 notices the game itself writes: attacks on you, a deity's changes.
 
 The game-side toolkit:

@@ -40,10 +40,14 @@ just advances the world (`nation-levels.md` § The update).
   arguments — `move` asks for a path, `designate` for a type), the question
   appears at the end of the transcript and the button changes to **Answer**:
   the next line answers the question instead of starting a new command.
-  An empty answer backs out of most questions; for `move` and `explore`
-  directions, `h` stops. Careful with stray letters: some answers are
-  meaningful (`n` to `designate` means nuclear plant). The `empire-server`
-  skill's prompt section has the details per command.
+  An empty answer backs out of most questions, changing nothing; a few
+  complain as they go (an empty answer to `designate` prints "No such
+  designation"). For `move` and `explore` directions, `h` stops where you
+  are. Careful with stray letters: some answers are meaningful (`n` to
+  `designate` means nuclear plant). Typing the whole command on one line
+  (`designate 3,4 h`) skips the questions. Every question the server can
+  ask is listed, with its exact text, in `lib/empire_commands/prompt_catalog.yml`
+  (the `empire-server` skill explains it).
 - The **BTU** count beside the button is the player's BTUs as of the last
   command prompt. Players never see Empire's raw prompt numbers; the gateway
   reads them.
@@ -60,11 +64,15 @@ just advances the world (`nation-levels.md` § The update).
   island (`SKILL.md` § The world), so early on the map is mostly empty.
 - Before `break` the map can't be read at all; the pane says so.
 - It refreshes after each command's output and each update, never on a timer.
-- **Buttons above the map**: the first row colors the map by **None**,
-  **Efficiency**, **Mobility**, **Civilians**, **Military**, or **Food** (Food
-  appears only in games where people eat). Then zoom out, zoom in, **Show
-  capital**, and open the map full-size. The map scrolls; there are no pan
-  buttons.
+- **Buttons above the map**: the first row shades each owned sector by one
+  figure — **None** (the default), **Efficiency**, **Mobility**,
+  **Civilians**, **Military**, or **Food** (Food appears only in games where
+  people eat). A stronger fill means more: efficiency against 100%,
+  mobility against its 127 cap, and civilians, military and food against
+  your own largest sector. It's a glance aid with no legend; the sector box
+  or `census` gives the numbers. The choice is remembered in the browser and
+  sends nothing to the game. Then zoom out, zoom in, **Show capital**, and
+  open the map full-size. The map scrolls; there are no pan buttons.
 - **Clicking a sector** selects it and fills the **sector box** beside the
   map:
   - a sector the player owns: coordinates, designation (a pending change
@@ -95,10 +103,17 @@ just advances the world (`nation-levels.md` § The update).
   countries **you** have declared Allied, read from the game when you send).
   Relations don't gate messages; blocking does: a player can block another,
   which stops messages both ways in every game, and can report a message to
-  the site's moderators. The pane shows the unread count and a **Browser
-  notifications** checkbox; while the tab is hidden its title counts new
-  messages.
-- **Nation** — the `nation` report (money, levels, reserve, capital).
+  the site's moderators. Messages are stored by the site and are not
+  end-to-end encrypted: the site's admins can read any of them, not only
+  reported ones, so players shouldn't put real-world passwords or anything
+  personal and secret in one. The pane shows the unread count and a
+  **Browser notifications** checkbox; while the tab is hidden its title
+  counts new messages.
+- **Nation** — the country's figures (money, levels, reserve, capital) and
+  tables of its ships, planes, land units and nukes. The site fills it
+  itself from free reads, so it needs no command and costs no BTUs; it's
+  empty while the country is in sanctuary. `nation` at the prompt prints the
+  same figures, also free.
 - **News and relations** — the newest eight world headlines, and for each
   other country the relation each side has declared ("you neutral, they
   hostile"). Blank until `break`.

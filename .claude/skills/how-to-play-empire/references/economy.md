@@ -133,9 +133,12 @@ command:
   and what's left after that to building or repairing ships, planes, land
   units and nukes there.
 
-A sector can be switched off with `stop <SECTS>` and back on with `start`:
-a stopped sector neither builds efficiency nor produces (`census` shows it in
-the `prd` column).
+`stop sector <SECTS>` switches a sector off for the next update: it neither
+builds efficiency nor produces nor works on units there, but still pays tax
+and upkeep and distributes goods (`census` shows it in the `prd` column).
+Stop orders expire at the update, so a stop lasts one update unless
+repeated; `start sector <SECTS>` cancels one before then. A sector you
+conquer starts out stopped for the update that follows.
 
 The `work` *command* is something else: an engineer land unit spends its own
 mobility to raise a sector's efficiency directly (6 mobility per 1% at 100%
@@ -214,8 +217,9 @@ they compose:
   settings and stock levels.
 - **`cutoff`** — reports each sector's current `deliver` thresholds and
   directions.
-- **`route`** — traces the path goods would actually travel between two
-  sectors.
+- **`route <ITEM> <SECTS>`** — draws each sector's `deliver` direction for
+  one item as an arrow, to check a chain of deliveries at a glance.
+  Distribution has no route display; `level` shows its settings.
 
 **Order at the update.** Distribution is one of the last things an update
 does, after growth, production and delivery. Every sector with a distribution
@@ -274,13 +278,16 @@ country, so it can go broke partway: from then on, sectors neither build
 efficiency nor produce, no goods are delivered or distributed, and each ship,
 plane or land unit whose upkeep can't be paid loses 12% efficiency instead
 (never below its minimum). Between updates, the commands that need money
-(`explore`, `build`, `attack`, `enlist`, `improve` and others) refuse until
-the treasury is back to zero or more.
+(`explore`, `build`, `attack`, `enlist`, `improve`, `demobilize` and others)
+disappear from the command list until the treasury is back to zero or more,
+answering `"explore" is not a legal command`; `list` marks them with `$`.
 
-To get out: taxes still come in, so cutting costs is usually enough. Fewer
-military is the biggest lever (`demobilize` turns military back into
-civilians, $5 each, optionally kept on the reserve list); `stop` sectors whose production you don't need
-this update, and hold off on new building.
+To get out: taxes still come in, so cutting costs is usually enough. `stop`
+sectors whose production you don't need this update and hold off on new
+building. Military pay is the biggest steady cost, but `demobilize` (which
+turns military back into civilians for $5 each) is refused while broke, so
+trim military while the treasury is still positive, when `budget` shows a
+shortfall coming.
 
 ## Buy, sell, and the market
 
@@ -314,8 +321,11 @@ current tech before they appear at all.
   least 60% efficient ("Sector … is not 60% efficient").
 - **What:** the type's lcm, hcm (and for some types guns, shells, military
   or radioactive material) must be in the building sector, plus the money,
-  and your tech must meet the type's requirement. A refusal names what's
-  short.
+  and your tech must meet the type's requirement. A wrong type code and too
+  little tech get the same reply, "You can't build that!", so check the code
+  against `show ship build` (which lists only what your tech allows) before
+  suspecting anything else. Missing materials or money get their own
+  messages.
 - **Growth:** a new ship starts at 20% efficiency, a plane or land unit at
   10%. Each update it grows, using the sector's leftover avail and more of
   the same materials, until 100%.

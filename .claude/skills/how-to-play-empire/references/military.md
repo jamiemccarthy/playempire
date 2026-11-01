@@ -56,9 +56,9 @@ of it:
 
 - `demobilize <SECTS> <NUMBER>` turns military back into civilians in the
   sectors you name. It asks "New civilians on active reserve? (y/n)"; answer
-  `y` and the same number is added to the reserve. It costs $5 per man, and
-  skips sectors under 60% efficiency or that you conquered rather than
-  founded. A negative number leaves that many military in each sector and
+  `y` and the same number is added to the reserve. It costs $5 per man, is
+  refused while the country is broke, and skips sectors under 60% efficiency
+  or that you conquered rather than founded. A negative number leaves that many military in each sector and
   demobilizes the rest.
 - `enlist <SECTS> <NUMBER>` turns civilians into military, drawing the men
   from the reserve. With an empty reserve it prints "No military reserves

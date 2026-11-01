@@ -61,7 +61,9 @@ pane (`playempire-screen.md` § Sidebar panes). Empire's own `telegram`,
 `announce`, `flash`, `wall` and `wire` commands are intercepted, and the
 gateway answers with a pointer to the pane. Relations don't gate messages; a
 player can block another country from the pane, which stops messages both
-ways.
+ways. Messages are stored by the site, not end-to-end encrypted, and the
+site's admins can read any of them; players shouldn't put real-world
+passwords or personal secrets in one.
 
 Empire's mailbox still exists: **`read`** shows the notices the game itself
 writes — the update's production report, attacks on your land, spies caught,
@@ -101,7 +103,8 @@ it, look:
   designation, owner, and figures rounded to the nearest 10: efficiency,
   civilians, military, shells, guns, petrol, food and gold bars, plus any
   land units and planes there. Costs 1 BTU, plus one more for each 40
-  sectors in the area named. Each look risks being caught, with a chance of
+  sectors in the area named, and needs an active capital. It reaches only
+  neighboring land, so it can't see across water. Each look risks being caught, with a chance of
   the target sector's military divided by 200 (100 military: a 50% chance):
   if the target's owner has declared you Neutral the spy is deported, if
   Hostile or At War the spy is shot (you lose one military, and it makes the
