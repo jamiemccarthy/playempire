@@ -139,10 +139,16 @@ but they work in two different ways:
   educated your people are: at high education, each unit counts for about
   half. Your civilians expect a minimum happiness of
   `(tech − 40)/40 + education/3`, which `nation` prints as "Happiness
-  needed". Below that level, each
-  sector you founded can turn disloyal, which lowers its work percentage
-  when its military is under a twentieth of its civilians, and can end in
-  revolt.
+  needed". Each sector has a
+  **loyalty** number, 0 (loyal) to 127 (not at all), which only a deity can
+  see; a player notices it through "Civil unrest" telegrams and falling work
+  percentage. Below
+  the needed happiness, sectors you founded can lose loyalty at each update;
+  starvation lowers it too; otherwise it drifts back toward 0. A sector
+  above 65 whose military is under a twentieth of its civilians loses work
+  percentage and may revolt; above 70 it refuses `enlist`. A conquered sector
+  starts disloyal, and becomes fully yours (as if you'd founded it) when its
+  loyalty reaches 0.
 
 ## Food and population
 
