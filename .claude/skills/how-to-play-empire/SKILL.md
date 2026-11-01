@@ -1,21 +1,14 @@
 ---
 name: how-to-play-empire
 description: >
-  How to actually play Empire, from zero — the world, the coordinate system,
-  a country's economy, and the commands a new player needs for a first
-  session and for ordinary play afterward. Load this when playing a country,
-  answering a player's question about game mechanics, or drafting
-  player-facing documentation about how the game works. This is the
-  player's-eye view: what a sector, a BTU, or a designation means to someone
-  typing commands. Also load it for questions about Playempire's own play
-  screen — the sidebar panes, the map's buttons and colors, the sector box, an
-  empty or "unknown" pane, the Send/Answer button, messages between players.
-  Server internals — the command table's permission bits, the wire
-  protocol, how Playempire's gateway relays commands — are out of scope;
-  where this skill needs the server's exact behavior it points into the
-  open-source server code instead. Tactics and strategy (how to win a war, when to attack, how
-  to read an opponent) are deliberately out of scope; this skill stops at
-  "here's what a fact means and what unit does what."
+  How to play Empire, the multiplayer strategy game, as it runs on
+  Playempire: sectors and designations, mobility, BTUs and the update, the
+  economy, what each military unit is for, diplomacy, and the commands a new
+  player needs. Also covers Playempire's play page: its panes, map buttons,
+  sector box, Send/Answer button and messages. Use it to answer any player's
+  question about how the game or the play page works, to play a country, or
+  to write player-facing docs, even when Empire isn't named. Not for
+  strategy or server internals.
 ---
 
 # How to play Empire
@@ -36,14 +29,34 @@ stops there: it does not teach war strategy, opening theory, or how to
 out-think an opponent. It does not cover the server internals, the gateway,
 or anything below the command line a player types.
 
-**Players see more than the command line.** Playempire's play page reads the
-game for the player and keeps it on screen: the map, every owned sector's
-figures (click it), the `nation` figures and unit tables, the `starvation`
-warnings, recent headlines and both sides' relations, refreshed after each
-command and each update (`references/playempire-screen.md`). So when a
-question is "how do I see X", point to the place on the page first; the
-command that prints the same thing as text is a footnote, worth it for
-details the page doesn't show or for picking sectors out with a selector.
+## Answering a player
+
+Most uses of this skill are a new player's question. What has worked:
+
+- **Point to the page first.** Playempire's play page reads the game for the
+  player and keeps it on screen: the map, every owned sector's figures (click
+  it), the `nation` figures and unit tables, the `starvation` warnings,
+  recent headlines and both sides' relations, refreshed after each command
+  and each update (`references/playempire-screen.md`). For "how do I see X",
+  name the place on the page; the command that prints the same thing as text
+  is a footnote, worth it for details the page doesn't show or for picking
+  sectors out with a selector.
+- **"Not a legal command" is a diagnosis.** Empire gives that reply for a
+  misspelled command, but also whenever the country lacks what the command
+  needs: still in sanctuary, broke (treasury below $0), or without an active
+  capital. Work out which before suggesting anything else.
+- **Check what this game has switched on.** Food, the market and a few other
+  mechanics differ per game (§ Game options differ). Before giving a number
+  or a warning that depends on one, say which setting it assumes, or point
+  the player to `version`.
+- **Most "nothing happened" answers are the update.** Efficiency,
+  production, growth, mobility and BTUs all change only at updates; a sector
+  makes nothing below 60% efficiency. Check those before looking for a bug.
+- **Say what words mean.** A new player doesn't know "BTU", "mobility" or
+  "designate"; give the plain meaning the first time a term appears.
+- When the skill doesn't settle a question, read the server source
+  (§ Checking a fact against the server's source) and say which file the
+  answer came from.
 
 ## The world
 
@@ -182,7 +195,7 @@ in the concepts behind those steps.
 
 ## Specifying sectors and units
 
-Every command above took a single coordinate, but most commands accept more
+A command can take a single coordinate, but most commands accept more
 than one sector or unit at a time:
 
 | Form | Means | Example |
@@ -210,8 +223,7 @@ fixed types above. What each designation produces is in
 and it scales nearly everything the designation does. **A sector produces
 nothing at all below 60% efficiency**; from 60% up, output scales with
 efficiency, so a mine at 80% produces four-fifths of what it would at 100%.
-Building it up
-costs money, uses the sector's spare labor (the **avail** column of
+Building it up costs money, uses the sector's spare labor (the **avail** column of
 `census`), and for some designations uses construction materials. It
 doesn't fall from neglect; combat and bombing damage it, and redesignating
 tears it down. A sector under 5% efficiency changes type at once and starts
@@ -224,8 +236,7 @@ from 0%. `show sect build` prints what each designation costs to build.
 Every sector's population is one of three items:
 
 - **civ** — civilians. They pay taxes, work, and grow (military don't
-  breed), and their loyalty
-  depends on your country's happiness level (see
+  breed), and their loyalty depends on your country's happiness level (see
   `references/nation-levels.md`).
 - **mil** — military. They cost ten times what a civilian pays in tax. In a
   sector you *conquered*, they also hold it down: with too few military
@@ -293,7 +304,8 @@ produces almost nothing for several updates afterward. Keep an eye on food
 stockpiles the way you'd keep an eye on money — running out isn't a warning,
 it's already the loss. In a game with food, the play page's Warnings pane
 shows Empire's `starvation` report after each update, naming every sector
-headed for trouble before the next one hits. `references/nation-levels.md` has the exact rates.
+headed for trouble before the next one hits. `references/nation-levels.md`
+has the exact rates.
 
 ## Game options differ — check `version`
 
@@ -385,8 +397,9 @@ command help, messages, nation, news and relations, first steps, warnings,
 budget), a map with a sector box beside it, the transcript of Empire's
 output, and a command box. The site fills most panes itself with reads that
 cost no BTUs; the Budget pane waits for the player to run `budget`, because
-the site never spends a player's BTUs. For any question about a pane, a button, the map's colors or an empty
-box, read `references/playempire-screen.md`.
+the site never spends a player's BTUs. For any question about a pane, a
+button, the map's colors or an empty box, read
+`references/playempire-screen.md`.
 
 ## Where this skill stops, and where to go next
 
@@ -415,8 +428,8 @@ The game's own manual (`info <topic>`) is the exhaustive original
 documentation on anything this skill compresses — longer than a first read
 needs. In this deployment the gateway doesn't pass `info` to the server: typing
 it at the game prompt shows the topic in the play screen's help pane, and the
-whole manual is on the site at <https://playempire.net/manual>. The troff sources are in the server
-repository's `info/` directory (below).
+whole manual is on the site at <https://playempire.net/manual>. The troff
+sources are in the server repository's `info/` directory (below).
 
 ## Checking a fact against the server's source
 
