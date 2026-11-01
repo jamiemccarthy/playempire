@@ -38,9 +38,20 @@ export default class extends Controller {
     event.preventDefault()
     this.history = []
     this.goingBack = false
+    // The frame still holds the last page read until the new one arrives, so
+    // it shows a loading line instead. Setting src fetches even when it is
+    // the url the frame already has.
+    this.frameTarget.replaceChildren(this.loadingNotice())
     this.frameTarget.src = url
     this.updateBack()
     this.showModal()
+  }
+
+  loadingNotice() {
+    const notice = document.createElement("p")
+    notice.className = "pe-shell__pane-loading"
+    notice.textContent = "Loading…"
+    return notice
   }
 
   // turbo:before-fetch-request: the frame is about to load a page — a link or

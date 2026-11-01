@@ -27,4 +27,17 @@ RSpec.describe "Manual", type: :system do
     uncheck "Expert"
     expect(page).to have_no_css(".pe-manual__entry-name", text: /\AKill\z/)
   end
+
+  # R-119
+  it "offers to show Expert pages when a search matches only those, and hides the offer once they show" do
+    visit manual_path(q: "technology")
+
+    expect(page).to have_css(".pe-manual__expert-matches", text: "1 Expert page matches.")
+    expect(listed?("Technology")).to be(false)
+
+    click_button "Show Expert pages"
+    expect(page).to have_css(".pe-manual__entry-name", text: /\ATechnology\z/)
+    expect(page).to have_checked_field("Expert")
+    expect(page).to have_no_css(".pe-manual__expert-matches")
+  end
 end

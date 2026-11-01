@@ -43,6 +43,15 @@
 
       <%= render "manual/page_list", pages_by_class: @pages_by_class, classes: ManualController::CLASSES - %w[Introduction] %>
     <% else %>
+      <%# Shown only while Expert is unticked, when the search matched pages
+          that hides; without it, a search matching only those looks empty. %>
+      <% if @expert_matches.positive? %>
+        <% more = @expert_matches < @pages.size %>
+        <p class="pe-manual__expert-matches">
+          <%= @expert_matches %> <%= "more " if more %>Expert <%= @expert_matches == 1 ? "page matches" : "pages match" %>.
+          <button type="button" class="pe-checklist__command" data-action="manual-expert#show">Show Expert pages</button>
+        </p>
+      <% end %>
       <%= render "manual/page_list", pages_by_class: @pages_by_class %>
     <% end %>
 

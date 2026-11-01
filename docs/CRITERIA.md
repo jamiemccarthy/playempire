@@ -145,7 +145,7 @@ table disagree.
 | R-61 | typed argument words | split as the server splits them, a double-quoted name being one word; each checked by the server's own rule for its kind and command, so a negative number passes only where the command reads one; a word still being typed checked only as a prefix; unknown kinds unchecked | automated |
 | R-62 | the prompt catalog | every sample translates or names why not; the catalog matches the C source when the checkout is present | automated |
 | R-63 | the manual | every `.t` page parses with no unhandled marker; every see-also and inline link resolves to a page or subject page | automated |
-| R-119 | the manual's front page and subject pages | Sector-types and Syntax are linked at the top and not in Concepts (a search still lists them there), followed by Introductions, Subjects, Concepts and Commands in that order; the Expert checkbox is unticked at first, and unticked leaves out every Expert page (Kill among them) and the Server chapter; ticked shows them; the browser keeps the choice | automated |
+| R-119 | the manual's front page and subject pages | Sector-types and Syntax are linked at the top and not in Concepts (a search still lists them there), followed by Introductions, Subjects, Concepts and Commands in that order; the Expert checkbox is unticked at first, and unticked leaves out every Expert page (Kill among them) and the Server chapter, and a search says how many matches that leaves out, with a button that ticks it; ticked shows them; the browser keeps the choice | automated |
 | R-120 | Empire's new-telegram notice and "Messages pane" in the transcript | each wording of the notice is a button that puts `read` in the command field without sending it; "Messages pane" opens the Messages modal; coordinates on the same line stay linked | automated |
 | R-64 | a route string from an origin | the Ruby and JavaScript walks land on the same sectors; `h` stops, `v` and `m` are skipped | automated |
 | R-65 | typing and clicking on the play page | coordinates highlight; direction letters in the path argument draw a route from the last coordinate, and in any other argument draw none; a click fills a sector argument only, including one offered among alternatives or named with a role, and adds to rather than replaces a sector typed for an earlier argument; the pointer is a crosshair while a click would fill the command and a pointing hand while it would select | automated |
@@ -215,7 +215,7 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-10-31)
+## Status (2026-11-01)
 
 **Not yet covered**: X-1, X-3 (no game has finished yet).
 
@@ -230,6 +230,3 @@ names are checked against a captured `xdump` header, not a live capital.
 R-101 — the masked `xdump relat` fixture is a captured deity dump with one
 country's values set to -1 by hand, since capturing a player's needs that
 player's password.
-R-119 — a search that matches only Expert pages, with the Expert checkbox
-unticked, shows an empty list with no hint that matches are hidden (#87).
-

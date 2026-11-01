@@ -31,7 +31,10 @@ class ManualController < ApplicationController
     @subjects = SUBJECTS
     @pages = load_all_pages
     @pages = @pages.reject { |p| p["level"] == "Obsolete" }
-    @pages = filter_pages(@pages) if params[:q].present?
+    if params[:q].present?
+      @pages = filter_pages(@pages)
+      @expert_matches = @pages.count { |page| expert_only?(page) }
+    end
     if params[:q].blank?
       @front_pages, @pages = @pages.partition { |page| FRONT_PAGES.include?(page["name"]) }
     end
@@ -80,6 +83,12 @@ class ManualController < ApplicationController
   def with_level_override(page)
     level = LEVEL_OVERRIDES[page["name"]]
     level ? page.merge("level" => level) : page
+  end
+
+  # Pages the manual lists only with Expert ticked: those Empire marks Expert,
+  # and the whole Server chapter (the .pe-manual__lists rules).
+  def expert_only?(page)
+    page["level"] == "Expert" || page["klass"] == "Server"
   end
 
   def filter_pages(pages)

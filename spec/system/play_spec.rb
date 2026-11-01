@@ -553,6 +553,40 @@ RSpec.describe "Playing a game", type: :system do
         page.evaluate_script("document.querySelector('dialog:modal .pe-modal__scroll').scrollTop")
       end
 
+      # What the Command help dialog shows the moment Open is clicked, read in
+      # the same tick as the click, before any page could have arrived.
+      def manual_on_open
+        page.evaluate_script(<<~JS).squish
+          (() => {
+            const section = document.querySelector("section.pe-shell__cmdhelp")
+            const open = [...section.querySelectorAll("h4 button")].find((button) => button.textContent.trim() === "Open")
+            open.click()
+            return document.querySelector("turbo-frame#manual-modal").textContent
+          })()
+        JS
+      end
+
+      it "opens on a loading line rather than the page last read, and still loads a page it already had" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+        within("dialog:modal") { click_link "move", exact: true }
+        expect(page).to have_css("dialog:modal h1", text: "MOVE")
+        click_button "Close"
+
+        expect(manual_on_open).to eq("Loading…")
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+
+        # The frame's src is the index already; the page must still come back.
+        click_button "Close"
+        expect(manual_on_open).to eq("Loading…")
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+      end
+
       it "goes back through the pages read since it was opened, to where each was left" do
         sign_in_as(user)
         visit game_play_path(game)

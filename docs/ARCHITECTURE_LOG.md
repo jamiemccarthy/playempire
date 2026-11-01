@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-11-01 — Manual searches say how many matches Expert hides
+With Expert unticked, a search whose matches were all Expert or Server pages
+showed an empty list. The search now says how many matches the checkbox is
+leaving out, beside a Show Expert pages button that ticks it (R-119). Command
+help's Open no longer shows the page read last while the requested one loads;
+the modal shows "Loading…" until it arrives. Closes #87.
+
 ### 2026-11-01 — The budget pane lays budget out for the sidebar
 The **budget pane** showed `budget`'s 70-column text as printed, which wraps
 badly at sidebar width. `BudgetReport` now reads its rows, only to arrange

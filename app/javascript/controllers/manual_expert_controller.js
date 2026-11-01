@@ -28,6 +28,12 @@ export default class extends Controller {
     this.apply(this.boxTarget.checked)
   }
 
+  // "Show Expert pages" beside a search whose matches Expert is hiding.
+  show() {
+    this.boxTarget.checked = true
+    this.toggle()
+  }
+
   apply(expert) {
     this.boxTarget.checked = expert
     this.element.classList.toggle("pe-manual--expert", expert)

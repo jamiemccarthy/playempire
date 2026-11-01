@@ -951,7 +951,8 @@ subject pages are built from the see-also lists
 intercepted in the gateway; the help pane shows the page. On the play page the
 Command help pane's Open shows the manual in a modal, at the page for the
 command being typed (looked up first if the pane hasn't yet), or at the front
-page when nothing is typed or the line is an answer. The front page's search
+page when nothing is typed or the line is an answer; until that page arrives
+the modal shows "Loading…", never the page read last. The front page's search
 field takes the keyboard when it opens there, and searches 300 ms after typing
 stops.
 
@@ -961,7 +962,10 @@ then lists Introductions, Subjects, Concepts, Commands and Servers. An
 Expert checkbox at the top right of the index and of each subject page, off at
 first and kept in the browser (localStorage `pe-manual-expert`), shows the
 pages marked Expert and the Server chapter; unticked, they are left out of
-every chapter, and a chapter left empty is left out too. Pages take Empire's
+every chapter, and a chapter left empty is left out too. A search that matches
+pages it is leaving out says how many ("1 Expert page matches.", or "N more"
+beside pages shown) with a Show Expert pages button that ticks it; ticked, the
+line is hidden. Pages take Empire's
 level, except where `ManualController::LEVEL_OVERRIDES` sets one (Kill is
 Expert: it is about the connection, not the game) (`R-119`).
 

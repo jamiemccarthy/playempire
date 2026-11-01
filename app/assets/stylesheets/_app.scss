@@ -1588,6 +1588,16 @@ textarea {
   }
 }
 
+// How many of a search's matches Expert is hiding, and the button that shows
+// them; with Expert ticked there are none hidden.
+.pe-manual__expert-matches {
+  color: var(--pe-text-secondary);
+}
+
+.pe-manual--expert .pe-manual__expert-matches {
+  display: none;
+}
+
 .pe-manual__summary {
   font-size: var(--pe-text-lg);
   color: var(--pe-text-secondary);

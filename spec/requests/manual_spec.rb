@@ -146,6 +146,32 @@ RSpec.describe "Manual", type: :request do
     end
 
     # R-119
+    it "says how many matches Expert hides when a search matches only those" do
+      get manual_path, params: { q: "technology" }
+      html = Capybara.string(response.body)
+
+      expect(html.find(".pe-manual__expert-matches").text.squish).to eq("1 Expert page matches. Show Expert pages")
+      expect(html).to have_css(".pe-manual__entry--expert", text: "Technology")
+    end
+
+    # R-119
+    it "counts the matches Expert hides, Server pages among them, as more besides the ones shown" do
+      get manual_path, params: { q: "ship" }
+      html = Capybara.string(response.body)
+      hidden = html.all(".pe-manual__entry--expert, .pe-manual__chapter--server .pe-manual__entry").size
+
+      expect(hidden).to be_between(1, html.all(".pe-manual__entry").size - 1)
+      expect(html.find(".pe-manual__expert-matches").text.squish).to start_with("#{hidden} more Expert pages match.")
+    end
+
+    # R-119
+    it "says nothing about Expert when the search matches no Expert pages" do
+      get manual_path, params: { q: "fire" }
+
+      expect(Capybara.string(response.body)).to have_css(".pe-manual__entry").and have_no_css(".pe-manual__expert-matches")
+    end
+
+    # R-119
     it "marks Expert pages, Kill among them, for the Expert checkbox" do
       get manual_path
       html = Capybara.string(response.body)
