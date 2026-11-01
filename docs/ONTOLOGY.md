@@ -952,7 +952,8 @@ intercepted in the gateway; the help pane shows the page. On the play page the
 Command help pane's Open shows the manual in a modal, at the page for the
 command being typed (looked up first if the pane hasn't yet), or at the front
 page when nothing is typed or the line is an answer; until that page arrives
-the modal shows "Loading…", never the page read last. The front page's search
+the modal shows "Loading…", never the page read last. The modal keeps one
+height whatever the page holds, so a short search result doesn't shrink it. The front page's search
 field takes the keyboard when it opens there, and searches 300 ms after typing
 stops.
 

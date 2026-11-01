@@ -2026,6 +2026,12 @@ textarea {
     min-height: 0;
   }
 
+  // The manual keeps one size whatever its page holds, so a search that
+  // finds little doesn't shrink it under the reader's pointer.
+  &--fixed-height:modal &__scroll {
+    height: 70vh;
+  }
+
   &__actions {
     display: flex;
     justify-content: flex-end;

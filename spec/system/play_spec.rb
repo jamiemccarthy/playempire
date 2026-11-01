@@ -587,6 +587,23 @@ RSpec.describe "Playing a game", type: :system do
         expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
       end
 
+      it "keeps its height when a search finds little" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+        expect(page).to have_css("dialog:modal .pe-manual__subjects")
+        dialog_height = -> { page.evaluate_script("document.querySelector('dialog:modal').getBoundingClientRect().height") }
+        full = dialog_height.call
+
+        find_field("manual-search").send_keys("zzyzx")
+        expect(page).to have_css("turbo-frame#manual-modal[complete][src*='q=zzyzx']")
+
+        expect(dialog_height.call).to eq(full)
+      end
+
       it "goes back through the pages read since it was opened, to where each was left" do
         sign_in_as(user)
         visit game_play_path(game)
