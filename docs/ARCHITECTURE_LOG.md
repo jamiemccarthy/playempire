@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-11-01 — The budget pane lays budget out for the sidebar
+The **budget pane** showed `budget`'s 70-column text as printed, which wraps
+badly at sidebar width. `BudgetReport` now reads its rows, only to arrange
+them (D-17): expenses and income as name, detail and amount, each with its
+total, then the treasury, amounts grouped by thousands. Output in any other
+shape is still shown as printed. The heading is "Budget", with "turn N" beside
+it only when the turn is known, rather than "as of turn unknown"; before the
+first budget it reads "(unknown - command budget)", the command a button that
+fills the command field. Pane headings now keep a gap between title and
+subtitle. R-121 updated.
+
 ### 2026-10-31 — A map click fills sector arguments offered among alternatives
 The **map cell click** rule now fills a coordinate when any alternative of the
 current argument is a sector (`distribute`'s `<DISTSECT|.|h>`, `map`'s

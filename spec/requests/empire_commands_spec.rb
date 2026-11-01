@@ -263,7 +263,7 @@ RSpec.describe "Empire commands from the play page", type: :request do
       expect(transcript).to include("Sector Type")
       expect(prompt.first).to eq("command")
       pane = messages.find { |html| html.include?(%(target="budget-pane")) }
-      expect(text_of(pane)).to include("Sector Type")
+      expect(text_of(pane)).to include("Estimated new treasury").and include("25,346")
     end
   end
 end

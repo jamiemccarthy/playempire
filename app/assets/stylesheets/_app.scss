@@ -522,6 +522,7 @@ textarea {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: var(--pe-space-2);
   margin: 0 0 var(--pe-space-2);
   padding-bottom: var(--pe-space-1);
   border-bottom: var(--pe-line-width) solid var(--pe-line-hairline);
@@ -2299,4 +2300,43 @@ textarea {
 
 .pe-checklist__dismiss {
   display: inline;
+}
+
+// The budget pane: Empire's budget as rows sized for the sidebar. A name on
+// the left with what it counts under it in secondary text, the amount on the
+// right; each group ends in a total under a hairline.
+.pe-budget {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    padding: 0;
+    font-weight: normal;
+    vertical-align: baseline;
+  }
+
+  th { text-align: left; }
+
+  td {
+    text-align: right;
+    white-space: nowrap;
+    padding-left: var(--pe-space-2);
+  }
+
+  tr + tr > * { padding-top: var(--pe-space-1); }
+  tbody + tbody > tr:first-child > * { padding-top: var(--pe-space-4); }
+}
+
+.pe-budget__detail {
+  display: block;
+  color: var(--pe-text-secondary);
+}
+
+.pe-budget__total > * {
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+}
+
+.pe-budget__warning {
+  margin: var(--pe-space-2) 0 0;
+  color: var(--pe-status-danger);
 }

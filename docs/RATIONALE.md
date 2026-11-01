@@ -91,7 +91,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-17 Command output is never parsed to learn game state — *Decided*
 - **Why:** Empire's commands are actions whose results can be read from the tables afterwards. The only server text the app matches to act on is a few fixed lines: the sanctuary-break confirmation, `edit`'s usage line on a refused rename, and the sanctuary refusal of `xdump`/`map`. Each is specific to 4.4.1, which is pinned.
-- **Decorating output is allowed.** Turning sector coordinates in the output into links (the **linked coordinates** rule) matches text only to change how it's shown, and so does the warnings pane showing `starvation`'s report only when it has a "will starve" line. The app learns nothing from the match and stores nothing, so a coordinate it misreads costs a wrong highlight, not wrong state.
+- **Decorating output is allowed.** Turning sector coordinates in the output into links (the **linked coordinates** rule) matches text only to change how it's shown, and so does the warnings pane showing `starvation`'s report only when it has a "will starve" line, and the budget pane laying `budget`'s rows out for the sidebar. The app learns nothing from the match and stores nothing, so a coordinate it misreads costs a wrong highlight, not wrong state.
 
 ### D-18 The map is three tiers composited in the gateway, and never polled on a timer — *Decided*
 - **Why:** ownership is narrower than knowledge, and explored-but-unowned terrain exists only in Empire's `map` and `bmap` memory. Running `map` writes that memory to disk, so reads happen on demand, limited per country, and the panes reload one at a time after output lands, throttled by `paneReloadInterval` (G-4 without hammering the server).

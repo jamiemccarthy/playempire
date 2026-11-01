@@ -21,18 +21,51 @@ RSpec.describe "Budget pane", type: :request do
     journal(2, "bud", "new <i>budget</i>", turn: 49)
     journal(3, "build", "not a budget", turn: 50)
 
-    expect(pane).to include("new &lt;i&gt;budget&lt;/i&gt;").and include("as of turn 49")
+    expect(pane).to include("new &lt;i&gt;budget&lt;/i&gt;").and include("turn 49")
     expect(pane).not_to include("old budget")
     expect(pane).not_to include("not a budget")
   end
 
   # R-121
-  it "says budget has not been run when the player never typed it" do
-    expect(pane).to include("not run yet").and include("It costs 1 BTU")
+  it "says the budget is unknown, with a button that fills in the command, when the player never typed it" do
+    page = Capybara.string(pane)
+
+    expect(page.find("h4").text.squish).to eq("Budget")
+    expect(page.find("#budget-pane p").text.squish).to eq("(unknown - command budget)")
+    expect(page).to have_css("button[data-action='command#prefill'][data-command-text-param='budget']", text: "budget")
   end
 
   # R-121
-  it "turns sector coordinates into the transcript's coordinate buttons" do
+  it "lays budget's rows out for the sidebar, amounts grouped by thousands" do
+    journal(1, "budget", <<~TEXT, turn: 49)
+      Sector Type                     Production                          Cost
+      Sector building                 18 sectors                           152
+      Military payroll                415 mil, 0 res                      2075
+      Total expenses......................................................2227
+      Income from taxes               7973 civs, 2000 uws                +4121
+      Total income.......................................................+4121
+      Balance forward                                                   791021
+      Estimated delta                                                   +1894
+      Estimated new treasury............................................792915
+    TEXT
+    page = Capybara.string(pane)
+
+    expect(page.find("h4").text.squish).to eq("Budget turn 49")
+    expect(page.find("tr", text: "Sector building")).to have_css(".pe-budget__detail", text: "18 sectors").and have_css("td", text: "152")
+    expect(page.find("tr", text: "Taxes")).to have_css("td", text: "+4,121")
+    expect(page.find("tr", text: "Estimated new treasury")).to have_css("td", text: "792,915")
+    expect(page).to have_no_css(".pe-transcript__line")
+  end
+
+  # R-121
+  it "heads the pane with no turn when the budget's turn is unknown" do
+    journal(1, "budget", "x", turn: nil)
+
+    expect(Capybara.string(pane).find("h4").text.squish).to eq("Budget")
+  end
+
+  # R-121
+  it "shows output that isn't budget's usual shape as printed, with coordinate buttons" do
     journal(1, "budget", "Deficit at 6,0")
 
     expect(pane).to include('class="pe-transcript__coord"').and include('data-coordinate-x="6"')

@@ -1,18 +1,53 @@
-<%# The player's latest `budget` output, as Empire printed it (R-121, D-17).
-    Never run by the page, since it costs a BTU (D-58): it fills when the player
-    types it. Replaced in place over the country's stream; reads only this
-    country's stored rows and never contacts Empire. %>
+<%# The player's latest `budget` output (R-121), laid out for the sidebar:
+    expenses, income and the treasury as rows, each with Empire's amount and,
+    under its name, what it counts. Output that isn't in budget's usual shape
+    is shown as Empire printed it. Reading the rows only arranges them; nothing
+    is stored (D-17). Never run by the page, since it costs a BTU (D-58): it
+    fills when the player types it. Replaced in place over the country's
+    stream; reads only this country's stored rows and never contacts Empire. %>
 <% budget = Command.latest_budget(country) %>
+<% report = budget && BudgetReport.parse(budget.output_text) %>
 <section id="budget-pane" class="pe-shell__budget">
   <h4 class="pe-shell__pane-title">
     Budget
-    <span class="pe-text-secondary"><%= budget ? "as of turn #{budget.turn || 'unknown'}" : "not run yet" %></span>
+    <% if budget&.turn %>
+      <span class="pe-text-secondary">turn <%= budget.turn %></span>
+    <% end %>
   </h4>
   <div class="pe-shell__pane-body">
-    <% if budget %>
+    <% if report %>
+      <table class="pe-budget pe-readout">
+        <% [ [ "Expenses", report.expenses, report.total_expenses ],
+             [ "Income", report.income, report.total_income ] ].each do |heading, rows, total| %>
+          <tbody>
+            <tr class="pe-budget__group"><th colspan="2" scope="colgroup" class="pe-label"><%= heading %></th></tr>
+            <% rows.each do |row| %>
+              <tr>
+                <th scope="row">
+                  <%= row.label %>
+                  <% if row.detail %><span class="pe-budget__detail"><%= row.detail %></span><% end %>
+                </th>
+                <td><%= budget_amount(row.amount) %></td>
+              </tr>
+            <% end %>
+            <tr class="pe-budget__total"><th scope="row">Total</th><td><%= budget_amount(total) %></td></tr>
+          </tbody>
+        <% end %>
+        <tbody class="pe-budget__treasury">
+          <tr><th scope="row">Balance forward</th><td><%= budget_amount(report.balance) %></td></tr>
+          <tr><th scope="row">Estimated delta</th><td><%= budget_amount(report.delta) %></td></tr>
+          <tr class="pe-budget__total"><th scope="row">Estimated new treasury</th><td><%= budget_amount(report.new_treasury) %></td></tr>
+        </tbody>
+      </table>
+      <% report.warnings.each do |warning| %>
+        <p class="pe-budget__warning"><%= warning %></p>
+      <% end %>
+    <% elsif budget %>
       <%= safe_join(budget.output_text.lines.map { |line| tag.div(empire_linked_coordinates(line.chomp), class: "pe-transcript__line") }) %>
     <% else %>
-      <p class="pe-text-secondary">Type <code>budget</code> to fill this in. It costs 1 BTU.</p>
+      <p class="pe-text-secondary">(unknown - command
+        <button type="button" class="pe-checklist__command" title="Put budget in the command field. It costs 1 BTU."
+                data-action="command#prefill" data-command-text-param="budget">budget</button>)</p>
     <% end %>
   </div>
 </section>

@@ -145,4 +145,11 @@ module EmpireHelper
     data = alert && ALERT_KINDS.include?(kind.to_s) ? { alert: kind } : {}
     tag.div(text.to_s, class: "pe-transcript__line pe-transcript__line--#{kind}", data: data)
   end
+
+  # An amount from Empire's budget with thousands separated, keeping the sign
+  # Empire printed: "+4121" → "+4,121", "791021" → "791,021".
+  def budget_amount(amount)
+    sign = amount[/\A[+-]/].to_s
+    sign + number_with_delimiter(amount.delete_prefix(sign))
+  end
 end

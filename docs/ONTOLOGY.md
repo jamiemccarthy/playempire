@@ -1224,14 +1224,21 @@ otherwise the pane says "(none)"
 ```
 
 **budget pane** — *Serves: G-5.* (`R-121`). The player's latest `budget`
-output, shown as Empire printed it, with the turn it is from. Budget costs a
+output, laid out for the sidebar, with the turn it is from. Budget costs a
 BTU, so the page never runs it (D-58); it fills when the player types it.
 ```
 shown from the country's latest `commands` row whose first word is a prefix of `budget`
   (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
 CommandJournal.record of such a row → replace #budget-pane over the country's stream
-Empire's text, escaped, one line per row; sector coordinates as the buttons of linked coordinates (R-93)
-headed "as of turn N" or "as of turn unknown"; before any output, "not run yet" and how to fill it
+BudgetReport.parse reads the rows budget prints (src/lib/commands/budg.c), only to arrange them (D-17):
+  Expenses, then Income ("Income from " dropped), each row's name over what it counts
+    and its amount on the right, each group ending in its Total;
+  then Balance forward, Estimated delta, Estimated new treasury;
+  amounts grouped by thousands, keeping Empire's sign; budget's going-broke lines in danger color
+any line budget doesn't print → Empire's text, escaped, one line per row,
+  sector coordinates as the buttons of linked coordinates (R-93)
+headed "Budget", with "turn N" beside it when the row's turn is known;
+before any output, "(unknown - command budget)", the word a button that fills the command field
 ```
 
 **news and relations** — *Serves: G-5.* (`R-101`). A short list of recent
