@@ -44,11 +44,11 @@ particular game. Magenta comes from the subject rather than from the genre.
 
 | Role | Face | Why |
 |---|---|---|
-| Display | **Bodoni Moda** | A didone — the lettering of an engraved atlas cartouche and a 19th-century title page. The *Empire* half. |
+| Display | **Spectral**, weight 600 | A serif drawn for screens, with crisp wedge serifs. The *Empire* half. Chosen over a high-contrast face such as Bodoni, whose hairline-thin strokes break up at small sizes on a dark ground. |
 | Everything else | **IBM Plex Mono** | IBM is the mainframe signifier, and the era is right. A game whose original interface was a character grid should be set in a face that assumes one. |
 
 The pairing is the whole idea, so **neither may drift into the other's
-territory**: no Bodoni in the interface, no monospace in a page title. Headings
+territory**: no serif in the interface, no monospace in a page title. Headings
 `h1`–`h3` are display; `h4` and below drop to mono, because past that point a
 heading is labelling a control rather than titling a piece of writing.
 

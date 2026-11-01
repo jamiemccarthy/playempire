@@ -71,11 +71,12 @@
   --pe-status-ok:      var(--pe-palette-cyan);
 
   // ── Type ────────────────────────────────────────────────────────────────
-  // Two families, one job each. Bodoni Moda is the lettering of an engraved
-  // atlas cartouche; IBM Plex Mono is the machine the game was first played
-  // on. The pairing is the whole idea, so neither may drift toward the other's
-  // territory: no Bodoni in the interface, no mono in a page title.
-  --pe-font-display: "Bodoni Moda", "Didot", "Bodoni MT", Georgia, serif;
+  // Two families, one job each. Spectral is the printed title of the piece;
+  // IBM Plex Mono is the machine the game was first played on. The pairing is
+  // the whole idea, so neither may drift toward the other's territory: no
+  // serif in the interface, no mono in a page title.
+  --pe-font-display: Spectral, Georgia, "Times New Roman", serif;
+  --pe-weight-display: 600;
   --pe-font-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   // Scale is a fourth (1.333). Wide enough that two adjacent sizes never look
@@ -97,7 +98,7 @@
   // Monospace at small sizes needs help; display at large sizes needs the
   // opposite. Both are set here rather than guessed per component.
   --pe-tracking-label:   0.18em;   // uppercase mono labels
-  --pe-tracking-display: -0.01em;  // large Bodoni
+  --pe-tracking-display: -0.005em; // large Spectral
 
   // ── Space ───────────────────────────────────────────────────────────────
   // The original game drew on a character grid, so the rhythm is built from

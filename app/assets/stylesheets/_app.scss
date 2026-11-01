@@ -29,7 +29,7 @@ body {
 
 h1, h2, h3 {
   font-family: var(--pe-font-display);
-  font-weight: 500;
+  font-weight: var(--pe-weight-display);
   line-height: var(--pe-leading-tight);
   letter-spacing: var(--pe-tracking-display);
   margin: 0 0 var(--pe-space-4);
@@ -942,6 +942,7 @@ textarea {
 // site's name, not interface chrome.
 .pe-masthead__wordmark {
   font-family: var(--pe-font-display);
+  font-weight: var(--pe-weight-display);
   font-size: var(--pe-text-lg);
   color: var(--pe-text-primary);
   text-decoration: none;
