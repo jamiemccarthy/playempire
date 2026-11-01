@@ -139,7 +139,7 @@ than one sector or unit at a time:
 | `*` | Every sector or unit the command applies to | `census *` |
 
 `references/syntax-basics.md` has worked examples of each. Beyond these
-four, `references/syntax-advanced.md` covers named realms (`#1`),
+four, `references/syntax-advanced.md` covers numbered realms (`#1`),
 unit-number lists (`3/7/12`), fleet/army/wing group letters, and
 **selectors** — a filter condition (`?des=h&mil<5`) appended to narrow any of
 the above down to matching sectors or units.
@@ -292,20 +292,22 @@ another country's decisions. The basic toolkit:
 |---|---|
 | `telegram` | Private mail to one or more named countries. |
 | `announce` | Public mail to everyone. |
-| `read` | Read your mailbox. |
+| `read` / `wire` | Read your telegrams / the announcements. |
 | `reject` | Block telegrams or announcements from a given country. |
-| `flash` | Real-time chat to one country — needs at least Friendly relations. |
-| `wall` | Real-time broadcast to your Allied countries. |
+| `flash` | Real-time chat to one country — only if it has declared you Friendly or Allied. |
+| `wall` | Real-time broadcast to every country that has declared you Allied. |
 | `declare` | Set your relations toward another country. |
-| `report` | Your own intelligence summary of what you know about others. |
+| `report` | Every country's status and a rough range for its tech, research, education and happiness. |
 | `news` / `headlines` | The game's public event log. |
 | `power` | Relative strength rankings across all countries. |
 
 **Relations** run Allied > Friendly > Neutral > Hostile > At War, and they're
 one-directional — what you declare about another country isn't what they've
-declared about you. Friendly lets a country's ships use your harbors and
-trade with you; Allied adds combat support and lets `wall` reach them; War is
-the state you declare when you're committed to fighting. Full mechanical
+declared about you, and each rule depends on one side's declaration. Declaring
+a country Friendly lets its ships use your harbors and lets it `flash` you;
+Allied adds your combat support and lets its `wall` reach you; Hostile makes
+your interceptors and forts engage it; War sets your interdiction and support
+missions against it. Full mechanical
 effects of each level are in `references/diplomacy-and-communication.md`.
 
 ## Where this skill stops, and where to go next
@@ -328,12 +330,15 @@ neighbors. Two things are deliberately shallow:
 | What each ship/plane/land-unit/nuke class is good for, missions, fortify/supply/mine/reserve basics | `references/military.md` |
 | Telegram/announce/wall/flash/reject, relations/declare, news/report/power, realms and territory | `references/diplomacy-and-communication.md` |
 | Rectangle/radius/wildcard sector targeting, worked examples | `references/syntax-basics.md` |
-| Named realm shorthand, unit-number lists, fleet/army/wing group letters, selectors | `references/syntax-advanced.md` |
+| Realm shorthand, unit-number lists, fleet/army/wing group letters, selectors | `references/syntax-advanced.md` |
 | Command permission bits, the wire protocol, the gateway, server-side BTU/ETL mechanics, programmer glossary | `empire-server` skill |
 
-Reach for `info <topic>` inside the game itself for the exhaustive original
-documentation on anything this skill compresses — it's still there, and
-longer than a first read needs.
+The game's own manual (`info <topic>`) is the exhaustive original
+documentation on anything this skill compresses — longer than a first read
+needs. In this deployment the gateway doesn't pass `info` to the server: typing
+it at the game prompt shows the topic in the play screen's help pane, and the
+whole manual is on the site at `/manual`. The troff sources are in the server
+repository's `info/` directory (below).
 
 ## Checking a fact against the server's source
 

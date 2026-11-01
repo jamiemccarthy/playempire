@@ -5,22 +5,23 @@ command parser supports naming a saved area, listing specific unit numbers,
 grouping units under a letter, and filtering any of the above with a
 condition. These are worth knowing but aren't needed for a first session.
 
-## Named realms: `#n`
+## Realms: `#n`
 
 A **realm** is a rectangle of coordinates saved under a country-specific
-name, set up with the `realm` command (see
+number, set with `realm <number> <SECTS>` (see
 `references/diplomacy-and-communication.md`). Once saved, `#1` stands in for
 that rectangle anywhere a command would take one; `#` alone abbreviates
-`#0`, the first realm. `map #` draws whatever rectangle realm 0 is currently
-set to — it only works once that realm has actually been defined.
+`#0`, the first realm. A new country's realms all start out as the same
+default rectangle around its capital, so `map #` works from the first
+session, and `realm` with just a number shows what that realm covers.
 
 ## Unit-number lists: `n1/n2/n3`
 
 Slash-separated ship, plane, or land-unit numbers target exactly those
-units, e.g. `3/7/12`. A lone `/` in a unit-list slot means *no units* —
-useful when a command takes more than one unit-list argument and you want to
-leave one of them empty rather than omit it and shift the remaining
-arguments.
+units, e.g. `3/7/12`. Where a command takes a second, optional list of units
+(the escorts in `bomb`, `fly` and `recon`), a lone `/` there means *no
+units*: it fills the slot, so the arguments after it still line up, and the
+command reports "No escorts...".
 
 ## Group letters: `army`, `wing`, `fleet`
 
@@ -33,8 +34,9 @@ not explicitly assigned.
 
 ## Selectors: `?cond&cond&...`
 
-A selector appended to a range or wildcard target filters it down to items
-matching every condition, each written `<field><op><value>` with no spaces:
+A selector appended to a target filters it down to items matching every
+condition, each written `<value><op><value>` with no spaces. Either side can
+be a field name, a number, a designation letter, or a unit type:
 
 | Operator | Means |
 |---|---|
@@ -43,20 +45,27 @@ matching every condition, each written `<field><op><value>` with no spaces:
 | `<` | less than |
 | `>` | greater than |
 
-Multiple conditions combine with `&` (AND). The field names are the same
-ones `census`/`show` print for that item type — `des` (designation), `mil`,
-`civ`, `gun`, `mob`, and so on; the exhaustive field list per command is
-`info Selector` in-game.
+Multiple conditions combine with `&` (AND). Field names can be shortened to
+any unambiguous prefix (`mob` for `mobil`, `own` for `owner`). Sectors have
+`des` (designation), `effic`, `mobil`, `oldown`, `owner`, the item names
+(`civ`, `mil`, `gun`, `food`…), the resource ratings, and more; ships, planes
+and land units have `type`, `effic`, `mobil`, `tech`, their group letter
+(`fleet`, `wing`, `army`), and the items they carry. Some fields, such as a
+sector's loyalty, are visible only to a deity. The full lists are in
+`info Selector`.
 
 Examples:
 
-- `census * ?oldown=own` — sectors you're the historical owner of.
+- `census * ?oldown=own` — sectors whose old owner is their owner: ones you
+  founded, or conquered ones that have become fully yours.
+- `census * ?oldown#own` — sectors you conquered that are still disloyal.
 - `ship * ?food=0` — ships carrying no food.
 - `sect # ?mil>5` — sectors in realm 0 with more than 5 military.
 - `cen * ?des=h&lcm<100` — harbors with under 100 light construction
   material.
 - `census -4:4,-2:2 ?des=m&shell=0&civ<mil` — mines near your capital with no
   shells and fewer civilians than military.
-- `ship ~ ?des=d&mil>5` — destroyers with more than 5 military, not
+- `ship ~ ?type=destroyer&mil>5` — destroyers with more than 5 military, not
   currently in any fleet (the `~` targets ships still on the default
-  letter).
+  letter). The game's own `info Syntax` page writes this example with `des`,
+  which is a sector field; ships use `type`.
