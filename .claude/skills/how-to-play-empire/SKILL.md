@@ -271,7 +271,7 @@ actually reaches for:
 | `census` | List your sectors and their contents. |
 | `map` | Draw the sectors around a location. |
 | `sect` | Full detail on one sector. |
-| `explore` | Move military into unowned adjacent land to claim it. |
+| `explore` | Move civilians or military into nearby unowned land to claim it. |
 | `designate` | Set a sector's designation. |
 | `build` | Construct a ship, plane, land unit, or nuke. |
 | `work` | Spend an engineer land unit's mobility to raise a sector's efficiency faster than the update would. |

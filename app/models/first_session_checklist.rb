@@ -10,7 +10,7 @@ class FirstSessionChecklist
     Step.new("break", "Leave sanctuary and place your capital. This cannot be undone."),
     Step.new("census", "List your sectors and what is in them."),
     Step.new("map", "Draw the sectors around a location to see what land is nearby."),
-    Step.new("explore", "Move military into empty adjacent land to claim it."),
+    Step.new("explore", "Move civilians or military into nearby empty land to claim it."),
     Step.new("designate", "Set what a sector you own is for, such as a mine.")
   ].freeze
 
