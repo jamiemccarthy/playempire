@@ -36,23 +36,35 @@ or anything below the command line a player types — that's the
 
 ## The world
 
-The world is a grid of hexagonal sectors, each one a single-character type
-that never changes: sea (`.`), mountain (`^`), sanctuary (`s`), wasteland
-(`\`), wilderness (`-`), or plains (`~`). Type is terrain — it's what nature
-put there, and no command can redesignate it.
+The world is a grid of hexagonal sectors. Every sector has a **sector type**,
+shown on the map as one character. Most land starts as wilderness (`-`), and
+an owner turns wilderness into something useful with the `designate` command:
+a capital (`c`), a mine (`m`), a harbor (`h`), an airfield (`*`), and two
+dozen more (the full list is in `references/economy.md`). Choosing a sector's
+type this way is called *designating* it, and the type it was given is its
+*designation*.
 
-Everything a country builds is a **designation**, set on top of the terrain
-with the `designate` command: a capital (`c`), a mine (`m`), a harbor (`h`),
-an airfield (`*`), and so on — the full list is in
-`references/economy.md`. A sector's designation is what makes it produce, and
-it takes real time to change over once set.
+A few types are fixed: no player command can designate a sector into them or
+out of them.
+
+| Type | What it is |
+|---|---|
+| sea (`.`) | Ships only; land units cross it by bridge. |
+| mountain (`^`) | Expensive to move through, holds a tenth of the usual population, and produces gold dust. |
+| plains (`~`) | Holds a tenth of the usual population and produces nothing. |
+| wasteland (`\`) | What a nuclear blast leaves. Uninhabitable for good. |
+| sanctuary (`s`) | A new country's starting land. Nobody can attack it; `break` turns it into capitals. |
+
+A designation takes time to change: a sector that is already built up has to
+be torn down over the next update or two before the new type takes over (see
+Sectors, below).
 
 **Coordinates are per-country.** There's no single "true" grid reference —
-each country sees the world from its own origin, normally its capital at
-`0,0`. The same physical sector has a different name for every player looking
-at it. You'll mostly navigate relative to your own capital. Not every `x,y`
-pair is a sector, either — only ones where `x+y` is even exist, a side
-effect of squashing the hex grid onto a rectangular coordinate system.
+each country sees the world from its own origin, normally its first capital
+at `0,0` (the `origin` command moves it). The same physical sector has a
+different name for every player looking at it. Not every `x,y` pair is a
+sector, either — only ones where `x+y` is even exist, a side effect of
+squashing the hex grid onto a rectangular coordinate system.
 
 **Movement** uses six direction letters, laid out for a hex grid — there's no
 plain north/south, only up/down paired with left/right — plus two more:
@@ -75,30 +87,36 @@ b    n
 | `n` | down-right |
 | `h` | halt (end of movement) |
 | `v` | view current sector |
+| `m` | map around the current sector |
 
 `map` draws the area around a location; `sect` shows one sector's full
 detail.
 
 ## Your first session
 
-A new country starts in **sanctuary** — safe, but unable to attack or be
-attacked, and not yet an active participant in the game. `break` leaves
-sanctuary permanently and places your capital. There's no going back, so this
-is the one command worth pausing on before you type it — everything else in
-this section is freely reversible.
+A new country starts with **two sanctuary sectors**, side by side, holding
+1,000 civilians, 55 military and 75 uncompensated workers each. In
+sanctuary nobody can attack you, and nothing happens either: your people
+don't eat, work or grow, and the commands that develop a country refuse to
+run. `break` ends sanctuary for good and turns both sanctuaries into capitals.
+Only one capital is active at a time (the first one, unless you switch with
+the `capital` command), so a common opening is to redesignate the other one
+right away. There's no going back from `break`, so it is the one command worth
+pausing on before you type it.
 
 After breaking:
 
 1. **`census`** — lists your sectors and their contents. Right after `break`
-   this is just your capital, but it's the command you'll run constantly
+   this is just your two capitals, but it's the command you'll run constantly
    afterward to see what you own and what's in it.
 2. **`map`** — draws the sectors around a location so you can see what's
    nearby: open land to expand into, water, mountains.
-3. **`explore`** — moves military into unowned adjacent sectors to reveal
-   them and claim empty land. This is how territory grows early on.
+3. **`explore`** — moves civilians or military out of a sector you own along
+   a path, into unowned land, and claims the sector where they stop. It costs
+   the starting sector's mobility. This is how territory grows early on.
 4. **`designate`** — sets what a sector you own is *for* (see Sectors,
-   below). A brand-new sector defaults to producing nothing in particular;
-   designating it a mine, a farm sector, or whatever the terrain supports is
+   below). Newly explored land is wilderness, which produces nothing;
+   designating it a mine, an agribusiness (food), or another working type is
    what makes it start earning.
 5. **`sect`** — the detail view of one sector: designation, efficiency,
    population, and stockpiles. Use this to check on a specific place
@@ -128,19 +146,22 @@ the above down to matching sectors or units.
 
 ## Sectors: type, designation, and efficiency
 
-A sector's **type** (terrain) sets what it's *capable* of; its
-**designation** (what's built there) sets what it's *doing*. A plains sector
-can be designated a mine, a farm-producing sector, light or heavy
-manufacturing, and much else; a mountain can't grow food no matter what it's
-designated. `references/economy.md` has the full type/designation
-compatibility table.
+Wilderness can be designated as any working type except a harbor or bridge
+head, which also need to border water. A designated sector can be
+redesignated to another working type later, but never into or out of the
+fixed types above. What each designation produces is in
+`references/economy.md`.
 
-**Efficiency** is a 0–100% rating each sector builds up over time once
-correctly designated and worked, and it directly scales production — a mine
-at 50% efficiency produces half what the same mine at 100% would. Efficiency
-rises with investment and falls when a sector is neglected, changes
-designation, or gets fought over. A newly designated sector starts at 0% and
-has to be built up.
+**Efficiency** is a 0–100% rating that a sector builds up at each update,
+and it scales nearly everything the designation does — a mine at 50%
+efficiency produces half what the same mine at 100% would. Building it up
+costs money, uses the sector's spare labor (the **avail** column of
+`census`), and for some designations uses construction materials. It
+doesn't fall from neglect; combat and bombing damage it, and redesignating
+tears it down. A sector under 5% efficiency changes type at once and starts
+at 0%. Above that, the old designation is torn down over the following
+updates (about four times faster than building it) before the new one starts
+from 0%. `show sect build` prints what each designation costs to build.
 
 ## People: civ, mil, uw
 
@@ -213,7 +234,7 @@ actually reaches for:
 | `explore` | Move military into unowned adjacent land to claim it. |
 | `designate` | Set a sector's designation. |
 | `build` | Construct a ship, plane, land unit, or nuke. |
-| `work` | Assign a sector's workforce to a task. |
+| `work` | Spend an engineer land unit's mobility to raise a sector's efficiency faster than the update would. |
 | `show` | Look up reference tables — sector build costs, item stats, ship/plane/land-unit stats, product formulas. Doesn't touch your own data; it's the in-game manual. |
 | `nation` | Your country's summary: tech, research, education, happiness, treasury. |
 | `version` | Server version and a few global constants (like the tech factor). |

@@ -4,23 +4,30 @@ Sector types, designations, resources, production, the distribution network,
 taxes, the market, and infrastructure. This is the depth layer behind
 SKILL.md's "Sectors" and "Starter command set" sections.
 
-## Sector types (terrain)
+## Fixed sector types
 
-Fixed at world creation; no command redesignates type.
+Every sector type sits on one of five underlying terrains: sea, mountain,
+wasteland, plains, or wilderness. `designate` only changes a sector to
+another type on the same terrain, and only a deity can designate into or out
+of a fixed type, so for a player these never change:
 
 | Symbol | Type | Notes |
 |---|---|---|
-| `.` | Sea | Ships only; no land designation is possible. |
-| `^` | Mountain | Can be a capital or sanctuary; poor for food. |
-| `s` | Sanctuary | Where new countries start; cannot be attacked or attack. |
-| `\` | Wasteland | Contaminated ground — nothing grows, nothing much can be built. |
-| `-` | Wilderness | Undeveloped land, the common early-game land type. |
-| `~` | Plains | The most generally productive land type. |
+| `.` | Sea | Ships only; land units cross it by bridge. |
+| `^` | Mountain | Costly to move through; holds a tenth of the usual population; produces gold dust like a gold mine. Can serve as a capital in a pinch (`capital`), but generates very few BTUs. |
+| `~` | Plains | Holds a tenth of the usual population; produces nothing. |
+| `\` | Wasteland | Left by a nuclear blast. Uninhabitable forever. |
+| `s` | Sanctuary | A new country's two starting sectors (on wilderness). Nobody can attack them; `break` turns them into capitals. |
+
+`-` **Wilderness** is the starting state of most land, and every designation
+below is built on it.
 
 ## Designations (what's built there)
 
-Set with `designate`. A sector changing designation loses efficiency and has
-to rebuild it.
+Set with `designate`. Under 5% efficiency the change is immediate; above
+that the old designation is torn down at the next updates before the new one
+starts building from 0% (SKILL.md § Sectors). Harbors and bridge heads must
+border water.
 
 | Symbol | Designation | Symbol | Designation |
 |---|---|---|---|
@@ -39,8 +46,9 @@ to rebuild it.
 | `n` | Nuclear plant | `l` | Library / school |
 | `e` | Enlistment center | `!` | Headquarters |
 
-`show sect build` prints the exact cost and requirements to designate each of
-these against the terrain you're standing on; `show sect stats` prints what a
+`show sect build` prints what it costs to bring each designation from 0 to
+100% (lcm, hcm, labor and money), its upkeep, and the cost of each kind of
+infrastructure; `show sect stats` prints what a
 fully-efficient one of each produces or provides; `show sect capabilities`
 lists what a designation lets a sector do (e.g., which ones can build ships).
 
@@ -93,9 +101,20 @@ for every product; `show sect stats` prints each designation's p.e. curve.
 Depletable resources (ore, gold dust, oil) reduce their yield as the
 underlying deposit runs down, independent of sector efficiency.
 
-`work` assigns available workforce (a sector's **avail**, what's left after
-the update's own automatic production) to a task — building up efficiency,
-building infrastructure, or other manual jobs.
+Two `census` columns describe a sector's labor, and neither is the `work`
+command:
+
+- **work** — the percentage of the sector's people working. It drops to 0
+  when the sector starves and recovers by 7–21 points an update once
+  everyone is fed again. A sector whose work is under 100 won't export
+  civilians (see Distribution network).
+- **avail** — labor left over at the update for construction: raising the
+  sector's own efficiency, and building or repairing ships, planes, land units
+  and nukes there.
+
+The `work` *command* is something else: an engineer land unit spends its own
+mobility to raise a sector's efficiency directly (6 mobility per 1% at 100%
+unit efficiency).
 
 ### Production chains: what each product needs and where it comes from
 
@@ -206,10 +225,13 @@ surplus.
 
 ## Infrastructure
 
-`improve` raises a sector's efficiency directly by spending resources on it,
-faster than production alone would. `sinfrastructure` reports the
-infrastructure level backing a sector's designation, which caps how much
-efficiency it can hold. Generic `build` mechanics — growth and repair rules
+Each sector has three infrastructure ratings of its own, separate from its
+efficiency: **road** and **rail** (which lower the mobility cost of moving
+goods and units through it) and **defense** (which makes it harder to
+take). `improve <road|rail|defense> <SECTS> <NUMBER>` raises one, spending
+lcm, hcm, mobility and money. Infrastructure survives redesignation and falls
+only when the sector takes damage. `sinfrastructure` reports all three.
+Generic `build` mechanics — growth and repair rules
 that apply across ships, planes, land units, nukes, and bridges — are
 consistent regardless of what's being built: efficiency and available
 resources gate the rate, and `show <category> build` gives the exact cost

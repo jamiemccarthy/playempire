@@ -79,9 +79,12 @@ regardless of what state their economies or militaries are in.
   referenced area can be typed as a short name (e.g. `#1`) instead of full
   coordinates every time. Per-country, managed entirely by the `realm`
   command.
-- **`territory`** — reports or manages contiguous ownership groupings, which
-  matter for some sector-level mechanics that depend on being part of a
-  connected block of your own land rather than an isolated sector.
+- **`territory`** — sets a number from 1 to 99 on each sector you name, a
+  label of your own choosing that shows in the `ter` column of `census`. It
+  has no effect on the game; it's for picking sectors out later with a
+  selector (`census * ?terr=27`). There are four separate label fields,
+  `terr` and `terr1`–`terr3` (`territory <SECTS> <NUMBER> 1` sets `terr1`),
+  so one sector can carry, say, an island number and a role number at once.
 
 ## Change and name (a common point of confusion)
 
