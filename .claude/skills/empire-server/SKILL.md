@@ -25,7 +25,7 @@ Empire is a 1970s real-time multiplayer strategy game. This deployment runs
 game-containers service to create and run them (`ContainerManager`, D-20).
 The C source is the authority on every question in this skill. **Read it
 rather than guessing** — it is small, plain, and easy to grep, and almost
-every surprising behaviour is one function call deep.
+every surprising behavior is one function call deep.
 
 ## The three processes
 

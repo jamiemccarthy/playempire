@@ -37,6 +37,15 @@ out-think an opponent. It does not cover the server internals, the gateway,
 or anything below the command line a player types — that's the
 `empire-server` skill.
 
+**Players see more than the command line.** Playempire's play page reads the
+game for the player and keeps it on screen: the map, every owned sector's
+figures (click it), the `nation` figures and unit tables, the `starvation`
+warnings, recent headlines and both sides' relations, refreshed after each
+command and each update (`references/playempire-screen.md`). So when a
+question is "how do I see X", point to the place on the page first; the
+command that prints the same thing as text is a footnote, worth it for
+details the page doesn't show or for picking sectors out with a selector.
+
 ## The world
 
 The world is a grid of hexagonal sectors. Every sector has a **sector type**,
@@ -106,13 +115,13 @@ for noise:
   2,-2`) and Empire picks the cheapest route and prints it: `Using best path
   'jjnh', movement cost 0.400`.
 
-`map` draws the area around a location; `census x,y` lists one sector's
-figures (`census *` all of yours); `sect` draws a map of only the sectors you
-own.
+On the play page the map is always in view and clicking a sector shows its
+figures; while you're typing a sector into a command, clicking a cell fills
+in its coordinates instead.
 
 **What you can see.** Your map shows land you own in full, land in sight of
 your sectors as just its type character (another country's land as `?`), and
-land you saw before as you last saw it (`bmap`). The rest is blank until you
+land you saw before as you last saw it. The rest is blank until you
 get close. In this deployment each country starts on its own island of about
 30 sectors, the same for every country, with a few small unowned islands
 around, so early on the map is mostly empty and other players are over the
@@ -140,12 +149,12 @@ the one command worth pausing on before you type it.
 
 After breaking:
 
-1. **`census`** — lists your sectors and their contents. Right after `break`
-   this is just your two capitals, but it's the command you'll run constantly
-   afterward to see what you own and what's in it.
-2. **`map`** — draws the sectors around a location so you can see what's
-   nearby: open land to expand into, water, mountains.
-3. **`explore`** — moves civilians or military out of a sector you own along
+1. **Look around.** The map pane shows your two capitals and the land in
+   sight of them: open wilderness `-` to expand into, water `.`, mountains
+   `^`. Click a capital to see its people, food and mobility. (The First
+   steps checklist lists `census` and `map`, which print the same things as
+   text in the transcript.)
+2. **`explore`** — moves civilians or military out of a sector you own along
    a path, into unowned land, and claims the sector where they stop. It costs
    the starting sector's mobility, per person moved. This is how territory
    grows early on. A newly claimed sector starts with 0 mobility, so nothing
@@ -155,24 +164,22 @@ After breaking:
    civilian and costs ten times a civilian's tax in pay, and only civilians
    breed. A sector left with no civilians, military or land units of yours
    is no longer yours (`move` asks before it empties one). `explore` needs
-   an active capital and money in the bank; without either it answers
+   an active capital and a treasury of $0 or more; without either it answers
    `"explore" is not a legal command`.
-4. **`designate`** — sets what a sector you own is *for* (see Sectors,
+3. **`designate`** — sets what a sector you own is *for* (see Sectors,
    below); it needs no military there. Newly explored land is wilderness,
    which produces nothing; designating it a mine, an agribusiness (food), or
    another working type is what makes it start earning. It prints nothing
    when it works. A sector under 5% efficiency changes at once; a built-up
-   one keeps its old letter on the map (and in `census`'s first letter)
-   while the old buildings come down over the next updates, with the new
-   type shown as `census`'s second letter, and `nmap` maps the new
-   designations.
-5. **`census x,y`** — one sector's figures: designation, efficiency,
-   mobility, people, food and work. `commodity` shows its other goods and
-   `resource` its ground.
+   one keeps its old letter on the map while the old buildings come down over
+   the next updates, and the sector box shows the change pending as an arrow
+   (`m → a`).
+4. **Wait for an update.** Efficiency, production and mobility all move only
+   at updates; the Game clock counts down to the next one.
 
 That's enough to leave sanctuary, see what you have, claim more land, and
 start pointing sectors at something productive. The rest of this skill fills
-in the concepts behind those five commands.
+in the concepts behind those steps.
 
 ## Specifying sectors and units
 
@@ -285,9 +292,9 @@ uncompensated workers first, then civilians, then military, up to half the
 sector's people. Starving also drops the sector's work percentage to 0, so it
 produces almost nothing for several updates afterward. Keep an eye on food
 stockpiles the way you'd keep an eye on money — running out isn't a warning,
-it's already the loss. Run `starvation` to see which sectors are headed for
-trouble before an update hits, rather than waiting for a stockpile to show
-zero. `references/nation-levels.md` has the exact rates.
+it's already the loss. In a game with food, the play page's Warnings pane
+shows Empire's `starvation` report after each update, naming every sector
+headed for trouble before the next one hits. `references/nation-levels.md` has the exact rates.
 
 ## Game options differ — check `version`
 
@@ -318,8 +325,8 @@ actually reaches for:
 | Command | Does |
 |---|---|
 | `break` | Leave sanctuary. One-way. |
-| `census` | List your sectors and their contents; `census x,y` for one. |
-| `map` | Draw the sectors around a location. |
+| `census` | Your sectors and their contents as a text table (the map and sector box show the same figures); `census x,y` for one. Shows columns the sector box doesn't, such as `work` and `avail`. |
+| `map` | Draw the sectors around a location as text; the map pane already does this. |
 | `move` | Move goods or people between your own sectors. |
 | `budget` | Preview the next update's income and expenses (1 BTU). |
 | `explore` | Move civilians or military into nearby unowned land to claim it. |
@@ -327,7 +334,7 @@ actually reaches for:
 | `build` | Construct a ship, plane, land unit, or nuke. |
 | `work` | Spend an engineer land unit's mobility to raise a sector's efficiency faster than the update would. |
 | `show` | Look up reference tables — sector build costs, item stats, ship/plane/land-unit stats, product formulas. Doesn't touch your own data; it's the in-game manual. |
-| `nation` | Your country's summary: capital, tech, research, education, happiness, money, reserve. Free (0 BTU), as are `census` and `map`. |
+| `nation` | Your country's summary: capital, tech, research, education, happiness, money, reserve. The Nation pane shows the same figures. Free (0 BTU), as are `census` and `map`. |
 | `version` | Server version and a few global constants (like the tech factor). |
 
 `show` is worth learning early and often — `show sect build`, `show ship
@@ -378,9 +385,9 @@ effects of each level are in `references/diplomacy-and-communication.md`.
 Players use Empire through a web page: a sidebar of panes (game clock,
 command help, messages, nation, news and relations, first steps, warnings,
 budget), a map with a sector box beside it, the transcript of Empire's
-output, and a command box. Some panes stay empty until the player runs the
-command that fills them, because the site never spends a player's BTUs for
-them. For any question about a pane, a button, the map's colors or an empty
+output, and a command box. The site fills most panes itself with reads that
+cost no BTUs; the Budget pane waits for the player to run `budget`, because
+the site never spends a player's BTUs. For any question about a pane, a button, the map's colors or an empty
 box, read `references/playempire-screen.md`.
 
 ## Where this skill stops, and where to go next

@@ -11,7 +11,8 @@ Five levels, in a fixed order that comparisons rely on:
 **Allied > Friendly > Neutral > Hostile > At War**
 
 Set with `declare` (`declare <alliance|friendly|neutrality|hostile|war>
-<country|*>`); `relations` shows both directions for each country.
+<country|*>`); the play page's News and relations pane shows both
+directions for each country (`relations` prints the same as text).
 Relations are **one-directional** — what you declare toward another country
 is independent of what they've declared toward you, so you can be Friendly
 toward a country that has declared War on you. Where a rule below depends on
@@ -83,7 +84,8 @@ instead.
   territory changes, declarations, and other notable happenings visible to
   everyone. The play screen's **News and relations** pane shows the newest
   headlines.
-- **`relations`** — what each side has declared, both directions.
+- **`relations`** — what each side has declared, both directions; the News
+  and relations pane already shows it.
 - **`power`** — relative strength rankings across all countries, a coarse
   measure of who's strong without revealing their internals.
 - **`nation`** — your own country's summary (see `references/nation-levels.md`
@@ -119,8 +121,7 @@ it, look:
 - **`recon`** — sends spy planes along a path to report what they overfly.
   Needs an airfield and planes, so it's later in a game.
 
-What a look reveals is remembered on your map (`bmap` shows the remembered
-view), and may go out of date.
+What a look reveals is remembered on your map, and may go out of date.
 
 ## Realms and territory
 

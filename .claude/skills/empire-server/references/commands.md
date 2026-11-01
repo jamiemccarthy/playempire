@@ -43,6 +43,13 @@ test suite — and finally, unconditionally for everyone:
 pl->nstat |= EXEC;
 ```
 
+A command whose bits the player lacks is simply absent, so the reply is the
+same as for a word that names no command: `"move" is not a legal command`
+(`src/lib/player/dispatch.c:76`). That one message covers a country in
+sanctuary typing any `NORM` command, a broke country typing `build` or
+`explore` (`MONEY`), and a country without a working capital typing `spy`
+(`CAP`). `list` marks `MONEY` commands with `$` and `CAP` commands with `c`.
+
 That last line is why `execute` is the one command a player can reach that has
 nothing to do with the game. Nesting is prevented by clearing `EXEC` inside a
 batch block, not by withholding it.
@@ -141,10 +148,16 @@ and scans the whole info directory, and costs 0 BTUs.
 - **`announce`, `telegram`, `pray`** (all `c_telegram`, 0 BTU) — write
   free-form text other players read. `announce` reaches everyone.
 - **`wall`, `flash`** (`src/lib/commands/flash.c`, 0 BTU) — real-time messages
-  to connected players. Both narrow the audience in `sendmessage`: `wall` skips
-  anyone not `ALLIED`, `flash` requires `FRIENDLY` or a deity, and both skip
-  anyone with the `flash` flag off. `reject` is the in-game block for
-  announcements and mail.
+  to connected players. Both narrow the audience by the *recipient's*
+  declaration toward the sender: `flash` needs the recipient to have declared
+  the sender `FRIENDLY` or better (or be a deity), `wall` reaches only those
+  who have declared the sender `ALLIED`, and both skip anyone with the `flash`
+  flag off. `reject` is the in-game block for announcements and mail.
+- The gateway intercepts all six of `telegram`, `announce`, `flash`, `wall`,
+  `wire` and `pray` (D-40) and answers with a pointer to the play page's
+  Messages pane, because free text between players is stored in Rails where
+  it can be moderated. `read` still passes through: with `telegram` caught,
+  Empire's mailbox holds only the notices the server writes itself.
 - **`change`** (`NONVIS`, `src/lib/commands/chan.c`) — rewrites the country
   name or the password. `change country` costs 254 BTUs and asks for
   confirmation, but only for a `STAT_ACTIVE` country outside BLITZ;

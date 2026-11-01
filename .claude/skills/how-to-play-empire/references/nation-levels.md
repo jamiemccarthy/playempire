@@ -173,8 +173,8 @@ then civilians, then military, and never more than half the people there.
 Starving also sets the sector's work percentage to 0 and makes its civilians
 less loyal. There's no partial warning beyond watching the stock number — by
 the update that shows zero, the loss has already happened. The `starvation`
-command lists every sector headed for this outcome, so it's worth checking
-proactively rather than after the fact.
+command lists every sector headed for this outcome; on Playempire the
+Warnings pane runs it after each update and shows any sector it names.
 
 ## Plague
 

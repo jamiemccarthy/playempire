@@ -40,6 +40,10 @@ just advances the world (`nation-levels.md` § The update).
   arguments — `move` asks for a path, `designate` for a type), the question
   appears at the end of the transcript and the button changes to **Answer**:
   the next line answers the question instead of starting a new command.
+  Beside Empire's wording the site shows what the question means in plain
+  English, and when there's a fixed set of answers (yes/no, a one-letter
+  choice) it offers them as buttons that fill the box; the player still
+  sends it.
   An empty answer backs out of most questions, changing nothing; a few
   complain as they go (an empty answer to `designate` prints "No such
   designation"). For `move` and `explore` directions, `h` stops where you
@@ -76,7 +80,7 @@ just advances the world (`nation-levels.md` § The update).
 - **Clicking a sector** selects it and fills the **sector box** beside the
   map:
   - a sector the player owns: coordinates, designation (a pending change
-    shows as an arrow, `- → h`), efficiency, mobility, people, food, any other
+    shows as an arrow, `m → a`), efficiency, mobility, people, food, any other
     goods, and the ground's resource ratings, plus a **Designate** button that
     puts `designate x,y ` in the command box (the player still sends it);
   - a sector in sight but not owned: its coordinates and "In sight", nothing
@@ -84,6 +88,10 @@ just advances the world (`nation-levels.md` § The update).
     and scouting are how to learn more; `diplomacy-and-communication.md` §
     Scouting);
   - a remembered or never-seen sector: coordinates only.
+- While a command is being typed and the next thing it needs is a sector,
+  clicking a cell types that sector's coordinates into the command instead of
+  selecting it (for `move` and `explore`, it fills in the best route there).
+  The mouse pointer over the map shows which a click will do.
 - Coordinates in the transcript are links: clicking one selects that sector
   on the map.
 - Typing direction letters as a command's path (`move c 0,0 10 jjn`) draws the
@@ -120,8 +128,9 @@ just advances the world (`nation-levels.md` § The update).
 - **First steps** — a checklist for a new country: `break`, `census`, `map`,
   `explore`, `designate`. Clicking a command name puts it in the command box;
   the player sends it. Steps tick off as they're done; order is suggested,
-  not enforced, except that nothing else works until `break`. **Dismiss**
-  hides it.
+  not enforced, except that nothing else works until `break`. The `census`
+  and `map` steps print as text what the map and sector box already show.
+  **Dismiss** hides it.
 - **Warnings** — the latest `starvation` report when it names a sector that
   will starve; "(none)" otherwise.
 - **Budget** — the player's most recent `budget` output, laid out as income,

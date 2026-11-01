@@ -26,7 +26,7 @@ close quotes, `.EX` and `.NF`/`.FI` bracket examples.
 **BLITZ** — a server option for fast games. It changes several rules at once:
 BTUs reset to maximum instead of running out, `players` and `country` show
 everything to everyone, and the `sanc` login command works. Check `opt_BLITZ`
-before assuming any BTU or visibility behaviour.
+before assuming any BTU or visibility behavior.
 
 > The BTU rule is literal, not just generous: `dispatch()`
 > (`src/lib/player/dispatch.c:82-89`) resets `nat_btu` to `max_btus` the
@@ -45,6 +45,10 @@ before assuming any BTU or visibility behaviour.
 **BTU (Bureaucratic Time Unit)** — the rationing currency. Most commands cost
 some; `list` shows how many. Capped at `max_btus` (640 by default). Accrued from
 the number of civilians in your capital — **no capital means no BTUs at all**.
+The rate is `etu × civilians (at most 1000) × capital efficiency × work% ×
+btu_build_rate (0.0012)` (`accrued_btus`, `src/lib/common/btu.c`), so a full
+100% capital earns about 7,200 in a 60-ETU update, far over the cap: in
+practice a healthy capital refills a country to `max_btus` every update.
 
 > Granted in exactly two places: at login (`src/lib/player/init_nats.c:57`) and
 > at the update (`src/lib/update/nat.c:139`). Because the gateway parks sessions
@@ -105,9 +109,11 @@ priced per ETU.
 **fertility** — a sector's capacity to grow food, independent of what is
 currently planted.
 
-**flash / wall** — real-time chat. `flash` goes to one country and needs at
-least `FRIENDLY` relations (or a deity recipient); `wall` broadcasts to
-connected `ALLIED` countries only. Both skip anyone with the `flash` flag off.
+**flash / wall** — real-time chat. `flash` goes to one country and needs that
+country to have declared the sender at least `FRIENDLY` (or be a deity);
+`wall` broadcasts to connected countries that have declared the sender
+`ALLIED`. Relations are one-directional, so the sender's own declaration
+doesn't matter. Playempire's gateway intercepts both (D-40). Both skip anyone with the `flash` flag off.
 Delivery filtering is all in `sendmessage`, `src/lib/commands/flash.c`. Costs
 0 BTU (`empmod.c`), like `telegram`/`announcement` below — never throttled by
 the BTU budget.
@@ -138,8 +144,12 @@ written as `< FRIENDLY` or `!= ALLIED`. Relations are one-directional: what you
 declare about someone is not what they declare about you.
 
 **sanctuary** — the protected state a new country starts in (`STAT_SANCT`). You
-cannot be attacked and cannot attack. `break` leaves it, permanently, and moves
-the country to `STAT_ACTIVE`.
+cannot be attacked and cannot attack. The status grants `SANCT` and `NONVIS`
+but not `NORM`, so most commands are refused as not legal; no BTUs accrue
+(`grant_btus` needs `STAT_ACTIVE`, `src/lib/common/btu.c`); and the update
+skips sanctuary sectors, so nothing there works, eats or grows
+(`src/lib/update/sect.c`, `prepare.c`). `break` leaves it, permanently, and
+moves the country to `STAT_ACTIVE`.
 
 **sector** — one square of the world, the fundamental unit of territory. A
 country's whole economy is sectors, their designations and their contents.
@@ -159,7 +169,9 @@ production, shown by `version` and `nation`.
 **telegram / announcement** — mail. A telegram goes to named countries, an
 announcement to everybody. Both are flat files, both are written with the same
 command function, and `reject` is how a player blocks either from a given
-country. Costs 0 BTU (`empmod.c`) — sending mail never competes with a
+country. Playempire's gateway intercepts both commands (D-40); players write
+to each other through the play page, and Empire's mailbox carries only the
+server's own notices. Costs 0 BTU (`empmod.c`) — sending mail never competes with a
 country's BTU budget.
 
 **update** — the periodic tick where production, growth, eating, level
@@ -208,7 +220,7 @@ given country's view; anything printed to a player must go through it.
 sets the values declared in `include/optlist.h`; compiled-in defaults are in
 `src/lib/global/constants.c`. Options appear in code as `opt_BLITZ`,
 `opt_HIDDEN` and so on, and change game rules, so check them before assuming
-behaviour.
+behavior.
 
 **`EF_*` / `empfile`** — the table identifiers. `EF_SECTOR`, `EF_SHIP`,
 `EF_NATION`, `EF_COUNTRY` and the rest index `empfile[]`
