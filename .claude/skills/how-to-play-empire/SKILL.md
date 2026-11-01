@@ -19,7 +19,7 @@ description: >
 
 Empire is a persistent strategy game: one shared world, all countries playing
 at once in real time, advancing on a clock rather than in turns. There's no
-tutorial and no campaign — a new country starts with one sector and has to
+tutorial and no campaign — a new country starts with two sectors and has to
 build an economy, a military, and a foreign policy out of it, one command at a
 time. Fifty years of players have produced fifty years of jargon, and the
 game's own `info` pages read like manpages written by insiders for insiders.
@@ -356,13 +356,13 @@ Paths below are under `src/lib/` in that repository, except `info/`.
 
 | Question | Look at |
 |---|---|
-| What an update does, and in what order | `update/*.c`: `distribute.c` (distribution), `produce.c` (production, enlistment centers), `sect.c`, `mobility.c`, `nat.c` (tech, research, education, happiness), `plague.c`. Also `../server/update.c`, which calls them in order |
+| What an update does, and in what order | `update/main.c` (`update_main` calls every step in order), then the step itself: `prepare.c` (taxes, eating), `human.c` (food, starvation, growth, work), `populace.c` (loyalty, revolt), `sect.c` (efficiency, enlistment centers), `produce.c` (production), `deliver.c`, `distribute.c`, `nat.c` (the four levels), `age.c` (decay, leak, reserve), `mobility.c`, `plague.c`. `../server/update.c` only schedules updates |
 | Why a command refused, what it costs, what it prompts for | `commands/*.c`, named by the command's first four letters or so: `thre.c` (`threshold`), `dist.c` (`distribute`), `enli.c` (`enlist`) |
 | Product inputs, per-unit money cost, which resource is depleted | `global/product.config` (the table `show product` prints; for example the `tech` row is 1 gold dust, 5 oil, 10 lcm, $300, and `medical`, the research product, is the same inputs at $90) |
 | Sector build cost, mobility cost, what each designation makes | `global/sect.config` |
 | Ship, plane, land-unit and nuke stats | `global/ship.config`, `plane.config`, `land.config`, `nuke.config` |
 | Server options (`BLITZ`, `ALL_BLEED`, `RES_POP`) and numeric constants | `common/conftab.c`, `global/constants.c`, `global/options.c` |
-| Military control, BTU and happiness helpers | `common/nat.c`, `common/btu.c`, `common/hap_fact.c` |
+| Military control, BTU and happiness helpers | `subs/control.c` (military control), `common/btu.c`, `common/hap_fact.c` |
 | The manual text itself | `info/*.t` (troff source; `Products.t`, `Sector-types.t`, `Technology.t` are the economy ones) |
 
 Habits that make this quick:

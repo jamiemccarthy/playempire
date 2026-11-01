@@ -56,12 +56,15 @@ A few designations do something not obvious from the name alone:
 
 - **Highway** (`+`) — cheaper to move through than other terrain.
 - **Bank** (`b`) — smelts gold dust into gold bars.
-- **Enlistment center** (`e`) — converts civilians to military, but itself
-  needs military workforce to run.
-- **Headquarters** (`!`) — builds and repairs land units, and gives a
-  defensive bonus.
-- **Fortress** (`f`) — fires on enemies automatically, and repairs land
-  units.
+- **Enlistment center** (`e`) — converts civilians to military at each
+  update, faster the more military are already there (`military.md` §
+  Reserves).
+- **Headquarters** (`!`) — where land units are built. Land units repair
+  three times faster here (and in fortresses) than in other sectors, and at
+  60% efficiency an HQ adds 1 to the reaction range of land units in it.
+- **Fortress** (`f`) — fires on enemy ships in range automatically, is the
+  hardest sector to take, and repairs land units as fast as a
+  headquarters.
 
 ## Resources and items
 

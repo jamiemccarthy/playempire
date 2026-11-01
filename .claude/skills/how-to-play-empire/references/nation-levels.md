@@ -29,8 +29,9 @@ means waiting rather than being blocked forever.
 
 ## ETL (Elapsed Time Limit)
 
-A daily cap on minutes logged in, shown as the first number in the game's
-command prompt, resetting at midnight server time. The default limit is a
+A daily cap on minutes logged in. The first number in the game's command
+prompt is the minutes used so far today; the count resets at midnight server
+time. The default limit is a
 full day, so it's rarely a real constraint. As with BTUs, how a permanently
 open gateway session accrues this is a gateway-specific nuance documented in
 the `empire-server` skill's glossary under **ETL** — load that skill for the
@@ -105,7 +106,7 @@ but they work in two different ways:
     is scaled by education as `(educ-5)/(educ+5)`.
   - *Diminishing returns:* take the update's total units, subtract "easy
     tech", add 1, take the logarithm to the "tech log base", and add "easy
-    tech" back. `version` prints both numbers; the source defaults are 1.0
+    tech" back. Up to the easy amount, every unit counts in full. `version` prints both numbers; the source defaults are 1.0
     and 2.0. Past the easy amount, doubling production adds about 1.
   - *Bleed:* you also gain 1/`ally_factor` (default 2, so half) of the
     average tech gain of other countries. With the `ALL_BLEED` option on (the
