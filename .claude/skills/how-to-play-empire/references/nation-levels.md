@@ -15,9 +15,9 @@ in this deployment). Per ETU, a capital makes
 
 with efficiency × work% floored at 0.5%; a mountain capital always counts as
 0.5%. `version` prints the rate as "civilians to produce a BTU in one time
-unit". At the source default rate a full, healthy capital refills 640 BTUs in
-five or six ETUs, so BTUs only get tight with a small, damaged, or starving
-capital. Deities and visitors are topped up to the maximum unconditionally.
+unit". At the source default rate a full, healthy capital earns 640 BTUs'
+worth in five or six ETUs, far less than one update, so BTUs only get tight
+with a small, damaged, or starving capital. Deities and visitors are topped up to the maximum unconditionally.
 
 Empire grants BTUs at login and at each update (`src/lib/common/btu.c`,
 `grant_btus`). Playempire keeps each country's session logged in
@@ -104,8 +104,8 @@ but they work in two different ways:
     is scaled by education as `(educ-5)/(educ+5)`.
   - *Diminishing returns:* take the update's total units, subtract "easy
     tech", add 1, take the logarithm to the "tech log base", and add "easy
-    tech" back. Up to the easy amount, every unit counts in full. `version` prints both numbers; the source defaults are 1.0
-    and 2.0. Past the easy amount, doubling production adds about 1.
+    tech" back. Up to the easy amount, every unit counts in full.
+    `version` prints both numbers; the source defaults are 1.0 and 2.0. Past the easy amount, doubling production adds about 1.
   - *Bleed:* you also gain 1/`ally_factor` (default 2, so half) of the
     average tech gain of other countries. With the `ALL_BLEED` option on (the
     source default, and this deployment's), the average covers every country
@@ -118,8 +118,8 @@ but they work in two different ways:
     have over 50,000 civilians (off by default).
 - **Research** is made in research labs (`r`) the same way technology is
   made in technical centers: the same raw materials (but $90 a unit instead of
-  $300), education scaling, bleed, decay and leak, with "easy research" fixed at 0.75 and the log base at 2.0 (`info
-  Research`). It does **not** feed technology. Its effects depend on the
+  $300), education scaling, bleed, decay and leak, with "easy research"
+  fixed at 0.75 and the log base at 2.0 (`info Research`). It does **not** feed technology. Its effects depend on the
   game's options: with `RES_POP` on, it limits how many civilians and
   uncompensated workers fit in a sector (550 each at research 0, up to
   1,000), and with plague on (`NO_PLAGUE` off), higher research makes plague
@@ -167,9 +167,9 @@ time. The sector first spends half its labor growing emergency rations; if
 it is still short, everyone it can't feed dies, uncompensated workers first,
 then civilians, then military, and never more than half the people there.
 Starving also sets the sector's work percentage to 0 and makes its civilians
-less loyal. There's no partial warning beyond watching the stock number — by
-the update that shows zero, the loss has already happened. The `starvation`
-command lists every sector headed for this outcome; on Playempire the
+less loyal. The food stock won't warn you: by the update that shows zero,
+the loss has already happened. The `starvation` command does, listing every
+sector headed for this outcome at the next update; on Playempire the
 Warnings pane runs it after each update and shows any sector it names.
 
 ## Plague

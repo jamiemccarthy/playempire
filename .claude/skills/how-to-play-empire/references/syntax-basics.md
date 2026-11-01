@@ -14,7 +14,9 @@ A single coordinate pair. `census 2,4` shows just that sector.
 ## A rectangle: `x1:x2,y1:y2`
 
 Low and high bounds on each axis, giving every sector in that rectangle.
-`census -3:3,-3:3` covers a 7×7 block centered on your own origin.
+`census -3:3,-3:3` covers every sector from -3 to 3 on both axes around
+your origin. Only coordinates whose x+y is even are sectors, so that is
+25 of the 49 pairs.
 
 ## A radius: `@x,y:dist`
 

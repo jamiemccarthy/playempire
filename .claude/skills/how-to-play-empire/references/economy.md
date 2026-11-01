@@ -229,9 +229,10 @@ that has no distribution sector of its own, but is named by others, is a pool
 they draw from; it exports nothing. Mobility for sending *to* the
 distribution sector is paid by the sender, and for taking goods *from* it by
 the distribution sector; either side with no mobility left moves nothing,
-and one with too little moves only what it can pay for. Warehouses and harbors at 60% efficiency or more pack goods more tightly,
-so moving goods in or out of them costs less mobility, which is why they
-make good distribution sectors.
+and one with too little moves only what it can pay for. Warehouses and
+harbors at 60% efficiency or more pack goods more tightly, so moving goods
+in or out of them costs less mobility, which is why they make good
+distribution sectors.
 
 **Patterns.**
 - *Hub pool:* make the stockpile sector (say a mine, or a warehouse) the
@@ -244,7 +245,8 @@ make good distribution sectors.
   workers) a `distribute` to a populous sector and a threshold on `c`. Both
   must be sectors you founded, and the populous one must be at 100% work.
 
-**Military control** gates transfers out of conquered sectors only. A sector
+**Military control** gates transfers out of conquered sectors only; goods
+can still flow into one. A sector
 you founded always counts as controlled. A sector you conquered (its old
 owner is someone else) needs enough military to hold it down before it may
 export, deliver, or act as the distribution sector others import from: the
@@ -310,8 +312,8 @@ only when the sector takes damage. `sinfrastructure` reports all three.
 ## Building ships, planes and land units
 
 `build <ship|plane|land|nuke> <SECTS> <TYPE>` (each can be shortened to its
-first letter; bridges are `build bridge <SECTS> <DIRECTION>`). TYPE is the short code from the build list, not the
-full name: `build s 2,0 dd` for a destroyer, `build l 4,0 inf` for infantry.
+first letter; bridges are `build bridge <SECTS> <DIRECTION>`). TYPE is the
+short code from the build list, not the full name: `build s 2,0 dd` for a destroyer, `build l 4,0 inf` for infantry.
 `show ship build` (or `plane`, `land`, `nuke`) lists each type you can build
 now, with its code, cost and tech requirement; types need up to 1.25× your
 current tech before they appear at all.

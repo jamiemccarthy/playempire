@@ -20,8 +20,10 @@ a relation, it says whose declaration counts.
 
 What each level means, mechanically:
 
-- **Allied** — your forts, ships, planes, and artillery support a country
-  you've declared Allied in battle; it can fly over your territory without
+- **Allied** — your forts, ships and artillery fire in support of a
+  country you've declared Allied when it fights a country you've declared At
+  War (both conditions are your declarations); its planes can land at your
+  airfields and on your carriers; it can fly over your territory without
   triggering a warning (and without you being told); the Messages pane's
   *your allies* reaches every country you've declared Allied;
   with the `ALL_BLEED` option off, you share in the technology and research
@@ -51,8 +53,8 @@ to you — takes or shells one of your sectors, overflies you, shoots one of
 your spies — there is a chance your relation toward it drops to Hostile, from
 whatever it was (Allied included). The chance grows with how hostile the act
 was and how many sectors it touched: about 5% per sector overflown, 20% per
-sector taken. Overflights by a country that has declared you Allied aren't
-reported at all. Nothing automatic ever reaches At War, and nothing automatic
+sector taken. Overflights by a country you have declared Allied aren't
+reported at all, so they never cause a drop. Nothing automatic ever reaches At War, and nothing automatic
 ever raises a relation.
 
 ## Messages between players
@@ -106,8 +108,9 @@ it, look:
   civilians, military, shells, guns, petrol, food and gold bars, plus any
   land units and planes there. Costs 1 BTU, plus one more for each 40
   sectors in the area named, and needs an active capital. It reaches only
-  neighboring land, so it can't see across water. Each look risks being caught, with a chance of
-  the target sector's military divided by 200 (100 military: a 50% chance):
+  neighboring land, so it can't see across water. Each look risks being
+  caught, with a chance of the target sector's military divided by 200 (100
+  military: a 50% chance):
   if the target's owner has declared you Neutral the spy is deported, if
   Hostile or At War the spy is shot (you lose one military, and it makes the
   news), and Friendly or Allied owners never catch one. A caught spy reports

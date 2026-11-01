@@ -213,8 +213,8 @@ the above down to matching sectors or units.
 
 ## Sectors: type, designation, and efficiency
 
-Wilderness can be designated as any working type except a harbor or bridge
-head, which also need to border water. A designated sector can be
+Wilderness can be designated as any working type; a harbor or bridge head
+must also border water. A designated sector can be
 redesignated to another working type later, but never into or out of the
 fixed types above. What each designation produces is in
 `references/economy.md`.
@@ -240,7 +240,7 @@ Every sector's population is one of three items:
   `references/nation-levels.md`).
 - **mil** — military. They cost ten times what a civilian pays in tax. In a
   sector you *conquered*, they also hold it down: with too few military
-  there, the sector won't send or receive goods by distribution, and
+  there, the sector won't send goods out by delivery or distribution, and
   disloyal civilians may revolt. Sectors you founded yourself need no
   garrison for this.
 - **uw** — uncompensated workers. They work and eat like civilians and pay
@@ -383,8 +383,9 @@ The game-side toolkit:
 **Relations** run Allied > Friendly > Neutral > Hostile > At War, and they're
 one-directional — what you declare about another country isn't what they've
 declared about you, and each rule depends on one side's declaration. Declaring
-a country Friendly lets its ships use your harbors; Allied adds your combat
-support and lets its planes overfly you unreported; Hostile makes your
+a country Friendly lets its ships use your harbors; Allied lets its planes
+land at your airfields and overfly you unreported, and brings your forts' and
+units' fire to its side against anyone you've declared At War; Hostile makes your
 interceptors and forts engage it; War sets your interdiction and support
 missions against it. Nothing enforces a declaration: attacking needs none, so
 an ally can attack you without changing its relation first. Full mechanical

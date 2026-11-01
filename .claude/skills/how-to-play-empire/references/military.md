@@ -32,12 +32,12 @@ The source-default types (`global/land.config`), grouped by role:
   rather than closing to fight, and supports combat in range.
 - **AA unit** — shoots at planes.
 - **Engineers** (and mechanized engineers) — tech 130 and 260 in the source
-  defaults, so a mid-game unit. Raise sector efficiency (`work`), lay land mines (`lmine`), help nearby units fortify, and blunt an
-  enemy's mines.
+  defaults, so a mid-game unit. Raise sector efficiency (`work`), lay land
+  mines (`lmine`), help nearby units fortify, and blunt an enemy's mines.
 - **Supply** and **train** — carry shells, food and other goods so units in
   the field stay supplied. A train moves only along rail.
-- **Security** — tech 170. Garrison troops for holding conquered land; they count
-  extra toward military control (`economy.md` § Distribution network).
+- **Security** — tech 170. Garrison troops for holding conquered land; they
+  count extra toward military control (`economy.md` § Distribution network).
 - **Infiltrator** (`spy`, tech 40) and **commando** (tech 55) — spying and
   raiding units. An infiltrator is a land unit built in headquarters and can
   ride ships; it is separate from the `spy` command, which needs only
@@ -58,8 +58,8 @@ of it:
   sectors you name. It asks "New civilians on active reserve? (y/n)"; answer
   `y` and the same number is added to the reserve. It costs $5 per man, is
   refused while the country is broke, and skips sectors under 60% efficiency
-  or that you conquered rather than founded. A negative number leaves that many military in each sector and
-  demobilizes the rest.
+  or that you conquered rather than founded. A negative number leaves that
+  many military in each sector and demobilizes the rest.
 - `enlist <SECTS> <NUMBER>` turns civilians into military, drawing the men
   from the reserve. With an empty reserve it prints "No military reserves
   left" and does nothing. It works in any sector you founded that has
