@@ -911,10 +911,11 @@ the cell, never both.
 a question is open → select the cell; fill nothing
 the line is "move|explore <item> <x,y> <amount>", plus at most a destination already typed
   → fill: the route from Empire's bestpath, else the bare coordinate (**path from Empire**)
-the argument being typed is a sector (its type from the help endpoint: SECT, SECTS, SECTOR,
-    DESTINATION, DEST, DISTSECT)
-  → fill: no coordinate typed yet → it replaces a sector word still being typed, or goes after
-          the last space; otherwise it replaces the last typed coordinate
+the argument being typed is a sector, or one of its alternatives is (its type from the help
+    endpoint, read without a role before a dash or space: SECT, SECTS, SECTOR, DESTINATION,
+    DEST, DISTSECT, so ap-SECT, from-sector, op sect and <DISTSECT|.|h> count)
+  → fill: it replaces a word still being typed, or goes after the last space, after any
+          sector already typed for an earlier argument
 anything else → select the cell, which the **sector inspector** shows
 a fill leaves the selection and the inspector as they were, and puts the cursor back in the field
 ```

@@ -53,6 +53,9 @@ export default class extends Controller {
   static ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3]
   static LAYER_STORAGE_KEY = "pe-map-layer"
   static UNIT_KINDS = { ships: "ship", planes: "plane", land: "land unit" }
+  // Argument names (after acceptsCoordinate strips any role) that take a
+  // sector coordinate.
+  static SECTOR_ARGUMENTS = ["SECT", "SECTS", "SECTOR", "DESTINATION", "DEST", "DISTSECT"]
 
   connect() {
     this.asking = false
@@ -487,20 +490,13 @@ export default class extends Controller {
     const input = document.querySelector("#command_line")
     if (!input) return
 
+    // A word with no space after it is the sector being typed (the help
+    // endpoint made it current), so the click replaces it; otherwise the
+    // coordinate goes after the last space, after any sector already typed
+    // for an earlier argument (`distribute 0,0 ` then a click → `0,0 2,0`).
     const text = input.value
-    const coords = parseCoordinates(text)
-
-    if (coords.length === 0) {
-      // No coordinate typed yet. A word with no space after it is the sector
-      // being typed (the help endpoint made it current), so the click
-      // replaces it; otherwise the coordinate goes after the last space.
-      const base = /\s$/.test(text) || text === "" ? text : text.replace(/\S+$/, "")
-      input.value = base + coord + " "
-    } else {
-      // Replace the last coordinate (the one the cursor is likely on).
-      const last = coords[coords.length - 1]
-      input.value = text.slice(0, last.start) + coord + text.slice(last.end)
-    }
+    const base = /\s$/.test(text) || text === "" ? text : text.replace(/\S+$/, "")
+    input.value = base + coord + " "
 
     input.focus()
     // Trigger the input event so the help pane and highlight update.
@@ -570,14 +566,16 @@ export default class extends Controller {
   }
 
   // Whether the current argument accepts a sector coordinate, derived
-  // from the command table via the help endpoint. The endpoint returns
-  // the argument type and name; this normalizes the name and checks
-  // against the known coordinate types.
+  // from the command table via the help endpoint. An argument with
+  // alternatives (`<DISTSECT|.|h>`, `<SECTS|SHIP>`) accepts one if any
+  // alternative does. Each name loses its role, written before a dash or a
+  // space (`ap-SECT`, `from-sector`, `op sect`), and a trailing `?`.
   acceptsCoordinate() {
     if (!this.currentArgType) return false
-    const name = this.currentArgType.toUpperCase()
-    const base = name.replace(/^.*-/, "").replace(/\?$/, "")
-    return ["SECT", "SECTS", "SECTOR", "DESTINATION", "DEST", "DISTSECT"].includes(base)
+    return this.currentArgType.split("|").some((alternative) => {
+      const base = alternative.trim().toUpperCase().replace(/^.*[- ]/, "").replace(/\?$/, "")
+      return this.constructor.SECTOR_ARGUMENTS.includes(base)
+    })
   }
 
   async fetchArgType(text) {

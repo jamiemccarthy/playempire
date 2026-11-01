@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-10-31 — A map click fills sector arguments offered among alternatives
+The **map cell click** rule now fills a coordinate when any alternative of the
+current argument is a sector (`distribute`'s `<DISTSECT|.|h>`, `map`'s
+`<SECTS|SHIP>`, `launch`'s `<SECT|SHIP>`, `origin`, `fire`, `board`, `radar`,
+`lradar`, `start`, `stop`, `starvation`), and when the name carries a role word
+after a space (`mission`'s `op sect`). Before, only a plain sector argument
+counted. A fill now always replaces the word being typed or goes after the last
+space; it used to replace the last coordinate on the line, which overwrote the
+first sector of a two-sector command such as `distribute`. R-65's Expect says
+both.
+
 ### 2026-10-31 — Display name details decided; deity sessions and pending containers stay as built
 Jamie accepted D-66 as built: display names of at least 3 characters, unique
 ignoring case, not on the reserved list, and refused if the word lists would

@@ -396,6 +396,56 @@ RSpec.describe "Map and command line wiring", type: :system do
       expect(page).to have_field("command_line", with: /2,0/)
     end
 
+    def wait_for_map_arg_type(expected)
+      map_arg_type = <<~JS
+        window.Stimulus.getControllerForElementAndIdentifier(
+          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
+        ).currentArgType
+      JS
+      Timeout.timeout(Capybara.default_max_wait_time) do
+        sleep 0.05 until page.evaluate_script(map_arg_type) == expected
+      end
+    end
+
+    it "adds a coordinate after the one already typed when the argument offers a sector among alternatives" do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => "w", "tier" => "owned", "sect" => nil }
+      ])
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+
+      # distribute <SECTS> <DISTSECT|.|h>: with the first sector typed, the
+      # current argument is the choice whose first alternative is a sector.
+      type_command("distribute 0,0 ")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "distribute")
+      wait_for_map_arg_type("DISTSECT|.|h")
+
+      page.find("td[data-x='2'][data-y='0']").click
+
+      expect(page).to have_field("command_line", with: "distribute 0,0 2,0 ")
+    end
+
+    it "fills a coordinate when the sector argument's name carries a role word" do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => "*", "tier" => "owned", "sect" => nil }
+      ])
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+
+      # mission <TYPE> <PLANES|SHIPS|UNITS> <mission type> <op sect> [<radius>]
+      type_command("mission p 1 i ")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "mission")
+      wait_for_map_arg_type("op sect")
+
+      page.find("td[data-x='2'][data-y='0']").click
+
+      expect(page).to have_field("command_line", with: "mission p 1 i 2,0 ")
+    end
+
     it "shows a crosshair while a click would fill the command, and the pointing hand while it would select" do
       stub_map([
         { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
