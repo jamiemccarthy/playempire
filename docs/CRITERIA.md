@@ -230,4 +230,6 @@ names are checked against a captured `xdump` header, not a live capital.
 R-101 — the masked `xdump relat` fixture is a captured deity dump with one
 country's values set to -1 by hand, since capturing a player's needs that
 player's password.
+R-119 — a search that matches only Expert pages, with the Expert checkbox
+unticked, shows an empty list with no hint that matches are hidden (#87).
 
