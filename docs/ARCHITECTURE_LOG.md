@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-10-31 — Display name details decided; deity sessions and pending containers stay as built
+Jamie accepted D-66 as built: display names of at least 3 characters, unique
+ignoring case, not on the reserved list, and refused if the word lists would
+mask them; ONTOLOGY's tags move from [P] to [D]. Q-1 is settled as D-75: each
+use of the deity session logs in and out. Q-2 is settled as D-76: a game gets
+its container and world at creation. No code changed.
+
 ### 2026-10-31 — Snapshots and the journal are kept for good
 Jamie settled Q-6 as D-74: snapshots and the command journal stay in Postgres
 for the life of a game and after, with no cleanup job, on the sizes measured

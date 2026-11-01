@@ -1322,10 +1322,10 @@ a finished game's standings show each country with its player's display name
 ```
 set (signed-in player): refused once display_name is set — "ask an admin"
   squish spaces; NameFormat::PATTERN, as country names (D-70)
-  length User::DISPLAY_NAME_LENGTH, at least 3 [P, D-66]
-  unique ignoring case (index on lower(display_name)) [P, D-66]
-  not in User::RESERVED_DISPLAY_NAMES [P, D-66]
-  refused if Masking would change it, like a ship name [P, D-66]
+  length User::DISPLAY_NAME_LENGTH, at least 3 [D, D-66]
+  unique ignoring case (index on lower(display_name)) [D, D-66]
+  not in User::RESERVED_DISPLAY_NAMES [D, D-66]
+  refused if Masking would change it, like a ship name [D, D-66]
 an admin changes or clears it at /admin/users (Admin::UsersController, R-123), with the same checks;
   a cleared name means the player chooses again before their next post
 ```

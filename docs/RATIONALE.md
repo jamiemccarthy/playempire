@@ -50,7 +50,11 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-9 One user of a game's deity session at a time, under a lock row with an expiry — *Decided*
 - **Alternatives:** one permanent deity session per game, kept open for the game's life; one per use with no lock (the registry hands a second caller the open session, so one could close it under another). For the lock: a Postgres advisory lock; a lease in the gateway; an advisory lock on a separate unpooled connection.
-- **Why:** each caller opens the deity session and closes it when done, so a per-game lock taken before opening and released after closing keeps them apart. The lock is two columns on `games` changed by single conditional UPDATEs, because production reaches the database through a pooler in transaction mode, where a session-level advisory lock can be released on a different backend than took it, and a transaction-level one would hold a pooled connection, and a transaction, open across gateway calls of up to a minute. The expiry bounds how long a crashed holder blocks the game; release clears it, so an expiry in the past is an anomaly the admin dashboard shows. Whether the session should stay open for the game's life is Q-1.
+- **Why:** each caller opens the deity session and closes it when done, so a per-game lock taken before opening and released after closing keeps them apart. The lock is two columns on `games` changed by single conditional UPDATEs, because production reaches the database through a pooler in transaction mode, where a session-level advisory lock can be released on a different backend than took it, and a transaction-level one would hold a pooled connection, and a transaction, open across gateway calls of up to a minute. The expiry bounds how long a crashed holder blocks the game; release clears it, so an expiry in the past is an anomaly the admin dashboard shows. Each caller opening its own session, rather than one kept open, is D-75.
+
+### D-75 Each use of the deity session logs in and out; none is kept open — *Decided*
+- **Alternatives:** one deity session per game, kept open for the game's life, with every caller taking turns on it.
+- **Why:** nothing has to notice a dead session and log in again after the gateway, the game's container or the connection restarts, and a fault there can't leave jobs quietly failing. Callers take turns under the D-9 lock either way, so a kept session would make nothing faster for players; it would save only the logins, about one a minute per running game for **refresh status**. Revisit if those logins show up as a measurable cost.
 
 ## Secrets
 
@@ -135,7 +139,12 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-26 Reservations are separate from countries; one reminder each — *Decided*
 - **Alternatives:** claim a country at reservation time.
-- **Why:** a reservation needs no live server. One reminder at a per-game offset, because Brevo's free tier is 300 mails a day (as of 2026-09-10; the Brevo dashboard is authoritative), and `reminded_at` makes a retried job send nothing twice. Whether the container and countries should instead be created at the start time is Q-2.
+- **Why:** a reservation needs no live server. One reminder at a per-game offset, because Brevo's free tier is 300 mails a day (as of 2026-09-10; the Brevo dashboard is authoritative), and `reminded_at` makes a retried job send nothing twice. Creating the container and countries at the start time instead is ruled out by D-76.
+
+### D-76 A game gets its container and world when it is created, not at its start time — *Decided*
+- **Alternatives:** create nothing until the start time, then build a world sized to the reservations.
+- **Why:** a setup failure shows up when the admin creates the game, with time to fix it, rather than at the start time with players waiting. A world with more empty countries than expected is accepted as how a game goes.
+- **Evidence:** `docker stats` on the production host, 2026-10-31: an idle game container (`playempire-game-4`) used 2.5 MiB of its `GameContainers::Docker::MEMORY_LIMIT`, so holding one for a pending game costs little.
 
 ### D-27 One free rename, behind a flag — *Decided*
 - **Why:** a regretted name gets one do-over through the free deity path. A second rename would need Empire's costed path, which isn't tracked. The flag is off; whether to offer it is undecided.
@@ -307,7 +316,7 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** the email address (which the forum showed, #78); a country name, which changes from game to game; a name the player can change at will.
 - **In games:** see D-69.
 
-### D-66 Display name details — *Proposed*
+### D-66 Display name details — *Decided*
 - **What:** at least 3 characters; unique ignoring case; a short reserved list (`admin`, `deity`, `pogo` and similar); refused if the word lists would mask it.
 - **Why:** the reserved list keeps a player from passing as staff or the deity; the word lists apply as they do to ship names.
 
@@ -357,8 +366,6 @@ C source (`~/Projects/empserver-docker`).
 
 ## Open questions
 
-- **Q-1 Should a game's deity session stay open for the game's life?** Options: (a) open per use under the D-9 lock; (b) one session kept open, all callers queuing on it. *Recommend (a)*: same shape as today, nothing to keep alive or recover after a gateway restart. (b) saves a login per job, about four lines each.
-- **Q-2 Should a pending game hold a container from creation?** Today it does. The alternative creates the world at the start time, sized to the reservations. *Recommend leaving it* until a real game runs: holding a container costs little, and creating at start time moves setup failures to the moment players are waiting.
 - **Q-9 How does a block between two players affect joining games?** Today a block stops messages and hides forum posts between them, and does nothing to which games they can both join. Options: (a) leave joining alone; (b) refuse a reservation or join when the game already holds a player the joiner has blocked or been blocked by, saying only that the game isn't open to them; (c) warn the joiner and let them choose. Things to settle with it: whether the blocked player can tell, since today a block is silent (D-41); and what happens to a game both already hold when the block is placed. *No recommendation yet*: it depends on how private blocks should stay.
 
 ## Deliberately left out
