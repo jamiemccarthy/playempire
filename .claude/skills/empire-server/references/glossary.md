@@ -82,8 +82,9 @@ takes time to change over.
 
 **education / happiness / research / technology** — the four national levels
 (`nat_level[]`), each recalculated at every update. Technology gates what you
-can build; research feeds technology; education feeds both; happiness stops your
-civilians revolting.
+can build; research limits sector population and plague (when those options
+are on); education scales how much technology and research your sectors
+produce; happiness stops your civilians revolting.
 
 **ETL (Elapsed Time Limit)** — the number of minutes per day a country may be
 logged in, reset at midnight. Shown as the first number in the command prompt.

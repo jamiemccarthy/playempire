@@ -55,14 +55,40 @@ earlier ones:
 ## The four national levels
 
 Technology, research, education, and happiness (`nation` shows all four).
-Each recalculates every update by the same general pattern: a breakthrough
-chance, a logarithmic growth delta scaled by a production-efficiency
-multiplier, a bleed toward a target driven by current spending, and passive
-decay.
+Each is a number that changes at every update. Sectors produce points toward
+it, a formula turns the points into a rise, and a small part of the level
+is lost to decay.
 
-- **Technology** gates what you're allowed to build and scales your combat
-  and production tech factor (shown by `version` and `nation`).
-- **Research** feeds technology.
+- **Technology** gates what you can build: a ship, plane or land unit needs
+  a tech level of at least 85% of the type's own tech number (`show ship
+  stats` and its siblings list it). It also lengthens gun, radar, plane and
+  torpedo ranges, and raises the output of mines, farms and factories (see
+  `info Products`). `info Technology` has the full steps.
+  - *Source:* only technical centers (`t`) produce it. Each unit costs $300,
+    1 gold dust, 5 oil and 10 light construction materials, and the output
+    is scaled by education as `(educ-5)/(educ+5)`.
+  - *Diminishing returns:* take the update's total units, subtract "easy
+    tech", add 1, take the logarithm to the "tech log base", and add "easy
+    tech" back. `version` prints both numbers; the source defaults are 1.0
+    and 2.0. Past the easy amount, doubling production adds about 1.
+  - *Bleed:* you also gain 1/`ally_factor` (default 2, so half) of the
+    average tech gain of other countries. With the `ALL_BLEED` option on, the
+    average covers every country producing tech; off, it covers your
+    two-way allies only.
+  - *Decay:* tech falls 1% per 96 ETUs.
+  - *Leak:* below one fifth of the top country's tech, each update has a
+    20% chance of gaining a third of the gap.
+  - *Cost:* with the `TECH_POP` option on, each unit costs more once you
+    have over 50,000 civilians (off by default).
+- **Research** is made in research labs (`r`) the same way technology is
+  made in technical centers: the same cost, education scaling, bleed, decay
+  and leak, with "easy research" fixed at 0.75 and the log base at 2.0 (`info
+  Research`). It does **not** feed technology. Its effects depend on the
+  game's options: with `RES_POP` on, it limits how many civilians and
+  uncompensated workers fit in a sector (550 each at research 0, up to
+  1,000), and with plague on (`NO_PLAGUE` off), higher research makes plague
+  less likely. In the source defaults both are off, so check `version` or
+  `info Options` for this game.
 - **Education** feeds both research and technology, and its p.e. multiplier
   is the clearest example of the shared formula:  civilians-per-graduate
   divided by total civilian population — so a larger country turns the same

@@ -36,11 +36,38 @@ build things, etc.).
 
 ### Reserves
 
-`enlist` converts active military into reserves, and `demob` converts them
-back — reserves cost only 1/10 the maintenance of active military, so
-mothballing a garrison you don't need right now is far cheaper than either
-disbanding it or leaving it active. A reservist can be re-enlisted
-immediately, in any sector, not just the one it was demobilized in.
+The reserve is one country-wide number of people (`nation` and `budget`
+show it), not men standing in a sector. Two commands move people in and out
+of it:
+
+- `demobilize <SECTS> <NUMBER>` turns military back into civilians in the
+  sectors you name. It asks "New civilians on active reserve? (y/n)"; answer
+  `y` and the same number is added to the reserve. It costs $5 per man, and
+  skips sectors under 60% efficiency or that you conquered rather than
+  founded.
+- `enlist <SECTS> <NUMBER>` turns civilians into military, drawing the men
+  from the reserve. With an empty reserve it prints "No military reserves
+  left" and does nothing. It works in any sector you originally owned that
+  has civilians, not only enlistment centers. At most half a sector's
+  civilians can be drafted per command, 500 per sector, and a sector holds
+  at most 999 military. Sectors whose civilians are unhappy (loyalty above
+  70) refuse. A negative number sets a quota: `enlist * -100` brings each
+  sector up to 100 military.
+
+The only way to put people into the reserve is `demobilize` with `y`. A new
+country starts with an empty reserve, so `enlist` does nothing until you
+have demobilized some military into it. Demobilizing a sector's military
+just to enlist them elsewhere moves men between sectors for $5 each; if what
+you want is more military overall, use enlistment centers instead.
+
+Reservists are paid 1/10 of what active military are, so holding men in the
+reserve is cheap. The reserve shrinks about 1% per 24 ETUs.
+
+**Enlistment centers** (`e` designation) work separately from the reserve.
+At each update, a center at 60% efficiency or better converts civilians to
+military at $3 each, without touching the reserve. It needs military already
+in the sector to do this quickly: it stops once military reach half the
+civilians, and with no military present it enlists only a trickle.
 
 ## Ships
 
