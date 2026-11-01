@@ -363,27 +363,32 @@ export default class extends Controller {
     }
     if (centers.length < 2) return
 
-    // A blocked route is drawn in two parts: the steps the server would take
-    // in the accent colour, and from the refused step on, dashed in the danger
-    // colour, with a cross on the refused sector. Dashes and the cross carry
-    // the meaning for anyone who cannot tell the two colours apart.
-    const blockedAt = block && block.index < centers.length ? block.index : null
-    const allowed = blockedAt === null ? centers : centers.slice(0, blockedAt)
-    if (allowed.length >= 2) svg.appendChild(this.routeLine(allowed, "var(--pe-text-accent)", "pe-map__route"))
-    if (blockedAt !== null) {
-      svg.appendChild(this.routeLine(centers.slice(blockedAt - 1), "var(--pe-status-danger)", "pe-map__route--blocked", "4 3"))
-      svg.appendChild(this.cross(centers[blockedAt]))
-    }
-
-    // Arrowhead at the last point.
+    // The arrowhead sits on the last point, and the line stops at its base so
+    // the dots don't show through it.
     const last = centers[centers.length - 1]
     const prev = centers[centers.length - 2]
     const dx = last.x - prev.x
     const dy = last.y - prev.y
     const angle = Math.atan2(dy, dx)
-    const size = 6
+    const size = 14
     const a1 = angle - Math.PI / 6
     const a2 = angle + Math.PI / 6
+    const pullBack = Math.min(size * Math.cos(Math.PI / 6), Math.hypot(dx, dy))
+    const lineCenters = [ ...centers.slice(0, -1), { x: last.x - pullBack * Math.cos(angle), y: last.y - pullBack * Math.sin(angle) } ]
+
+    // The route is dotted in the accent color. A blocked route is drawn in two
+    // parts: the steps the server would take, dotted, and from the refused step
+    // on, dashed in the danger color, with a cross on the refused sector. Dots,
+    // dashes and the cross carry the meaning for anyone who cannot tell the two
+    // colors apart.
+    const blockedAt = block && block.index < centers.length ? block.index : null
+    const allowed = blockedAt === null ? lineCenters : lineCenters.slice(0, blockedAt)
+    if (allowed.length >= 2) svg.appendChild(this.routeLine(allowed, "var(--pe-text-accent)", "pe-map__route", { width: 3, dashes: "0 7" }))
+    if (blockedAt !== null) {
+      svg.appendChild(this.routeLine(lineCenters.slice(blockedAt - 1), "var(--pe-status-danger)", "pe-map__route--blocked", { width: 2, dashes: "4 3" }))
+      svg.appendChild(this.cross(centers[blockedAt]))
+    }
+
     const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
     arrow.setAttribute("points",
       `${last.x},${last.y} ${last.x - size * Math.cos(a1)},${last.y - size * Math.sin(a1)} ${last.x - size * Math.cos(a2)},${last.y - size * Math.sin(a2)}`)
@@ -396,16 +401,17 @@ export default class extends Controller {
     this.svgOverlay = svg
   }
 
-  routeLine(centers, stroke, className, dashes = null) {
+  // A dash of length 0 with round caps draws a dot as wide as the stroke.
+  routeLine(centers, stroke, className, { width, dashes }) {
     const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
     polyline.classList.add(className)
     polyline.setAttribute("points", centers.map(p => `${p.x},${p.y}`).join(" "))
     polyline.setAttribute("stroke", stroke)
-    polyline.setAttribute("stroke-width", "2")
+    polyline.setAttribute("stroke-width", String(width))
     polyline.setAttribute("stroke-linecap", "round")
     polyline.setAttribute("stroke-linejoin", "round")
     polyline.setAttribute("opacity", "0.7")
-    if (dashes) polyline.setAttribute("stroke-dasharray", dashes)
+    polyline.setAttribute("stroke-dasharray", dashes)
     return polyline
   }
 
