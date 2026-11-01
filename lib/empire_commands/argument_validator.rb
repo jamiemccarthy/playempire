@@ -25,9 +25,21 @@ module EmpireCommands
     SECTOR_SO_FAR = /\A-?\d*(,-?\d*)?\z/
 
     # onearg reads with atoi and sell's price with atof, so digits with an
-    # optional decimal part. A negative amount fails in move and friends.
+    # optional decimal part. A negative amount fails in move and most others.
     NUMBER = /\A\d+(\.\d+)?\z/
     NUMBER_SO_FAR = /\A\d*(\.\d*)?\z/
+    SIGNED_NUMBER = /\A-?\d+(\.\d+)?\z/
+    SIGNED_NUMBER_SO_FAR = /\A-?\d*(\.\d*)?\z/
+
+    # The commands whose number means something when negative, in empserver's
+    # src/lib/commands: enlist sets a quota (enli.c); demobilize and the
+    # load, unload and tend family leave that many behind (demo.c,
+    # move_amount in load.c, tend.c); sell asks for that many (sell.c); the
+    # deity's give takes away (give.c), and setsector and setresource take
+    # any value.
+    SIGNED_NUMBER_COMMANDS = %w[
+      demobilize enlist give lload load ltend lunload sell setresource setsector tend unload
+    ].freeze
 
     # Direction letters and the path commands' own letters (v, m, and so on)
     # vary by command, so a path is checked only for being letters.
@@ -54,13 +66,16 @@ module EmpireCommands
 
     class << self
       # arg is one argument hash from FormParser; word is what the player
-      # typed in its position; complete is false while it is still being typed.
-      def check(arg, word, complete:)
+      # typed in its position; complete is false while it is still being typed;
+      # command is the full command name, which decides whether a number may
+      # be negative.
+      def check(arg, word, complete:, command: nil)
         names = arg[:type] == :choice ? arg[:alternatives] : [ arg[:name] ]
         kinds = names.map { |name| KINDS[base_name(name)] }
         return [ :unchecked, nil ] if kinds.any?(&:nil?)
 
-        return [ :ok, nil ] if kinds.any? { |kind| fits?(kind, word, complete:) }
+        signed = SIGNED_NUMBER_COMMANDS.include?(command)
+        return [ :ok, nil ] if kinds.any? { |kind| fits?(kind, word, complete:, signed:) }
 
         [ :bad, kinds.uniq.map { |kind| EXPECTED[kind] }.join(" or ") ]
       end
@@ -72,12 +87,16 @@ module EmpireCommands
         name.to_s.sub(/\A.*-/, "").delete_suffix("?")
       end
 
-      def fits?(kind, word, complete:)
+      def fits?(kind, word, complete:, signed: false)
         case kind
         when :sector
           complete ? sector?(word) : word.match?(SECTOR_SO_FAR)
         when :number
-          word.match?(complete ? NUMBER : NUMBER_SO_FAR)
+          if signed
+            word.match?(complete ? SIGNED_NUMBER : SIGNED_NUMBER_SO_FAR)
+          else
+            word.match?(complete ? NUMBER : NUMBER_SO_FAR)
+          end
         when :commodity
           !word.empty? && ITEM_LETTERS.include?(word[0])
         when :path

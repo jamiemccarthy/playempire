@@ -128,7 +128,7 @@ class CommandHelpController < ApplicationController
     still_typing = typed_args.any? && (!input.match?(/\s\z/) || EmpireCommands::LineWords.open_quote?(input))
     current_index = still_typing ? typed_args.size - 1 : typed_args.size
 
-    invalid_index, problem = first_invalid_argument(parsed.arguments, typed_args, still_typing)
+    invalid_index, problem = first_invalid_argument(command.name, parsed.arguments, typed_args, still_typing)
 
     arguments = parsed.arguments.map.with_index do |arg, i|
       entry = {
@@ -167,13 +167,13 @@ class CommandHelpController < ApplicationController
   # the check's description of what was expected — or nil if none fails.
   # Checking stops at a repeatable argument, since past one the positions no
   # longer line up with the form.
-  def first_invalid_argument(arguments, typed_args, still_typing)
+  def first_invalid_argument(command_name, arguments, typed_args, still_typing)
     typed_args.each_with_index do |word, i|
       arg = arguments[i]
       break if arg.nil?
 
       complete = !(still_typing && i == typed_args.size - 1)
-      status, problem = EmpireCommands::ArgumentValidator.check(arg, word, complete:)
+      status, problem = EmpireCommands::ArgumentValidator.check(arg, word, complete:, command: command_name)
       return [ i, "\"#{word}\" is not #{problem}" ] if status == :bad
       break if arg[:repeatable]
     end

@@ -843,6 +843,8 @@ word = first token; resolve by prefix against the commands this country can see
 info/help <topic> → that manual page
 else → the command's arguments from its form, the next one marked, each glossed,
        each typed word checked by ArgumentValidator (a word still being typed only as a prefix)
+       a number may be negative only where the command gives that a meaning
+         (ArgumentValidator::SIGNED_NUMBER_COMMANDS: enlist's quota, demobilize, load, tend, sell, ...)
 words split as Empire's parse() splits them (EmpireCommands::LineWords): a double-quoted
   name with a space is one word, and an unclosed quote is a word still being typed
 a country argument's gloss says a name with a space goes in double quotes

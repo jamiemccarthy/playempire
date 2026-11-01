@@ -98,6 +98,13 @@ RSpec.describe "CommandHelp", type: :request do
         expect(args.values.none? { |a| a["invalid"] || a["blocked"] }).to be(true)
         expect(args["PATH"]["current"]).to be(true)
       end
+
+      it "accepts enlist's negative number, which sets a quota" do
+        args = arguments_for("enlist 0,0:2,0 -400")
+
+        expect(args["NUM"]["invalid"]).to be(false)
+        expect(args["NUM"]["problem"]).to be_nil
+      end
     end
 
     it "returns the manual page link when one exists" do

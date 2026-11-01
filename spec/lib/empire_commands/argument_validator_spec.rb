@@ -57,6 +57,16 @@ RSpec.describe EmpireCommands::ArgumentValidator do
       expect(status(arg("NUM"), "-5")).to eq(:bad)
       expect(status(arg("NUM"), "c")).to eq(:bad)
     end
+
+    it "accepts a negative for a command that gives one a meaning, such as enlist's quota" do
+      expect(described_class.check(arg("NUM"), "-400", complete: true, command: "enlist").first).to eq(:ok)
+      expect(described_class.check(arg("NUM"), "-", complete: false, command: "enlist").first).to eq(:ok)
+      expect(described_class.check(arg("NUM"), "-c", complete: true, command: "enlist").first).to eq(:bad)
+    end
+
+    it "still rejects a negative for a command that refuses one, such as move" do
+      expect(described_class.check(arg("NUM"), "-400", complete: true, command: "move").first).to eq(:bad)
+    end
   end
 
   describe "a commodity" do
