@@ -65,7 +65,8 @@ Examples:
   material.
 - `census -4:4,-2:2 ?des=m&shell=0&civ<mil` — mines near your capital with no
   shells and fewer civilians than military.
-- `ship ~ ?type=destroyer&mil>5` — destroyers with more than 5 military, not
+- `ship ~ ?type=dd&mil>5` — destroyers with more than 5 military, not
   currently in any fleet (the `~` targets ships still on the default
-  letter). The game's own `info Syntax` page writes this example with `des`,
-  which is a sector field; ships use `type`.
+  letter). `type` matches the start of the type's listing (`dd   destroyer`),
+  so use the short code from `show ship build`; the full name matches
+  nothing.

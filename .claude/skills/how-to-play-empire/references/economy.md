@@ -128,9 +128,14 @@ command:
   when the sector starves and recovers by 7–21 points an update once
   everyone is fed again. A sector whose work is under 100 won't export
   civilians (see Distribution network).
-- **avail** — the sector's labor at the update. It is spent first on
-  raising the sector's own efficiency, then on production, then on building
-  or repairing ships, planes, land units and nukes there.
+- **avail** — the sector's labor at the update. Up to half of it can go
+  into raising the sector's own efficiency; what's left goes to production,
+  and what's left after that to building or repairing ships, planes, land
+  units and nukes there.
+
+A sector can be switched off with `stop <SECTS>` and back on with `start`:
+a stopped sector neither builds efficiency nor produces (`census` shows it in
+the `prd` column).
 
 The `work` *command* is something else: an engineer land unit spends its own
 mobility to raise a sector's efficiency directly (6 mobility per 1% at 100%
@@ -195,6 +200,9 @@ they compose:
   sector whose `work` value (a `census` column) is under 100 does not export
   civilians; and civilians never move out of or into a sector you conquered
   rather than founded, whichever end of the trip it is.
+  **A producer needs a threshold to export.** A mine with a `distribute`
+  but no iron threshold sends nothing; give it a threshold of 1 (or whatever
+  it should keep) and everything above that goes to the distribution sector.
 - **`deliver <ITEM> <SECTS> <THRESHOLD> <DIRECTION>`** — at each update,
   push everything above the threshold one sector over, in the direction
   given (e.g., a mine's iron straight into the factory next door). It runs
@@ -242,20 +250,37 @@ to be at least a tenth of its civilians. With no land units, that works out
 to military at least a twentieth of the civilians (`subs/control.c`). An
 undergarrisoned conquered sector silently stops sending goods.
 
+**Capture clears the settings.** Taking a sector wipes its `distribute`,
+`deliver` and thresholds; set them again after you take it.
+
 ## Taxes and budget
 
 At each update, civilians and uncompensated workers pay tax, scaled by their
 sector's efficiency (captured civilians pay a quarter); military are paid ten
 times a civilian's tax, reservists a tenth of that; sectors, ships, planes
 and land units have upkeep; and production and construction cost money.
-`budget` previews the next update's income and expenses. Banks pay interest
-on the gold bars they hold.
+With this deployment's 60 ETUs per update, a civilian in a 100% sector pays
+about $0.50 an update and each military costs $5; a country starts with
+$25,000. `budget` previews the next update's income and expenses (the play
+screen's Budget pane shows its last output). Banks pay interest on the gold
+bars they hold, scaled by the bank's efficiency: about $15 per bar per
+update at 100%.
+A unit's upkeep doubles while your tech is below 85% of the tech it was
+built at.
 
 A country whose treasury goes below zero is **broke** ("industries are on
-strike"): at the update its sectors neither build nor produce and no goods
-are delivered or distributed, and the commands that need money (`explore`,
-`build`, `attack`, `enlist`, `improve` and others) refuse until the treasury
-is back to zero or more.
+strike"). The update keeps a running balance as it works through the
+country, so it can go broke partway: from then on, sectors neither build
+efficiency nor produce, no goods are delivered or distributed, and each ship,
+plane or land unit whose upkeep can't be paid loses 12% efficiency instead
+(never below its minimum). Between updates, the commands that need money
+(`explore`, `build`, `attack`, `enlist`, `improve` and others) refuse until
+the treasury is back to zero or more.
+
+To get out: taxes still come in, so cutting costs is usually enough. Fewer
+military is the biggest lever (`demobilize` turns military back into
+civilians, $5 each, optionally kept on the reserve list); `stop` sectors whose production you don't need
+this update, and hold off on new building.
 
 ## Buy, sell, and the market
 
@@ -270,11 +295,27 @@ wins. Civilians and military can't be sold. `market` lists open lots.
 Each sector has three infrastructure ratings of its own, separate from its
 efficiency: **road** and **rail** (which lower the mobility cost of moving
 goods and units through it) and **defense** (which makes it harder to
-take). `improve <road|rail|defense> <SECTS> <NUMBER>` raises one, spending
-lcm, hcm, mobility and money. Infrastructure survives redesignation and falls
+take). `improve <road|rail> <SECTS> <NUMBER>` raises one, spending lcm,
+hcm, mobility and money. Defense is turned off in this deployment's games:
+`improve defense` refuses. Infrastructure survives redesignation and falls
 only when the sector takes damage. `sinfrastructure` reports all three.
-Generic `build` mechanics — growth and repair rules
-that apply across ships, planes, land units, nukes, and bridges — are
-consistent regardless of what's being built: efficiency and available
-resources gate the rate, and `show <category> build` gives the exact cost
-table per type.
+
+## Building ships, planes and land units
+
+`build <ship|plane|land|nuke> <SECTS> <TYPE>` (each can be shortened to its
+first letter; bridges are `build bridge <SECTS> <DIRECTION>`). TYPE is the short code from the build list, not the
+full name: `build s 2,0 dd` for a destroyer, `build l 4,0 inf` for infantry.
+`show ship build` (or `plane`, `land`, `nuke`) lists each type you can build
+now, with its code, cost and tech requirement; types need up to 1.25× your
+current tech before they appear at all.
+
+- **Where:** ships in a harbor `h`, land units in headquarters `!`, planes
+  in an airfield `*`, nukes in a nuclear plant `n`. The sector must be at
+  least 60% efficient ("Sector … is not 60% efficient").
+- **What:** the type's lcm, hcm (and for some types guns, shells, military
+  or radioactive material) must be in the building sector, plus the money,
+  and your tech must meet the type's requirement. A refusal names what's
+  short.
+- **Growth:** a new ship starts at 20% efficiency, a plane or land unit at
+  10%. Each update it grows, using the sector's leftover avail and more of
+  the same materials, until 100%.

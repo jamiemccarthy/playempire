@@ -21,77 +21,103 @@ What each level means, mechanically:
 
 - **Allied** — your forts, ships, planes, and artillery support a country
   you've declared Allied in battle; it can fly over your territory without
-  triggering a warning (and without you being told); your `wall` reaches
-  every country that has declared *you* Allied;
+  triggering a warning (and without you being told); the Messages pane's
+  *your allies* reaches every country you've declared Allied;
   with the `ALL_BLEED` option off, you share in the technology and research
   of countries you and they have both declared Allied. `ALL_BLEED` is on by
   default, and in this deployment, which shares everyone's gains with
   everyone regardless of relations (`nation-levels.md` § Technology). Allied
   implies Friendly trade relations too.
 - **Friendly** — a friendly country's ships may enter your harbors, load and
-  unload goods, and get repaired there; you may `tend` their ships and `spy`
-  on them without consequence; they may `flash` you. You're still warned
-  when they overfly you, and enough overflights downgrade your relation
-  automatically.
-- **Neutral** — the starting relation toward every country. Overflight
-  triggers a warning and an automatic downgrade; a caught spy is deported.
+  unload goods, and get repaired there; you may `tend` their ships. You're
+  still told when they overfly you, and each overflight can drop your
+  relation to Hostile (below).
+- **Neutral** — the starting relation toward every country. A spy of theirs
+  caught in your land is deported.
 - **Hostile** — your interceptors attack that country's planes over your
   territory, your forts fire on its ships in range, and your anti-satellite
   weapons, ABMs and anti-missile ships go after its satellites and missiles;
-  a caught spy is shot.
-- **At War** — the state you declare when committing real resources against
-  a country; your units on interdiction and support missions act against
-  it.
+  a spy of theirs caught in your land is shot.
+- **At War** — your units on interdiction and support missions act against
+  that country.
 
-Some downgrades happen on their own: if a country you're Allied with attacks
-you, or a country you're Neutral toward overflies or attacks you, your
-relation toward it drops to Hostile. Nothing automatic ever reaches At War.
+**Attacking needs no declaration.** `attack`, `assault`, bombing and
+shelling all work against a country you're Neutral or even Allied toward;
+the relation decides only how *your* automatic defenses treat *them*.
 
-Telegrams and announcements aren't gated by relations at all — `reject` is
-the tool for blocking those, independent of the relations ladder.
+**Relations drop on their own.** When another country does something hostile
+to you — takes or shells one of your sectors, overflies you, shoots one of
+your spies — there is a chance your relation toward it drops to Hostile, from
+whatever it was (Allied included). The chance grows with how hostile the act
+was and how many sectors it touched: about 5% per sector overflown, 20% per
+sector taken. Overflights by a country that has declared you Allied aren't
+reported at all. Nothing automatic ever reaches At War, and nothing automatic
+ever raises a relation.
 
-## Telegram, announce, and mail
+## Messages between players
 
-- **`telegram`** — private mail to one or more named countries. Persists in
-  the recipient's mailbox until read. The update's production report and
-  other game notices arrive the same way.
-- **`announce`** — public mail to everyone; old announcements expire.
-- **`read`** — reads your telegrams. **`wire`** reads announcements (`wire
-  3` re-reads the last three days).
-- **`reject <reject|accept> <mail|announcements|loans> <COUNTRY>`** — stops
-  or restarts telegrams, announcements, or loan offers from a country,
-  independent of your declared relations toward it. `accept` with no change
-  shows a country's current settings.
+In Playempire, players write to each other in the website's **Messages**
+pane (`playempire-screen.md` § Sidebar panes). Empire's own `telegram`,
+`announce`, `flash`, `wall` and `wire` commands are intercepted, and the
+gateway answers with a pointer to the pane. Relations don't gate messages; a
+player can block another country from the pane, which stops messages both
+ways.
 
-## Flash and wall (real-time chat)
+Empire's mailbox still exists: **`read`** shows the notices the game itself
+writes — the update's production report, attacks on your land, spies caught,
+a deity's changes. Only the game writes there, since players' messages go
+through the website.
 
-- **`flash <COUNTRY> [message]`** — a real-time message to one country that
-  is logged in. It goes through only if *that country* has declared you
-  Friendly or Allied (a deity can always be flashed, and can flash anyone).
-- **`wall [message]`** — a real-time broadcast to every logged-in country
-  that has declared *you* Allied.
-
-Both skip a recipient who has turned flash messages off (`toggle flash`).
-
-`telegram`, `announce`, `read`, `wire`, `flash` and `wall` cost 0 BTU and no
-mobility, so two players can converse (or trade threats) as fast as they can
-both type, regardless of what state their economies or militaries are in.
-Not everything on this page is free: `declare` and `reject` cost 2 BTUs,
-`origin` 1, and renaming your country with `change country` costs 254 BTUs
-and a tenth of your money unless the game is `BLITZ`. `list` shows every
-command's cost.
+`reject` still runs, but what it blocks (Empire telegrams and announcements
+from a country) no longer carries player messages; use the pane's block
+instead.
 
 ## Reporting and intelligence
 
-- **`report <COUNTRIES>`** — each country's status (active, in sanctuary,
-  in flux…) and a rough range for its tech, research, education and
-  happiness, worked out relative to your own levels.
+- **`report`** — each active country's rough tech, research, education and
+  happiness, shown as a range relative to your own levels. Countries still in
+  sanctuary don't appear.
 - **`news`** / **`headlines`** — the game's public event log: battles,
-  territory changes, and other notable happenings visible to everyone.
+  territory changes, declarations, and other notable happenings visible to
+  everyone. The play screen's **News and relations** pane shows the newest
+  headlines.
+- **`relations`** — what each side has declared, both directions.
 - **`power`** — relative strength rankings across all countries, a coarse
   measure of who's strong without revealing their internals.
 - **`nation`** — your own country's summary (see `references/nation-levels.md`
   for what the four levels shown there mean).
+
+`declare` and `reject` cost 2 BTUs, `relations`, `news` and `report` cost
+nothing; `list` shows every command's cost.
+
+## Scouting
+
+Empire tells a country nothing about land it doesn't own beyond the type
+character on the map (`?` for another country's sector). To learn what's in
+it, look:
+
+- **`spy <SECTS>`** — from each of your sectors that holds military, looks
+  into the six neighboring sectors you don't own and reports each one's
+  designation, owner, and figures rounded to the nearest 10: efficiency,
+  civilians, military, shells, guns, petrol, food and gold bars, plus any
+  land units and planes there. Costs 1 BTU, plus one more for each 40
+  sectors in the area named. Each look risks being caught, with a chance of
+  the target sector's military divided by 200 (100 military: a 50% chance):
+  if the target's owner has declared you Neutral the spy is deported, if
+  Hostile or At War the spy is shot (you lose one military, and it makes the
+  news), and Friendly or Allied owners never catch one. A caught spy reports
+  nothing unless a recon land unit is in the sector it came from.
+- **`lookout <SHIPS>`** and **`llookout <UNITS>`** — a ship or land unit
+  reports the sectors, ships and units it can see around it. 1 BTU.
+- **`coastwatch <SECTS>`** — coastal sectors report ships in sight; range
+  grows with sector efficiency and tech, and radar installations see much
+  farther. **`skywatch`** does the same for satellites, **`sonar`** from
+  ships for submarines.
+- **`recon`** — sends spy planes along a path to report what they overfly.
+  Needs an airfield and planes, so it's later in a game.
+
+What a look reveals is remembered on your map (`bmap` shows the remembered
+view), and may go out of date.
 
 ## Realms and territory
 

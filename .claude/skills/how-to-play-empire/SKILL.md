@@ -7,7 +7,10 @@ description: >
   answering a player's question about game mechanics, or drafting
   player-facing documentation about how the game works. This is the
   player's-eye view: what a sector, a BTU, or a designation means to someone
-  typing commands. For the server internals, the command table's permission
+  typing commands. Also load it for questions about Playempire's own play
+  screen — the sidebar panes, the map's buttons and colors, the sector box, an
+  empty or "unknown" pane, the Send/Answer button, messages between players.
+  For the server internals, the command table's permission
   bits, the wire protocol, or anything about the gateway process, load the
   `empire-server` skill instead — this skill cross-links to it rather than
   repeating it. Tactics and strategy (how to win a war, when to attack, how
@@ -89,20 +92,51 @@ b    n
 | `v` | view current sector |
 | `m` | map around the current sector |
 
-`map` draws the area around a location; `sect` shows one sector's full
-detail.
+Those letters show up in three places, and a new player often takes them
+for noise:
+
+- **Typed as a path.** `move c 0,0 20 jjn` moves 20 civilians from 0,0
+  right, right, down-right. A path can end with `h`, or simply stop.
+- **The movement prompt.** Leave the path off and `move` or `explore`
+  prompts for it a step at a time, drawing the sector you're in and its six
+  neighbors and asking `<127.0: c 0,0>` — mobility left, the sector's type,
+  its coordinates. Answer with direction letters, `v` to look at the sector,
+  `m` for a map, `h` to stop there.
+- **Printed back.** Give a destination instead of a path (`move c 0,0 20
+  2,-2`) and Empire picks the cheapest route and prints it: `Using best path
+  'jjnh', movement cost 0.400`.
+
+`map` draws the area around a location; `census x,y` lists one sector's
+figures (`census *` all of yours); `sect` draws a map of only the sectors you
+own.
+
+**What you can see.** Your map shows land you own in full, land in sight of
+your sectors as just its type character (another country's land as `?`), and
+land you saw before as you last saw it (`bmap`). The rest is blank until you
+get close. In this deployment each country starts on its own island of about
+30 sectors, the same for every country, with a few small unowned islands
+around, so early on the map is mostly empty and other players are over the
+water. To learn more about land you don't own, see
+`references/diplomacy-and-communication.md` § Scouting.
 
 ## Your first session
 
 A new country starts with **two sanctuary sectors**, side by side, holding
 1,000 civilians, 55 military and 75 uncompensated workers each. In
 sanctuary nobody can attack you, and nothing happens either: your people
-don't eat, work or grow, and the commands that develop a country refuse to
-run. `break` ends sanctuary for good and turns both sanctuaries into capitals.
-Only one capital is active at a time (the first one, unless you switch with
-the `capital` command), so a common opening is to redesignate the other one
-right away. There's no going back from `break`, so it is the one command worth
-pausing on before you type it.
+don't eat, work or grow, and most commands — `move`, `map`, `designate`,
+`budget`, `spy` among them — answer `"move" is not a legal command` until you
+leave. Looking commands like `census`, `nation` and `show` work. `break` ends
+sanctuary for good and turns both sanctuaries into capitals. Only one capital
+is active at a time — the one your BTUs come from, shown in `nation` (the
+first one, unless you switch with the `capital` command). The other is a
+spare: useful as a backup if the active one is captured, otherwise just a
+sector, so a common opening is to redesignate it right away. Don't
+redesignate the *active* one by mistake ("You have redesignated your
+capital!"): once the change goes through you lose your BTU income and the
+commands that need a capital, until you designate it back to `c` or make the
+other one active with `capital`. There's no going back from `break`, so it is
+the one command worth pausing on before you type it.
 
 After breaking:
 
@@ -113,14 +147,22 @@ After breaking:
    nearby: open land to expand into, water, mountains.
 3. **`explore`** — moves civilians or military out of a sector you own along
    a path, into unowned land, and claims the sector where they stop. It costs
-   the starting sector's mobility. This is how territory grows early on.
+   the starting sector's mobility, per person moved. This is how territory
+   grows early on. A newly claimed sector starts with 0 mobility, so nothing
+   moves out of it until the next update, and it counts as founded by you, so
+   it needs no garrison. Civilians and military claim land alike; civilians
+   then work fully and pay tax, while a soldier does the work of 0.4 of a
+   civilian and costs ten times a civilian's tax in pay. A sector left with
+   no one in it is no longer yours (`move` asks before it empties one).
 4. **`designate`** — sets what a sector you own is *for* (see Sectors,
-   below). Newly explored land is wilderness, which produces nothing;
-   designating it a mine, an agribusiness (food), or another working type is
-   what makes it start earning.
-5. **`sect`** — the detail view of one sector: designation, efficiency,
-   population, and stockpiles. Use this to check on a specific place
-   `census` only summarized.
+   below); it needs no military there. Newly explored land is wilderness,
+   which produces nothing; designating it a mine, an agribusiness (food), or
+   another working type is what makes it start earning. It prints nothing
+   when it works; `census` shows a pending change as a second letter, and
+   `nmap` maps the new designations.
+5. **`census x,y`** — one sector's figures: designation, efficiency,
+   mobility, people, food and work. `commodity` shows its other goods and
+   `resource` its ground.
 
 That's enough to leave sanctuary, see what you have, claim more land, and
 start pointing sectors at something productive. The rest of this skill fills
@@ -201,16 +243,17 @@ conflate them:
 - **ETL (Elapsed Time Limit)** is a per-country cap on minutes logged in per
   day.
 
-The exact generation formulas, caps, and a gateway-specific nuance about how
-this deployment's parked sessions accrue BTUs and ETL differently from a
-normal client both live in the `empire-server` skill's glossary — load that
-for the numbers. What matters for play: don't panic if a command refuses for
-lack of BTUs, and don't expect to grind indefinitely in one sitting.
+In this deployment BTUs arrive **at each update**: the gateway keeps every
+country's session logged in, so Empire's other grant (at login) never comes
+(the `empire-server` skill's glossary, **BTU**). A full, working capital earns
+far more than the 640 cap in one update, so a country that runs out mid-turn
+is back to full at the next update; a capital with few civilians, low
+efficiency or low work percentage earns less (`references/nation-levels.md`
+has the formula). The play screen shows the count beside the Send button.
 
-Talking has none of these limits — `telegram`, `announce`, `flash`, and
-`wall` all cost 0 BTU and no mobility, so diplomacy and trash talk happen in
-real time as fast as you can type, whatever state your BTUs or mobility are
-in.
+Talking has none of these limits. Players write to each other in the play
+screen's Messages pane, which costs no BTUs and no mobility, so diplomacy and
+trash talk happen as fast as you can type (§ Communication and diplomacy).
 
 **A `BLITZ` game only fixes one of the three.** The server's `BLITZ` option
 (distinct from an update schedule that just runs fast — see the
@@ -268,47 +311,68 @@ actually reaches for:
 | Command | Does |
 |---|---|
 | `break` | Leave sanctuary. One-way. |
-| `census` | List your sectors and their contents. |
+| `census` | List your sectors and their contents; `census x,y` for one. |
 | `map` | Draw the sectors around a location. |
-| `sect` | Full detail on one sector. |
+| `move` | Move goods or people between your own sectors. |
+| `budget` | Preview the next update's income and expenses (1 BTU). |
 | `explore` | Move civilians or military into nearby unowned land to claim it. |
 | `designate` | Set a sector's designation. |
 | `build` | Construct a ship, plane, land unit, or nuke. |
 | `work` | Spend an engineer land unit's mobility to raise a sector's efficiency faster than the update would. |
 | `show` | Look up reference tables — sector build costs, item stats, ship/plane/land-unit stats, product formulas. Doesn't touch your own data; it's the in-game manual. |
-| `nation` | Your country's summary: tech, research, education, happiness, treasury. |
+| `nation` | Your country's summary: capital, tech, research, education, happiness, money, reserve. |
 | `version` | Server version and a few global constants (like the tech factor). |
 
 `show` is worth learning early and often — `show sect build`, `show ship
 stats`, `show item`, and so on print exact numeric tables for anything you're
 about to build or produce, straight from the server rather than from memory.
+Unit tables list only types up to 1.25 times your current tech, so at tech 0
+`show ship build` shows just the few tech-0 ships.
 
 ## Communication and diplomacy
 
 Empire is multiplayer, and most of what happens to you happens because of
-another country's decisions. The basic toolkit:
+another country's decisions.
+
+**Writing to other players happens on the website, not in Empire.** The
+gateway intercepts Empire's own `telegram`, `announce`, `flash`, `wall` and
+`wire` and answers by pointing to the play screen's **Messages** pane, where a
+player writes to *a country*, *every country*, or *your allies* (the countries
+you've declared Allied). Relations don't limit who can be written to;
+blocking another player does, both ways (`references/playempire-screen.md` §
+Sidebar panes). Empire's `read` still works, but its mailbox holds only
+notices the game itself writes: attacks on you, a deity's changes.
+
+The game-side toolkit:
 
 | Command | Does |
 |---|---|
-| `telegram` | Private mail to one or more named countries. |
-| `announce` | Public mail to everyone. |
-| `read` / `wire` | Read your telegrams / the announcements. |
-| `reject` | Block telegrams or announcements from a given country. |
-| `flash` | Real-time chat to one country — only if it has declared you Friendly or Allied. |
-| `wall` | Real-time broadcast to every country that has declared you Allied. |
-| `declare` | Set your relations toward another country. |
-| `report` | Every country's status and a rough range for its tech, research, education and happiness. |
+| `declare` | Set your relation toward another country (2 BTUs). It tells them, and the news reports it. |
+| `relations` | Each country's relation toward you and yours toward it. |
+| `report` | Each country out of sanctuary: its status and a rough range for its tech, research, education and happiness. |
 | `news` / `headlines` | The game's public event log. |
 | `power` | Relative strength rankings across all countries. |
+| `spy` | Look into the enemy sectors next to yours (`references/diplomacy-and-communication.md` § Scouting). |
 
 **Relations** run Allied > Friendly > Neutral > Hostile > At War, and they're
 one-directional — what you declare about another country isn't what they've
 declared about you, and each rule depends on one side's declaration. Declaring
-a country Friendly lets its ships use your harbors and lets it `flash` you;
-Allied adds your combat support and lets its `wall` reach you; Hostile makes
-your interceptors and forts engage it; War sets your interdiction and support
-missions against it. Full mechanical
+a country Friendly lets its ships use your harbors; Allied adds your combat
+support and lets its planes overfly you unreported; Hostile makes your
+interceptors and forts engage it; War sets your interdiction and support
+missions against it. Nothing enforces a declaration: attacking needs none, so
+an ally can attack you without changing its relation first. Full mechanical
 effects of each level are in `references/diplomacy-and-communication.md`.
+
+## The play screen
+
+Players use Empire through a web page: a sidebar of panes (game clock,
+command help, messages, nation, news and relations, first steps, warnings,
+budget), a map with a sector box beside it, the transcript of Empire's
+output, and a command box. Some panes stay empty until the player runs the
+command that fills them, because the site never spends a player's BTUs for
+them. For any question about a pane, a button, the map's colors or an empty
+box, read `references/playempire-screen.md`.
 
 ## Where this skill stops, and where to go next
 
@@ -328,7 +392,8 @@ neighbors. Two things are deliberately shallow:
 | Sector types, designations, resources, production, distribution, taxes, market, infrastructure | `references/economy.md` |
 | BTU/ETL exact numbers, tech/research/education/happiness formulas, food/starvation rates, plague | `references/nation-levels.md` |
 | What each ship/plane/land-unit/nuke class is good for, missions, fortify/supply/mine/reserve basics | `references/military.md` |
-| Telegram/announce/wall/flash/reject, relations/declare, news/report/power, realms and territory | `references/diplomacy-and-communication.md` |
+| The website's play screen: panes, map buttons and colors, the sector box, Send/Answer, messages, being away | `references/playempire-screen.md` |
+| Relations/declare, scouting and spies, news/report/power, realms and territory | `references/diplomacy-and-communication.md` |
 | Rectangle/radius/wildcard sector targeting, worked examples | `references/syntax-basics.md` |
 | Realm shorthand, unit-number lists, fleet/army/wing group letters, selectors | `references/syntax-advanced.md` |
 | Command permission bits, the wire protocol, the gateway, server-side BTU/ETL mechanics, programmer glossary | `empire-server` skill |

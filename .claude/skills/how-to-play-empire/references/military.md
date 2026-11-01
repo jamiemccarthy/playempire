@@ -9,8 +9,11 @@ this skill.
 Ships are built in harbors, land units in headquarters, planes in airfields,
 and nukes in nuclear plants. Every unit type also has a tech level below
 which it can't be built (`show land build`, `show ship build`, `show plane
-build`, `show nuke build`; add a tech number to see only what that tech
-allows). A new country, at tech 0, can build only a few ships (fishing boats
+build`, `show nuke build`; these list only types up to 1.25× your current
+tech, and a tech number after them shows what that tech would allow). `build`
+takes a type's short code from that list (`build s 2,0 dd`, not
+`destroyer`); `economy.md` § Building ships, planes and land units has the
+rules. A new country, at tech 0, can build only a few ships (fishing boats
 and frigates among them); the first land unit needs tech 30 and the first
 plane tech 50 in the source defaults, so the first military choices wait on
 the first technical centers.
@@ -28,14 +31,17 @@ The source-default types (`global/land.config`), grouped by role:
 - **Artillery** — light, ordinary, heavy and mechanized. Fires at a distance
   rather than closing to fight, and supports combat in range.
 - **AA unit** — shoots at planes.
-- **Engineers** (and mechanized engineers) — raise sector efficiency
-  (`work`), lay land mines (`lmine`), help nearby units fortify, and blunt an
+- **Engineers** (and mechanized engineers) — tech 130 and 260 in the source
+  defaults, so a mid-game unit. Raise sector efficiency (`work`), lay land mines (`lmine`), help nearby units fortify, and blunt an
   enemy's mines.
 - **Supply** and **train** — carry shells, food and other goods so units in
   the field stay supplied. A train moves only along rail.
-- **Security** — garrison troops for holding conquered land; they count
+- **Security** — tech 170. Garrison troops for holding conquered land; they count
   extra toward military control (`economy.md` § Distribution network).
-- **Infiltrator** and **commando** — spying and raiding units.
+- **Infiltrator** (`spy`, tech 40) and **commando** (tech 55) — spying and
+  raiding units. An infiltrator is a land unit built in headquarters and can
+  ride ships; it is separate from the `spy` command, which needs only
+  military in the sector (`diplomacy-and-communication.md` § Scouting).
 - **Radar unit** — detection rather than combat.
 
 `show land stats` prints exact attack/defense/speed/cost numbers per type;

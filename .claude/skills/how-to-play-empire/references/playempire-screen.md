@@ -1,0 +1,132 @@
+# The Playempire play screen
+
+What a player sees at `/games/<name>/play`, and how each part relates to the
+Empire commands underneath. Load this whenever a question is about the
+website rather than the game: a pane, a button, the map's colors, an empty
+box, a message the site printed instead of Empire. Checked against the app's
+views and `docs/ONTOLOGY.md` on 2026-11-01; the design docs are authoritative
+if the two disagree (`docs/ONTOLOGY.md` § the play page aids, R-94 to R-121).
+
+The rule underneath every pane: **the site never runs a command that costs
+BTUs on the player's behalf** (D-58), and panes that read the game refresh
+after the player's own command output or an update lands, never on a timer
+(D-18). A pane that looks stale or "unknown" is usually waiting for the
+player to run the command that fills it.
+
+## Layout
+
+- **Sidebar**, top to bottom: game name and country; **Game clock**;
+  **Command help**; **Messages**; **Nation**; **News and relations**;
+  **First steps** (until finished or dismissed); **Warnings**; **Budget**.
+- **Main area**: a **While you were away** box when there's news, the
+  **map** with its sector box beside it, and the **transcript** — Empire's
+  own output, a command at a time.
+- **Footer**: the command box, its **Send**/**Answer** button, the player's
+  BTU count, and a status line for refusals.
+
+## Game clock
+
+**Turn** is the game's update count; it shows "—" until the site has read a
+turn number from the game. **Next update** counts down to the next update
+("updating…" while it runs). **Updates** says how often they come ("every 10
+minutes" by default). Nothing is due before the countdown ends: an update
+just advances the world (`nation-levels.md` § The update).
+
+## The command box
+
+- Type an Empire command and press **Send** (or Enter). Tab completes a
+  command name; the up and down arrows walk back through earlier commands.
+- When a command asks a follow-up question (most do, if you leave off
+  arguments — `move` asks for a path, `designate` for a type), the question
+  appears at the end of the transcript and the button changes to **Answer**:
+  the next line answers the question instead of starting a new command.
+  An empty answer backs out of most questions; for `move` and `explore`
+  directions, `h` stops. Careful with stray letters: some answers are
+  meaningful (`n` to `designate` means nuclear plant). The `empire-server`
+  skill's prompt section has the details per command.
+- The **BTU** count beside the button is the player's BTUs as of the last
+  command prompt. Players never see Empire's raw prompt numbers; the gateway
+  reads them.
+- Refusals from the site itself (not from Empire) land in the status line
+  under the box.
+
+## The map
+
+- It shows only what the player's country knows, in three levels: sectors it
+  **owns** (full detail), sectors **in sight** now (the type character only;
+  another country's land shows `?`), and sectors **remembered** from earlier
+  sightings (possibly out of date). Everything else is blank dark space — the
+  rest of the world is there, just unseen. Each country starts on its own
+  island (`SKILL.md` § The world), so early on the map is mostly empty.
+- Before `break` the map can't be read at all; the pane says so.
+- It refreshes after each command's output and each update, never on a timer.
+- **Buttons above the map**: the first row colors the map by **None**,
+  **Efficiency**, **Mobility**, **Civilians**, **Military**, or **Food** (Food
+  appears only in games where people eat). Then zoom out, zoom in, **Show
+  capital**, and open the map full-size. The map scrolls; there are no pan
+  buttons.
+- **Clicking a sector** selects it and fills the **sector box** beside the
+  map:
+  - a sector the player owns: coordinates, designation (a pending change
+    shows as an arrow, `- → h`), efficiency, mobility, people, food, any other
+    goods, and the ground's resource ratings, plus a **Designate** button that
+    puts `designate x,y ` in the command box (the player still sends it);
+  - a sector in sight but not owned: its coordinates and "In sight", nothing
+    more — Empire gives a country no figures for land it doesn't own (`spy`
+    and scouting are how to learn more; `diplomacy-and-communication.md` §
+    Scouting);
+  - a remembered or never-seen sector: coordinates only.
+- Coordinates in the transcript are links: clicking one selects that sector
+  on the map.
+- Typing direction letters as a command's path (`move c 0,0 10 jjn`) draws the
+  route on the map as you type, and the command help pane shows its mobility
+  cost.
+
+## Sidebar panes
+
+- **Command help** — shows the manual entry for the command being typed.
+  **Open** opens the full manual in a dialog. Typing `info` or `help` at the
+  prompt does the same thing; the gateway doesn't pass them to Empire. The
+  whole manual is also at `/manual`.
+- **Messages** — where players write to each other. Empire's own `telegram`,
+  `announce`, `flash`, `wall` and `wire` are intercepted by the gateway, which
+  answers by pointing here (D-40). **Open** shows the message log and a form
+  whose **To** offers *a country*, *every country*, or *your allies* (the
+  countries **you** have declared Allied, read from the game when you send).
+  Relations don't gate messages; blocking does: a player can block another,
+  which stops messages both ways in every game, and can report a message to
+  the site's moderators. The pane shows the unread count and a **Browser
+  notifications** checkbox; while the tab is hidden its title counts new
+  messages.
+- **Nation** — the `nation` report (money, levels, reserve, capital).
+- **News and relations** — the newest eight world headlines, and for each
+  other country the relation each side has declared ("you neutral, they
+  hostile"). Blank until `break`.
+- **First steps** — a checklist for a new country: `break`, `census`, `map`,
+  `explore`, `designate`. Clicking a command name puts it in the command box;
+  the player sends it. Steps tick off as they're done; order is suggested,
+  not enforced, except that nothing else works until `break`. **Dismiss**
+  hides it.
+- **Warnings** — the latest `starvation` report when it names a sector that
+  will starve; "(none)" otherwise.
+- **Budget** — the player's most recent `budget` output, laid out as income,
+  expenses and the estimated new treasury. It says "(unknown - command
+  budget)" until the player runs `budget`, which costs 1 BTU, so the site
+  never runs it for them; the word `budget` there is a button that fills the
+  command box.
+
+## Being away
+
+- Closing the tab changes nothing in the game: the country keeps producing
+  and the world keeps updating.
+- On return after missed updates, a **While you were away** box lists the
+  turns missed, messages that arrived, and headlines naming the country.
+- Empire's own mailbox (`read`) holds only notices the game writes — attacks,
+  sales, a deity's changes; a "[new tele]" notice in the transcript is a
+  button that puts `read` in the command box.
+
+## Other things the gateway intercepts
+
+`change` (country name and password are managed by the site), `country` and
+`players` are answered by the gateway with a message saying where the
+feature went, so they don't reach Empire. `pray` isn't available.
