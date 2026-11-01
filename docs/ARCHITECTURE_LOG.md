@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-10-31 — Snapshots and the journal are kept for good
+Jamie settled Q-6 as D-74: snapshots and the command journal stay in Postgres
+for the life of a game and after, with no cleanup job, on the sizes measured
+from vulcan.
+
 ### 2026-10-31 — Answers to the ontology review's questions
 A pane whose first load fails now retries at most `PANE_RETRY_LIMIT` times,
 then says it will be tried again after the next command; it retried forever
