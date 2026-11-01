@@ -272,4 +272,43 @@ neighbors. Two things are deliberately shallow:
 
 Reach for `info <topic>` inside the game itself for the exhaustive original
 documentation on anything this skill compresses — it's still there, and
-correct, just longer than a first read needs.
+longer than a first read needs.
+
+## Checking a fact against the server's source
+
+The game server is open source. A copy is at
+<https://github.com/jamiemccarthy/empserver-docker>
+(`git clone https://github.com/jamiemccarthy/empserver-docker.git`); clone it
+somewhere outside this project if you don't already have it. When a question is
+about exactly what happens — a number, an order of events, why a command
+refused or silently did nothing — and this skill or the `info` pages are
+vague, read the code. The `info` pages are mostly right but leave out
+conditions the code enforces: only the code says that a sector with `work`
+under 100 will not export civilians.
+
+Paths below are under `src/lib/` in that repository, except `info/`.
+
+| Question | Look at |
+|---|---|
+| What an update does, and in what order | `update/*.c`: `distribute.c` (distribution), `produce.c` (production, enlistment centers), `sect.c`, `mobility.c`, `nat.c` (tech, research, education, happiness), `plague.c`. Also `../server/update.c`, which calls them in order |
+| Why a command refused, what it costs, what it prompts for | `commands/*.c`, named by the command's first four letters or so: `thre.c` (`threshold`), `dist.c` (`distribute`), `enli.c` (`enlist`) |
+| Product inputs, per-unit money cost, which resource is depleted | `global/product.config` (the table `show product` prints; for example the `tech` row is 1 gold dust, 5 oil, 10 lcm, $300, and `medical`, the research product, is the same inputs at $90) |
+| Sector build cost, mobility cost, what each designation makes | `global/sect.config` |
+| Ship, plane, land-unit and nuke stats | `global/ship.config`, `plane.config`, `land.config`, `nuke.config` |
+| Server options (`BLITZ`, `ALL_BLEED`, `RES_POP`) and numeric constants | `common/conftab.c`, `global/constants.c`, `global/options.c` |
+| Military control, BTU and happiness helpers | `common/nat.c`, `common/btu.c`, `common/hap_fact.c` |
+| The manual text itself | `info/*.t` (troff source; `Products.t`, `Sector-types.t`, `Technology.t` are the economy ones) |
+
+Habits that make this quick:
+
+- `grep -n` for the item or constant name (`I_CIVIL`, `SCT_ENLIST`,
+  `sct_dist`) and read only the function around the hit.
+- A condition written `if (...) continue;` or `return` inside a loop is a
+  silent skip; list them, because each one is a way a command "worked" but did
+  nothing.
+- The code shows what the server does, not what a particular game has
+  switched on. Options and constants can differ per game: confirm with
+  `version` and `show` in the game before telling a player a number.
+- Say in the answer that you checked the source, and which file, so the
+  next reader knows how far to trust it. If the code and this skill disagree,
+  fix the skill.

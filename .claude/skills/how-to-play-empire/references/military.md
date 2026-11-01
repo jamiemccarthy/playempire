@@ -68,6 +68,10 @@ At each update, a center at 60% efficiency or better converts civilians to
 military at $3 each, without touching the reserve. It needs military already
 in the sector to do this quickly: it stops once military reach half the
 civilians, and with no military present it enlists only a trickle.
+Each update it converts up to `etus * (10 + military) * 0.05` civilians, so
+every military man already there speeds it up. To bring more civilians to
+convert, use `distribute` plus `threshold c` (`economy.md` § Distribution
+network).
 
 ## Ships
 

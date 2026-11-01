@@ -65,7 +65,8 @@ is lost to decay.
   torpedo ranges, and raises the output of mines, farms and factories (see
   `info Products`). `info Technology` has the full steps.
   - *Source:* only technical centers (`t`) produce it. Each unit costs $300,
-    1 gold dust, 5 oil and 10 light construction materials, and the output
+    1 gold dust, 5 oil and 10 light construction materials (where each comes
+    from: `economy.md` § Production chains), and the output
     is scaled by education as `(educ-5)/(educ+5)`.
   - *Diminishing returns:* take the update's total units, subtract "easy
     tech", add 1, take the logarithm to the "tech log base", and add "easy
@@ -81,8 +82,8 @@ is lost to decay.
   - *Cost:* with the `TECH_POP` option on, each unit costs more once you
     have over 50,000 civilians (off by default).
 - **Research** is made in research labs (`r`) the same way technology is
-  made in technical centers: the same cost, education scaling, bleed, decay
-  and leak, with "easy research" fixed at 0.75 and the log base at 2.0 (`info
+  made in technical centers: the same raw materials (but $90 a unit instead of
+  $300), education scaling, bleed, decay and leak, with "easy research" fixed at 0.75 and the log base at 2.0 (`info
   Research`). It does **not** feed technology. Its effects depend on the
   game's options: with `RES_POP` on, it limits how many civilians and
   uncompensated workers fit in a sector (550 each at research 0, up to

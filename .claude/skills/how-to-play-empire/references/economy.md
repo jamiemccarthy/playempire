@@ -97,18 +97,59 @@ underlying deposit runs down, independent of sector efficiency.
 the update's own automatic production) to a task — building up efficiency,
 building infrastructure, or other manual jobs.
 
+### Production chains: what each product needs and where it comes from
+
+Raw materials are consumed from the producing sector's own stock, so each one
+has to be mined there or delivered in (see Distribution network below).
+Amounts per unit made, from `show product` (the in-game table is
+authoritative):
+
+| Product | Made by (designation) | Needs per unit |
+|---|---|---|
+| iron ore | mine `m` | nothing (digs the sector's ore) |
+| gold dust | gold mine `g` | nothing |
+| oil | oil field `o` | nothing |
+| food | agribusiness `a` | nothing |
+| lcm (light construction materials) | light manufacturing `j` | 1 iron |
+| hcm (heavy construction materials) | heavy manufacturing `k` | 2 iron |
+| petrol | refinery `%` | 1 oil |
+| shells | shell industry `i` | 2 lcm, 1 hcm |
+| guns | defense plant `d` | 1 oil, 5 lcm, 10 hcm |
+| gold bars | bank `b` | 5 gold dust |
+| technology | technical center `t` | 1 gold dust, 5 oil, 10 lcm, plus $300 |
+| research (listed as `medical` in `show product`) | research lab `r` | 1 gold dust, 5 oil, 10 lcm, plus $90 |
+| education | library / school `l` | 1 lcm, plus $9 |
+| happiness | park `p` | 1 lcm, plus $9 |
+
+So a technical center needs three separate supply lines: gold dust (from
+gold mines), oil (from oil fields), and lcm (from light manufacturing, which
+itself eats iron from mines). The center produces nothing while any of the
+three is missing. Its update telegram says how many "technological
+breakthroughs" it made. Ships, planes and buildings are built from lcm, hcm,
+workers and money, not directly from iron.
+
 ## Distribution network
 
 Once things are produced, they have to move. Six commands manage this, and
 they compose:
 
-- **`distribute`** — for one sector, name a single destination sector
-  (usually a warehouse or harbor) that its surplus commodities should
-  automatically flow to and from.
-- **`threshold`** — for one sector, set the target stock level per commodity
-  that its distribution sector should try to maintain: export what's above
-  it, import what's below it. A threshold of 0 doesn't take effect — it has
-  to be at least 1.
+- **`distribute <SECTS> <DISTSECT>`** — name the one sector (its
+  *distribution sector*; usually a warehouse, but any sector you own works)
+  that the listed sectors trade goods with. A new `distribute` replaces the
+  old one; `distribute <SECTS> .` clears it. The reply shows the mobility
+  cost of the cheapest path, which must run entirely through sectors you own.
+- **`threshold <ITEM> <SECTS> <NUMBER>`** — the stock level the sector tries
+  to keep of one item. The same number is a floor and a ceiling: below it the
+  sector imports from its distribution sector, above it the sector exports
+  the excess. A threshold of 0 doesn't take effect — it has to be at least 1.
+  Items by letter: `c` civilians, `m` military, `u` uncompensated workers,
+  `f` food, `s` shells, `g` guns, `p` planes, `i` iron ore, `d` gold dust,
+  `b` gold bars, `o` oil, `l` lcm, `h` hcm, `r` radioactive material.
+  Civilians, military and uncompensated workers distribute like any other
+  item, with extra limits on civilians: the distribution sector never ships
+  out its last civilian (or its last military, if it has no civilians); a
+  sector whose `work` value (a `census` column) is under 100 does not export
+  civilians; and civilians in or to a conquered sector do not move at all.
 - **`deliver`** — a separate, more targeted point-to-point export order
   (e.g., ship a mine's iron straight to the neighboring factory), layered on
   top of `distribute` rather than replacing it. Deliver thresholds are
@@ -121,10 +162,31 @@ they compose:
 - **`route`** — traces the path goods would actually travel between two
   sectors.
 
-**Military control** gates both ends of any transfer: mil ≥ civs/10 is
-required at the source and the destination, or the transfer is refused. A
-sector you nominally own but haven't garrisoned enough can silently stop
-receiving or sending goods.
+**Order at the update.** Distribution is one of the last things an update
+does, after growth, production and delivery. Every sector with a distribution
+sector first exports its excess (scanning left to right, top to bottom), then
+every sector imports what it is short of in the same scan order. A sector
+that has no distribution sector of its own, but is named by others, is a pool
+they draw from; it exports nothing. Mobility for sending *to* the
+distribution sector is paid by the sender, and for taking goods *from* it by
+the distribution sector.
+
+**Patterns.**
+- *Hub pool:* make the stockpile sector (say a mine, or a warehouse) the
+  distribution sector for everything else, and give each consumer a
+  threshold. Each consumer then draws straight from the pool, independent of
+  the other consumers.
+- *Feeding a factory:* give the factory a `distribute` to the pool and a
+  threshold on each input it needs (for a technical center: `d`, `o`, `l`).
+- *Staffing a sector:* give an enlistment center (or any sector that needs
+  workers) a `distribute` to a populous sector and a threshold on `c`; the
+  populous sector must keep military ≥ civs/10 to export.
+
+**Military control** gates a transfer: mil ≥ civs/10 (military in land units
+counts; efficient security units count double) is required in a sector to
+export from it, and in the distribution sector to import from it. A sector
+you nominally own but haven't garrisoned enough can silently stop sending or
+receiving goods.
 
 ## Taxes and budget
 
