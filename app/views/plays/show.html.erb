@@ -141,7 +141,14 @@
           <div class="pe-map-layout">
             <div class="pe-map-layout__map">
               <%= render "maps/controls", food: @country.starvation_can_happen? %>
-              <div class="pe-modal__scroll">
+              <%# While the checklist's sector table step is open, watch for the
+                  player scrolling down to the table (R-104). %>
+              <% if FirstSessionChecklist.new(@country).watching_sector_table? %>
+                <div class="pe-modal__scroll" data-controller="sector-table-view"
+                     data-sector-table-view-url-value="<%= game_play_sector_table_view_path(@game) %>">
+              <% else %>
+                <div class="pe-modal__scroll">
+              <% end %>
                 <%= turbo_frame_tag "map-pane", data: { command_target: "pane",
                         pane_url: game_map_path(@game), modal_target: "frame" } do %>
                   <p class="pe-shell__pane-loading">Loading…</p>

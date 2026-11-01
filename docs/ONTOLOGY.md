@@ -131,6 +131,7 @@ exists from setup, before anyone takes it.
 | `last_seen_turn` | integer, nullable | the game turn when the player last had the play page open (**while you were away**) |
 | `last_seen_at` | datetime, nullable | when that was; messages and news are compared against it |
 | `checklist_dismissed_at` | datetime, nullable | when the player dismissed the **first-session checklist**; set once |
+| `sector_table_viewed_at` | datetime, nullable | when the player first scrolled the map pane to the end of the sector table (**first-session checklist**); set once |
 
 ### 1.4 GameReservation
 
@@ -1303,15 +1304,30 @@ loan replies and ship/land/plane.
 
 **first-session checklist** — *Serves: G-5.* (`R-104`). A sidebar pane
 listing the opening moves from the `how-to-play-empire` skill
-(`FirstSessionChecklist::STEPS`), each ticked once the player's own `commands`
-rows show it done. **[D]** A dismissal time on the country
-(`checklist_dismissed_at`) keeps it dismissed on every device.
+(`FirstSessionChecklist::STEPS`): break, the sector table, explore,
+designate, move, budget. Each is ticked from what the site has stored for the
+country. **[D]** A dismissal time on the country (`checklist_dismissed_at`)
+keeps it dismissed on every device. **[D]** The sector table step has no
+button: the player has to scroll the map pane down to the table themselves.
+**[D]** The move step counts only civilians moved into a sector the player
+designated, not a move anywhere.
 ```
-step done ⇔ a commands row for this country whose first word w has
-            len(w) >= PrefixResolver.minimum_abbreviation(step.command) and step.command starts with w
+typed(c)  ⇔ a commands row for this country whose first word w has
+            len(w) >= PrefixResolver.minimum_abbreviation(c) and c starts with w
+break, explore, designate, budget done ⇔ typed(the step's command)
+sector table done ⇔ sector_table_viewed_at is set
+move done ⇔ some row typed(move), its item word starts with "c", its output has "mob left in",
+            and its destination (a coordinate, or the typed path walked from its source)
+            lies in the coordinate or rectangle of an earlier row typed(designate)
+            — a path answered at Empire's prompt, or a designation by radius, realm or selector, isn't read
 visible   ⇔ checklist_dismissed_at is nil and some step is not done
 CommandJournal.record, unless dismissed → replace #checklist-pane over the country's stream
-each step's command name: a button drawn as a link → command#prefill "<command> " (fills, never sends)
+a step with a command: its name is a button drawn as a link → command#prefill "<command> " (fills, never sends)
+while visible and sector_table_viewed_at is nil, the play page watches the map pane's scroll (and the page's):
+  a scroll that brings the end of the open sector table into view → POST play/sector_table_view, once
+  SectorTableViewsController sets sector_table_viewed_at on the player's own country, once
+  → replace #checklist-pane over the country's stream; 204
+  a table already in view at load ticks nothing until the player scrolls
 Dismiss → ChecklistDismissalsController sets checklist_dismissed_at on the signed-in player's own country
 never contacts Empire
 ```
@@ -1471,6 +1487,7 @@ The code constant is the source. Refer to these by name.
 | `GET /games/:name/map`, `/nation` | owner | **map view**, **nation view** (Turbo frames `map-pane`, `nation-pane`) |
 | `POST /games/:name/play/seen` | owner | the play page's heartbeat for **while you were away** → 204 |
 | `POST /games/:name/play/checklist_dismissal` | owner | dismiss the **first-session checklist** (Turbo Stream) |
+| `POST /games/:name/play/sector_table_view` | owner | the player scrolled to the sector table (**first-session checklist**) → 204 |
 | `GET /games/:name/away_headlines?since=` | owner | headlines for **while you were away** (Turbo frame `away-headlines`) |
 | `GET /games/:name/news_relations` | owner | **news and relations** (Turbo frame `news-relations-pane`) |
 | `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
@@ -1551,7 +1568,7 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 | `game-clock` | replace | the turn or next update changes (**game clock**) |
 | `warnings-pane` | replace | a new `starvation` read is stored (**warnings pane**) |
 | `budget-pane` | replace | a `budget` command is journaled (**budget pane**) |
-| `checklist-pane` | replace | a command is journaled and the checklist isn't dismissed (**first-session checklist**) |
+| `checklist-pane` | replace | a command is journaled and the checklist isn't dismissed, or the player first scrolls to the sector table (**first-session checklist**) |
 | `empire-prompt` | replace | a payload with a prompt |
 | `command-btus` | replace | a payload with a command prompt (the BTU count beside Send) |
 | `empire-open-question` | append / remove | a question opens / is answered or a new prompt arrives |

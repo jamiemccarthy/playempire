@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-01 — The first-session checklist follows the skill's first session
+The **first-session checklist**'s steps were break, census, map, explore and
+designate. They are now break, the sector table, explore, designate, move and
+budget, matching the `how-to-play-empire` skill's first session (R-104). The
+sector table step ticks when the player scrolls the map pane to the end of the
+table, stored in a new `countries.sector_table_viewed_at` column through
+`POST play/sector_table_view`. The move step ticks only for civilians moved
+into a sector an earlier `designate` named. The break step no longer warns that
+it can't be undone, since there is no alternative to it.
+
 ### 2026-11-01 — Manual searches say how many matches Expert hides
 With Expert unticked, a search whose matches were all Expert or Server pages
 showed an empty list. The search now says how many matches the checkbox is

@@ -57,8 +57,11 @@ NOFOOD <%= ENV.fetch("EMPIRE_NOFOOD") %>
 # policy belongs in the web client, where it can say something useful.
 m_m_p_d 1440
 
-# The gateway holds a session open for as long as a player has the page open,
-# so the 15 minute default would drop them mid-game.
+# The gateway keeps each country's session logged in whether or not the player
+# has the page open, and sends a free command to every idle session every few
+# minutes so Empire doesn't close it (Empire::Registry#start_keepalive). A
+# day's limit, rather than the 15 minute default, keeps a session from being
+# dropped if a keepalive runs late.
 max_idle 1440
 
 # Leave the play window open and let the schedule alone decide whether time

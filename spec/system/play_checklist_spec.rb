@@ -22,9 +22,19 @@ RSpec.describe "The first-session checklist", type: :system do
     expect(page).to have_css("turbo-frame#map-pane[complete]", visible: :all)
   end
 
-  def journal(sequence, line)
+  def journal(sequence, line, output: "ok")
     CommandJournal.record(game: game, country: country, sequence: sequence, issued_at: Time.current.iso8601,
-                          command: line, output: [ { kind: "output", runs: [ { text: "ok" } ] } ])
+                          command: line, output: [ { kind: "output", runs: [ { text: output } ] } ])
+  end
+
+  # Enough owned sectors that the sector table runs below the bottom of the
+  # map pane, so the player has to scroll to reach its end.
+  def owned_cells(count)
+    (0...count).map do |i|
+      { "x" => (i % 10) * 2 + (i / 10 % 2), "y" => i / 10, "char" => "-", "tier" => "owned",
+        "sect" => { "effic" => 0, "mobil" => 0, "civil" => 1, "milit" => 0, "food" => 0, "iron" => 0,
+                    "gold" => 0, "oil" => 0, "min" => 0, "fert" => 0, "ocontent" => 0, "uran" => 0 } }
+    end
   end
 
   # R-104
@@ -34,10 +44,10 @@ RSpec.describe "The first-session checklist", type: :system do
     expect(page).to have_css("#checklist-pane .pe-checklist__step", count: FirstSessionChecklist::STEPS.size)
     expect(page).to have_no_css(".pe-checklist__step--done")
 
-    journal(1, "cen")
+    journal(1, "exp c 0,0 1 jh")
 
     expect(page).to have_css(".pe-checklist__step--done", count: 1)
-    expect(page).to have_css(".pe-checklist__step--done", text: "census")
+    expect(page).to have_css(".pe-checklist__step--done", text: "explore")
   end
 
   # R-104
@@ -71,8 +81,32 @@ RSpec.describe "The first-session checklist", type: :system do
     visit_play_page
     expect(page).to have_css(".pe-checklist")
 
-    FirstSessionChecklist::STEPS.each_with_index { |step, index| journal(index + 1, step.command) }
+    country.update_columns(sector_table_viewed_at: Time.current)
+    journal(1, "break")
+    journal(2, "explore c 0,0 1 jh")
+    journal(3, "designate 2,0 m")
+    journal(4, "move c 0,0 20 2,0", output: "123 mob left in 0,0")
+    journal(5, "budget")
 
     expect(page).to have_no_css(".pe-checklist")
+  end
+
+  # R-104
+  it "ticks the sector table step when the player scrolls the map pane down to the table, and has no button" do
+    allow(EmpireGateway).to receive(:sector_map).and_return(owned_cells(40))
+    sign_in_as(user)
+    visit_play_page
+    expect(page).to have_css(".pe-sectors tbody tr", count: 40)
+
+    within(".pe-checklist__step", text: "sector table") { expect(page).to have_no_button }
+    expect(page).to have_no_css(".pe-checklist__step--done")
+
+    page.execute_script(<<~JS)
+      const pane = document.querySelector(".pe-shell__map-body .pe-modal__scroll")
+      pane.scrollTop = pane.scrollHeight
+    JS
+
+    expect(page).to have_css(".pe-checklist__step--done", text: "sector table")
+    expect(country.reload.sector_table_viewed_at).to be_present
   end
 end

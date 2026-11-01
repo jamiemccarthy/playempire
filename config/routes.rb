@@ -64,6 +64,7 @@ Rails.application.routes.draw do
     post "play/input", to: "plays#create", as: :play_input
     post "play/seen",  to: "seen#create",  as: :play_seen
     post "play/checklist_dismissal", to: "checklist_dismissals#create", as: :play_checklist_dismissal
+    post "play/sector_table_view", to: "sector_table_views#create", as: :play_sector_table_view
     get  "away_headlines", to: "away_headlines#show", as: :away_headlines
     post "route_preview", to: "route_previews#create", as: :route_preview
 

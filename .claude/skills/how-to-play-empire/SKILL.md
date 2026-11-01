@@ -163,9 +163,9 @@ After breaking:
 
 1. **Look around.** The map pane shows your two capitals and the land in
    sight of them: open wilderness `-` to expand into, water `.`, mountains
-   `^`. Click a capital to see its people, food and mobility. (The First
-   steps checklist lists `census` and `map`, which print the same things as
-   text in the transcript.)
+   `^`. Click a capital to see its people, food and mobility. Scroll the
+   map pane down for the sector table, a sortable row of figures for every
+   sector you own (`census` prints the same as text).
 2. **`explore`** — moves civilians or military out of a sector you own along
    a path, into unowned land, and claims the sector where they stop. It costs
    the starting sector's mobility, per person moved. This is how territory
@@ -186,7 +186,14 @@ After breaking:
    one keeps its old letter on the map while the old buildings come down over
    the next updates, and the sector box shows the change pending as an arrow
    (`m → a`).
-4. **Wait for an update.** Efficiency, production and mobility all move only
+4. **`move`** more civilians from a capital into the sectors you
+   designated (`move c 0,0 50 2,0`). A sector builds up its efficiency
+   with its people's spare labor, so a sector with a handful of explorers in
+   it builds slowly. It costs the starting sector's mobility.
+5. **`budget`** — previews what the next update will earn and spend, in the
+   Budget pane (1 BTU). A country whose money goes below $0 stops building
+   and producing partway through the update.
+6. **Wait for an update.** Efficiency, production and mobility all move only
    at updates; the Game clock counts down to the next one.
 
 That's enough to leave sanctuary, see what you have, claim more land, and

@@ -1,8 +1,10 @@
 <%# The first-session checklist (R-104). Replaced in place over the country's
-    stream when a command is journaled; reads only this country's stored rows
-    and never contacts Empire. A step's command name is a button that fills the
-    command field, and the player sends it (D-57). Renders an empty placeholder once finished or
-    dismissed, so the stream always has something to replace. %>
+    stream when a command is journaled or the player scrolls to the sector
+    table; reads only this country's stored rows and never contacts Empire. A
+    step's command name is a button that fills the command field, and the
+    player sends it (D-57); a step with no command has no button. Renders an
+    empty placeholder once finished or dismissed, so the stream always has
+    something to replace. %>
 <% checklist = FirstSessionChecklist.new(country) %>
 <% if checklist.visible? %>
   <section id="checklist-pane" class="pe-shell__checklist">
@@ -16,8 +18,12 @@
         <li class="pe-checklist__step<%= " pe-checklist__step--done" if done %>">
           <span class="pe-checklist__mark" role="img" aria-label="<%= done ? "done" : "not yet done" %>"><%= done ? "[x]" : "[ ]" %></span>
           <span class="pe-checklist__text">
-            <button type="button" class="pe-checklist__command" title="Put <%= step.command %> in the command field"
-                    data-action="command#prefill" data-command-text-param="<%= step.command %> "><%= step.command %></button>
+            <% if step.command %>
+              <button type="button" class="pe-checklist__command" title="Put <%= step.command %> in the command field"
+                      data-action="command#prefill" data-command-text-param="<%= step.command %> "><%= step.command %></button>
+            <% else %>
+              <span class="pe-checklist__name"><%= step.name %></span>
+            <% end %>
             <span class="pe-text-secondary"><%= step.explanation %></span>
           </span>
         </li>

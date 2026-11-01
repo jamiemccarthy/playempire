@@ -87,6 +87,13 @@ just advances the world (`nation-levels.md` § The update).
     and scouting are how to learn more; `diplomacy-and-communication.md` §
     Scouting);
   - a remembered or never-seen sector: coordinates only.
+- **The sector table**, below the map (scroll the map pane down to reach
+  it): one row for each sector the player owns, with its coordinates,
+  designation, efficiency, mobility, civilians, military, food and the
+  ground's resource ratings. Clicking a heading sorts by that column;
+  clicking a coordinate selects that sector on the map. The title above it
+  folds it away. It's the same figures `census` prints, laid out to sort;
+  `census` also has columns the table doesn't, such as `work` and `avail`.
 - While a command is being typed and the next thing it needs is a sector,
   clicking a cell types that sector's coordinates into the command instead of
   selecting it (for `move` and `explore`, it fills in the best route there).
@@ -124,12 +131,15 @@ just advances the world (`nation-levels.md` § The update).
 - **News and relations** — the newest eight world headlines, and for each
   other country the relation each side has declared ("you neutral, they
   hostile"). Blank until `break`.
-- **First steps** — a checklist for a new country: `break`, `census`, `map`,
-  `explore`, `designate`. Clicking a command name puts it in the command box;
-  the player sends it. Steps tick off as they're done; order is suggested,
-  not enforced, except that nothing else works until `break`. The `census`
-  and `map` steps print as text what the map and sector box already show.
-  **Dismiss** hides it.
+- **First steps** — a checklist for a new country: `break`; scroll the map
+  pane down to the sector table; `explore`; `designate`; `move` more
+  civilians into a sector you designated; `budget`. Clicking a command name
+  puts it in the command box; the player sends it. The sector table step has
+  no button: it ticks once the player scrolls the pane down to the table's
+  end. The `move` step ticks only for civilians moved into a sector an
+  earlier `designate` named, with the destination or path typed on the
+  command line. Order is suggested, not enforced, except that nothing else
+  works until `break`. **Dismiss** hides it.
 - **Warnings** — the latest `starvation` report when it names a sector that
   will starve; "(none)" otherwise.
 - **Budget** — the player's most recent `budget` output, laid out as income,
