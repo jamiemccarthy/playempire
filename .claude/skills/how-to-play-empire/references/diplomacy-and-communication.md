@@ -20,8 +20,10 @@ What each level means, mechanically:
 - **Allied** — your forts, ships, planes, and artillery support an ally in
   battle; an ally can fly over your territory without triggering a warning
   (and without you being told); `wall` reaches all your Allied countries;
-  you benefit from allied countries' technology (unless the server has
-  `ALL_BLEED` set, in which case you benefit from everyone's). Allied
+  with the `ALL_BLEED` option off, you share in the technology and research
+  of countries you and they have both declared Allied. `ALL_BLEED` is on by
+  default, and in this deployment, which shares everyone's gains with
+  everyone regardless of relations (`nation-levels.md` § Technology). Allied
   implies Friendly trade relations too.
 - **Friendly** — a friendly country's ships may enter your harbors, load and
   unload goods, and get repaired there; you may `tend` their ships and `spy`
@@ -57,10 +59,13 @@ the tool for blocking those, independent of the relations ladder.
 Both are skipped for any recipient who has turned their `flash` flag off,
 regardless of relations.
 
-Every command on this page costs 0 BTU. Talking never competes with your
-BTU budget and is never gated by mobility or the update the way attacking is
-— two players can converse (or trade threats) as fast as they can both type,
-regardless of what state their economies or militaries are in.
+`telegram`, `announce`, `read`, `wire`, `flash` and `wall` cost 0 BTU and no
+mobility, so two players can converse (or trade threats) as fast as they can
+both type, regardless of what state their economies or militaries are in.
+Not everything on this page is free: `declare` and `reject` cost 2 BTUs,
+`origin` 1, and renaming your country with `change country` costs 254 BTUs
+and a tenth of your money unless the game is `BLITZ`. `list` shows every
+command's cost.
 
 ## Reporting and intelligence
 

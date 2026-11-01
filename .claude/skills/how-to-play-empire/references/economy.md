@@ -71,35 +71,52 @@ civilians, military, shells, guns, petrol, iron ore, gold dust, gold bars,
 food, oil, light construction materials, heavy construction materials,
 uncompensated workers, radioactive material.
 
-`show item` prints each item's weight and other stats. Some, like iron ore
-and gold dust, are extracted from finite sector resources that deplete with
-mining — `resource` and `survey` report what a sector still has left.
+`show item` prints each item's weight and other stats. A sector holds at most
+9,999 of any one item.
+
+Each sector also has five natural resource ratings, 0–100: iron (`min`),
+gold (`gold`), fertility (`fert`), oil, and uranium (`uran`). In a selector,
+the oil rating is `ocontent`, because `oil` there means the oil in stock. A
+mine's or field's output is scaled by its rating. Gold, oil and uranium are
+used up as they're extracted; iron and fertility never run down. `resource`
+and `survey` report the ratings.
 
 ## Mobility
 
-Every sector, ship, plane, and land unit has its own mobility pool that
-regenerates over time and is spent on:
+Every sector, ship, plane, and land unit has its own mobility, gaining 1 per
+ETU (ships 1.5) at each update, up to 127. It is spent on:
 
-- movement,
-- combat,
-- working (production and construction),
-- fortifying,
-- laying or clearing mines,
-- drawing supply.
+- moving things: a sector pays to `move` or `explore` goods and people out of
+  it, and pays for its distribution exports and deliveries;
+- marching, sailing and flying units;
+- combat;
+- `improve` (sector) and `work` (engineer units);
+- fortifying, laying mines, and drawing supply.
 
-A unit at zero mobility can't do any of the above until more accrues. There's
-no shared pool across unit types — a sector being mobility-starved doesn't
-affect a ship sitting in its harbor.
+Producing goods and building up efficiency cost no mobility. A holder at
+zero can't do any of the above until the next update. There's no shared pool
+— a sector being mobility-starved doesn't affect a ship sitting in its
+harbor.
 
 ## Production
 
-Sectors produce by converting workforce and, often, a raw resource into a
-product, at a rate set by the designation's production efficiency (p.e.) —
-itself a function of the sector's own efficiency (0–100%) times the
-designation's base rate. `show product` prints the exact input/output ratio
-for every product; `show sect stats` prints each designation's p.e. curve.
-Depletable resources (ore, gold dust, oil) reduce their yield as the
-underlying deposit runs down, independent of sector efficiency.
+At each update, every sector at **60% efficiency or more** whose designation
+has a product makes some (`update/produce.c`). The amount is the smallest of
+three limits:
+
+- **labor:** the sector's avail × its efficiency × (for mines and fields) its
+  resource rating, divided by the labor one unit takes;
+- **materials:** how many units its stock of inputs covers;
+- **resource:** what's left in the deposit, for gold, oil and uranium.
+
+That amount is then multiplied by the product's rate. For most products the
+rate depends on a national level, rising toward its full value as the level
+climbs past a minimum, and production stops below the minimum, with a
+telegram saying so. The designation can multiply it as well: an agribusiness
+makes 9 food per unit of labor, a refinery 10 petrol per oil. No sector makes
+more than 999 of an item in one update. `show product` prints the inputs, the
+level each product depends on and its minimum; `show sect stats` prints each
+designation's multiplier.
 
 Two `census` columns describe a sector's labor, and neither is the `work`
 command:
@@ -108,9 +125,9 @@ command:
   when the sector starves and recovers by 7–21 points an update once
   everyone is fed again. A sector whose work is under 100 won't export
   civilians (see Distribution network).
-- **avail** — labor left over at the update for construction: raising the
-  sector's own efficiency, and building or repairing ships, planes, land units
-  and nukes there.
+- **avail** — the sector's labor at the update. It is spent first on
+  raising the sector's own efficiency, then on production, then on building
+  or repairing ships, planes, land units and nukes there.
 
 The `work` *command* is something else: an engineer land unit spends its own
 mobility to raise a sector's efficiency directly (6 mobility per 1% at 100%
@@ -120,25 +137,30 @@ unit efficiency).
 
 Raw materials are consumed from the producing sector's own stock, so each one
 has to be mined there or delivered in (see Distribution network below).
-Amounts per unit made, from `show product` (the in-game table is
-authoritative):
+Amounts per unit made, from the source defaults in `global/product.config`
+(`show product` prints the table for a particular game):
 
-| Product | Made by (designation) | Needs per unit |
-|---|---|---|
-| iron ore | mine `m` | nothing (digs the sector's ore) |
-| gold dust | gold mine `g` | nothing |
-| oil | oil field `o` | nothing |
-| food | agribusiness `a` | nothing |
-| lcm (light construction materials) | light manufacturing `j` | 1 iron |
-| hcm (heavy construction materials) | heavy manufacturing `k` | 2 iron |
-| petrol | refinery `%` | 1 oil |
-| shells | shell industry `i` | 2 lcm, 1 hcm |
-| guns | defense plant `d` | 1 oil, 5 lcm, 10 hcm |
-| gold bars | bank `b` | 5 gold dust |
-| technology | technical center `t` | 1 gold dust, 5 oil, 10 lcm, plus $300 |
-| research (listed as `medical` in `show product`) | research lab `r` | 1 gold dust, 5 oil, 10 lcm, plus $90 |
-| education | library / school `l` | 1 lcm, plus $9 |
-| happiness | park `p` | 1 lcm, plus $9 |
+| Product | Made by (designation) | Needs per unit | Money | Depends on |
+|---|---|---|---|---|
+| iron ore | mine `m` | — (iron rating) | — | — |
+| gold dust | gold mine `g`, mountain `^` | — (gold rating, depletes) | — | — |
+| oil | oil field `o` | — (oil rating, depletes) | — | tech |
+| food | agribusiness `a` | — (fertility) | — | tech |
+| radioactive material | uranium mine `u` | — (uranium rating, depletes) | $2 | tech, minimum 40 |
+| lcm (light construction materials) | light manufacturing `j` | 1 iron | — | tech |
+| hcm (heavy construction materials) | heavy manufacturing `k` | 2 iron | — | tech |
+| petrol | refinery `%` | 1 oil | $1 | tech, minimum 20 |
+| shells | shell industry `i` | 2 lcm, 1 hcm | $3 | tech, minimum 20 |
+| guns | defense plant `d` | 1 oil, 5 lcm, 10 hcm | $30 | tech, minimum 20 |
+| gold bars | bank `b` | 5 gold dust | $10 | — |
+| technology | technical center `t` | 1 gold dust, 5 oil, 10 lcm | $300 | education, minimum 5 |
+| research (listed as `medical`) | research lab `r` | 1 gold dust, 5 oil, 10 lcm | $90 | education, minimum 5 |
+| education | library / school `l` | 1 lcm | $9 | — |
+| happiness | park `p` | 1 lcm | $9 | — |
+
+"Depends on tech" with no minimum means output starts at half rate at tech 0
+and approaches full rate as tech grows. A new country has tech 0, so it
+cannot make petrol, shells or guns until it has built some technology.
 
 So a technical center needs three separate supply lines: gold dust (from
 gold mines), oil (from oil fields), and lcm (from light manufacturing, which
@@ -162,18 +184,21 @@ they compose:
   sector imports from its distribution sector, above it the sector exports
   the excess. A threshold of 0 doesn't take effect — it has to be at least 1.
   Items by letter: `c` civilians, `m` military, `u` uncompensated workers,
-  `f` food, `s` shells, `g` guns, `p` planes, `i` iron ore, `d` gold dust,
+  `f` food, `s` shells, `g` guns, `p` petrol, `i` iron ore, `d` gold dust,
   `b` gold bars, `o` oil, `l` lcm, `h` hcm, `r` radioactive material.
   Civilians, military and uncompensated workers distribute like any other
   item, with extra limits on civilians: the distribution sector never ships
   out its last civilian (or its last military, if it has no civilians); a
   sector whose `work` value (a `census` column) is under 100 does not export
-  civilians; and civilians in or to a conquered sector do not move at all.
-- **`deliver`** — a separate, more targeted point-to-point export order
-  (e.g., ship a mine's iron straight to the neighboring factory), layered on
-  top of `distribute` rather than replacing it. Deliver thresholds are
-  stored in multiples of 8 — a value that isn't a multiple of 8 gets rounded
-  down.
+  civilians; and civilians never move out of or into a sector you conquered
+  rather than founded, whichever end of the trip it is.
+- **`deliver <ITEM> <SECTS> <THRESHOLD> <DIRECTION>`** — at each update,
+  push everything above the threshold one sector over, in the direction
+  given (e.g., a mine's iron straight into the factory next door). It runs
+  before distribution and alongside it, spends at most half the sending
+  sector's mobility, and only delivers into a sector you own. Chained
+  deliveries move goods one sector per update. Thresholds are stored in
+  multiples of 8; a value that isn't one is rounded down.
 - **`level`** — reports each sector's current `distribute`/`threshold`
   settings and stock levels.
 - **`cutoff`** — reports each sector's current `deliver` thresholds and
@@ -188,7 +213,10 @@ every sector imports what it is short of in the same scan order. A sector
 that has no distribution sector of its own, but is named by others, is a pool
 they draw from; it exports nothing. Mobility for sending *to* the
 distribution sector is paid by the sender, and for taking goods *from* it by
-the distribution sector.
+the distribution sector; either side with no mobility left moves nothing,
+and one with too little moves only what it can pay for. Warehouses and harbors at 60% efficiency or more pack goods more tightly,
+so moving goods in or out of them costs less mobility, which is why they
+make good distribution sectors.
 
 **Patterns.**
 - *Hub pool:* make the stockpile sector (say a mine, or a warehouse) the
@@ -198,30 +226,41 @@ the distribution sector.
 - *Feeding a factory:* give the factory a `distribute` to the pool and a
   threshold on each input it needs (for a technical center: `d`, `o`, `l`).
 - *Staffing a sector:* give an enlistment center (or any sector that needs
-  workers) a `distribute` to a populous sector and a threshold on `c`; the
-  populous sector must keep military ≥ civs/10 to export.
+  workers) a `distribute` to a populous sector and a threshold on `c`. Both
+  must be sectors you founded, and the populous one must be at 100% work.
 
-**Military control** gates a transfer: mil ≥ civs/10 (military in land units
-counts; efficient security units count double) is required in a sector to
-export from it, and in the distribution sector to import from it. A sector
-you nominally own but haven't garrisoned enough can silently stop sending or
-receiving goods.
+**Military control** gates transfers out of conquered sectors only. A sector
+you founded always counts as controlled. A sector you conquered (its old
+owner is someone else) needs enough military to hold it down before it may
+export, deliver, or act as the distribution sector others import from: the
+check counts the sector's own military twice and adds the military in land
+units there (security units again, scaled by efficiency), and needs the total
+to be at least a tenth of its civilians. With no land units, that works out
+to military at least a twentieth of the civilians (`subs/control.c`). An
+undergarrisoned conquered sector silently stops sending goods.
 
 ## Taxes and budget
 
-Civilian population in sectors you control pays tax each update, funding your
-treasury; `budget` reports income and expenses, including military upkeep. A
-country that runs out of money loses the `MONEY` permission bit server-side —
-several commands that cost money to run stop working until the treasury
-recovers.
+At each update, civilians and uncompensated workers pay tax, scaled by their
+sector's efficiency (captured civilians pay a quarter); military are paid ten
+times a civilian's tax, reservists a tenth of that; sectors, ships, planes
+and land units have upkeep; and production and construction cost money.
+`budget` previews the next update's income and expenses. Banks pay interest
+on the gold bars they hold.
+
+A country whose treasury goes below zero is **broke** ("industries are on
+strike"): at the update its sectors neither build nor produce and no goods
+are delivered or distributed, and the commands that need money (`explore`,
+`build`, `attack`, `enlist`, `improve` and others) refuse until the treasury
+is back to zero or more.
 
 ## Buy, sell, and the market
 
-`buy` and `sell` trade commodities on a shared market rather than
-country-to-country — post an offer, and any country (subject to relations)
-can take the other side. `market` lists current standing offers. This is the
-main way to acquire something your own territory can't produce, or unload a
-surplus.
+Only in games with the `MARKET` option on; it is off in this deployment's
+games, and `buy`, `sell` and `market` refuse there. Where it's on, `sell`
+puts goods from a harbor or warehouse (60% efficiency or more) up as a lot,
+`buy` bids on a lot, and the highest bid when the bidding time runs out
+wins. Civilians and military can't be sold. `market` lists open lots.
 
 ## Infrastructure
 
