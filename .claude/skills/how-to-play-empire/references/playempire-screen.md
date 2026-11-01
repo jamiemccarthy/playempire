@@ -3,15 +3,14 @@
 What a player sees at `/games/<name>/play`, and how each part relates to the
 Empire commands underneath. Load this whenever a question is about the
 website rather than the game: a pane, a button, the map's colors, an empty
-box, a message the site printed instead of Empire. Checked against the app's
-views and `docs/ONTOLOGY.md` on 2026-11-01; the design docs are authoritative
-if the two disagree (`docs/ONTOLOGY.md` § the play page aids, R-94 to R-121).
+box, a message the site printed instead of Empire. Checked against the site
+on 2026-11-01; the site itself is authoritative if the two disagree.
 
 The rule underneath every pane: **the site never runs a command that costs
-BTUs on the player's behalf** (D-58), and panes that read the game refresh
-after the player's own command output or an update lands, never on a timer
-(D-18). A pane that looks stale or "unknown" is usually waiting for the
-player to run the command that fills it.
+BTUs on the player's behalf**. It fills most panes itself with reads that
+cost nothing, refreshed after the player's own command output or an update
+lands, never on a timer. A pane that says "unknown" is waiting for the player
+to run a command that costs BTUs (the Budget pane and `budget`).
 
 ## Layout
 
@@ -49,9 +48,9 @@ just advances the world (`nation-levels.md` § The update).
   designation"). For `move` and `explore` directions, `h` stops where you
   are. Careful with stray letters: some answers are meaningful (`n` to
   `designate` means nuclear plant). Typing the whole command on one line
-  (`designate 3,4 h`) skips the questions. Every question the server can
-  ask is listed, with its exact text, in `lib/empire_commands/prompt_catalog.yml`
-  (the `empire-server` skill explains it).
+  (`designate 2,4 h`) skips the questions. What an empty or odd answer does
+  to a particular question is in the code that asks it (`SKILL.md` §
+  Checking a fact against the server's source).
 - The **BTU** count beside the button is the player's BTUs as of the last
   command prompt. Players never see Empire's raw prompt numbers; the gateway
   reads them.
@@ -103,10 +102,10 @@ just advances the world (`nation-levels.md` § The update).
 - **Command help** — shows the manual entry for the command being typed.
   **Open** opens the full manual in a dialog. Typing `info` or `help` at the
   prompt does the same thing; the gateway doesn't pass them to Empire. The
-  whole manual is also at `/manual`.
+  whole manual is also at <https://playempire.net/manual>.
 - **Messages** — where players write to each other. Empire's own `telegram`,
   `announce`, `flash`, `wall` and `wire` are intercepted by the gateway, which
-  answers by pointing here (D-40). **Open** shows the message log and a form
+  answers by pointing here. **Open** shows the message log and a form
   whose **To** offers *a country*, *every country*, or *your allies* (the
   countries **you** have declared Allied, read from the game when you send).
   Relations don't gate messages; blocking does: a player can block another,

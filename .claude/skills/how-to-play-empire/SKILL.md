@@ -10,10 +10,10 @@ description: >
   typing commands. Also load it for questions about Playempire's own play
   screen — the sidebar panes, the map's buttons and colors, the sector box, an
   empty or "unknown" pane, the Send/Answer button, messages between players.
-  For the server internals, the command table's permission
-  bits, the wire protocol, or anything about the gateway process, load the
-  `empire-server` skill instead — this skill cross-links to it rather than
-  repeating it. Tactics and strategy (how to win a war, when to attack, how
+  Server internals — the command table's permission bits, the wire
+  protocol, how Playempire's gateway relays commands — are out of scope;
+  where this skill needs the server's exact behavior it points into the
+  open-source server code instead. Tactics and strategy (how to win a war, when to attack, how
   to read an opponent) are deliberately out of scope; this skill stops at
   "here's what a fact means and what unit does what."
 ---
@@ -34,8 +34,7 @@ mean, what commands do, how to read the output. It teaches enough about
 combat, production, and diplomacy to make sound day-to-day decisions, and
 stops there: it does not teach war strategy, opening theory, or how to
 out-think an opponent. It does not cover the server internals, the gateway,
-or anything below the command line a player types — that's the
-`empire-server` skill.
+or anything below the command line a player types.
 
 **Players see more than the command line.** Playempire's play page reads the
 game for the player and keeps it on screen: the map, every owned sector's
@@ -257,9 +256,9 @@ conflate them:
 - **ETL (Elapsed Time Limit)** is a per-country cap on minutes logged in per
   day.
 
-In this deployment BTUs arrive **at each update**: the gateway keeps every
-country's session logged in, so Empire's other grant (at login) never comes
-(the `empire-server` skill's glossary, **BTU**). A full, working capital earns
+In this deployment BTUs arrive **at each update**: Empire grants them at
+login and at each update, and Playempire keeps every country's session logged
+in, so the login grant never comes. A full, working capital earns
 far more than the 640 cap in one update, so a country that runs out mid-turn
 is back to full at the next update; a capital with few civilians, low
 efficiency or low work percentage earns less (`references/nation-levels.md`
@@ -270,8 +269,8 @@ screen's Messages pane, which costs no BTUs and no mobility, so diplomacy and
 trash talk happen as fast as you can type (§ Communication and diplomacy).
 
 **A `BLITZ` game only fixes one of the three.** The server's `BLITZ` option
-(distinct from an update schedule that just runs fast — see the
-`empire-server` skill's glossary) refills your BTUs whenever a command would
+(distinct from an update schedule that just runs fast, which some games
+also call blitz) refills your BTUs whenever a command would
 run you short, but mobility is a separate budget the option doesn't touch. So
 two players can attack each other as fast as they can type only up to
 whatever mobility their units currently have; once that's spent, further
@@ -300,9 +299,8 @@ headed for trouble before the next one hits. `references/nation-levels.md` has t
 
 A game's deity can switch whole mechanics on or off, and this deployment's
 games are set up differently from the source defaults on a few. As of
-2026-11-01 (from `config/empire/econfig.erb` and `app/services/game_options.rb`
-in this repo; the in-game `version` command is authoritative for a
-particular game):
+2026-11-01 (from Playempire's game configuration; the in-game `version`
+command is authoritative for a particular game):
 
 | Option | This deployment | Effect |
 |---|---|---|
@@ -412,13 +410,12 @@ neighbors. Two things are deliberately shallow:
 | Relations/declare, scouting and spies, news/report/power, realms and territory | `references/diplomacy-and-communication.md` |
 | Rectangle/radius/wildcard sector targeting, worked examples | `references/syntax-basics.md` |
 | Realm shorthand, unit-number lists, fleet/army/wing group letters, selectors | `references/syntax-advanced.md` |
-| Command permission bits, the wire protocol, the gateway, server-side BTU/ETL mechanics, programmer glossary | `empire-server` skill |
 
 The game's own manual (`info <topic>`) is the exhaustive original
 documentation on anything this skill compresses — longer than a first read
 needs. In this deployment the gateway doesn't pass `info` to the server: typing
 it at the game prompt shows the topic in the play screen's help pane, and the
-whole manual is on the site at `/manual`. The troff sources are in the server
+whole manual is on the site at <https://playempire.net/manual>. The troff sources are in the server
 repository's `info/` directory (below).
 
 ## Checking a fact against the server's source

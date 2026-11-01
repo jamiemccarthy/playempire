@@ -140,9 +140,8 @@ What a look reveals is remembered on your map, and may go out of date.
 
 - **`change country`** / **`change representative`** — in Empire, these
   rename your country or change its *representative*, the password it logs
-  in with. This deployment's gateway logs in for the player with both, so it
-  refuses `change` with a message saying the web client manages them (see
-  the `empire-server` skill).
+  in with. Playempire logs in for the player with both, so it refuses
+  `change` with a message saying the website manages them.
 - **`name`** — an entirely different command: it names a **ship** (`name
   <SHIPS> <NAME>`), not the player or the country. `name <SHIPS> ~` clears
   the names of those ships.

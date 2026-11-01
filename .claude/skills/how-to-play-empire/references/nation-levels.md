@@ -19,23 +19,19 @@ unit". At the source default rate a full, healthy capital refills 640 BTUs in
 five or six ETUs, so BTUs only get tight with a small, damaged, or starving
 capital. Deities and visitors are topped up to the maximum unconditionally.
 
-This deployment's gateway keeps a session logged in indefinitely rather than
-reconnecting per command, which changes exactly when BTUs get granted. That
-nuance — and the exact code path — lives in the `empire-server` skill's
-glossary under **BTU**; load that skill if the gateway's behavior itself is
-in question. For playing the game, the practical takeaway is: BTUs regenerate
-over time up to the cap, most things you type cost some, and running out
-means waiting rather than being blocked forever.
+Empire grants BTUs at login and at each update (`src/lib/common/btu.c`,
+`grant_btus`). Playempire keeps each country's session logged in
+indefinitely, so its countries get only the update grant: a country that
+runs out waits for the next update, and a healthy capital refills it to the
+cap then.
 
 ## ETL (Elapsed Time Limit)
 
-A daily cap on minutes logged in. The first number in the game's command
-prompt is the minutes used so far today; the count resets at midnight server
-time. The default limit is a
-full day, so it's rarely a real constraint. As with BTUs, how a permanently
-open gateway session accrues this is a gateway-specific nuance documented in
-the `empire-server` skill's glossary under **ETL** — load that skill for the
-mechanics of parked sessions specifically.
+A daily cap on minutes logged in (econfig `m_m_p_d`), reset at midnight
+server time. A plain Empire client shows the minutes used as the first number
+in its command prompt; Playempire doesn't show the prompt numbers. The
+limit is a full day by default and in Playempire's games, so it is never a
+real constraint there.
 
 ## ETU (Empire Time Unit) and the game clock
 

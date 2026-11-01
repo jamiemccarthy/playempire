@@ -139,8 +139,8 @@ capabilities` lists each type's abilities):
 Three families — fission, fusion and neutron — differing in yield. They're
 built in nuclear plants (`n`) and delivered by plane or missile; `show nuke
 stats` gives exact figures. A blast can leave wasteland, a type no command
-reverses, and lingering fallout in the area around it (see **fallout** in
-the `empire-server` skill's glossary).
+reverses, and lingering fallout: radioactive particles that spread to
+nearby sectors and take a long time to clear (`info Fallout`).
 
 ## Missions
 
