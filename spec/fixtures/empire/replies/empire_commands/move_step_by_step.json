@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MoveSteps"
+        "country": "MoveSteps",
+        "journal_after": 0
       },
       "result": {
-        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "id": "b8b854f1a847dfbfa360e1c0bd7392a7",
         "game": "alpha",
         "country": "MoveSteps",
         "deity": false,
@@ -15,7 +16,8 @@
         "awaiting": null,
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:08Z"
+        "btus": null,
+        "opened_at": "2026-11-05T03:31:36Z"
       }
     },
     {
@@ -42,7 +44,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+            "session_id": "b8b854f1a847dfbfa360e1c0bd7392a7"
           }
         },
         {
@@ -56,7 +58,7 @@
               "text": "move what? ",
               "command": "move"
             },
-            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+            "session_id": "b8b854f1a847dfbfa360e1c0bd7392a7"
           }
         }
       ]
@@ -64,10 +66,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MoveSteps"
+        "country": "MoveSteps",
+        "journal_after": 0
       },
       "result": {
-        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "id": "b8b854f1a847dfbfa360e1c0bd7392a7",
         "game": "alpha",
         "country": "MoveSteps",
         "deity": false,
@@ -75,7 +78,8 @@
         "awaiting": "argument",
         "question": "move what? ",
         "command": "move",
-        "opened_at": "2026-10-29T23:14:08Z"
+        "btus": 640,
+        "opened_at": "2026-11-05T03:31:36Z"
       }
     },
     {
@@ -103,7 +107,7 @@
               "text": "from sector : ",
               "command": "move"
             },
-            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+            "session_id": "b8b854f1a847dfbfa360e1c0bd7392a7"
           }
         }
       ]
@@ -111,10 +115,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MoveSteps"
+        "country": "MoveSteps",
+        "journal_after": 0
       },
       "result": {
-        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "id": "b8b854f1a847dfbfa360e1c0bd7392a7",
         "game": "alpha",
         "country": "MoveSteps",
         "deity": false,
@@ -122,7 +127,8 @@
         "awaiting": "argument",
         "question": "from sector : ",
         "command": "move",
-        "opened_at": "2026-10-29T23:14:08Z"
+        "btus": 640,
+        "opened_at": "2026-11-05T03:31:36Z"
       }
     },
     {
@@ -150,7 +156,7 @@
               "text": "Number of civilians to move? (max 1000) ",
               "command": "move"
             },
-            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+            "session_id": "b8b854f1a847dfbfa360e1c0bd7392a7"
           }
         }
       ]
@@ -158,10 +164,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MoveSteps"
+        "country": "MoveSteps",
+        "journal_after": 0
       },
       "result": {
-        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "id": "b8b854f1a847dfbfa360e1c0bd7392a7",
         "game": "alpha",
         "country": "MoveSteps",
         "deity": false,
@@ -169,7 +176,8 @@
         "awaiting": "argument",
         "question": "Number of civilians to move? (max 1000) ",
         "command": "move",
-        "opened_at": "2026-10-29T23:14:08Z"
+        "btus": 640,
+        "opened_at": "2026-11-05T03:31:36Z"
       }
     },
     {
@@ -205,7 +213,7 @@
                 "kind": "data",
                 "runs": [
                   {
-                    "text": "   - c c     100   127   999   55   75    0   100     0",
+                    "text": "   - c c     100   127   999   55   75  550   100     0",
                     "highlight": false
                   }
                 ]
@@ -225,7 +233,7 @@
               "text": "<127.0: c 0,0> ",
               "command": "move"
             },
-            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+            "session_id": "b8b854f1a847dfbfa360e1c0bd7392a7"
           }
         }
       ]
@@ -233,10 +241,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MoveSteps"
+        "country": "MoveSteps",
+        "journal_after": 0
       },
       "result": {
-        "id": "64827e6ccf6c6b2afe29ccf69cec01a9",
+        "id": "b8b854f1a847dfbfa360e1c0bd7392a7",
         "game": "alpha",
         "country": "MoveSteps",
         "deity": false,
@@ -244,7 +253,8 @@
         "awaiting": "argument",
         "question": "<127.0: c 0,0> ",
         "command": "move",
-        "opened_at": "2026-10-29T23:14:08Z"
+        "btus": 640,
+        "opened_at": "2026-11-05T03:31:36Z"
       }
     },
     {
@@ -294,9 +304,9 @@
             "journal": {
               "sequence": 1,
               "command": "move",
-              "issued_at": "2026-10-29 23:14:08 UTC"
+              "issued_at": "2026-11-05 03:31:36 UTC"
             },
-            "session_id": "64827e6ccf6c6b2afe29ccf69cec01a9"
+            "session_id": "b8b854f1a847dfbfa360e1c0bd7392a7"
           }
         }
       ]

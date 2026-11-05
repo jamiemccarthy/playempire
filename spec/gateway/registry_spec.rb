@@ -58,6 +58,18 @@ RSpec.describe Empire::Registry do
       expect(registry.entries.size).to eq(1)
     end
 
+    # R-37
+    it "continues the journal after the sequence it is given, for a new session and one already open" do
+      registry = build_registry
+      first = registry.open(game: "alpha", country: "1", password: "secret")
+      allow(first.session).to receive(:continue_journal_after).and_call_original
+
+      registry.open(game: "alpha", country: "1", password: "secret", journal_after: 41)
+      registry.open(game: "alpha", country: "1", password: "secret")
+
+      expect(first.session).to have_received(:continue_journal_after).with(41).once
+    end
+
     # R-9
     describe "when two opens arrive at once" do
       # The first connection waits for `release` before it answers, so a second

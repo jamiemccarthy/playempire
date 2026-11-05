@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MapBroken"
+        "country": "MapBroken",
+        "journal_after": 0
       },
       "result": {
-        "id": "826d93d41da0937eeeef7477745f0abd",
+        "id": "eae978b379cb09fbb714fc8eafe901f2",
         "game": "alpha",
         "country": "MapBroken",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:53:11Z"
+        "opened_at": "2026-11-05T03:31:40Z"
       }
     },
     {
@@ -47,21 +48,21 @@
         {
           "x": 3,
           "y": -3,
-          "char": ".",
+          "char": "-",
           "tier": "sighted",
           "sect": null
         },
         {
           "x": 5,
           "y": -3,
-          "char": ".",
+          "char": "-",
           "tier": "sighted",
           "sect": null
         },
         {
           "x": -4,
           "y": -2,
-          "char": "-",
+          "char": ".",
           "tier": "sighted",
           "sect": null
         },
@@ -96,7 +97,7 @@
         {
           "x": 6,
           "y": -2,
-          "char": ".",
+          "char": "-",
           "tier": "sighted",
           "sect": null
         },
@@ -117,7 +118,7 @@
         {
           "x": -1,
           "y": -1,
-          "char": ".",
+          "char": "-",
           "tier": "sighted",
           "sect": null
         },
@@ -145,14 +146,14 @@
         {
           "x": 7,
           "y": -1,
-          "char": ".",
+          "char": "-",
           "tier": "sighted",
           "sect": null
         },
         {
           "x": -6,
           "y": 0,
-          "char": "-",
+          "char": ".",
           "tier": "sighted",
           "sect": null
         },
@@ -177,7 +178,7 @@
           "new_char": "c",
           "tier": "owned",
           "sect": {
-            "owner": 3,
+            "owner": 17,
             "xloc": 0,
             "yloc": 0,
             "des": 5,
@@ -192,14 +193,14 @@
             "ydist": 0,
             "avail": 0,
             "work": 100,
-            "coastal": 1,
+            "coastal": 0,
             "newdes": 5,
             "min": 100,
             "gold": 100,
             "fert": 100,
             "ocontent": 100,
             "uran": 100,
-            "oldown": 3,
+            "oldown": 17,
             "civil": 1000,
             "milit": 55,
             "shell": 0,
@@ -208,7 +209,7 @@
             "iron": 0,
             "dust": 0,
             "bar": 0,
-            "food": 0,
+            "food": 550,
             "oil": 0,
             "lcm": 0,
             "hcm": 0,
@@ -256,7 +257,7 @@
           "new_char": "c",
           "tier": "owned",
           "sect": {
-            "owner": 3,
+            "owner": 17,
             "xloc": 2,
             "yloc": 0,
             "des": 5,
@@ -278,7 +279,7 @@
             "fert": 100,
             "ocontent": 100,
             "uran": 100,
-            "oldown": 3,
+            "oldown": 17,
             "civil": 1000,
             "milit": 55,
             "shell": 0,
@@ -287,7 +288,7 @@
             "iron": 0,
             "dust": 0,
             "bar": 0,
-            "food": 0,
+            "food": 550,
             "oil": 0,
             "lcm": 0,
             "hcm": 0,
@@ -338,7 +339,7 @@
         {
           "x": 6,
           "y": 0,
-          "char": ".",
+          "char": "-",
           "tier": "sighted",
           "sect": null
         },
@@ -359,7 +360,7 @@
         {
           "x": -3,
           "y": 1,
-          "char": "-",
+          "char": ".",
           "tier": "sighted",
           "sect": null
         },
@@ -443,14 +444,14 @@
         {
           "x": -3,
           "y": 3,
-          "char": "-",
+          "char": ".",
           "tier": "sighted",
           "sect": null
         },
         {
           "x": -1,
           "y": 3,
-          "char": "-",
+          "char": ".",
           "tier": "sighted",
           "sect": null
         },

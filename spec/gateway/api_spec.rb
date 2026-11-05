@@ -102,6 +102,25 @@ RSpec.describe Empire::API do
       expect(JSON.generate(body)).not_to include("hunter2")
     end
 
+    # R-37
+    it "hands the session the journal sequence Rails holds" do
+      allow(registry).to receive(:open).and_call_original
+
+      status, = call("POST", "/games/alpha/sessions",
+                     body: { country: "1", password: "secret", journal_after: 41 })
+
+      expect(status).to eq(201)
+      expect(registry).to have_received(:open).with(hash_including(journal_after: 41))
+    end
+
+    it "rejects a journal sequence that isn't a whole number" do
+      status, body = call("POST", "/games/alpha/sessions",
+                          body: { country: "1", password: "secret", journal_after: "41" })
+
+      expect(status).to eq(400)
+      expect(body["error"]).to match(/journal_after/)
+    end
+
     it "rejects a request with no country" do
       status, body = call("POST", "/games/alpha/sessions", body: { password: "secret" })
 

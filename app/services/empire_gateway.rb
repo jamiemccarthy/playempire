@@ -71,9 +71,13 @@ class EmpireGateway
       false
     end
 
-    def open_session(game:, country:, password:, deity: false)
-      body = post("/games/#{escape(game)}/sessions",
-                  { country: country, password: password, deity: deity })
+    # `journal_after`, the highest command journal sequence stored for the
+    # country, keeps the gateway numbering new journal records after it, even
+    # once a restart has reset its count (Empire::Session#continue_journal_after).
+    def open_session(game:, country:, password:, deity: false, journal_after: nil)
+      request = { country: country, password: password, deity: deity }
+      request[:journal_after] = journal_after if journal_after
+      body = post("/games/#{escape(game)}/sessions", request)
       body.fetch("session")
     end
 

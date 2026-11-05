@@ -26,13 +26,23 @@ RSpec.describe "Plays", type: :request do
     it "opens a session with the country's own password and renders the transcript" do
       sign_in
       expect(EmpireGateway).to receive(:open_session)
-        .with(game: "alpha", country: "Freedonia", password: country.empire_password)
+        .with(game: "alpha", country: "Freedonia", password: country.empire_password, journal_after: 0)
         .and_return(session)
 
       get game_play_path(game)
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('id="empire-transcript"')
+    end
+
+    # R-37
+    it "tells the gateway where the country's journal ends, so a restarted gateway numbers after it" do
+      sign_in
+      CommandJournal.record(game: game, country: country, sequence: 41, issued_at: Time.current.iso8601,
+                            command: "census", output: [])
+      expect(EmpireGateway).to receive(:open_session).with(hash_including(journal_after: 41)).and_return(session)
+
+      get game_play_path(game)
     end
 
     describe "command history" do

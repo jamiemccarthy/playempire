@@ -1,17 +1,18 @@
 {
   "image": "empserver:4.4.1",
   "countries": {
-    "Warmonger": 2,
-    "Target": 3
+    "Warmonger": 1,
+    "Target": 2
   },
   "calls": [
     {
       "method": "open_session",
       "arguments": {
-        "country": "Warmonger"
+        "country": "Warmonger",
+        "journal_after": 0
       },
       "result": {
-        "id": "d187cbe88b8a3ea2db72f3e6780e38a2",
+        "id": "73758c8ccd8bddcd6a5b316be6dc5df4",
         "game": "alpha",
         "country": "Warmonger",
         "deity": false,
@@ -20,7 +21,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:56:20Z"
+        "opened_at": "2026-11-05T03:32:38Z"
       }
     },
     {
@@ -28,24 +29,12 @@
       "arguments": {},
       "result": [
         {
-          "actor": 2,
+          "actor": 1,
           "action": 15,
           "victim": 0,
           "times": 1,
           "duration": 0,
-          "time": 1793411780,
-          "story": [
-            "breaks sanctuary",
-            "no longer has a sanctuary"
-          ]
-        },
-        {
-          "actor": 3,
-          "action": 15,
-          "victim": 0,
-          "times": 1,
-          "duration": 0,
-          "time": 1793411780,
+          "time": 1793849558,
           "story": [
             "breaks sanctuary",
             "no longer has a sanctuary"
@@ -53,11 +42,23 @@
         },
         {
           "actor": 2,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793849558,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 1,
           "action": 28,
-          "victim": 3,
+          "victim": 2,
           "times": 1,
           "duration": 0,
-          "time": 1793411780,
+          "time": 1793849558,
           "story": [
             "declares TOTAL WAR on %s",
             "gets serious with %s and declares WAR"
@@ -178,7 +179,7 @@
           "relations": [
             "neutral",
             "neutral",
-            "neutral",
+            "at-war",
             "neutral",
             "neutral",
             "neutral",
@@ -279,110 +280,6 @@
         },
         {
           "uid": 2,
-          "relations": [
-            "neutral",
-            "neutral",
-            "neutral",
-            "at-war",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral",
-            "neutral"
-          ]
-        },
-        {
-          "uid": 3,
           "relations": [
             "neutral",
             "neutral",

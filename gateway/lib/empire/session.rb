@@ -140,10 +140,21 @@ module Empire
       # The pending journal record for the command in flight (set when the line
       # is written, settled against its output batch at the command prompt), and
       # the running sequence number for this session's commands. The sequence is
-      # in-memory, so it starts at 0 again if the gateway restarts; the Rails
-      # side treats (game, country, sequence) as monotonic, not gapless.
+      # in-memory and starts at 0, so whoever opens the session says where the
+      # country's stored journal ends (#continue_journal_after); otherwise a
+      # gateway restart would reuse numbers Rails already holds, and Rails
+      # drops a record whose (game, country, sequence) it has as a duplicate.
+      # Rails treats the sequence as increasing, not gapless.
       @pending_journal = nil
       @journal_seq = 0
+    end
+
+    # Numbers the next journaled command after `sequence`, the highest this
+    # country's journal already holds. Never lowers the count, so a caller
+    # that read the journal before this session's latest record landed
+    # changes nothing.
+    def continue_journal_after(sequence)
+      @mutex.synchronize { @journal_seq = sequence if sequence > @journal_seq }
     end
 
     def awaiting = @mutex.synchronize { @awaiting }

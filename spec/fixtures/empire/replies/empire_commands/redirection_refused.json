@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Redirect"
+        "country": "Redirect",
+        "journal_after": 0
       },
       "result": {
-        "id": "74301d6257af94127eae9805e71c6213",
+        "id": "5958c1b80248b65cf4a91fdac614199f",
         "game": "alpha",
         "country": "Redirect",
         "deity": false,
@@ -15,7 +16,8 @@
         "awaiting": null,
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:10Z"
+        "btus": null,
+        "opened_at": "2026-11-05T03:31:38Z"
       }
     },
     {
@@ -45,7 +47,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "74301d6257af94127eae9805e71c6213"
+            "session_id": "5958c1b80248b65cf4a91fdac614199f"
           }
         }
       ]
@@ -53,10 +55,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Redirect"
+        "country": "Redirect",
+        "journal_after": 0
       },
       "result": {
-        "id": "74301d6257af94127eae9805e71c6213",
+        "id": "5958c1b80248b65cf4a91fdac614199f",
         "game": "alpha",
         "country": "Redirect",
         "deity": false,
@@ -64,7 +67,8 @@
         "awaiting": "command",
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:10Z"
+        "btus": 640,
+        "opened_at": "2026-11-05T03:31:38Z"
       }
     },
     {

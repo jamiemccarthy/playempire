@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MoveFull"
+        "country": "MoveFull",
+        "journal_after": 0
       },
       "result": {
-        "id": "74a2a347951974d2c488bd743a47d580",
+        "id": "51db4475625369fa137bc6c0f6701e25",
         "game": "alpha",
         "country": "MoveFull",
         "deity": false,
@@ -15,7 +16,8 @@
         "awaiting": null,
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:08Z"
+        "btus": null,
+        "opened_at": "2026-11-05T03:31:37Z"
       }
     },
     {
@@ -42,7 +44,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "74a2a347951974d2c488bd743a47d580"
+            "session_id": "51db4475625369fa137bc6c0f6701e25"
           }
         },
         {
@@ -78,9 +80,9 @@
             "journal": {
               "sequence": 1,
               "command": "move c 0,0 1 jh",
-              "issued_at": "2026-10-29 23:14:08 UTC"
+              "issued_at": "2026-11-05 03:31:37 UTC"
             },
-            "session_id": "74a2a347951974d2c488bd743a47d580"
+            "session_id": "51db4475625369fa137bc6c0f6701e25"
           }
         }
       ]

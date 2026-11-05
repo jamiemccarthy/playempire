@@ -75,9 +75,15 @@ module Empire
     # the other one is possible — the `kill` login command exists for it — but
     # that has to be a deliberate act by the player, never something that
     # happens because two browser tabs were open.
-    def open(game:, country:, password:, deity: false)
+    #
+    # `journal_after` is the highest journal sequence Rails holds for the
+    # country, applied whether the session is new or already open, since the
+    # session a player types into may have been opened by a background read.
+    def open(game:, country:, password:, deity: false, journal_after: nil)
       open_lock = @mutex.synchronize { @open_locks[[ game, country ]] }
-      open_lock.synchronize { open_unlocked(game: game, country: country, password: password, deity: deity) }
+      entry = open_lock.synchronize { open_unlocked(game: game, country: country, password: password, deity: deity) }
+      entry.session.continue_journal_after(journal_after) if journal_after
+      entry
     end
 
     def send_line(id, text, expect: nil)

@@ -146,7 +146,9 @@ just advances the world (`nation-levels.md` § The update).
   expenses and the estimated new treasury. It says "(unknown - command
   budget)" until the player runs `budget`, which costs 1 BTU, so the site
   never runs it for them; the word `budget` there is a button that fills the
-  command box.
+  command box. The pane's **Reload (1 BTU)** button does the same at any
+  time: it puts `budget` in the command box, and the player presses Enter to
+  run it and refresh the pane.
 
 ## Being away
 

@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Sanctuary"
+        "country": "Sanctuary",
+        "journal_after": 0
       },
       "result": {
-        "id": "ce3e41efd0463fe7ee6dd91ce8e2ec85",
+        "id": "f933eb36cd0ebbd2519fada02e0e8049",
         "game": "alpha",
         "country": "Sanctuary",
         "deity": false,
@@ -15,7 +16,8 @@
         "awaiting": null,
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:10Z"
+        "btus": null,
+        "opened_at": "2026-11-05T03:31:38Z"
       }
     },
     {
@@ -42,7 +44,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "ce3e41efd0463fe7ee6dd91ce8e2ec85"
+            "session_id": "f933eb36cd0ebbd2519fada02e0e8049"
           }
         },
         {
@@ -78,9 +80,9 @@
             "journal": {
               "sequence": 1,
               "command": "designate 0,0 m",
-              "issued_at": "2026-10-29 23:14:10 UTC"
+              "issued_at": "2026-11-05 03:31:38 UTC"
             },
-            "session_id": "ce3e41efd0463fe7ee6dd91ce8e2ec85"
+            "session_id": "f933eb36cd0ebbd2519fada02e0e8049"
           }
         }
       ]

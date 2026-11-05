@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Pathfinder"
+        "country": "Pathfinder",
+        "journal_after": 0
       },
       "result": {
-        "id": "082038265b9e85d17bdee084003d1983",
+        "id": "f9df6c06a2df95bd170e23620e4c2c6c",
         "game": "alpha",
         "country": "Pathfinder",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:56:56Z"
+        "opened_at": "2026-11-05T03:31:42Z"
       }
     },
     {

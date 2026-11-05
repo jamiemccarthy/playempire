@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Mailbox"
+        "country": "Mailbox",
+        "journal_after": 0
       },
       "result": {
-        "id": "1c77b9a60a7948a8ed248b1a4f3efcb6",
+        "id": "3d889b873f28182c8789291ef67dd9cf",
         "game": "alpha",
         "country": "Mailbox",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-30T13:04:17Z"
+        "opened_at": "2026-11-05T03:31:37Z"
       }
     },
     {
@@ -53,7 +54,7 @@
               "minutes": 0,
               "btus": 600
             },
-            "session_id": "1c77b9a60a7948a8ed248b1a4f3efcb6"
+            "session_id": "3d889b873f28182c8789291ef67dd9cf"
           }
         },
         {
@@ -70,7 +71,7 @@
                 "kind": "data",
                 "runs": [
                   {
-                    "text": "> BULLETIN from POGO, (#0)  dated Fri Oct 30 13:04:17 2026",
+                    "text": "> BULLETIN from POGO, (#0)  dated Thu Nov  5 03:31:36 2026",
                     "highlight": false
                   }
                 ]
@@ -91,10 +92,10 @@
             ],
             "prompt": {
               "type": "argument",
-              "text": "Forget this one? ",
+              "text": "Shall I burn it? ",
               "command": "read"
             },
-            "session_id": "1c77b9a60a7948a8ed248b1a4f3efcb6"
+            "session_id": "3d889b873f28182c8789291ef67dd9cf"
           }
         }
       ]
@@ -102,19 +103,20 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Mailbox"
+        "country": "Mailbox",
+        "journal_after": 0
       },
       "result": {
-        "id": "1c77b9a60a7948a8ed248b1a4f3efcb6",
+        "id": "3d889b873f28182c8789291ef67dd9cf",
         "game": "alpha",
         "country": "Mailbox",
         "deity": false,
         "phase": "playing",
         "awaiting": "argument",
-        "question": "Forget this one? ",
+        "question": "Shall I burn it? ",
         "command": "read",
         "btus": 600,
-        "opened_at": "2026-10-30T13:04:17Z"
+        "opened_at": "2026-11-05T03:31:37Z"
       }
     },
     {
@@ -123,7 +125,7 @@
         "line": "y",
         "expect": {
           "awaiting": "argument",
-          "question": "Forget this one? "
+          "question": "Shall I burn it? "
         }
       },
       "result": true
@@ -145,9 +147,9 @@
             "journal": {
               "sequence": 1,
               "command": "read",
-              "issued_at": "2026-10-30 13:04:17 UTC"
+              "issued_at": "2026-11-05 03:31:37 UTC"
             },
-            "session_id": "1c77b9a60a7948a8ed248b1a4f3efcb6"
+            "session_id": "3d889b873f28182c8789291ef67dd9cf"
           }
         }
       ]

@@ -3,7 +3,8 @@
     under its name, what it counts. Output that isn't in budget's usual shape
     is shown as Empire printed it. Reading the rows only arranges them; nothing
     is stored (D-17). Never run by the page, since it costs a BTU (D-58): it
-    fills when the player types it. Replaced in place over the country's
+    fills when the player types it, and Reload only puts `budget` in the
+    command field for the player to send (D-57). Replaced in place over the country's
     stream; reads only this country's stored rows and never contacts Empire. %>
 <% budget = Command.latest_budget(country) %>
 <% report = budget && BudgetReport.parse(budget.output_text) %>
@@ -13,6 +14,8 @@
     <% if budget&.turn %>
       <span class="pe-text-secondary">turn <%= budget.turn %></span>
     <% end %>
+    <button type="button" class="pe-btn pe-btn-quiet" title="Put budget in the command field. Sending it costs 1 BTU."
+            data-action="command#prefill" data-command-text-param="budget">Reload (1 BTU)</button>
   </h4>
   <div class="pe-shell__pane-body">
     <% if report %>

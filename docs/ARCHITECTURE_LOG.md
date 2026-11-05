@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-04 — The gateway's journal numbering continues across restarts
+The gateway numbered each country's journaled commands from 1 in memory, and
+Rails keeps the first record it gets for a (game, country, sequence). So after
+every gateway restart (each deploy), new commands reused numbers Rails already
+had and were dropped. That left the budget pane, command history and the
+first-session checklist reading old rows until the count passed its earlier
+high. Rails now sends the highest sequence it holds when it opens a session
+(`journal_after`), and the gateway numbers after it (**open session**, R-37).
+Found from issue #94.
+
 ### 2026-11-04 — Country names typed in the wrong case are respelled before sending
 Empire matches country names case-sensitively, so `declare hos snugglepup`
 failed against Snugglepup. Play input now respells a country argument, or the

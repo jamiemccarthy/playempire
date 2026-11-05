@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Reloader"
+        "country": "Reloader",
+        "journal_after": 0
       },
       "result": {
-        "id": "0608cd6600a0466af2dbef99750d5927",
+        "id": "9654f063b970afbe69de0362865cc239",
         "game": "alpha",
         "country": "Reloader",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T14:13:36Z"
+        "opened_at": "2026-11-05T03:31:17Z"
       }
     },
     {
@@ -43,7 +44,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "0608cd6600a0466af2dbef99750d5927"
+            "session_id": "9654f063b970afbe69de0362865cc239"
           }
         },
         {
@@ -56,7 +57,7 @@
                 "kind": "data",
                 "runs": [
                   {
-                    "text": "    . -      eff   mob   civ  mil   uw food  work  avail",
+                    "text": "    - -      eff   mob   civ  mil   uw food  work  avail",
                     "highlight": false
                   }
                 ]
@@ -85,7 +86,7 @@
               "text": "<127.0: c 0,0> ",
               "command": "move"
             },
-            "session_id": "0608cd6600a0466af2dbef99750d5927"
+            "session_id": "9654f063b970afbe69de0362865cc239"
           }
         }
       ]
@@ -93,10 +94,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Reloader"
+        "country": "Reloader",
+        "journal_after": 0
       },
       "result": {
-        "id": "0608cd6600a0466af2dbef99750d5927",
+        "id": "9654f063b970afbe69de0362865cc239",
         "game": "alpha",
         "country": "Reloader",
         "deity": false,
@@ -105,16 +107,17 @@
         "question": "<127.0: c 0,0> ",
         "command": "move",
         "btus": 640,
-        "opened_at": "2026-10-31T14:13:36Z"
+        "opened_at": "2026-11-05T03:31:17Z"
       }
     },
     {
       "method": "open_session",
       "arguments": {
-        "country": "Reloader"
+        "country": "Reloader",
+        "journal_after": 0
       },
       "result": {
-        "id": "0608cd6600a0466af2dbef99750d5927",
+        "id": "9654f063b970afbe69de0362865cc239",
         "game": "alpha",
         "country": "Reloader",
         "deity": false,
@@ -123,7 +126,7 @@
         "question": "<127.0: c 0,0> ",
         "command": "move",
         "btus": 640,
-        "opened_at": "2026-10-31T14:13:36Z"
+        "opened_at": "2026-11-05T03:31:17Z"
       }
     },
     {
@@ -173,9 +176,9 @@
             "journal": {
               "sequence": 1,
               "command": "move c 0,0 1",
-              "issued_at": "2026-10-31 14:13:36 UTC"
+              "issued_at": "2026-11-05 03:31:17 UTC"
             },
-            "session_id": "0608cd6600a0466af2dbef99750d5927"
+            "session_id": "9654f063b970afbe69de0362865cc239"
           }
         }
       ]

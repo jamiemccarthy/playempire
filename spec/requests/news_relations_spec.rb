@@ -73,7 +73,7 @@ RSpec.describe "News and relations pane", type: :request do
     get game_news_relations_path(game)
 
     expect(EmpireGateway).to have_received(:open_session)
-      .with(game: "alpha", country: "Freedonia", password: country.empire_password).once
+      .with(game: "alpha", country: "Freedonia", password: country.empire_password, journal_after: 0).once
     expect(EmpireGateway).to have_received(:news).with(game: "alpha", session_id: "sess-1")
     expect(EmpireGateway).to have_received(:own_relations).with(game: "alpha", session_id: "sess-1")
     expect(EmpireGateway).not_to receive(:relations)

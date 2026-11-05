@@ -1,16 +1,17 @@
 {
   "image": "empserver:4.4.1",
   "countries": {
-    "NewsSanctuary": 1
+    "NewsSanctuary": 3
   },
   "calls": [
     {
       "method": "open_session",
       "arguments": {
-        "country": "NewsSanctuary"
+        "country": "NewsSanctuary",
+        "journal_after": 0
       },
       "result": {
-        "id": "e70963751fd320da3cb8faab5799fcc3",
+        "id": "eb63973381750171cc13941ab1e6ce37",
         "game": "alpha",
         "country": "NewsSanctuary",
         "deity": false,
@@ -19,7 +20,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:56:20Z"
+        "opened_at": "2026-11-05T03:32:39Z"
       }
     },
     {

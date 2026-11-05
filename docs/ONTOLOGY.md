@@ -376,7 +376,13 @@ existing = sessions[(game, country)]
 return existing if existing alive          # never evict; Empire allows one connection per country
 endpoint = resolver.resolve(game)           # asks Rails, caches; dropped on connect failure
 connect; login; start a reader thread; remember the entry
+journal_after given → journal_seq = max(journal_seq, journal_after), on the new or existing session
 ```
+Rails passes `journal_after`, the highest `commands.sequence` it holds for the
+country, whenever the play page or play input opens the session
+(`EmpireSessionScoped`). The gateway's count lives in memory and starts at 0, so
+without it a restarted gateway would reuse numbers Rails already holds, and
+**record command** would keep the old row and drop the new command.
 
 **log in** — *Serves: G-1, G-3.* `Session#login`.
 ```
@@ -1251,6 +1257,8 @@ otherwise the pane says "(none)"
 **budget pane** — *Serves: G-5.* (`R-121`). The player's latest `budget`
 output, laid out for the sidebar, with the turn it is from. Budget costs a
 BTU, so the page never runs it (D-58); it fills when the player types it.
+Its title bar's Reload (1 BTU) button only puts `budget` in the command field;
+the player sends it (D-57).
 ```
 shown from the country's latest `commands` row whose first word is a prefix of `budget`
   (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
@@ -1538,7 +1546,7 @@ edit; forum categories; players index and display name edit (**display name**);
 |---|---|---|
 | `GET /up` | process is up | — |
 | `GET /games/:g/sessions` | list a game's sessions | |
-| `POST /games/:g/sessions` `{country, password, deity}` | **open session** → 201 | 400, 502 bad login |
+| `POST /games/:g/sessions` `{country, password, deity, journal_after}` | **open session** → 201 | 400, 502 bad login |
 | `POST …/sessions/:id/input` `{line}` | **send line** → 202; output arrives by **receive output** | 404, 422 refused |
 | `POST …/sessions/:id/command` `{line, timeout}` | **run** → the batch | 423 question open, 504 timeout |
 | `GET …/sessions/:id/map`, `/nation`, `/news` | **map view**, **nation view**, the headlines of **while you were away** (`NewsView`) | 409 sanctuary |

@@ -1,17 +1,18 @@
 {
   "image": "empserver:4.4.1",
   "countries": {
-    "Dove": 3,
-    "Hawk": 2
+    "Dove": 2,
+    "Hawk": 1
   },
   "calls": [
     {
       "method": "open_session",
       "arguments": {
-        "country": "Dove"
+        "country": "Dove",
+        "journal_after": 0
       },
       "result": {
-        "id": "95456f91ccb5d450eed02953c05ceede",
+        "id": "582e0d7c3c85c3014b4d52b11d2145fd",
         "game": "alpha",
         "country": "Dove",
         "deity": false,
@@ -20,7 +21,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T17:36:43Z"
+        "opened_at": "2026-11-05T03:32:44Z"
       }
     },
     {
@@ -28,24 +29,12 @@
       "arguments": {},
       "result": [
         {
-          "actor": 2,
+          "actor": 1,
           "action": 15,
           "victim": 0,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
-          "story": [
-            "breaks sanctuary",
-            "no longer has a sanctuary"
-          ]
-        },
-        {
-          "actor": 3,
-          "action": 15,
-          "victim": 0,
-          "times": 1,
-          "duration": 0,
-          "time": 1793468203,
+          "time": 1793849563,
           "story": [
             "breaks sanctuary",
             "no longer has a sanctuary"
@@ -53,11 +42,23 @@
         },
         {
           "actor": 2,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793849563,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 1,
           "action": 28,
-          "victim": 3,
+          "victim": 2,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
+          "time": 1793849563,
           "story": [
             "declares TOTAL WAR on %s",
             "gets serious with %s and declares WAR"

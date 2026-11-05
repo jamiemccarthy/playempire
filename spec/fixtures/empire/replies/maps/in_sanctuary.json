@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "MapSanctuary"
+        "country": "MapSanctuary",
+        "journal_after": 0
       },
       "result": {
-        "id": "3caea63656a45a8f4b3f9f0b099742f1",
+        "id": "d2fce15013bc7dd9a35364c7ebc0dc40",
         "game": "alpha",
         "country": "MapSanctuary",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:53:10Z"
+        "opened_at": "2026-11-05T03:31:40Z"
       }
     },
     {

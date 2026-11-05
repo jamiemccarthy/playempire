@@ -27,7 +27,8 @@ module EmpireSessionScoped
       EmpireGateway.open_session(
         game: @game.name,
         country: @country.gateway_name,
-        password: @country.empire_password
+        password: @country.empire_password,
+        journal_after: Command.where(game: @game, country: @country).maximum(:sequence) || 0
       )
     )
   end

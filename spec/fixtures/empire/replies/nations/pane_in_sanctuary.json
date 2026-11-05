@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "NationPaneSanctuary"
+        "country": "NationPaneSanctuary",
+        "journal_after": 0
       },
       "result": {
-        "id": "16b398cd188d38a339a62f786adcc870",
+        "id": "fe96ffc85749d1c7e0348f8430b333c3",
         "game": "alpha",
         "country": "NationPaneSanctuary",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:54:28Z"
+        "opened_at": "2026-11-05T03:32:09Z"
       }
     },
     {

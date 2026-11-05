@@ -100,11 +100,15 @@ module Empire
       password = params["password"]
       return json(400, error: "country and password are required") if country.nil? || password.nil?
 
+      journal_after = params["journal_after"]
+      return json(400, error: "journal_after must be a whole number") unless journal_after.nil? || journal_after.is_a?(Integer)
+
       entry = @registry.open(
         game: game,
         country: country,
         password: password,
-        deity: params.fetch("deity", false)
+        deity: params.fetch("deity", false),
+        journal_after: journal_after
       )
       json(201, session: describe(entry))
     end

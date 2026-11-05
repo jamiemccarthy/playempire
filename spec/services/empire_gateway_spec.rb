@@ -48,6 +48,18 @@ RSpec.describe EmpireGateway, type: :service do
       expect(request).to have_been_requested
     end
 
+    # R-37
+    it "sends where the country's journal ends, when given" do
+      request = stub_request(:post, "#{base}/games/alpha/sessions")
+        .with(body: { country: "1", password: "hunter2", deity: false, journal_after: 41 })
+        .to_return(status: 201, body: { session: { id: "abc", phase: "playing" } }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      described_class.open_session(game: "alpha", country: "1", password: "hunter2", journal_after: 41)
+
+      expect(request).to have_been_requested
+    end
+
     # A password Empire refuses is not something the player can fix by
     # retrying, so it must not look like an ordinary failure.
     it "raises when the gateway could not log in" do

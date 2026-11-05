@@ -81,7 +81,7 @@ RSpec.describe "Gateway sessions by controller", type: :request do
 
     expect(EmpireGateway).to have_received(:open_session).exactly(3).times
     expect(EmpireGateway).to have_received(:open_session)
-      .with(game: "alpha", country: "Freedonia", password: country.empire_password).exactly(3).times
+      .with(game: "alpha", country: "Freedonia", password: country.empire_password, journal_after: 0).exactly(3).times
   end
 
   # R-79

@@ -44,6 +44,24 @@ RSpec.describe "command journal recording" do
     handler.batches.last
   end
 
+  # A gateway restart starts every count at 0 again, and Rails keeps the
+  # first record it gets for a (game, country, sequence), so a reused number
+  # would drop the new command.
+  describe "continuing a country's journal" do
+    it "numbers the next command after the sequence it is given, and never counts down" do
+      session, = at_prompt(replies: {
+        "census" => [ "1 You own 10 sectors", "6 0 640" ],
+        "budget" => [ "1 Sector building", "6 0 639" ]
+      })
+      session.continue_journal_after(41)
+      settle(session, "census")
+      session.continue_journal_after(10)
+      settle(session, "budget")
+
+      expect(handler.batches.filter_map { |b| b[:journal]&.dig(:sequence) }).to eq([ 42, 43 ])
+    end
+  end
+
   describe "a forwarded command" do
     it "ships the redacted command, in order, paired with its output" do
       session, = at_prompt(replies: {

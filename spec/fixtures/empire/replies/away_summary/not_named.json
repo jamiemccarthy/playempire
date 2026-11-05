@@ -9,10 +9,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Onlooker"
+        "country": "Onlooker",
+        "journal_after": 0
       },
       "result": {
-        "id": "3d7b1d143d42fc20213696e9f04c17eb",
+        "id": "af25e5b71f56c480c5581d92eef6738e",
         "game": "alpha",
         "country": "Onlooker",
         "deity": false,
@@ -21,7 +22,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T17:36:43Z"
+        "opened_at": "2026-11-05T03:32:44Z"
       }
     },
     {
@@ -29,24 +30,12 @@
       "arguments": {},
       "result": [
         {
-          "actor": 2,
+          "actor": 1,
           "action": 15,
           "victim": 0,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
-          "story": [
-            "breaks sanctuary",
-            "no longer has a sanctuary"
-          ]
-        },
-        {
-          "actor": 3,
-          "action": 15,
-          "victim": 0,
-          "times": 1,
-          "duration": 0,
-          "time": 1793468203,
+          "time": 1793849563,
           "story": [
             "breaks sanctuary",
             "no longer has a sanctuary"
@@ -54,11 +43,23 @@
         },
         {
           "actor": 2,
+          "action": 15,
+          "victim": 0,
+          "times": 1,
+          "duration": 0,
+          "time": 1793849563,
+          "story": [
+            "breaks sanctuary",
+            "no longer has a sanctuary"
+          ]
+        },
+        {
+          "actor": 1,
           "action": 28,
-          "victim": 3,
+          "victim": 2,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
+          "time": 1793849563,
           "story": [
             "declares TOTAL WAR on %s",
             "gets serious with %s and declares WAR"
@@ -70,7 +71,7 @@
           "victim": 0,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
+          "time": 1793849564,
           "story": [
             "breaks sanctuary",
             "no longer has a sanctuary"
@@ -82,7 +83,7 @@
           "victim": 0,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
+          "time": 1793849564,
           "story": [
             "breaks sanctuary",
             "no longer has a sanctuary"
@@ -94,22 +95,10 @@
           "victim": 5,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
+          "time": 1793849564,
           "story": [
             "declares TOTAL WAR on %s",
             "gets serious with %s and declares WAR"
-          ]
-        },
-        {
-          "actor": 5,
-          "action": 66,
-          "victim": 4,
-          "times": 1,
-          "duration": 0,
-          "time": 1793468203,
-          "story": [
-            "downgrades relations with %s to hostile",
-            "is suspicious that %s has hostile intentions"
           ]
         },
         {
@@ -118,7 +107,7 @@
           "victim": 0,
           "times": 1,
           "duration": 0,
-          "time": 1793468203,
+          "time": 1793849564,
           "story": [
             "breaks sanctuary",
             "no longer has a sanctuary"

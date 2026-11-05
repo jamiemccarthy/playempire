@@ -1,16 +1,17 @@
 {
   "image": "empserver:4.4.1",
   "countries": {
-    "Sheltered": 1
+    "Sheltered": 3
   },
   "calls": [
     {
       "method": "open_session",
       "arguments": {
-        "country": "Sheltered"
+        "country": "Sheltered",
+        "journal_after": 0
       },
       "result": {
-        "id": "7a38f7930a79c8dc40c0afa00ee9419a",
+        "id": "cac335c36c5881dae1fc60b5db58ae54",
         "game": "alpha",
         "country": "Sheltered",
         "deity": false,
@@ -19,7 +20,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T17:36:43Z"
+        "opened_at": "2026-11-05T03:32:44Z"
       }
     },
     {

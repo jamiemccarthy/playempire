@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Wanderer"
+        "country": "Wanderer",
+        "journal_after": 0
       },
       "result": {
-        "id": "fafb5ba06b6156c82ed9e3f6994cdcd2",
+        "id": "19711cc513fe207bc691a550194b7421",
         "game": "alpha",
         "country": "Wanderer",
         "deity": false,
@@ -16,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-10-31T01:56:56Z"
+        "opened_at": "2026-11-05T03:31:42Z"
       }
     },
     {

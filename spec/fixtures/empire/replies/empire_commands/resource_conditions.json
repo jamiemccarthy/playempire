@@ -4,10 +4,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Resources"
+        "country": "Resources",
+        "journal_after": 0
       },
       "result": {
-        "id": "dc4360ee758d95da49434f9941578454",
+        "id": "8b2af7acfb1c9df4914f606d5f4960ac",
         "game": "alpha",
         "country": "Resources",
         "deity": false,
@@ -15,7 +16,8 @@
         "awaiting": null,
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:10Z"
+        "btus": null,
+        "opened_at": "2026-11-05T03:31:39Z"
       }
     },
     {
@@ -42,7 +44,7 @@
               "minutes": 0,
               "btus": 640
             },
-            "session_id": "dc4360ee758d95da49434f9941578454"
+            "session_id": "8b2af7acfb1c9df4914f606d5f4960ac"
           }
         },
         {
@@ -55,7 +57,7 @@
                 "kind": "data",
                 "runs": [
                   {
-                    "text": "Thu Oct 29 23:14:10 2026",
+                    "text": "Thu Nov  5 03:31:39 2026",
                     "highlight": false
                   }
                 ]
@@ -114,9 +116,9 @@
             "journal": {
               "sequence": 1,
               "command": "resource * ?min>50",
-              "issued_at": "2026-10-29 23:14:10 UTC"
+              "issued_at": "2026-11-05 03:31:39 UTC"
             },
-            "session_id": "dc4360ee758d95da49434f9941578454"
+            "session_id": "8b2af7acfb1c9df4914f606d5f4960ac"
           }
         }
       ]
@@ -124,10 +126,11 @@
     {
       "method": "open_session",
       "arguments": {
-        "country": "Resources"
+        "country": "Resources",
+        "journal_after": 1
       },
       "result": {
-        "id": "dc4360ee758d95da49434f9941578454",
+        "id": "8b2af7acfb1c9df4914f606d5f4960ac",
         "game": "alpha",
         "country": "Resources",
         "deity": false,
@@ -135,7 +138,8 @@
         "awaiting": "command",
         "question": null,
         "command": null,
-        "opened_at": "2026-10-29T23:14:10Z"
+        "btus": 640,
+        "opened_at": "2026-11-05T03:31:39Z"
       }
     },
     {
@@ -161,7 +165,7 @@
                 "kind": "data",
                 "runs": [
                   {
-                    "text": "Thu Oct 29 23:14:10 2026",
+                    "text": "Thu Nov  5 03:31:39 2026",
                     "highlight": false
                   }
                 ]
@@ -193,9 +197,9 @@
             "journal": {
               "sequence": 2,
               "command": "resource * ?fert>10&gold<90",
-              "issued_at": "2026-10-29 23:14:10 UTC"
+              "issued_at": "2026-11-05 03:31:39 UTC"
             },
-            "session_id": "dc4360ee758d95da49434f9941578454"
+            "session_id": "8b2af7acfb1c9df4914f606d5f4960ac"
           }
         }
       ]
