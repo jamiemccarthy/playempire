@@ -107,6 +107,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 
 - `GET /session/new` renders the form
 - `POST /session` with valid creds → session created, cookie set, redirect to root or `return_to_after_authenticating`
+- A signed-out page load is where `POST /session` lands afterwards; a signed-out JSON fetch or Turbo frame load is not, and doesn't replace an earlier page load (the address is saved only by `page_load?` in the Authentication concern)
 - `POST /session` is case-insensitive for email
 - `POST /session` with bad creds → re-renders, generic message, no session created
 - `POST /session` with unknown email → same generic message (anti-enumeration), and no `EmailAddress` row created (lookup, not `.for`)

@@ -132,7 +132,7 @@ Implement `EmailAddress` + the `EmailIdentity` module (`references/email_address
 
 ### Phase C — Authentication concern + ApplicationController
 
-Replace the generator's `Authentication` concern per `references/controllers.md` § Authentication concern. Includes `redirect_if_authenticated` (the symmetric counterpart to `allow_unauthenticated_access`), throttled `last_used_at` updates, `request.get? || request.head?` for `return_to_after_authenticating`, and the 1-month signed cookie. Confirm the mailer host options for dev/prod/test per `references/configuration.md` § Mail provider + DNS.
+Replace the generator's `Authentication` concern per `references/controllers.md` § Authentication concern. Includes `redirect_if_authenticated` (the symmetric counterpart to `allow_unauthenticated_access`), throttled `last_used_at` updates, `return_to_after_authenticating` saved only for a GET or HEAD page load (not a JSON fetch or a Turbo frame load), and the 1-month signed cookie. Confirm the mailer host options for dev/prod/test per `references/configuration.md` § Mail provider + DNS.
 
 ### Phase D — Signup
 

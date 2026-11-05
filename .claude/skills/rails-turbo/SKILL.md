@@ -46,7 +46,7 @@ import "controllers"
 | `UnknownError: ... Node with given id does not belong to the document` while waiting for something to disappear | Turbo replaced the page between two chromedriver calls; Capybara doesn't retry this error. Wait for something that appears instead | `system-specs.md` § `sign_in_as` |
 | A wait after a click passes, then the next step races the response | The waited-for element was on the page before the click too | `system-specs.md` § Sync points |
 | A click or fill inside a frame that loads from `src` does nothing, now and then, more often in CI or the full suite | The spec acted before `turbo:frame-load`, and a `frame-load` handler undid the action; wait for `turbo-frame#id[complete]` | `system-specs.md` § Sync points |
-| `sign_in_as` stays on the sign-in page with the breached-password preference already set | Not yet known; the helper's failure message records how far the click got | `system-specs.md` § Reading a `sign_in_as` failure |
+| `sign_in_as` stays on the sign-in page with the breached-password preference already set; form not waiting, password still filled, no flash | The sign-in redirected to a JSON URL that an earlier signed-out fetch saved as the return address; Turbo renders nothing for it | `system-specs.md` § A sign-in that ends on the same page |
 | `find_by!` / `reload` / `count` fails right after a click in CI | DB queried before request finished | `system-specs.md` |
 | `have_current_path` passes but assertion sees stale data | Redirect to same URL; page not re-rendered yet | `system-specs.md` |
 | Sign-in form re-renders empty in test | Recaptcha leaked into test (truthy vs `== true`) | `system-specs.md` |

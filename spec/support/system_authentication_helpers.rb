@@ -1,7 +1,7 @@
 module SystemAuthenticationHelpers
   # Longer than Capybara.default_max_wait_time: a sign-in can be the first
   # request a CI runner's server answers, and a cold first render may outlast
-  # the default wait. #75 is a sign-in that hadn't finished within it.
+  # the default wait.
   SIGN_IN_WAIT = 15
 
   def sign_in_as(user, password: "passwordnjR5ywKTD9IX")
@@ -21,7 +21,10 @@ module SystemAuthenticationHelpers
     # log: an emptied password field or a flash means the server answered with
     # the form again; a still-filled field and no flash means the submit never
     # left the page, or is still waiting for its answer, which Turbo marks by
-    # setting aria-busy on the form.
+    # setting aria-busy on the form. Not waiting, with the field still filled,
+    # usually means the sign-in redirected to a saved return address that
+    # answers with something other than HTML, which Turbo doesn't render (the
+    # rails-turbo skill's references/system-specs.md).
     field = if page.has_field?("Password", wait: 0)
       find_field("Password").value.present? ? "still filled" : "empty"
     else

@@ -114,10 +114,19 @@ module Authentication
     end
 
     def request_authentication
-      # Rails routes HEAD identically to GET, but request.get? returns false for HEAD.
-      # Brakeman flags the narrower form as HTTP Verb Confusion.
-      session[:return_to_after_authenticating] = request.url if request.get? || request.head?
+      session[:return_to_after_authenticating] = request.url if page_load?
       redirect_to new_session_path
+    end
+
+    # Only a page the browser loaded as a whole is somewhere to send the player
+    # after signing in. A JSON fetch or a Turbo frame load that arrives signed
+    # out (a pane refreshing after the session ended) would otherwise become
+    # the redirect target, and Turbo renders nothing for a sign-in form whose
+    # redirect ends in JSON. Rails routes HEAD identically to GET, but
+    # request.get? returns false for HEAD; Brakeman flags the narrower form as
+    # HTTP Verb Confusion.
+    def page_load?
+      (request.get? || request.head?) && request.format.html? && !turbo_frame_request?
     end
 
     def resume_session

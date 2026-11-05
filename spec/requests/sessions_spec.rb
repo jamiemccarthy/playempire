@@ -67,6 +67,51 @@ RSpec.describe "Sessions", type: :request do
     end
   end
 
+  describe "where signing in lands after a signed-out request" do
+    let(:user) { FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX") }
+    let(:game) { FactoryBot.create(:game, name: "alpha") }
+
+    def sign_in
+      post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
+    end
+
+    it "returns to a page that was loaded signed out" do
+      get game_play_path(game), headers: { "Accept" => "text/html" }
+      expect(response).to redirect_to(new_session_path)
+
+      sign_in
+
+      expect(response).to redirect_to(game_play_path(game))
+    end
+
+    it "ignores a signed-out JSON fetch, such as the command help pane's" do
+      get game_command_help_path(game, input: "move"), headers: { "Accept" => "application/json" }
+      expect(response).to redirect_to(new_session_path)
+
+      sign_in
+
+      expect(response).to redirect_to(games_path)
+    end
+
+    it "ignores a signed-out Turbo frame load, such as a pane refreshing" do
+      get game_map_path(game), headers: { "Accept" => "text/html", "Turbo-Frame" => "map-pane" }
+      expect(response).to redirect_to(new_session_path)
+
+      sign_in
+
+      expect(response).to redirect_to(games_path)
+    end
+
+    it "does not let a later fetch replace the page that was loaded" do
+      get game_play_path(game), headers: { "Accept" => "text/html" }
+      get game_command_help_path(game, input: "move"), headers: { "Accept" => "application/json" }
+
+      sign_in
+
+      expect(response).to redirect_to(game_play_path(game))
+    end
+  end
+
   describe "DELETE /session" do
     it "destroys the session and redirects to /logout" do
       user = FactoryBot.create(:user, password: "passwordnjR5ywKTD9IX")

@@ -278,7 +278,13 @@ With the helper above, the message says how far the sign-in got. A normal sign-i
 
 The failure screenshot can confirm some of this, depending on the app's CSS. Turbo disables the form's submit button while its request is in flight, so a button drawn in its enabled style means no Turbo request was pending when the screenshot was taken. A button drawn in its `:hover` style means Selenium's pointer is resting on it, which it does after a click.
 
-In one project a sign-in that stayed on the sign-in page has recurred in CI with the breached-password preference set and reCAPTCHA off. Its screenshots showed the button enabled and hovered, with the form still filled in. The cause is not yet known; this message is what will tell the next failure apart.
+### A sign-in that ends on the same page, not waiting, form still filled
+
+If the form is no longer waiting, the password is still filled in, no flash shows, and the address is still the sign-in page, check where the sign-in redirected. Turbo follows a form's redirect and renders the final response only if it is HTML. If the redirect ends in JSON, Turbo does nothing, and the page looks as though the click never happened.
+
+The usual way a sign-in ends up redirecting to JSON is the saved "return to" address. The Authentication concern saves the URL of a signed-out request so that sign-in can send the user back to it. If a JSON fetch from the previous example's page reaches the server signed out, its URL becomes the redirect target. Capybara's reset makes that likely. It deletes the cookies first and only then leaves the page, so a fetch fired by a timer in between (a debounced search or help lookup, a pane refresh) arrives signed out. The new session cookie it gets back carries over into the next example. If the next example creates a record with the same name, the URL is valid again, and the sign-in is redirected to it.
+
+To check: visit the JSON URL while signed out, then call `sign_in_as`. It fails the same way every time. The fix belongs in the app, because a real user whose session expires with the page open hits the same thing: save the address only for a page load (`request.format.html?` and not `turbo_frame_request?`). See the `rails-authentication` skill's Authentication concern.
 
 The `RecaptchaVerifier.verify` stub is on the class itself — both the test thread and the Puma server thread see it (same Ruby class object, shared across threads in the process).
 
