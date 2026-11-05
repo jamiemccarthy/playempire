@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-11-04 — Country names typed in the wrong case are respelled before sending
+Empire matches country names case-sensitively, so `declare hos snugglepup`
+failed against Snugglepup. Play input now respells a country argument, or the
+answer to a question asking for a country, from the game's country names
+(**country name case**, R-126). Country names stay unique only with case in
+their game, so a word matching two names goes as typed. Settles issue #88.
+
 ### 2026-11-01 — The first-session checklist follows the skill's first session
 The **first-session checklist**'s steps were break, census, map, explore and
 designate. They are now break, the sector table, explore, designate, move and

@@ -499,8 +499,25 @@ session = open session for (game, current user's country)
 empty line and not at a question → do nothing
 at a command prompt: apply the command's rate limit, per country (**rate-limit free commands**)
 name moderation refuses → the command status line says so; send nothing
+respell any country name typed in the wrong case (**country name case**)
 echo the line (or show it on the question's line when answering)
 send line, with the prompt it was checked against (a command prompt, or the open question)
+```
+
+**country name case** — *Serves: G-5.* (`R-126`) `EmpireCommands::CountryNameCase`.
+Empire matches a country argument case-sensitively, by the exact name or the
+start of only one name (`cnumb.c`), so Rails respells one typed in the wrong
+case from the game's country names before the line is sent and echoed.
+```
+at a command prompt: resolve the command as the help pane does (PrefixResolver)
+  each word in a country argument of its form (NAT, NATS, COUNTRY, CNUM/CNAME, with or
+  without a role, or a choice offering one; a choice's own lower-case words excepted):
+    starts with a letter, Empire wouldn't take it as typed, and ignoring case it is
+    exactly one country's name, else the start of exactly one name
+      → that name, in double quotes if it has a space; the rest of the line as typed
+answering a question that asks for a country (CountryNameCase::COUNTRY_QUESTIONS)
+  → the whole answer by the same test, with no quotes (Empire reads an answer whole)
+anything else, or two countries matching → the line as typed; Empire decides
 ```
 
 **rate-limit free commands** — *Serves: G-6.* `EmpireCommandLimit::ALL`

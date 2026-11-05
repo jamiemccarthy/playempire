@@ -5,24 +5,32 @@ module EmpireCommands
   # Sylvania"` has three words after the command. Conditions (`?`) and
   # redirection are left in the words; the help pane doesn't read them.
   module LineWords
-    def self.split(line)
-      words = []
+    def self.split(line) = spans(line).map(&:first)
+
+    # Each word with the range of the line it was typed in, quotes included,
+    # so one word can be replaced and the rest of the line left as typed.
+    def self.spans(line)
+      spans = []
       word = nil
+      start = nil
       quoted = false
 
-      line.to_s.each_char do |char|
+      line.to_s.each_char.with_index do |char, i|
         if char == '"'
           quoted = !quoted
           word ||= +""
+          start ||= i
         elsif !quoted && char.match?(/\s/)
-          words << word if word
+          spans << [ word, start...i ] if word
           word = nil
+          start = nil
         else
           (word ||= +"") << char
+          start ||= i
         end
       end
-      words << word if word
-      words
+      spans << [ word, start...line.to_s.length ] if word
+      spans
     end
 
     # Whether the line ends inside a quote, so its last word is still being typed.

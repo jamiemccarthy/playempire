@@ -217,6 +217,18 @@ RSpec.describe "Plays", type: :request do
       expect(response).to have_http_status(:no_content)
     end
 
+    # R-126
+    it "sends and echoes a country name typed in the wrong case as the game spells it" do
+      country.update_columns(broke_sanctuary_at: Time.current)
+      FactoryBot.create(:country, game: game, number: 2, name: "Snugglepup")
+      expect(EmpireGateway).to receive(:send_line)
+        .with(game: "alpha", session_id: "sess-1", line: "declare hos Snugglepup", expect: { awaiting: "command" })
+
+      post game_play_input_path(game), params: { command: { line: "declare hos snugglepup" } }
+
+      expect(ActiveSupport::JSON.decode(broadcasts(stream).last)).to include("declare hos Snugglepup")
+    end
+
     # Empire never sends a command back, so without this the transcript would
     # show answers with no questions.
     # R-38

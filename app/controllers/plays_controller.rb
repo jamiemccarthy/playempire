@@ -66,7 +66,7 @@ class PlaysController < ApplicationController
     # even if the command takes a moment. An answer to a question goes on the
     # question's own line, as a terminal shows it; an empty answer shows the
     # question with nothing after it.
-    shown = command_line
+    shown = sent_line
     if @session.awaiting_argument? && @session.question.present?
       EmpireOutputBroadcast.answer(
         game: @game.name, country: @country.gateway_name, question: @session.question, line: shown
@@ -74,7 +74,7 @@ class PlaysController < ApplicationController
     else
       EmpireOutputBroadcast.echo(game: @game.name, country: @country.gateway_name, line: shown)
     end
-    EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: command_line,
+    EmpireGateway.send_line(game: @game.name, session_id: @session.id, line: sent_line,
                             expect: checked_prompt)
 
     head :no_content
@@ -86,6 +86,18 @@ class PlaysController < ApplicationController
   # the action runs.
   def command_line
     @command_line ||= params.expect(command: [ :line ]).fetch(:line).to_s.strip
+  end
+
+  # The line as Empire gets it, and as the transcript shows it: a country name
+  # typed in the wrong case respelled the way the game stores it, since Empire
+  # matches country names case-sensitively (EmpireCommands::CountryNameCase).
+  def sent_line
+    @sent_line ||= EmpireCommands::CountryNameCase.correct(
+      command_line,
+      names: @game.countries.pluck(:name),
+      question: (@session.question.to_s if @session.awaiting_argument?),
+      broke_sanctuary: @country.broke_sanctuary?
+    )
   end
 
   # The prompt the line was moderated and rate-limited against. A line typed

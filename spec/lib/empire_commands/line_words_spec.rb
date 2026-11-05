@@ -25,4 +25,14 @@ RSpec.describe EmpireCommands::LineWords do
       expect(described_class.open_quote?(%(declare war "New Sylvania"))).to be(false)
     end
   end
+
+  # R-126
+  describe ".spans" do
+    it "gives each word the part of the line it was typed in, quotes included" do
+      line = %(decl  war "New Sylvania")
+
+      expect(described_class.spans(line)).to eq([ [ "decl", 0...4 ], [ "war", 6...9 ], [ "New Sylvania", 10...24 ] ])
+      expect(line[10...24]).to eq(%("New Sylvania"))
+    end
+  end
 end
