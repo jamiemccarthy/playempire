@@ -3,8 +3,9 @@
     under its name, what it counts. Output that isn't in budget's usual shape
     is shown as Empire printed it. Reading the rows only arranges them; nothing
     is stored (D-17). Never run by the page, since it costs a BTU (D-58): it
-    fills when the player types it, and Reload only puts `budget` in the
-    command field for the player to send (D-57). Replaced in place over the country's
+    fills when the player types it, and Reload, offered once it is a few
+    turns old, only puts `budget` in the command field for the player to
+    send (D-57). Replaced in place over the country's
     stream; reads only this country's stored rows and never contacts Empire. %>
 <% budget = Command.latest_budget(country) %>
 <% report = budget && BudgetReport.parse(budget.output_text) %>
@@ -14,10 +15,18 @@
     <% if budget&.turn %>
       <span class="pe-text-secondary">turn <%= budget.turn %></span>
     <% end %>
-    <button type="button" class="pe-btn pe-btn-quiet" title="Put budget in the command field. Sending it costs 1 BTU."
-            data-action="command#prefill" data-command-text-param="budget">Reload (1 BTU)</button>
   </h4>
   <div class="pe-shell__pane-body">
+    <%# Under the turn, once the budget is Command::BUDGET_RELOAD_TURNS old.
+        Clickable only while the command field is empty and no question is
+        open (command_controller.js, emptyOnly). %>
+    <% if Command.budget_reload?(budget, country.game) %>
+      <p class="pe-budget__reload">
+        <button type="button" class="pe-btn pe-btn-quiet" title="Put budget in the command field. Sending it costs 1 BTU."
+                data-command-target="emptyOnly"
+                data-action="command#prefill" data-command-text-param="budget">Reload (1 BTU)</button>
+      </p>
+    <% end %>
     <% if report %>
       <table class="pe-budget pe-readout">
         <% [ [ "Expenses", report.expenses, report.total_expenses ],

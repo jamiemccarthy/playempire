@@ -2359,3 +2359,9 @@ textarea {
   margin: var(--pe-space-2) 0 0;
   color: var(--pe-status-danger);
 }
+
+// Reload sits under the title's turn, at the right edge, above the rows.
+.pe-budget__reload {
+  margin: 0 0 var(--pe-space-2);
+  text-align: right;
+}

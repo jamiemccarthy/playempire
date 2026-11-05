@@ -20,6 +20,9 @@ class Command < ApplicationRecord
   HISTORY_LIMIT = 100
 
   BUDGET = "budget".freeze
+  # How many turns old the latest budget must be before the budget pane
+  # offers Reload.
+  BUDGET_RELOAD_TURNS = 5
 
   enum :kind, { command: 0, intercepted: 1 }, scopes: true
 
@@ -49,6 +52,16 @@ class Command < ApplicationRecord
     where(game_id: country.game_id, country_id: country.id)
       .where("lower(split_part(btrim(command), ' ', 1)) IN (?)", words)
       .order(sequence: :desc).first
+  end
+
+  # Whether the budget pane should offer Reload for this budget row: it is
+  # BUDGET_RELOAD_TURNS or more turns behind the game, or either turn is
+  # unknown, so its age can't be told.
+  def self.budget_reload?(budget, game)
+    return false if budget.nil?
+    return true if budget.turn.nil? || game.turn.nil?
+
+    game.turn - budget.turn >= BUDGET_RELOAD_TURNS
   end
 
   def self.budget?(line)

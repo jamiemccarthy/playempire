@@ -1257,12 +1257,16 @@ otherwise the pane says "(none)"
 **budget pane** — *Serves: G-5.* (`R-121`). The player's latest `budget`
 output, laid out for the sidebar, with the turn it is from. Budget costs a
 BTU, so the page never runs it (D-58); it fills when the player types it.
-Its title bar's Reload (1 BTU) button only puts `budget` in the command field;
-the player sends it (D-57).
+Once its budget is `Command::BUDGET_RELOAD_TURNS` turns old, or its turn is
+unknown, a Reload (1 BTU) button under the turn only puts `budget` in the
+command field; the player sends it (D-57).
 ```
 shown from the country's latest `commands` row whose first word is a prefix of `budget`
   (minimum length from `EmpireCommands::PrefixResolver`), with that row's turn
 CommandJournal.record of such a row → replace #budget-pane over the country's stream
+the turn advancing → replace #budget-pane on each playing country's stream, so Reload can appear
+Reload is clickable only while the command field is empty and no question is open
+  (command_controller.js, emptyOnly targets)
 BudgetReport.parse reads the rows budget prints (src/lib/commands/budg.c), only to arrange them (D-17):
   Expenses, then Income ("Income from " dropped), each row's name over what it counts
     and its amount on the right, each group ending in its Total;
@@ -1474,6 +1478,7 @@ The code constant is the source. Refer to these by name.
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
 | `StarvationReadJob::MIN_INTERVAL` | 30 | s | shortest gap between one country's automatic `starvation` reads (**warnings pane**) |
 | `NewsRelationsController::HEADLINE_LIMIT` | 8 | headlines | how many recent headlines **news and relations** shows |
+| `Command::BUDGET_RELOAD_TURNS` | 5 | turns | how old the latest budget is before the **budget pane** offers Reload |
 | `Command::HISTORY_LIMIT` (mirrored as `HISTORY_LIMIT` in `command_controller.js`) | 100 | lines | **command history** kept for the up arrow |
 | `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
@@ -1594,7 +1599,7 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 | `tab-alert-feed` | append | a message arrives (a hidden alert, counted by **hidden-tab alerts**) |
 | `game-clock` | replace | the turn or next update changes (**game clock**) |
 | `warnings-pane` | replace | a new `starvation` read is stored (**warnings pane**) |
-| `budget-pane` | replace | a `budget` command is journaled (**budget pane**) |
+| `budget-pane` | replace | a `budget` command is journaled, or the turn advances (**budget pane**) |
 | `checklist-pane` | replace | a command is journaled and the checklist isn't dismissed, or the player first scrolls to the sector table (**first-session checklist**) |
 | `empire-prompt` | replace | a payload with a prompt |
 | `command-btus` | replace | a payload with a command prompt (the BTU count beside Send) |

@@ -50,6 +50,18 @@ RSpec.describe GameStatusRefresher, "announcements", type: :model do
     streams.each { |stream| expect(broadcasts(stream)).to be_empty }
   end
 
+  # R-121
+  it "refreshes the budget pane of each playing country when the turn changes, so Reload can appear" do
+    streams
+    game.countries.find_by(name: "Freedonia").update!(user: FactoryBot.create(:user))
+    game.countries.find_by(name: "Sylvania").update_columns(user_id: nil)
+
+    refresh(turn: 42, next_update_at: 8.minutes.from_now.utc)
+
+    expect(broadcasts_on(streams.first)).to include('target="budget-pane"')
+    expect(broadcasts_on(streams.last)).not_to include('target="budget-pane"')
+  end
+
   it "puts nothing about the turn in any country's transcript or scrollback" do
     streams
 

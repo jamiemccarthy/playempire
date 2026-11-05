@@ -66,6 +66,8 @@ class GameStatusRefresher
       end
       # Each playing country reads its own `starvation` on its own session (R-100).
       playing.each { |country| StarvationReadJob.perform_later(country) }
+      # The budget pane offers Reload once its budget is a few turns old (R-121).
+      playing.each { |country| EmpireOutputBroadcast.budget(game: game.name, country: country.gateway_name) }
     end
   end
 

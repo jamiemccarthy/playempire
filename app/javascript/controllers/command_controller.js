@@ -17,7 +17,7 @@ const HISTORY_LIMIT = 100
 // arrive that nobody asked for. So this clears the field on submit and lets the
 // broadcast fill the transcript whenever it gets there.
 export default class extends Controller {
-  static targets = ["input", "transcript", "prompt", "pane", "form", "sendLabel", "sendButton"]
+  static targets = ["input", "transcript", "prompt", "pane", "form", "sendLabel", "sendButton", "emptyOnly"]
   static values = {
     paneReloadInterval: { type: Number, default: 6000 },
     // Whether the server is waiting on an answer at the moment the page
@@ -237,6 +237,7 @@ export default class extends Controller {
     this.element.dispatchEvent(new CustomEvent("command:asking", { detail: { asking: this.asking }, bubbles: true }))
 
     this.askedAt = this.asking ? Date.now() : null
+    this.syncEmptyOnly()
     this.showAsking(element)
   }
 
@@ -280,6 +281,7 @@ export default class extends Controller {
     this.rememberSubmission()
     this.inputTarget.value = ""
     this.inputTarget.focus()
+    this.syncEmptyOnly()
     // Clear the help pane when the command is sent.
     this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: "" }, bubbles: true }))
   }
@@ -301,7 +303,24 @@ export default class extends Controller {
   // controller (which is a child of this controller's element) can react
   // without needing its own action on the input.
   inputChanged() {
+    this.syncEmptyOnly()
     this.element.dispatchEvent(new CustomEvent("command:input", { detail: { text: this.inputTarget.value }, bubbles: true }))
+  }
+
+  // A button that fills in a whole command (the budget pane's Reload) is
+  // clickable only while the field is empty, so it never replaces what the
+  // player is typing, and not while a question is open, where the line it
+  // fills in would be sent as the answer. Its pane is replaced over the
+  // stream, so a new one is set as it connects.
+  emptyOnlyTargetConnected(button) {
+    this.syncEmptyOnly([ button ])
+  }
+
+  syncEmptyOnly(buttons = this.emptyOnlyTargets) {
+    // The prompt can connect before the field does, on the first render.
+    const typed = this.hasInputTarget ? this.inputTarget.value : ""
+    const usable = typed === "" && !this.asking
+    for (const button of buttons) button.disabled = !usable
   }
 
   // A Tab in the command field completes the first word the way Empire's comtch

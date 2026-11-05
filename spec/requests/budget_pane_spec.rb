@@ -30,20 +30,31 @@ RSpec.describe "Budget pane", type: :request do
   it "says the budget is unknown, with a button that fills in the command, when the player never typed it" do
     page = Capybara.string(pane)
 
-    expect(page.find("h4").text.squish).to eq("Budget Reload (1 BTU)")
+    expect(page.find("h4").text.squish).to eq("Budget")
     expect(page.find("#budget-pane p").text.squish).to eq("(unknown - command budget)")
     expect(page).to have_css("button[data-action='command#prefill'][data-command-text-param='budget']", text: "budget")
   end
 
   # R-121
-  it "offers Reload, which only fills in the command and says it costs a BTU, whether or not budget was typed" do
-    reload = "h4 button[data-action='command#prefill'][data-command-text-param='budget']"
-    expect(Capybara.string(pane)).to have_css(reload, text: "Reload (1 BTU)")
+  it "offers Reload under the turn only once the budget is BUDGET_RELOAD_TURNS turns old, and it only fills in the command" do
+    reload = "#budget-pane .pe-shell__pane-body > p.pe-budget__reload " \
+             "button[data-action='command#prefill'][data-command-text-param='budget'][data-command-target='emptyOnly']"
+    expect(Capybara.string(pane)).to have_no_css(reload)
 
-    journal(1, "budget", "BUDGET OUTPUT")
+    journal(1, "budget", "BUDGET OUTPUT", turn: 40)
+    game.update!(turn: 40 + Command::BUDGET_RELOAD_TURNS - 1)
+    expect(Capybara.string(pane)).to have_no_css(reload)
 
+    game.update!(turn: 40 + Command::BUDGET_RELOAD_TURNS)
     expect(Capybara.string(pane)).to have_css(reload, text: "Reload (1 BTU)")
     expect(Capybara.string(pane)).to have_no_css("form")
+  end
+
+  # R-121
+  it "offers Reload for a budget whose turn isn't known" do
+    journal(1, "budget", "BUDGET OUTPUT", turn: nil)
+
+    expect(Capybara.string(pane)).to have_css("p.pe-budget__reload button", text: "Reload (1 BTU)")
   end
 
   # R-121
@@ -61,7 +72,7 @@ RSpec.describe "Budget pane", type: :request do
     TEXT
     page = Capybara.string(pane)
 
-    expect(page.find("h4").text.squish).to eq("Budget turn 49 Reload (1 BTU)")
+    expect(page.find("h4").text.squish).to eq("Budget turn 49")
     expect(page.find("tr", text: "Sector building")).to have_css(".pe-budget__detail", text: "18 sectors").and have_css("td", text: "152")
     expect(page.find("tr", text: "Taxes")).to have_css("td", text: "+4,121")
     expect(page.find("tr", text: "Estimated new treasury")).to have_css("td", text: "792,915")
@@ -72,7 +83,7 @@ RSpec.describe "Budget pane", type: :request do
   it "heads the pane with no turn when the budget's turn is unknown" do
     journal(1, "budget", "x", turn: nil)
 
-    expect(Capybara.string(pane).find("h4").text.squish).to eq("Budget Reload (1 BTU)")
+    expect(Capybara.string(pane).find("h4").text.squish).to eq("Budget")
   end
 
   # R-121
