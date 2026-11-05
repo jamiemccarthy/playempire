@@ -909,7 +909,9 @@ is marked; the mobility estimate reproduces the server's costs
 sector on the map does, whether the player clicked its cell or a linked
 coordinate that points at it. One path for both (`activateCell` in
 `map_interaction_controller.js`). A click either fills the command or selects
-the cell, never both.
+the cell, never both. A grid position between two sectors (x + y odd, which no
+sector has; `MapsHelper#map_sector?`) is spacing: it carries no coordinates,
+so a click on it does nothing, it has no hover tooltip and it never highlights.
 ```
 a question is open → select the cell; fill nothing
 the line is "move|explore <item> <x,y> <amount>", plus at most a destination already typed

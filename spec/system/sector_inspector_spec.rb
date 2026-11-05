@@ -151,10 +151,30 @@ RSpec.describe "Sector inspector", type: :system do
 
   # R-95
   it "shows a sector out of sight as only its coordinates" do
-    cell(1, 0).click
+    # A second row, so the grid has a sector nobody has reported (2,2).
+    allow(EmpireGateway).to receive(:sector_map).and_return(cells + [ { "x" => 4, "y" => 2, "char" => "-", "tier" => "sighted", "sect" => nil } ])
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    cell(2, 2).click
 
-    expect(page).to have_css("#sector-inspector h4", text: /sector 1,0/i)
-    expect(page.find("#sector-inspector").text.strip).to match(/\Asector 1,0\z/i)
+    expect(page).to have_css("#sector-inspector h4", text: /sector 2,2/i)
+    expect(page.find("#sector-inspector").text.strip).to match(/\Asector 2,2\z/i)
+  end
+
+  # R-95
+  it "does nothing for a click between two sectors, where x + y is odd" do
+    cell(0, 0).click
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+
+    gap = page.all("table.pe-map tr").first.all("td")[1]
+    expect(gap[:class]).to include("pe-map__cell--gap")
+    expect(gap.evaluate_script("getComputedStyle(this).cursor")).to eq("default")
+    gap.hover
+    gap.click
+
+    expect(page).to have_css("td[data-x='0'][data-y='0'].pe-map__cell--selected")
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+    expect(page).to have_no_css(".pe-map__tooltip:not([hidden])")
+    expect(page).to have_no_css("td[data-x='1']")
   end
 
   # R-95

@@ -28,6 +28,13 @@
               <% map_grid(@cells).each_with_index do |row, i| %>
                 <tr>
                   <% row.each_with_index do |cell, j| %>
+                    <%# Between two sectors: x + y is odd, which no sector
+                        has. No coordinates, so it can't be clicked,
+                        hovered or highlighted. %>
+                    <% unless map_sector?(xs[j], ys[i]) %>
+                      <td class="pe-map__cell pe-map__cell--gap"></td>
+                      <% next %>
+                    <% end %>
                     <td
                       class="pe-map__cell <%= map_cell_class(cell) %>"
                       data-x="<%= xs[j] %>"

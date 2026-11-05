@@ -19,6 +19,16 @@ RSpec.describe MapsHelper, type: :helper do
     end
   end
 
+  # R-95
+  describe "#map_sector?" do
+    it "is true only where x + y is even, negative coordinates included" do
+      expect(helper.map_sector?(0, 0)).to be(true)
+      expect(helper.map_sector?(-3, 1)).to be(true)
+      expect(helper.map_sector?(1, 0)).to be(false)
+      expect(helper.map_sector?(-2, 1)).to be(false)
+    end
+  end
+
   describe "#map_cell_sector_json" do
     it "gives the mobility estimate an owned sector's efficiency, roads, mobility and stock by item letter" do
       cell = { "tier" => "owned", "char" => "m", "sect" => { "effic" => 100, "road" => 40, "mobil" => 127,

@@ -396,6 +396,26 @@ RSpec.describe "Map and command line wiring", type: :system do
       expect(page).to have_field("command_line", with: /2,0/)
     end
 
+    it "fills nothing for a click between two sectors, where x + y is odd" do
+      stub_map([
+        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned", "sect" => nil },
+        { "x" => 2, "y" => 0, "char" => "-", "tier" => "sighted", "sect" => nil }
+      ])
+
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='0'][data-y='0']")
+
+      type_command("move c ")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+      wait_for_map_arg_type("SECT")
+
+      page.find("td.pe-map__cell--gap").click
+      # A sector click afterwards still fills, so the gap's click had its chance.
+      page.find("td[data-x='2'][data-y='0']").click
+
+      expect(page).to have_field("command_line", with: "move c 2,0 ")
+    end
+
     def wait_for_map_arg_type(expected)
       map_arg_type = <<~JS
         window.Stimulus.getControllerForElementAndIdentifier(

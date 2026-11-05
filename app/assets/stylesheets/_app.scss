@@ -1140,6 +1140,8 @@ textarea {
 .pe-map__cell--sighted { color: var(--pe-text-primary); }
 .pe-map__cell--remembered { color: var(--pe-text-secondary); }
 .pe-map__cell--empty { color: var(--pe-text-disabled); }
+// Between two sectors (x + y odd): nothing to click, so no pointing hand.
+.pe-map__cell--gap { cursor: default; }
 
 // Highlighted by the map↔command-line wiring when the player types or
 // clicks a coordinate. Outlined rather than filled so the cell's own

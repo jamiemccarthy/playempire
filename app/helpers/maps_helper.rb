@@ -27,6 +27,12 @@ module MapsHelper
     (ys.min..ys.max).map { |y| (xs.min..xs.max).map { |x| by_xy[[ x, y ]] } }
   end
 
+  # Whether x,y names a sector at all. Empire's hex grid only has sectors
+  # where x + y is even; the grid positions between them are spacing.
+  def map_sector?(x, y)
+    (x + y).even?
+  end
+
   # Allegiance, not emphasis — same reasoning as .pe-transcript__own for the
   # plain-text map in the transcript. "sighted" and "remembered" both read as
   # someone else's or nobody's territory, so both take the neutral token;
