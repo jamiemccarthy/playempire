@@ -76,6 +76,11 @@ just advances the world (`nation-levels.md` § The update).
   or `census` gives the numbers. The choice is remembered in the browser and
   sends nothing to the game. Then zoom out, zoom in, **Show capital**, and
   open the map full-size. The map scrolls; there are no pan buttons.
+- **Marks in a sector's corners** show where the player's own units are: a very
+  small `s` top-left for ships, `p` top-right for planes, `l` bottom-left for
+  land units. At normal zoom they look like dots. There's one mark per kind,
+  however many units are there, and holding the pointer right on a mark names
+  them. Nukes and other countries' units aren't marked.
 - **Clicking a sector** selects it and fills the **sector box** beside the
   map:
   - a sector the player owns: coordinates, designation (a pending change

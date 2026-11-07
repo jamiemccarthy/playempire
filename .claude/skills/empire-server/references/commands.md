@@ -167,6 +167,27 @@ and scans the whole info directory, and costs 0 BTUs.
 - **`players`, `country`** — report who is connected. The gateway intercepts
   both, because parking sessions open makes Empire's answer untrue.
 
+## Routes for ships
+
+These rules differ from `move`'s, and from what the command names suggest
+(`src/lib/commands/best.c`, `src/lib/subs/unitsub.c`, `src/lib/subs/shpsub.c`):
+
+- **`bestpath` can't route a ship.** It uses land movement rules (`MOB_MOVE`) and
+  skips any sector the player doesn't own.
+- **Only `navigate` finds a sea route (`MOB_SAIL`), and it moves the ship as it
+  does.** No free command previews one.
+- **Unknown sectors count as open water.** `cost_sail` lets a route enter a
+  sector the player owns or is allied with if its type is navigable, and any
+  other sector only if the player's `bmap` shows it as sea or blank.
+- **A ship pays the same mobility per sector** (`shp_mobcost` takes only the
+  ship), so the route with the fewest steps is also the cheapest.
+- **The flagship is the first selected ship able to navigate** (`shp_sel`,
+  `shp_may_nav`). Selected ships in another sector stay behind.
+- **A failed step ends the path, not the command.** Empire prints `can't go to
+  x,y`, discards the remaining letters and prompts for a new path with
+  `<mobility:mobility: x,y>`, which gives the flagship's sector. A path with no
+  final `h` also ends at that prompt.
+
 ## Return codes
 
 `RET_OK`, `RET_FAIL`, `RET_SYN`. `RET_SYN` makes `dispatch` print

@@ -170,6 +170,12 @@ tables and 4 meta tables.
   ownership: at tech 0 a country saw 3 of the 37 ship types and no plane, land
   or nuke types; a deity sees all. Technology only rises, so a country's own
   units never fall outside the `-chr` rows it can see.
+- **A `-chr` row's `name` starts with the type's short code**: `frg  frigate`,
+  `f1   Sopwith Camel`. Anything showing a type to a player has to strip the code
+  itself. Its `flags` column decodes to a list of names (`torp`, `supply`), which
+  is how to tell what a type can do.
+- **Only ships have names.** `xdump ship` has a `name` column; `xdump plane` and
+  `xdump land` don't, so a plane or land unit can only be labeled by its type.
 - **Configuration is a table too.** `xdump version *` carries every econfig key
   and option by name (see `references/running-the-server.md`).
 - **Events are structured:** `xdump news` with the `news-chr` printf templates
