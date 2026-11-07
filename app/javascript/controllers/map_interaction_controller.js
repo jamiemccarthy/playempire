@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock } from "empire_directions"
 import { routeMobility } from "empire_mobility"
+import { fetchCommandHelp } from "command_help_request"
 
 // Wires the map and the command line together. Three behaviours:
 //
@@ -589,12 +590,10 @@ export default class extends Controller {
     if (text === this.lastHelpText) return
     this.lastHelpText = text
 
-    const url = new URL(this.helpUrlValue, window.location.origin)
-    url.searchParams.set("input", text)
-
     try {
-      const response = await fetch(url, { headers: { "Accept": "application/json" } })
-      const data = await response.json()
+      // Shared with the help pane, which asks about the same text
+      // (command_help_request.js).
+      const data = await fetchCommandHelp(this.helpUrlValue, text)
       // One request goes out per keystroke and replies can land out of order;
       // only the reply for the latest text may set the argument type.
       if (text !== this.lastHelpText) return

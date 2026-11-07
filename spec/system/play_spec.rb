@@ -337,6 +337,29 @@ RSpec.describe "Playing a game", type: :system do
       expect(page).to have_css(".pe-cmdhelp__args")
     end
 
+    # R-128
+    it "asks the help endpoint about each typed text once, though the map and the pane both use the reply" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      page.execute_script(<<~JS)
+        window.helpInputs = []
+        const realFetch = window.fetch
+        window.fetch = (url, options) => {
+          if (String(url).includes("#{game_command_help_path(game)}")) {
+            window.helpInputs.push(new URL(String(url), window.location.origin).searchParams.get("input"))
+          }
+          return realFetch(url, options)
+        }
+      JS
+
+      find_field("command_line").send_keys("mov")
+      expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+
+      inputs = page.evaluate_script("window.helpInputs")
+      expect(inputs).to include("mov")
+      expect(inputs.tally.select { |_input, count| count > 1 }).to be_empty
+    end
+
     # R-61
     it "boxes an argument typed in the wrong form and hatches the ones after it" do
       sign_in_as(user)

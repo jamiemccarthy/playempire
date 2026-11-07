@@ -1455,6 +1455,18 @@ textarea {
   }
 }
 
+// A heading that sorts its table (sortable_table_controller.js).
+.pe-nation__sort {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--pe-text-accent);
+  }
+}
+
 // ── Sector table ──────────────────────────────────────────────────────────
 
 .pe-sectors {
@@ -1464,17 +1476,6 @@ textarea {
 .pe-sectors__title {
   cursor: pointer;
   color: var(--pe-text-secondary);
-}
-
-.pe-sectors__sort {
-  all: unset;
-  cursor: pointer;
-  color: inherit;
-
-  &:hover,
-  &:focus-visible {
-    color: var(--pe-text-accent);
-  }
 }
 
 .pe-sectors__table tr[hidden] {

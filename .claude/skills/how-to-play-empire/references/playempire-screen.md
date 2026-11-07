@@ -129,7 +129,10 @@ just advances the world (`nation-levels.md` § The update).
   **Browser notifications** checkbox; while the tab is hidden its title
   counts new messages.
 - **Nation** — the country's figures (money, levels, reserve, capital) and
-  tables of its ships, planes, land units and nukes. The site fills it
+  tables of its ships, planes, land units and nukes. The ship table also
+  gives each ship's number (what ship commands take) and its fleet letter,
+  blank for a ship in no fleet. Clicking a heading sorts that table, so
+  sorting by fleet puts a fleet's ships together. The site fills it
   itself from free reads, so it needs no command and costs no BTUs; it's
   empty while the country is in sanctuary. `nation` at the prompt prints the
   same figures, also free.

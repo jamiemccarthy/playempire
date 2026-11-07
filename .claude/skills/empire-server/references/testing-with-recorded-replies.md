@@ -134,6 +134,15 @@ EmpireReplies.use(self, "maps/after_break") do |world|
 end
 ```
 
+Deity commands take absolute coordinates, so a setup line that acts on a
+country's land asks the world where its capital is: `world.capital("Name")`
+gives `"x,y"`. The deity builds anything in any sector, with no materials or
+harbor, for the sector's owner, so this gives a country ships:
+
+```ruby
+world.deity("build ship #{world.capital("NationFleets")} fb")
+```
+
 `force` only starts the update, which the server then runs on its own thread,
 so a spec that needs the world after an update has to wait for it, for example
 by polling `xdump game *` until the turn moves.

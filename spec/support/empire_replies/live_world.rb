@@ -59,6 +59,7 @@ module EmpireReplies
       @game_id = (GAME_ID_BASE...(GAME_ID_BASE + 100)).to_a.excluding(taken).sample
       @countries = {}
       @numbers = {}
+      @capitals_by_name = {}
       @posts = []
       @posts_lock = Mutex.new
       @original_settings = ENV.to_h.slice(*GATEWAY_SETTINGS)
@@ -103,12 +104,22 @@ module EmpireReplies
       @numbers.fetch(name)
     end
 
+    # Where the country's capital is, as the deity's absolute "x,y" (a
+    # country's own coordinates are relative to it, so it is 0,0 to them).
+    # Adds the country first if this world doesn't have it yet. For deity
+    # setup lines that act on the country's land, such as `build`.
+    def capital(name)
+      ensure_country(name)
+      @capitals_by_name.fetch(name)
+    end
+
     # Tells this world that the spec is about to rename a country, so a
     # session opened under the new name logs in as that country rather than
     # adding a new one. Adds the country first if this world doesn't have it.
     def also_known_as(new_name, old_name)
       @countries[new_name] = ensure_country(old_name)
       @numbers[new_name] = @numbers.fetch(old_name)
+      @capitals_by_name[new_name] = @capitals_by_name.fetch(old_name)
     end
 
     # Runs lines as the deity, outside any recording.
@@ -249,6 +260,7 @@ module EmpireReplies
       @countries[name] ||= begin
         capital = @capitals[@countries.size] or raise "this world has no capital left for #{name}"
         @numbers[name] = capital.number
+        @capitals_by_name[name] = "#{capital.x},#{capital.y}"
         password = SecureRandom.alphanumeric(12)
         quoted = name.include?(" ") ? %("#{name}") : name
         deity("add #{capital.number} #{quoted} #{password} p", "newcap #{capital.number} #{capital.x},#{capital.y}")

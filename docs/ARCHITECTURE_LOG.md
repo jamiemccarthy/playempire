@@ -12,6 +12,19 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — One help request per typed text
+The map and the command help pane each fetched the help reply for the line
+being typed, so a pause in typing sent the same request twice. Both now ask
+through `command_help_request.js`, which reuses the latest text's reply for a
+few seconds (**command help**, R-128). The first part of issue #90; the rest of
+it, parsing the line in the browser with no request at all, is still open.
+
+### 2026-11-07 — The Nation pane's ship table shows numbers and fleets, and its tables sort
+The ship table gains each ship's number and fleet letter, and every unit table
+sorts by a clicked heading, as the sector table does (**Nation pane**, R-127).
+The sector table's sorter became `sortable_table_controller.js`, shared by
+both, with each table keeping its own sort. Issue #96.
+
 ### 2026-11-04 — The gateway's journal numbering continues across restarts
 The gateway numbered each country's journaled commands from 1 in memory, and
 Rails keeps the first record it gets for a (game, country, sequence). So after

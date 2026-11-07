@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { formatMobility } from "empire_mobility"
+import { fetchCommandHelp } from "command_help_request"
 
 // The command help pane: as the player types, fetches what the command
 // expects next and shows it — without sending anything to Empire.
@@ -96,15 +97,13 @@ export default class extends Controller {
     this.dispatch("manual", { detail: { url: page ? `/manual/${encodeURIComponent(page)}` : url } })
   }
 
+  // The map has usually asked about this same text already, so this reuses
+  // its reply rather than sending a second request (command_help_request.js).
   async fetchHelp(text) {
-    const url = new URL(this.urlValue, window.location.origin)
-    url.searchParams.set("input", text)
-
     try {
-      const response = await fetch(url, {
-        headers: { "Accept": "application/json" }
-      })
-      const data = await response.json()
+      const data = await fetchCommandHelp(this.urlValue, text)
+      // Replies can land out of order; only the latest typed text's may render.
+      if (text !== this.typed) return
       this.lastData = data
       this.lastText = text
       this.render(data)

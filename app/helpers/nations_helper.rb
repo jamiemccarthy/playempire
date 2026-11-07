@@ -56,6 +56,24 @@ module NationsHelper
     unit["name"].presence || unit["type_name"]
   end
 
+  # A column heading that sorts its unit table (sortable_table_controller.js):
+  # `key` names the `data-sort-<key>` attribute each row's cell carries, and
+  # `kind` is "number" or "text".
+  def unit_sort_heading(label, key, kind)
+    tag.th(aria: { sort: "none" }) do
+      tag.button(label, type: "button", class: "pe-nation__sort",
+                        data: { action: "sortable-table#sort", sortable_table_key_param: key,
+                                sortable_table_kind_param: kind })
+    end
+  end
+
+  # A unit's location as text that sorts by row, then column, the way the
+  # sector table sorts coordinates. The offset keeps negative coordinates in
+  # order as text.
+  def unit_location_sort_value(unit)
+    format("%06d,%06d", unit["yloc"].to_i + 100_000, unit["xloc"].to_i + 100_000)
+  end
+
   # The unit kinds the map draws as markers (R-97); nukes stay in the table only.
   MAPPED_UNIT_KINDS = %w[ships planes land].freeze
 

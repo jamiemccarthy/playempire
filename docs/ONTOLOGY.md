@@ -859,9 +859,12 @@ with no container to read, is reported the same way, since neither lets the chec
 
 ### 4.8 Help
 
-**command help** — *Serves: G-5.* `CommandHelpController#show`, debounced by
+**command help** — *Serves: G-5.* (`R-128`). `CommandHelpController#show`, debounced by
 the page. Never touches Empire.
 ```
+asked from one place on the page (command_help_request.js): the map on each keystroke,
+  the help pane once typing pauses; the latest text's reply is reused for
+  REUSE_MS there, so each typed text is asked about once
 word = first token; resolve by prefix against the commands this country can see
   (permit bits; sanctuary vs active from broke_sanctuary_at)
 info/help <topic> → that manual page
@@ -1087,8 +1090,9 @@ GameStatusRefresher reads a turn or next_update_at different from the last readi
 the first reading, when there was no turn before, announces nothing
 ```
 
-**Nation pane** — *Serves: G-5.* (`R-109`, `R-110`). The play-page sidebar shows
-the **nation view**'s country figures (`NationsHelper`). No value is cut off: a
+**Nation pane** — *Serves: G-5.* (`R-109`, `R-110`, `R-127`). The play-page sidebar shows
+the **nation view**'s country figures (`NationsHelper`), then one table per
+unit kind. No value is cut off: a
 value too long for its row wraps, and the sidebar reserves its scrollbar's width
 (`scrollbar-gutter: stable`), so always-on scrollbars take no room from it.
 ```
@@ -1097,6 +1101,10 @@ last login (country "login") → <time datetime title=exact moment>:
   beyond → AP-style month, day, 24-hour time ("Oct. 21 14:51")
 server renders it in UTC (NationsHelper#friendly_time); local_time_controller.js
   (format "friendly") re-renders it in the browser's zone and every 30 s
+unit tables: name (the type when unnamed), type, location, efficiency, mobility;
+  the ship table also has the ship's number ("uid") and fleet letter ("fleet", empty in no fleet)
+a column heading sorts its table in the browser (sortable_table_controller.js), contacting nothing:
+  descending first, then flips; kept in sessionStorage per table, re-applied after each refresh
 ```
 
 **command status line** — *Serves: G-5.* (`R-112`). The app's own refusals —
@@ -1233,7 +1241,7 @@ coordinate is a linked coordinate (a click selects the sector without scrolling
 the pane, so the reader stays at the table), and the designation column shows a change
 waiting for the next update as "- → h". A column heading sorts descending, and a
 second click on it ascending (then toggles), in the browser
-(`sector_table_controller.js`), contacting nothing. The sort is
+(`sortable_table_controller.js`), contacting nothing. The sort is
 kept in `sessionStorage` and re-applied after each map refresh.
 
 **warnings pane** — *Serves: G-5.* (`R-100`). Empire's own `starvation`

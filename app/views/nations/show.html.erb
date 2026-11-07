@@ -34,26 +34,40 @@
           <% if units.empty? %>
             <p>No <%= label.downcase %> built yet.</p>
           <% else %>
-            <div class="pe-nation__scroll">
+            <%# Sorting happens in sortable_table_controller.js and sends nothing. %>
+            <div class="pe-nation__scroll" data-controller="sortable-table"
+                 data-sortable-table-storage-key-value="nation-<%= key %>">
               <table class="pe-nation__table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Location</th>
-                    <th>Efficiency</th>
-                    <th>Mobility</th>
+                    <% if key == "ships" %>
+                      <%= unit_sort_heading("No.", "uid", "number") %>
+                    <% end %>
+                    <%= unit_sort_heading("Name", "name", "text") %>
+                    <%= unit_sort_heading("Type", "type", "text") %>
+                    <% if key == "ships" %>
+                      <%= unit_sort_heading("Fleet", "fleet", "text") %>
+                    <% end %>
+                    <%= unit_sort_heading("Location", "location", "text") %>
+                    <%= unit_sort_heading("Efficiency", "effic", "number") %>
+                    <%= unit_sort_heading("Mobility", "mobil", "number") %>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-sortable-table-target="body">
                   <% units.each do |unit| %>
                     <tr data-unit-kind="<%= key %>" data-unit-x="<%= unit["xloc"] %>" data-unit-y="<%= unit["yloc"] %>"
                         data-unit-label="<%= unit_label(unit) %>">
-                      <td><%= unit_label(unit) %></td>
-                      <td><%= unit["type_name"] %></td>
-                      <td><%= unit_location_link(key, unit) %></td>
-                      <td><%= unit["effic"] %>%</td>
-                      <td><%= unit["mobil"] %></td>
+                      <% if key == "ships" %>
+                        <td data-sort-uid="<%= unit["uid"] %>"><%= unit["uid"] %></td>
+                      <% end %>
+                      <td data-sort-name="<%= unit_label(unit) %>"><%= unit_label(unit) %></td>
+                      <td data-sort-type="<%= unit["type_name"] %>"><%= unit["type_name"] %></td>
+                      <% if key == "ships" %>
+                        <td data-sort-fleet="<%= unit["fleet"] %>"><%= unit["fleet"] %></td>
+                      <% end %>
+                      <td data-sort-location="<%= unit_location_sort_value(unit) %>"><%= unit_location_link(key, unit) %></td>
+                      <td data-sort-effic="<%= unit["effic"] %>"><%= unit["effic"] %>%</td>
+                      <td data-sort-mobil="<%= unit["mobil"] %>"><%= unit["mobil"] %></td>
                     </tr>
                   <% end %>
                 </tbody>

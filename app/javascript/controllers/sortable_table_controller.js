@@ -1,13 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The sector table (R-99). The rows are already on the page, rendered from the
-// map's own read; sorting only reorders them, and makes no request. The map
-// pane is replaced on every refresh, so the chosen sort is kept in
-// sessionStorage and re-applied when the table connects.
-const STORAGE_KEY = "sector-table"
-
+// A table that sorts by clicking its headings: the sector table (R-99) and the
+// Nation pane's ship table. The rows are already on the page; sorting only
+// reorders them, and makes no request. Each cell carries its sort value in a
+// `data-sort-<key>` attribute. The pane holding the table is replaced on
+// every refresh, so the chosen sort is kept in sessionStorage under the
+// table's own storage key and re-applied when the table connects.
 export default class extends Controller {
   static targets = ["body"]
+  static values = { storageKey: String }
 
   connect() {
     const saved = this.load()
@@ -40,14 +41,14 @@ export default class extends Controller {
     for (const row of rows) this.bodyTarget.appendChild(row)
 
     for (const th of this.element.querySelectorAll("th[aria-sort]")) {
-      const owns = th.querySelector(`[data-sector-table-key-param="${key}"]`)
+      const owns = th.querySelector(`[data-sortable-table-key-param="${key}"]`)
       th.setAttribute("aria-sort", owns ? (descending ? "descending" : "ascending") : "none")
     }
   }
 
   load() {
     try {
-      return JSON.parse(sessionStorage.getItem(STORAGE_KEY)) || {}
+      return JSON.parse(sessionStorage.getItem(this.storageKeyValue)) || {}
     } catch (_error) {
       return {}
     }
@@ -55,7 +56,7 @@ export default class extends Controller {
 
   save(state) {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      sessionStorage.setItem(this.storageKeyValue, JSON.stringify(state))
     } catch (_error) {
       // Storage unavailable: the choice just won't survive a refresh.
     }

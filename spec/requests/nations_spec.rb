@@ -57,6 +57,36 @@ RSpec.describe "Nations", type: :request do
       end
     end
 
+    # R-127
+    context "with one ship in a fleet and one in none" do
+      let(:country_name) { "NationFleets" }
+
+      it "gives each ship's number and fleet letter, leaving the fleet empty for a ship in no fleet" do
+        EmpireReplies.use(self, "nations/ships_in_and_out_of_a_fleet") do |world|
+          world.country("NationFleets", "break")
+          # The deity builds ex nihilo, in any sector, for the sector's owner.
+          capital = world.capital("NationFleets")
+          world.deity("build ship #{capital} fb")
+          world.country("NationFleets", "fleetadd a *")
+          world.deity("build ship #{capital} fb")
+        end
+        sign_in
+
+        get game_nation_path(game)
+
+        expect(response).to have_http_status(:ok)
+        table = Nokogiri::HTML5(response.body).css(".pe-nation__roster").find { |section| section.at_css("h2").text == "Ships" }
+        headings = table.css("thead th").map { |th| th.text.strip }
+        expect(headings).to eq([ "No.", "Name", "Type", "Fleet", "Location", "Efficiency", "Mobility" ])
+
+        rows = table.css("tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
+        expect(rows.size).to eq(2)
+        expect(rows.map(&:first)).to all(match(/\A\d+\z/))
+        expect(rows.map(&:first).uniq.size).to eq(2)
+        expect(rows.map { |row| row[3] }).to contain_exactly("a", "")
+      end
+    end
+
     it "lists the country's ships by name" do
       allow(EmpireGateway).to receive(:nation).and_return(nation)
       sign_in
