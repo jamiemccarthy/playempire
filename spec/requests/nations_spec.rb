@@ -123,6 +123,31 @@ RSpec.describe "Nations", type: :request do
       end
     end
 
+    # R-18
+    context "with a unit whose type is beyond what the country's tech can see" do
+      let(:country_name) { "NationPrize" }
+
+      it "lists the unit by its type number and counts it military" do
+        EmpireReplies.use(self, "nations/unit_above_tech") do |world|
+          world.country("NationPrize", "break")
+          capital = world.capital("NationPrize")
+          # A new country's tech of 0 reaches the fishing boat but no plane
+          # type; the deity builds the fighter regardless of tech.
+          world.deity("build ship #{capital} fb", "build plane #{capital} f1")
+        end
+        sign_in
+
+        get game_nation_path(game)
+
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML5(response.body).css("tr[data-unit-kind]").to_h do |row|
+          [ row["data-unit-kind"], [ row.at_css("td[data-sort-type]").text, row["data-unit-military"] ] ]
+        end
+        expect(rows.fetch("ships")).to eq([ "fb   fishing boat", "false" ])
+        expect(rows.fetch("planes")).to match([ a_string_matching(/\Aunknown type \d+\z/), "true" ])
+      end
+    end
+
     it "lists the country's ships by name" do
       allow(EmpireGateway).to receive(:nation).and_return(nation)
       sign_in

@@ -31,8 +31,10 @@ module Empire
     #
     # `<table>-chr` is itself gated, not by ownership but by the country's
     # tech level (`xdvisible()` again, verified live: a fresh country sees 3
-    # of 37 ship types) — always a superset of whatever the country has
-    # actually built, since tech only rises.
+    # of 37 ship types): a type is listed only when its tech is at most 1.25 ×
+    # the country's. A country can still own a unit above that — captured,
+    # bought, or built for it by the deity — so a unit whose type has no row
+    # keeps its raw `type` and gets nil for every type field.
     #
     # Besides the type's name, each unit carries its type's flags (`type_flags`,
     # the names of the bits set) and, for a ship, its firing range
@@ -44,9 +46,9 @@ module Empire
 
       type_by_id = Xdump.decode(decoder, session, "#{table}-chr").to_h { |chr| [ chr.fetch(:type), chr ] }
       records.map do |record|
-        chr = type_by_id.fetch(record[:type])
-        type_fields = { type_name: chr.fetch(:name), type_flags: chr.fetch(:flags) }
-        type_fields[:type_frnge] = chr.fetch(:frnge) if table == "ship"
+        chr = type_by_id[record[:type]]
+        type_fields = { type_name: chr&.fetch(:name), type_flags: chr&.fetch(:flags) }
+        type_fields[:type_frnge] = chr&.fetch(:frnge) if table == "ship"
         record.merge(type_fields)
       end
     end

@@ -53,7 +53,14 @@ module NationsHelper
   # `name` be blank, and a table row with an empty cell reads as broken
   # rather than as "unnamed".
   def unit_label(unit)
-    unit["name"].presence || unit["type_name"]
+    unit["name"].presence || unit_type_label(unit)
+  end
+
+  # A unit's type name, or its type number when the gateway could not name it:
+  # Empire lists only the types the country's tech reaches, and a country can
+  # own a unit above that (R-18).
+  def unit_type_label(unit)
+    unit["type_name"] || "unknown type #{unit['type']}"
   end
 
   # A column heading that sorts its unit table (sortable_table_controller.js):
@@ -80,13 +87,16 @@ module NationsHelper
   # Whether a unit's type is military, read from the type's own flags (and a
   # ship's firing range) as the gateway passes them on, so a game with a
   # changed unit configuration is judged by what its types can do rather than
-  # by their names (R-97). Economic is everything else.
+  # by their names (R-97). Economic is everything else. A unit whose type the
+  # gateway could not read (nil flags, R-18) counts as military.
   MILITARY_SHIP_FLAGS = %w[torp dchrg plane miss mine sweep sub-torp land anti-missile].freeze
   MILITARY_PLANE_FLAGS = %w[tactical bomber intercept escort missile cargo para].freeze
   ECONOMIC_LAND_FLAGS = %w[supply radar].freeze
 
   def unit_military?(kind, unit)
     flags = unit.fetch("type_flags")
+    return true if flags.nil?
+
     case kind
     when "ships" then unit.fetch("type_frnge").positive? || flags.intersect?(MILITARY_SHIP_FLAGS)
     when "planes" then flags.intersect?(MILITARY_PLANE_FLAGS)

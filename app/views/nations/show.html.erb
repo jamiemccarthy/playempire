@@ -60,7 +60,7 @@
                         <td data-sort-uid="<%= unit["uid"] %>"><%= unit["uid"] %></td>
                       <% end %>
                       <td data-sort-name="<%= unit_label(unit) %>"><%= unit_label(unit) %></td>
-                      <td data-sort-type="<%= unit["type_name"] %>"><%= unit["type_name"] %></td>
+                      <td data-sort-type="<%= unit_type_label(unit) %>"><%= unit_type_label(unit) %></td>
                       <% if key == "ships" %>
                         <td data-sort-fleet="<%= unit["fleet"] %>"><%= unit["fleet"] %></td>
                       <% end %>

@@ -98,6 +98,24 @@ RSpec.describe Empire::NationView do
       expect(frigate).to include(type_name: "frg  frigate", type_flags: [ "semi-land" ], type_frnge: 1)
       expect(fishing_boat).to include(type_flags: [ "fish", "canal" ], type_frnge: 0)
     end
+
+    # A country can own a unit whose type its tech can't see (captured, bought,
+    # or built for it by the deity), and `ship-chr` then has no row for it.
+    # R-18
+    it "keeps a unit whose type is missing from the type table, with nothing known about the type" do
+      ship_dump = <<~SHIP
+        XDUMP ship 1787568068
+        1 1 16 8 9 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "Prize" 0 ""
+        2 1 16 8 0 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+        /2
+      SHIP
+      allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
+
+      prize, fishing_boat = described_class.fetch(session)[:ships]
+
+      expect(prize).to include(uid: 1, type: 9, name: "Prize", type_name: nil, type_flags: nil, type_frnge: nil)
+      expect(fishing_boat).to include(type_name: "fb   fishing boat")
+    end
   end
 
   # R-17

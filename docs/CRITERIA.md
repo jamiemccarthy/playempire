@@ -44,7 +44,7 @@ table disagree.
 | R-15 | captured `map` / `bmap` grids | cells read with x from the header (sign worked out from a dash or zero column, else from direction) and y from the row label; highlighted cells marked; blanks omitted | automated |
 | R-16 | owned, sighted and remembered inputs for the same sector | the composite takes owned over sighted over remembered, and invents or drops no sector | automated |
 | R-17 | a sanctuary country asks for its map or nation | refused before `map` or `bmap` is sent; 409; the play page's map or nation pane says it appears once the country leaves sanctuary (`break`), and the standalone page sends the player back to play with the instruction to `break`; more than the map/nation limit per minute is refused | automated |
-| R-18 | a country with no units of a kind | **nation view** skips that kind's `-chr` read; unit types are joined to names for the kinds it has | automated |
+| R-18 | a country with no units of a kind; a unit whose type the country's tech can't see | **nation view** skips that kind's `-chr` read; unit types are joined to names for the kinds it has; a unit with no `-chr` row is still listed, as "unknown type N", and counted military | automated |
 | R-81 | a line sent with the prompt it was checked against | written only at that prompt (the same kind, and for a question the same question); refused unsent, with a note to send it again, when the server has moved on | automated |
 | R-71 | two callers needing one game's deity session | the second waits for the first to close it and release the lock, or gives up after its wait; neither can close the other's session; a holder that never releases blocks only until its hold runs out | automated |
 
@@ -224,9 +224,7 @@ R-69 has not been assigned.
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
-**Partial coverage**: R-18 — no spec has a unit whose type the country's
-tech can't see, and such a unit fails the whole nation read (#101).
-R-90 — the specs check the clock's markup and its
+**Partial coverage**: R-90 — the specs check the clock's markup and its
 replacement on a turn change, but nothing runs the countdown in a browser.
 R-93 — a click on a link is checked in a browser; Enter on a focused link is
 not (it is a native `<button>`, so Enter fires the same click).

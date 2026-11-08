@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — A unit above the country's tech is listed, not an error
+Empire lists a unit type to a country only when its tech reaches the type, so
+a captured, bought or deity-built unit above it had no type row and failed the
+whole **nation view** read. Such a unit now keeps its type number with no type
+fields; the Nation pane shows "unknown type N" and the map counts it military
+(R-18, R-97). Issue #101.
+
 ### 2026-11-07 — Map unit markers show military or economic, and unfinished or damaged
 Each unit marker was a small letter (`s`, `p`, `l`) in a sector's corner,
 which read as a dot at normal zoom and repeated what the corner already said.

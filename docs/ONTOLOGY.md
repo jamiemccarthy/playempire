@@ -445,9 +445,11 @@ an owned cell carries its designation and, as new_char, the one it takes at the 
 **nation view** — *Serves: G-5.* `NationView.fetch(session)`: `xdump country *`,
 then for each of ship, plane, land, nuke: `xdump <t> *`, and `xdump <t>-chr *`
 only if the first was non-empty. Each unit carries its type's `type_name` and
-`type_flags`, and a ship its type's firing range, `type_frnge`. Sanctuary → 409.
-Known gap: a unit whose type is beyond what the country's tech can see fails
-the whole read (#101).
+`type_flags`, and a ship its type's firing range, `type_frnge`. Empire lists a
+type only when the country's tech reaches it, and a country can own a unit
+above that (captured, bought, or built by the deity); such a unit keeps its
+`type` number with nil for each type field, and the Nation pane calls it
+"unknown type N". Sanctuary → 409.
 
 **deity table reads** — *Serves: G-1, G-2.* `/nations`, `/relations`, `/world`
 refuse a non-deity session (403) and decode with `Xdump::Decoder`, which
@@ -1219,18 +1221,21 @@ units in the Nation pane's tables (the player's own `xdump` rows, as **nation
 view** reads them) are drawn as one rectangle per kind per sector, in a corner
 (ships top left, planes top right, land units bottom left), labeled with the
 units there. Nukes are not drawn, and neither is a
-unit in a sector the map has no cell for.
+unit in a sector the map has no cell for. A unit's location in the Nation pane
+is a linked coordinate that also highlights its kind's marker. Markers appear
+once the Nation pane has loaded. No request is made.
 
+```
 marker color: military if any unit there is a military type, else economic
   military type, from the type's own `<table>-chr` row (`NationsHelper#unit_military?`):
     ship  — frnge > 0, or any flag of NationsHelper::MILITARY_SHIP_FLAGS
     plane — any flag of NationsHelper::MILITARY_PLANE_FLAGS
     land  — no flag of NationsHelper::ECONOMIC_LAND_FLAGS
+    a type the country's tech can't see (no flags from **nation view**) — military
 marker fill: hollow if any unit there has effic < 100, else solid
   (Empire doesn't tell damaged from unfinished, so a new unit is hollow until built)
-the label says military or economic, and whether any is below 100% efficiency A unit's location in the Nation pane
-is a linked coordinate that also highlights its kind's marker. Markers appear
-once the Nation pane has loaded. No request is made.
+the label says military or economic, and whether any is below 100% efficiency
+```
 
 **map navigation** — *Serves: G-5.* (`R-98`). Buttons zoom in and out
 (`ZOOM_STEPS` in `map_interaction_controller.js`) and "Show capital" centers on
