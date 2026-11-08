@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-11-08 — Unfree workers, and a serious tone about enslavement
+Empire's item `u`, "uncompensated workers", is now "unfree workers" in
+empserver-docker's item table, server messages and help pages, and in
+Playempire's map labels, sector info pane, plain-English questions and
+skills (D-79). The same empserver-docker changes rewrote help-page passages
+that joked about enslavement, killing civilians or real people, rewrote the
+Guerrilla page, and replaced generic "he" for a player. The manual pages were
+regenerated from them (D-44).
+
 ### 2026-11-07 — Navigate draws from the flagship, and a click fills in a sea route
 Typed direction letters for `navigate` given ships rather than a sector drew
 nothing, since the arrow started from the last coordinate typed. They now

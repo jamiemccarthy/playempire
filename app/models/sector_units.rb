@@ -39,7 +39,7 @@ class SectorUnits
     [ "gun", "Gun", "Guns" ], [ "petrol", "Pet", "Petrol" ], [ "iron", "Iron", "Iron ore" ],
     [ "dust", "Dust", "Gold dust" ], [ "bar", "Bar", "Gold bars" ], [ "food", "Food", "Food" ],
     [ "oil", "Oil", "Oil" ], [ "lcm", "Lcm", "Light construction materials" ],
-    [ "hcm", "Hcm", "Heavy construction materials" ], [ "uw", "Uw", "Uncompensated workers" ],
+    [ "hcm", "Hcm", "Heavy construction materials" ], [ "uw", "Uw", "Unfree workers" ],
     [ "rad", "Rad", "Radioactive materials" ]
   ].freeze
 

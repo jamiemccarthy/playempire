@@ -66,14 +66,17 @@ one.
 the occupier, and are notoriously hard to clear: `info Guerrilla` calls them
 "hardier than cockroaches".
 
-**civ / uw / mil** — civilians, uncompensated workers, military. The three
-population items. Civilians pay taxes and have opinions; uncompensated workers
-do not; military costs money to maintain.
+**civ / uw / mil** — civilians, unfree workers, military. The three
+population items. Civilians pay taxes and have a loyalty; unfree workers are
+people who have been enslaved, most often conquered civilians put through
+`convert`, and pay about a fifth of a civilian's tax; military costs money to
+maintain. Game images built before empserver-docker's sensitivity-adjustments
+branch name the `u` item "uncompensated workers".
 
 **commodity / item** — the fourteen things a sector or unit can hold
 (`enum i_type`, `include/item.h:53`): civilians, military, shells, guns, petrol,
 iron ore, gold dust, gold bars, food, oil, light construction materials, heavy
-construction materials, uncompensated workers, radioactive material. The names
+construction materials, unfree workers, radioactive material. The names
 double as selectors in conditions, so `?food>100` works.
 
 **deity** — the administrator, country number 0, conventionally named POGO.

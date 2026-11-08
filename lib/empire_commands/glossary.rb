@@ -231,7 +231,7 @@ module EmpireCommands
       "p" => { description: "A type letter: plane (in build, scrap, upgrade) or a map display option.", manual_page: "build" },
       "t" => { description: "A build type letter: tower, or a map display option.", manual_page: "build" },
       # explore <c|m> and shoot <c|u> are the commands whose first choice is c.
-      "c" => { description: "Which people: c civilians, or m military (explore) or u uncompensated workers (shoot).",
+      "c" => { description: "Which people: c civilians, or m military (explore) or u unfree workers (shoot).",
                manual_page: "commodity" },
       "u" => { description: "An edit type letter: land units.", manual_page: "edit" },
       "d" => { description: "A direction or retreat option letter.", manual_page: nil },
