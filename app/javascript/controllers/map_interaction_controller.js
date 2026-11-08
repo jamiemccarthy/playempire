@@ -68,6 +68,8 @@ export default class extends Controller {
     this.lastHelpText = ""
     this.zoomIndex = 2
     this.selectedUnit = null
+    // Each sector's ships, keyed "x,y", from the Nation pane (SectorUnits).
+    this.sectorUnits = {}
     // The full name of the command being typed, from the help endpoint. The
     // route check applies different rules per command.
     this.routeCommand = null
@@ -667,7 +669,8 @@ export default class extends Controller {
   // The panel shows any selected sector's coordinates. Its figures and the
   // Designate button only when the player owns it, from the cell's own
   // data-sector (maps_helper.rb, map_cell_sector_json); a sector in sight says
-  // only that. No request is made. With nothing selected it is blank.
+  // only that. Any sector also lists the player's ships there, from the Nation
+  // pane (renderUnits). No request is made. With nothing selected it is blank.
   renderCard(cell) {
     if (!this.card) return
     const content = this.card.querySelector("[data-inspector-content]")
@@ -676,6 +679,7 @@ export default class extends Controller {
 
     const coords = `${cell.dataset.x},${cell.dataset.y}`
     this.card.querySelector("[data-inspector-field='coords']").textContent = coords
+    this.renderUnits(this.sectorUnits[coords])
     const sector = cell.classList.contains("pe-map__cell--own") ? this.sectorAt(Number(cell.dataset.x), Number(cell.dataset.y))?.sector : null
     this.card.querySelector("[data-inspector-field='sighted']").hidden = !cell.classList.contains("pe-map__cell--sighted")
     this.card.querySelector("[data-inspector-field='owned']").hidden = !sector
@@ -703,14 +707,7 @@ export default class extends Controller {
     // What is in the ground, labeled as in the sector table.
     for (const [label, value] of sector.ground || []) rows.push([label, String(value ?? 0)])
     const list = this.card.querySelector("[data-inspector-field='stats']")
-    list.replaceChildren(...rows.flatMap(([label, value, name]) => {
-      const dt = document.createElement("dt")
-      dt.textContent = label
-      if (name) dt.title = name
-      const dd = document.createElement("dd")
-      dd.textContent = value
-      return [dt, dd]
-    }))
+    list.replaceChildren(...this.statPairs(rows))
     // The designation spelled out on a line of its own under Des: the one it
     // will have, when a change is waiting.
     if (sector.designation_name) {
@@ -724,6 +721,58 @@ export default class extends Controller {
       button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
     }
     this.updateCardButtons()
+  }
+
+  // [label, value, full name] rows as <dt>/<dd> pairs, the full name on hover.
+  statPairs(rows) {
+    return rows.flatMap(([label, value, name]) => {
+      const dt = document.createElement("dt")
+      dt.textContent = label
+      if (name) dt.title = name
+      const dd = document.createElement("dd")
+      dd.textContent = value
+      return [dt, dd]
+    })
+  }
+
+  // The player's ships in the selected sector, grouped by fleet (then those in
+  // no fleet), as SectorUnits built them: each ship's title, its figures in
+  // the same two-pairs-to-a-row list as the sector's, and its notes.
+  renderUnits(units) {
+    const area = this.card.querySelector("[data-inspector-field='units']")
+    area.hidden = !units
+    if (!units) {
+      area.replaceChildren()
+      return
+    }
+
+    area.replaceChildren(...units.groups.map(group => {
+      const section = document.createElement("section")
+      section.className = "pe-inspector__group"
+      const heading = document.createElement("h5")
+      heading.className = "pe-inspector__group-title"
+      heading.textContent = group.title
+      section.append(heading)
+      for (const ship of group.ships) {
+        const item = document.createElement("div")
+        item.className = "pe-inspector__unit"
+        const title = document.createElement("p")
+        title.className = "pe-inspector__unit-title"
+        title.textContent = ship.title
+        const stats = document.createElement("dl")
+        stats.className = "pe-inspector__stats"
+        stats.append(...this.statPairs(ship.stats))
+        item.append(title, stats)
+        for (const text of ship.notes) {
+          const note = document.createElement("p")
+          note.className = "pe-inspector__unit-note"
+          note.textContent = text
+          item.append(note)
+        }
+        section.append(item)
+      }
+      return section
+    }))
   }
 
   // While the server is asking, the command field is an answer field, so the
@@ -797,7 +846,9 @@ export default class extends Controller {
   // ── Units on the map ──────────────────────────────────────────────────
 
   onNationLoad(event) {
-    if (event.target.id === "nation-pane") this.drawUnits()
+    if (event.target.id !== "nation-pane") return
+    this.drawUnits()
+    this.applySelection()
   }
 
   // One marker per kind per sector, a rectangle in the cell's corner whose
@@ -807,8 +858,22 @@ export default class extends Controller {
   // Nation pane lists is drawn, and that is the player's own units from the
   // player's own session. A unit in a sector the map has no cell for is not
   // drawn.
+  //
+  // A sector's ships are also listed by fleet in the sector's own hover
+  // (data-unit-tooltip, which map_controller.js adds under the sector's
+  // lines) and in the ship marker's label, which has no hover of its own so
+  // that only one tooltip shows.
   drawUnits() {
     for (const old of this.element.querySelectorAll(".pe-map__unit")) old.remove()
+    for (const old of this.element.querySelectorAll("[data-unit-tooltip]")) delete old.dataset.unitTooltip
+
+    const source = document.querySelector("#nation-pane [data-sector-units]")
+    this.sectorUnits = source ? JSON.parse(source.dataset.sectorUnits) : {}
+    for (const [coords, units] of Object.entries(this.sectorUnits)) {
+      const [x, y] = coords.split(",")
+      const cell = this.cellAt(x, y)
+      if (cell) cell.dataset.unitTooltip = units.hover.join("\n")
+    }
 
     const groups = new Map()
     for (const row of document.querySelectorAll("#nation-pane tr[data-unit-kind]")) {
@@ -834,10 +899,13 @@ export default class extends Controller {
       marker.dataset.unitKind = kind
       const traits = [military ? "military" : "economic"]
       if (damaged) traits.push("below 100% efficiency")
-      const description = `${this.constructor.UNIT_KINDS[kind]}${labels.length > 1 ? "s" : ""}: ${labels.join(", ")} (${traits.join(", ")})`
+      const plural = labels.length > 1 ? "s" : ""
+      const ships = kind === "ships" && this.sectorUnits[`${x},${y}`]
+      const listed = ships ? ships.hover.join("; ") : labels.join(", ")
+      const description = `${this.constructor.UNIT_KINDS[kind]}${plural}: ${listed} (${traits.join(", ")})`
       marker.setAttribute("role", "img")
       marker.setAttribute("aria-label", description)
-      marker.title = description
+      if (!ships) marker.title = description
       cell.appendChild(marker)
     }
     this.applyUnitSelection()

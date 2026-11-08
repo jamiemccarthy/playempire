@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — Ships in the sector hover and the sector info pane
+The ship marker's own hover named each ship or its type, with no count or
+fleet, and the sector info pane showed nothing about ships and stopped after
+"In sight" for any sector the player didn't own. `SectorUnits` now groups the
+player's ships by sector and fleet from the Nation pane's data, which carries
+it as JSON; the sector's own hover lists them by fleet, the ship marker's
+label carries the same list with no hover of its own, and the pane lists each
+ship's figures, cargo and orders for any sector, owned or not, in a list that
+scrolls on its own (**sector inspector**, **units on the map**, R-95, R-97).
+Issue #95.
+
 ### 2026-11-07 — A unit above the country's tech is listed, not an error
 Empire lists a unit type to a country only when its tech reaches the type, so
 a captured, bought or deity-built unit above it had no type row and failed the

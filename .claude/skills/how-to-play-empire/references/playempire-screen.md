@@ -84,9 +84,12 @@ just advances the world (`nation-levels.md` § The update).
   trains, radar units and the like). It is **solid** when every unit there is
   at 100% efficiency and **hollow** when any is below, which includes a unit
   still being built: new ships start at 20%, new planes and land units at 10%.
-  Holding the pointer right on a rectangle names the units and says military
-  or economic, and whether any is below 100%. Nukes and other countries' units
-  aren't marked.
+  Holding the pointer anywhere on a sector lists the player's ships there
+  under the sector's own details: one line per fleet (`fleet a: 2
+  destroyers, cargo ship`), then the ships in no fleet. A named ship appears
+  by name, the rest by type with a count. Holding it right on a plane or
+  land unit rectangle names those units and says military or economic, and
+  whether any is below 100%. Nukes and other countries' units aren't marked.
 - **Clicking a sector** selects it and fills the **sector box** beside the
   map:
   - a sector the player owns: coordinates, designation (a pending change
@@ -97,7 +100,13 @@ just advances the world (`nation-levels.md` § The update).
     more — Empire gives a country no figures for land it doesn't own (`spy`
     and scouting are how to learn more; `diplomacy-and-communication.md` §
     Scouting);
-  - a remembered or never-seen sector: coordinates only.
+  - a remembered or never-seen sector: coordinates only;
+  - any sector with the player's ships, at sea too: under the rest, the ships
+    by fleet ("Fleet a", then "No fleet"), each with its number (what ship
+    commands take), type and name, efficiency, mobility, tech, cargo, any
+    planes or land units aboard, and whether it is stopped, on a mission or
+    has retreat orders. A long list scrolls on its own. It's as fresh as the
+    Nation pane, which reloads after each command.
 - **The sector table**, below the map (scroll the map pane down to reach
   it): one row for each sector the player owns, with its coordinates,
   designation, efficiency, mobility, civilians, military, food and the

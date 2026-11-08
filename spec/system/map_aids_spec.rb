@@ -217,6 +217,34 @@ RSpec.describe "Map layers, units and navigation", type: :system do
       expect(smallest["height"]).to be >= 4
     end
 
+    it "lists a sector's ships in the sector's own hover, and gives the ship marker no hover of its own" do
+      cell(2, 0).hover
+
+      expect(page).to have_css(".pe-map__tooltip:not([hidden])", text: /\(2, 0\).*\nAriadne\z/m)
+      expect(cell(2, 0).find(".pe-map__unit--ships", visible: :all)[:title]).to be_blank
+      expect(cell(2, 0).find(".pe-map__unit--planes", visible: :all)[:title]).to be_present
+    end
+
+    it "wraps a long line of ships in the hover and keeps the hover on screen" do
+      armada = (100..129).map { |uid| unit(uid, "Galleon of the Line #{uid}", "dd   destroyer", %w[dchrg], 300, 100, frnge: 3) }
+      allow(EmpireGateway).to receive(:nation) { nation.merge("ships" => nation["ships"] + armada) }
+      page.execute_script("document.querySelector('turbo-frame#nation-pane').reload()")
+      expect(cell(300, 0)).to have_css(".pe-map__unit--ships[aria-label*='Galleon of the Line 129']", visible: :all)
+
+      cell(300, 0).hover
+
+      expect(page).to have_css(".pe-map__tooltip:not([hidden])", text: "Galleon of the Line 129")
+      box = page.evaluate_script(<<~JS)
+        (() => {
+          const element = document.querySelector(".pe-map__tooltip")
+          const tip = element.getBoundingClientRect()
+          return [tip.left >= 0, tip.top >= 0, tip.right <= window.innerWidth, tip.bottom <= window.innerHeight,
+                  element.scrollWidth <= element.clientWidth]
+        })()
+      JS
+      expect(box).to eq([ true, true, true, true, true ])
+    end
+
     it "leaves the sector's own designation text alone" do
       expect(cell(2, 0).text).to eq("a")
     end

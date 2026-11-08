@@ -20,11 +20,13 @@ RSpec.describe "Sector inspector", type: :system do
     ]
   end
 
+  let(:nation) { { "country" => {}, "ships" => [], "planes" => [], "land" => [], "nukes" => [] } }
+
   before do
     allow(EmpireGateway).to receive(:open_session)
       .and_return({ "id" => "sess-1", "phase" => "playing" })
     allow(EmpireGateway).to receive(:send_line)
-    allow(EmpireGateway).to receive(:nation).and_return({ "country" => {}, "ships" => [], "planes" => [], "land" => [], "nukes" => [] })
+    allow(EmpireGateway).to receive(:nation).and_return(nation)
     allow(EmpireGateway).to receive(:close_session)
     allow(EmpireGateway).to receive(:sector_map).and_return(cells)
 
@@ -331,6 +333,74 @@ RSpec.describe "Sector inspector", type: :system do
 
     expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
     expect(page).to have_css(".pe-map__cell--selected", count: 1)
+  end
+
+  describe "with the player's ships in the sector" do
+    def ship(uid, type_name, x, fleet: "", name: "", **fields)
+      { "uid" => uid, "type" => 0, "type_name" => type_name, "type_flags" => [], "type_frnge" => 0, "name" => name,
+        "fleet" => fleet, "xloc" => x, "yloc" => 0, "effic" => 100, "mobil" => 90, "tech" => 40, "off" => 0,
+        "mission" => "none", "rflags" => [], "rpath" => "" }.merge(fields.transform_keys(&:to_s))
+    end
+
+    # At 4,0, a sea sector in sight but not the player's: a destroyer carrying a
+    # plane and a cargo ship in fleet a, and a frigate in no fleet. At 0,0, the
+    # owned capital: enough ships that the list has to scroll.
+    let(:nation) do
+      {
+        "country" => {},
+        "ships" => [
+          ship(3, "dd   destroyer", 4, fleet: "a", name: "Ariadne", mobil: 71, food: 12),
+          ship(5, "cs   cargo ship", 4, fleet: "a"),
+          ship(8, "frg  frigate", 4)
+        ] + (20..59).map { |uid| ship(uid, "fb   fishing boat", 0) },
+        "planes" => [ { "uid" => 11, "type" => 0, "type_name" => "f1   Sopwith Camel", "type_flags" => [ "intercept" ],
+                        "ship" => 3, "xloc" => 4, "yloc" => 0, "effic" => 100, "mobil" => 30 } ],
+        "land" => [], "nukes" => []
+      }
+    end
+
+    before do
+      expect(page).to have_css("#nation-pane [data-sector-units]", visible: :all)
+    end
+
+    # R-95
+    it "lists them by fleet, then those in no fleet, even in a sector the player doesn't own" do
+      cell(4, 0).click
+
+      within("#sector-inspector") do
+        expect(page).to have_text("In sight")
+        expect(page.all("h5").map(&:text)).to eq([ "Fleet a", "No fleet" ])
+        expect(page.all(".pe-inspector__unit-title").map(&:text)).to eq([ "#3 destroyer \"Ariadne\"", "#5 cargo ship", "#8 frigate" ])
+        destroyer = page.find(".pe-inspector__unit", text: "Ariadne")
+        expect(destroyer).to have_xpath(".//dt[normalize-space()='Mob']/following-sibling::dd[1][normalize-space()='71']")
+        expect(destroyer).to have_xpath(".//dt[normalize-space()='Food']/following-sibling::dd[1][normalize-space()='12']")
+        expect(destroyer).to have_css(".pe-inspector__unit-note", text: "Planes aboard: #11 Sopwith Camel")
+        expect(page).to have_no_button
+      end
+    end
+
+    # R-95
+    it "scrolls a long list of ships on its own, leaving the sector's figures in place" do
+      cell(0, 0).click
+      expect(page).to have_css("#sector-inspector .pe-inspector__unit-title", text: "#59 fishing boat")
+
+      overflow = page.evaluate_script(<<~JS)
+        (() => {
+          const card = document.querySelector("#sector-inspector")
+          const list = card.querySelector(".pe-inspector__units")
+          return [card.scrollHeight - card.clientHeight, list.scrollHeight > list.clientHeight]
+        })()
+      JS
+      expect(overflow).to eq([ 0, true ])
+    end
+
+    # R-95
+    it "lists no ships in a sector that has none" do
+      cell(2, 0).click
+
+      expect(page).to have_css("#sector-inspector h4", text: /sector 2,0/i)
+      expect(page).to have_no_css("#sector-inspector .pe-inspector__unit")
+    end
   end
 
   describe "with the map opened as a modal" do

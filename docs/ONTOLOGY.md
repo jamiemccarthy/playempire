@@ -1178,8 +1178,9 @@ notifications: a checkbox in the Messages pane, kept in this browser's localStor
 
 **sector inspector** — *Serves: G-5.* (`R-95`). A panel always present to the
 right of the map (below it at phone width) shows what the map pane already
-carries for the selected sector. Its one button, for a sector the player owns,
-prefills `designate x,y`. No new Empire call.
+carries for the selected sector, and the player's ships there from the Nation
+pane (`SectorUnits`). Its one button, for a sector the player owns, prefills
+`designate x,y`. No new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
   a fixed size, so the layout never moves, but never taller than the map's scrolling space
@@ -1198,8 +1199,15 @@ selected cell owned by the player → the panel shows coordinates, designation (
   labels and order), two label/value pairs to a row under short labels (Eff, Civ, Lcm;
   the full name on hover), fitting with no scrolling either way; all from the cell's
   data-sector; no request
-selected cell in sight but not owned → "Sector x,y" and "In sight", nothing more
+selected cell in sight but not owned → "Sector x,y" and "In sight", nothing more of its own
 selected cell out of sight (remembered, or never seen) → "Sector x,y" alone
+any selected cell with the player's ships → under the rest, a list of them that scrolls on
+  its own while the sector's figures stay put: a heading per fleet ("Fleet a", in order of
+  the letter, a before A), then "No fleet"; each ship by number, type and any name
+  (#3 destroyer "Ariadne"), in number order; Eff, Mob, Tech and only the cargo it carries,
+  as the sector's figures are; then notes for the planes and land units aboard (their `ship`
+  column), "Stopped" (`off`), its mission and area, and its retreat path and conditions;
+  from the Nation pane's data, so empty until that pane first loads
 nothing selected → the panel is empty, at the same size
 the Designate button prefills designate x,y; it never sends, and is disabled while a
   question is open
@@ -1235,6 +1243,14 @@ marker color: military if any unit there is a military type, else economic
 marker fill: hollow if any unit there has effic < 100, else solid
   (Empire doesn't tell damaged from unfinished, so a new unit is hollow until built)
 the label says military or economic, and whether any is below 100% efficiency
+ships: the sector's own hover (anywhere on the cell) and the ship marker's label list them
+  (SectorUnits), and the ship marker has no hover of its own, so one tooltip shows:
+    one line per fleet in this sector, "fleet a: 2 destroyers, cargo ship", then the ships
+      in no fleet on a line with no label; fleet letters are case-sensitive
+    within a line, named ships by name, then the rest by type (Empire's short code
+      dropped) with a count, each alphabetical; no ship numbers
+  the hover wraps a long line and stays on screen
+planes, land units: the marker's label names them, and is also its hover (#97)
 ```
 
 **map navigation** — *Serves: G-5.* (`R-98`). Buttons zoom in and out

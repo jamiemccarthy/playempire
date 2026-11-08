@@ -1,0 +1,178 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "NationShipsAboard",
+        "journal_after": 0
+      },
+      "result": {
+        "id": "455fc5b841ffbd92c21456b27db46dda",
+        "game": "alpha",
+        "country": "NationShipsAboard",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-11-08T02:40:29Z"
+      }
+    },
+    {
+      "method": "nation",
+      "arguments": {},
+      "result": {
+        "country": {
+          "cnum": 1,
+          "flags": [
+            "flash",
+            "beep",
+            "coastwatch",
+            "sonar",
+            "techlists"
+          ],
+          "ip": "172.17.0.1",
+          "userid": "",
+          "xcap": 0,
+          "ycap": 0,
+          "update": 0,
+          "tgms": 0,
+          "ann": 0,
+          "timeused": 15,
+          "btu": 640,
+          "access": 0,
+          "milreserve": 0,
+          "money": 25000,
+          "login": 1794105629,
+          "logout": 1794105629,
+          "newstim": 0,
+          "annotim": 0,
+          "tech": 400.0,
+          "research": 0.0,
+          "education": 0.0,
+          "happiness": 0.0
+        },
+        "ships": [
+          {
+            "uid": 0,
+            "owner": 1,
+            "xloc": 0,
+            "yloc": 0,
+            "type": 21,
+            "effic": 100,
+            "mobil": 0,
+            "off": 0,
+            "tech": 160,
+            "opx": 8,
+            "opy": 26,
+            "mission": "none",
+            "radius": 0,
+            "fleet": "a",
+            "civil": 0,
+            "milit": 5,
+            "shell": 0,
+            "gun": 0,
+            "petrol": 0,
+            "iron": 0,
+            "dust": 0,
+            "bar": 0,
+            "food": 30,
+            "oil": 0,
+            "lcm": 0,
+            "hcm": 0,
+            "uw": 0,
+            "rad": 0,
+            "access": 0,
+            "name": "",
+            "rflags": [
+              "group",
+              "injured",
+              "torpedoed"
+            ],
+            "rpath": "yu",
+            "type_name": "car  aircraft carrier",
+            "type_flags": [
+              "plane"
+            ],
+            "type_frnge": 2
+          },
+          {
+            "uid": 1,
+            "owner": 1,
+            "xloc": 0,
+            "yloc": 0,
+            "type": 0,
+            "effic": 20,
+            "mobil": 0,
+            "off": 0,
+            "tech": 0,
+            "opx": 8,
+            "opy": 26,
+            "mission": "none",
+            "radius": 0,
+            "fleet": "",
+            "civil": 0,
+            "milit": 0,
+            "shell": 0,
+            "gun": 0,
+            "petrol": 0,
+            "iron": 0,
+            "dust": 0,
+            "bar": 0,
+            "food": 0,
+            "oil": 0,
+            "lcm": 0,
+            "hcm": 0,
+            "uw": 0,
+            "rad": 0,
+            "access": 0,
+            "name": "",
+            "rflags": [],
+            "rpath": "",
+            "type_name": "fb   fishing boat",
+            "type_flags": [
+              "fish",
+              "canal"
+            ],
+            "type_frnge": 0
+          }
+        ],
+        "planes": [
+          {
+            "uid": 0,
+            "owner": 1,
+            "xloc": 0,
+            "yloc": 0,
+            "type": 0,
+            "effic": 10,
+            "mobil": 0,
+            "off": 0,
+            "tech": 50,
+            "opx": 8,
+            "opy": 26,
+            "mission": "none",
+            "radius": 0,
+            "wing": "",
+            "range": 4,
+            "harden": 0,
+            "ship": 0,
+            "land": null,
+            "flags": [],
+            "access": 0,
+            "theta": 0.0,
+            "type_name": "f1   Sopwith Camel",
+            "type_flags": [
+              "tactical",
+              "intercept",
+              "VTOL"
+            ]
+          }
+        ],
+        "land": [],
+        "nukes": []
+      }
+    }
+  ]
+}

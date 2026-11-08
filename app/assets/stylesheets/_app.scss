@@ -1104,10 +1104,12 @@ textarea {
 
 // pointer-events: none so it never itself becomes the mouseout target that
 // would end the hover it's reporting on.
+// pre-wrap keeps the line breaks and the spacing after the coordinates, and
+// wraps a long line of ships inside the width.
 .pe-map__tooltip {
   position: fixed;
   z-index: 10;
-  max-width: 24rem;
+  max-width: min(24rem, calc(100vw - 2 * var(--pe-space-3)));
   padding: var(--pe-space-2) var(--pe-space-3);
   background-color: var(--pe-surface-overlay);
   border: var(--pe-line-width) solid var(--pe-line-hairline);
@@ -1115,7 +1117,8 @@ textarea {
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-xs);
   color: var(--pe-text-primary);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
@@ -2128,6 +2131,44 @@ textarea {
   border-radius: var(--pe-radius-sm);
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
+}
+
+// The sector's own figures keep their height; the list of ships under them
+// takes the rest of the panel and scrolls on its own, however many there are.
+.pe-inspector__content:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pe-inspector__units {
+  flex: 1 1 auto;
+  min-height: var(--pe-space-16);
+  overflow-y: auto;
+  margin-top: var(--pe-space-2);
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+}
+
+// Not uppercased like other small headings: fleet letters are case-sensitive,
+// so "Fleet a" and "Fleet A" are different fleets.
+.pe-inspector__group-title {
+  margin: var(--pe-space-2) 0 0;
+  font-size: var(--pe-text-sm);
+  text-transform: none;
+  color: var(--pe-text-secondary);
+}
+
+.pe-inspector__unit {
+  padding: var(--pe-space-1) 0;
+
+  & + & { border-top: var(--pe-line-width) dotted var(--pe-line-hairline); }
+}
+
+.pe-inspector__unit-title { margin: 0; }
+
+.pe-inspector__unit-note {
+  margin: 0;
+  color: var(--pe-text-secondary);
 }
 
 .pe-inspector__seen {

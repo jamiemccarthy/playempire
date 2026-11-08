@@ -4,9 +4,11 @@
     selected sector shows its coordinates; one in sight says so, and only an
     owned one shows its figures and the Designate button. That button prefills
     the command field via command#prefill; the controller swaps "%s" for the
-    sector's x,y and disables it while the server is asking a question. %>
+    sector's x,y and disables it while the server is asking a question. Below
+    them, for any sector, are the player's ships there (SectorUnits, from the
+    Nation pane), in a list that scrolls on its own. %>
 <aside class="pe-inspector" id="sector-inspector" aria-label="Selected sector">
-  <div data-inspector-content hidden>
+  <div class="pe-inspector__content" data-inspector-content hidden>
   <header class="pe-inspector__header">
     <h4 class="pe-inspector__title">Sector <span data-inspector-field="coords"></span></h4>
   </header>
@@ -19,5 +21,6 @@
               data-inspector-text="designate %s ">Designate</button>
     </div>
   </div>
+  <div class="pe-inspector__units" data-inspector-field="units" hidden></div>
   </div>
 </aside>

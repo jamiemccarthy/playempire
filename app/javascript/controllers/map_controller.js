@@ -31,7 +31,10 @@ export default class extends Controller {
     const cell = event.target.closest("[data-tooltip]")
     if (!cell) return
 
-    this.tooltip.textContent = cell.dataset.tooltip
+    // The player's ships there, by fleet, under the sector's own lines
+    // (map_interaction_controller.js sets data-unit-tooltip).
+    const units = cell.dataset.unitTooltip
+    this.tooltip.textContent = units ? `${cell.dataset.tooltip}\n${units}` : cell.dataset.tooltip
     this.tooltip.hidden = false
     this.position(event)
   }
@@ -54,6 +57,9 @@ export default class extends Controller {
     let top = event.clientY + offset
     if (left + rect.width > window.innerWidth) left = event.clientX - offset - rect.width
     if (top + rect.height > window.innerHeight) top = event.clientY - offset - rect.height
+    // A tooltip too big to fit on either side of the pointer stays on screen.
+    left = Math.max(0, Math.min(left, window.innerWidth - rect.width))
+    top = Math.max(0, Math.min(top, window.innerHeight - rect.height))
 
     this.tooltip.style.left = `${left}px`
     this.tooltip.style.top = `${top}px`

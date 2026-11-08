@@ -26,6 +26,9 @@
           </div>
         <% end %>
       </dl>
+      <%# Each sector's ships for the map's hover and sector info pane (SectorUnits),
+          read by map_interaction_controller.js. %>
+      <%= tag.div(hidden: true, data: { sector_units: SectorUnits.new(@nation).to_h }) %>
 
       <% [ [ "ships", "Ships" ], [ "planes", "Planes" ], [ "land", "Land units" ], [ "nukes", "Nukes" ] ].each do |key, label| %>
         <section class="pe-nation__roster">

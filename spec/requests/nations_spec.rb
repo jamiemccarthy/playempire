@@ -148,6 +148,45 @@ RSpec.describe "Nations", type: :request do
       end
     end
 
+    # R-95
+    context "with ships in a fleet and out of one, carrying cargo and a plane" do
+      let(:country_name) { "NationShipsAboard" }
+
+      it "gives each sector's ships to the map, by fleet, with their cargo, orders and the plane aboard" do
+        EmpireReplies.use(self, "nations/ships_with_cargo_and_a_plane_aboard") do |world|
+          world.country("NationShipsAboard", "break")
+          capital = world.capital("NationShipsAboard")
+          # Enough tech that the country sees the carrier's and fighter's types.
+          world.deity("edit country #{world.number('NationShipsAboard')} T 400")
+          # Edit keys for a ship: F fleet, f food, m military, R retreat path,
+          # W retreat conditions (1 with the fleet, 2 injured, 4 torpedoed).
+          built = world.deity("build ship #{capital} car")
+          carrier = built.to_s[/\(#(\d+)\)/, 1] or raise "no ship number in #{built.inspect}"
+          world.deity("edit ship #{carrier} E 100 F a f 30 m 5 R yu W 7")
+          world.deity("build ship #{capital} fb")
+          world.deity("build plane #{capital} f1")
+          world.deity("edit plane #{capital} s #{carrier}")
+        end
+        sign_in
+
+        get game_nation_path(game)
+
+        expect(response).to have_http_status(:ok)
+        sectors = JSON.parse(Nokogiri::HTML5(response.body).at_css("[data-sector-units]")["data-sector-units"])
+        capital = sectors.fetch("0,0")
+        expect(capital.fetch("hover")).to eq([ "fleet a: aircraft carrier", "fishing boat" ])
+        fleet_a, loose = capital.fetch("groups")
+        expect(fleet_a.fetch("title")).to eq("Fleet a")
+        carrier = fleet_a.fetch("ships").sole
+        expect(carrier.fetch("title")).to match(/\A#\d+ aircraft carrier\z/)
+        expect(carrier.fetch("stats")).to include([ "Eff", "100%", "Efficiency" ], [ "Mil", "5", "Military" ], [ "Food", "30", "Food" ])
+        expect(carrier.fetch("notes")).to match([ a_string_matching(/\APlanes aboard: #\d+ Sopwith Camel\z/),
+                                                  "Retreat: path yu, when injured or torpedoed, with its fleet" ])
+        expect(loose.fetch("title")).to eq("No fleet")
+        expect(loose.fetch("ships").sole.fetch("stats").first).to eq([ "Eff", "20%", "Efficiency" ])
+      end
+    end
+
     it "lists the country's ships by name" do
       allow(EmpireGateway).to receive(:nation).and_return(nation)
       sign_in
