@@ -109,6 +109,25 @@ tempting the first time a unit panel needs a button.
 Note that `ok` and `own` share a pigment, and `danger` and `foe` share one.
 That is intended: the enemy is the danger.
 
+**Units on the map** — what a unit marker's units are for.
+
+| Token | Meaning |
+|---|---|
+| `--pe-unit-military` | At least one unit there is a military type. |
+| `--pe-unit-economic` | Every unit there is an economic type. |
+| `--pe-unit-edge` | The thin dark outline around every marker, and the inside of a hollow one. |
+
+`--pe-unit-military` shares its pigment with `--pe-allegiance-foe` and
+`--pe-status-danger`. Every marker the map draws is the player's own, so here
+red means military, not hostile. If other countries' units are ever drawn,
+revisit this: a red marker would then read as an enemy. Blue is its own
+pigment, kept clear of the cyan that means the player's own forces. The dark
+edge is what keeps a red marker visible on a map layer's magenta fill.
+
+The marker's size (`--pe-unit-width`, `--pe-unit-height`) follows the map's
+zoom but has a floor in pixels, so hollow and solid stay distinguishable at
+the smallest zoom step.
+
 ### Contrast
 
 Every text token clears WCAG AA (4.5:1) on the surface it is documented
@@ -120,6 +139,11 @@ caption size.
 colored; allegiance is paired with a shape or label on the map, never left to
 hue alone. Roughly one man in twelve cannot separate the red and cyan this
 system uses for foe and own.
+
+One place falls short of this. On a unit marker, hollow and solid (some unit
+below 100% efficiency, or none) is a difference of shape, but military and
+economic differ only by color. The words are in the marker's hover text and
+`aria-label`.
 
 ---
 

@@ -55,8 +55,7 @@
                 </thead>
                 <tbody data-sortable-table-target="body">
                   <% units.each do |unit| %>
-                    <tr data-unit-kind="<%= key %>" data-unit-x="<%= unit["xloc"] %>" data-unit-y="<%= unit["yloc"] %>"
-                        data-unit-label="<%= unit_label(unit) %>">
+                    <%= tag.tr(data: unit_row_data(key, unit)) do %>
                       <% if key == "ships" %>
                         <td data-sort-uid="<%= unit["uid"] %>"><%= unit["uid"] %></td>
                       <% end %>
@@ -68,7 +67,7 @@
                       <td data-sort-location="<%= unit_location_sort_value(unit) %>"><%= unit_location_link(key, unit) %></td>
                       <td data-sort-effic="<%= unit["effic"] %>"><%= unit["effic"] %>%</td>
                       <td data-sort-mobil="<%= unit["mobil"] %>"><%= unit["mobil"] %></td>
-                    </tr>
+                    <% end %>
                   <% end %>
                 </tbody>
               </table>

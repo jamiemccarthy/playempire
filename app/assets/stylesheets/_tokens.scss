@@ -29,6 +29,7 @@
   --pe-palette-ochre:      #c19a4f;  // land, neutral holdings
   --pe-palette-amber:      #e8a33d;  // warning
   --pe-palette-signal-red: #e4483f;  // hostile, destructive
+  --pe-palette-blue:       #6f7dff;  // economic units on the map
 
   // ── Surfaces ────────────────────────────────────────────────────────────
   // Depth comes from luminance alone. There are no shadows in this system: a
@@ -69,6 +70,19 @@
   --pe-status-warning: var(--pe-palette-amber);
   --pe-status-danger:  var(--pe-palette-signal-red);
   --pe-status-ok:      var(--pe-palette-cyan);
+
+  // ── Units on the map ────────────────────────────────────────────────────
+  // What a marker's units are for, not whose they are: every marker drawn is
+  // the player's own, so red here means military, not hostile. The edge is a
+  // thin dark outline that keeps a marker visible on a map layer's magenta
+  // fill, and the inside of a hollow marker.
+  --pe-unit-military: var(--pe-palette-signal-red);
+  --pe-unit-economic: var(--pe-palette-blue);
+  --pe-unit-edge:     var(--pe-palette-abyss);
+  // A marker scales with the map's zoom (em), but never shrinks below the
+  // size at which hollow and solid can still be told apart (px).
+  --pe-unit-width:    max(3px, 0.35em);
+  --pe-unit-height:   max(4px, 0.3em);
 
   // ── Type ────────────────────────────────────────────────────────────────
   // Two families, one job each. Spectral is the printed title of the piece;

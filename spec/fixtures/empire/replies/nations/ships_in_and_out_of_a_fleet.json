@@ -8,7 +8,7 @@
         "journal_after": 0
       },
       "result": {
-        "id": "a175d3c2995d8d53394cbc78e3dc9f14",
+        "id": "b343b567b71ebf73664eeba4c8beaa5c",
         "game": "alpha",
         "country": "NationFleets",
         "deity": false,
@@ -17,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-11-07T19:10:43Z"
+        "opened_at": "2026-11-07T22:29:22Z"
       }
     },
     {
@@ -25,7 +25,7 @@
       "arguments": {},
       "result": {
         "country": {
-          "cnum": 1,
+          "cnum": 2,
           "flags": [
             "flash",
             "beep",
@@ -45,8 +45,8 @@
           "access": 0,
           "milreserve": 0,
           "money": 25000,
-          "login": 1794078643,
-          "logout": 1794078642,
+          "login": 1794090562,
+          "logout": 1794090562,
           "newstim": 0,
           "annotim": 0,
           "tech": 0.0,
@@ -56,8 +56,8 @@
         },
         "ships": [
           {
-            "uid": 0,
-            "owner": 1,
+            "uid": 2,
+            "owner": 2,
             "xloc": 0,
             "yloc": 0,
             "type": 0,
@@ -65,8 +65,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 0,
-            "opx": 33,
-            "opy": -25,
+            "opx": -21,
+            "opy": -21,
             "mission": "none",
             "radius": 0,
             "fleet": "a",
@@ -88,11 +88,16 @@
             "name": "",
             "rflags": [],
             "rpath": "",
-            "type_name": "fb   fishing boat"
+            "type_name": "fb   fishing boat",
+            "type_flags": [
+              "fish",
+              "canal"
+            ],
+            "type_frnge": 0
           },
           {
-            "uid": 1,
-            "owner": 1,
+            "uid": 3,
+            "owner": 2,
             "xloc": 0,
             "yloc": 0,
             "type": 0,
@@ -100,8 +105,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 0,
-            "opx": 33,
-            "opy": -25,
+            "opx": -21,
+            "opy": -21,
             "mission": "none",
             "radius": 0,
             "fleet": "",
@@ -123,7 +128,12 @@
             "name": "",
             "rflags": [],
             "rpath": "",
-            "type_name": "fb   fishing boat"
+            "type_name": "fb   fishing boat",
+            "type_flags": [
+              "fish",
+              "canal"
+            ],
+            "type_frnge": 0
           }
         ],
         "planes": [],

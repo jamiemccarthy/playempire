@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — Map unit markers show military or economic, and unfinished or damaged
+Each unit marker was a small letter (`s`, `p`, `l`) in a sector's corner,
+which read as a dot at normal zoom and repeated what the corner already said.
+It is now a rectangle: red if any unit there is a military type, blue if all
+are economic, hollow if any is below 100% efficiency (**units on the map**,
+R-97). Military is read from each type's own flags and, for a ship, its firing
+range, which the gateway now passes on with each unit (**nation view**), so a
+game with a changed unit configuration is judged by what its types can do.
+New tokens in `_tokens.scss` give the colors (`--pe-unit-*`). Issue #99.
+
 ### 2026-11-07 — One help request per typed text
 The map and the command help pane each fetched the help reply for the line
 being typed, so a pause in typing sent the same request twice. Both now ask

@@ -82,6 +82,22 @@ RSpec.describe Empire::NationView do
       expect(ships.first).to include(uid: 1, owner: 1, xloc: 16, yloc: 8, type: 0,
                                      type_name: "fb   fishing boat", name: "Nellie")
     end
+
+    # R-97
+    it "gives each unit its type's flags, and a ship its type's firing range" do
+      ship_dump = <<~SHIP
+        XDUMP ship 1787568068
+        1 1 16 8 6 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+        2 1 16 8 0 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+        /2
+      SHIP
+      allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
+
+      frigate, fishing_boat = described_class.fetch(session)[:ships]
+
+      expect(frigate).to include(type_name: "frg  frigate", type_flags: [ "semi-land" ], type_frnge: 1)
+      expect(fishing_boat).to include(type_flags: [ "fish", "canal" ], type_frnge: 0)
+    end
   end
 
   # R-17

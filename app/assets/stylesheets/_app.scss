@@ -2185,9 +2185,10 @@ textarea {
 
 // ── Map layers, units and navigation (R-96, R-97, R-98) ─────────────────────
 //
-// Unit markers are letters set in a cell's corners by ::before, so the cell's
-// own text (its designation) is untouched. Each kind has its own corner and
-// letter, not only its own colour.
+// Unit markers are small rectangles set in a cell's corners, so the cell's own
+// text (its designation) is untouched. Each kind has its own corner: ships top
+// left, planes top right, land units bottom left. Red or blue says military
+// or economic; hollow says some unit there is below 100% efficiency.
 
 .pe-map-controls {
   flex: none;
@@ -2237,21 +2238,28 @@ textarea {
   margin-left: auto;
 }
 
+// The outline may spill past the cell's edge; the cells either side of a
+// sector are always the empty gaps between sectors.
 .pe-map__unit {
   position: absolute;
-  font-size: 0.55em;
-  line-height: 1;
-  font-weight: bold;
-  color: var(--pe-text-accent);
+  box-sizing: border-box;
+  width: var(--pe-unit-width);
+  height: var(--pe-unit-height);
+  border: var(--pe-line-width) solid var(--pe-unit-color);
+  background-color: var(--pe-unit-color);
+  outline: var(--pe-line-width) solid var(--pe-unit-edge);
 }
 
-.pe-map__unit--ships { top: 0; left: 0; &::before { content: "s"; } }
-.pe-map__unit--planes { top: 0; right: 0; &::before { content: "p"; } }
-.pe-map__unit--land { bottom: 0; left: 0; &::before { content: "l"; } }
+.pe-map__unit--military { --pe-unit-color: var(--pe-unit-military); }
+.pe-map__unit--economic { --pe-unit-color: var(--pe-unit-economic); }
+.pe-map__unit--damaged { background-color: var(--pe-unit-edge); }
+
+.pe-map__unit--ships { top: 0; left: 0; }
+.pe-map__unit--planes { top: 0; right: 0; }
+.pe-map__unit--land { bottom: 0; left: 0; }
 
 .pe-map__unit--selected {
-  outline: 1px solid var(--pe-text-accent);
-  background-color: var(--pe-surface-overlay);
+  outline-color: var(--pe-text-primary);
 }
 
 // "While you were away" summary above the transcript (R-102).

@@ -33,12 +33,22 @@ module Empire
     # tech level (`xdvisible()` again, verified live: a fresh country sees 3
     # of 37 ship types) — always a superset of whatever the country has
     # actually built, since tech only rises.
+    #
+    # Besides the type's name, each unit carries its type's flags (`type_flags`,
+    # the names of the bits set) and, for a ship, its firing range
+    # (`type_frnge`), which is what Rails reads to tell a military type from an
+    # economic one.
     def self.units_of(decoder, session, table)
       records = Xdump.decode(decoder, session, table)
       return [] if records.empty?
 
-      name_by_type = Xdump.decode(decoder, session, "#{table}-chr").to_h { |chr| [ chr[:type], chr[:name] ] }
-      records.map { |record| record.merge(type_name: name_by_type.fetch(record[:type])) }
+      type_by_id = Xdump.decode(decoder, session, "#{table}-chr").to_h { |chr| [ chr.fetch(:type), chr ] }
+      records.map do |record|
+        chr = type_by_id.fetch(record[:type])
+        type_fields = { type_name: chr.fetch(:name), type_flags: chr.fetch(:flags) }
+        type_fields[:type_frnge] = chr.fetch(:frnge) if table == "ship"
+        record.merge(type_fields)
+      end
     end
     private_class_method :units_of
   end

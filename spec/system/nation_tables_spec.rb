@@ -12,6 +12,7 @@ RSpec.describe "Nation pane unit tables", type: :system do
   # hand; nations_spec.rb records what Empire really sends for each column.
   def ship(uid, fleet, mobil)
     { "uid" => uid, "xloc" => 0, "yloc" => 0, "type_name" => "fb   fishing boat", "name" => "",
+      "type_flags" => [ "fish", "canal" ], "type_frnge" => 0,
       "fleet" => fleet, "effic" => 100, "mobil" => mobil }
   end
 

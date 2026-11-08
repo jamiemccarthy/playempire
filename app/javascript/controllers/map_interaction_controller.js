@@ -800,10 +800,13 @@ export default class extends Controller {
     if (event.target.id === "nation-pane") this.drawUnits()
   }
 
-  // One marker per kind per sector, a corner badge in the cell whose title
-  // names the units there. Only what the Nation pane lists is drawn, and that
-  // is the player's own units from the player's own session. A unit in a
-  // sector the map has no cell for is not drawn.
+  // One marker per kind per sector, a rectangle in the cell's corner whose
+  // label names the units there. It is red if any of them is military (the
+  // row's data-unit-military, from NationsHelper#unit_military?), else blue,
+  // and hollow if any is below 100% efficiency, else solid. Only what the
+  // Nation pane lists is drawn, and that is the player's own units from the
+  // player's own session. A unit in a sector the map has no cell for is not
+  // drawn.
   drawUnits() {
     for (const old of this.element.querySelectorAll(".pe-map__unit")) old.remove()
 
@@ -812,17 +815,26 @@ export default class extends Controller {
       const kind = row.dataset.unitKind
       if (!(kind in this.constructor.UNIT_KINDS)) continue
       const key = `${kind}:${row.dataset.unitX},${row.dataset.unitY}`
-      if (!groups.has(key)) groups.set(key, { kind, x: row.dataset.unitX, y: row.dataset.unitY, labels: [] })
-      groups.get(key).labels.push(row.dataset.unitLabel)
+      if (!groups.has(key)) {
+        groups.set(key, { kind, x: row.dataset.unitX, y: row.dataset.unitY, labels: [], military: false, damaged: false })
+      }
+      const group = groups.get(key)
+      group.labels.push(row.dataset.unitLabel)
+      if (row.dataset.unitMilitary === "true") group.military = true
+      if (Number(row.dataset.unitEffic) < 100) group.damaged = true
     }
 
-    for (const { kind, x, y, labels } of groups.values()) {
+    for (const { kind, x, y, labels, military, damaged } of groups.values()) {
       const cell = this.cellAt(x, y)
       if (!cell) continue
       const marker = document.createElement("span")
       marker.className = `pe-map__unit pe-map__unit--${kind}`
+      marker.classList.add(military ? "pe-map__unit--military" : "pe-map__unit--economic")
+      if (damaged) marker.classList.add("pe-map__unit--damaged")
       marker.dataset.unitKind = kind
-      const description = `${this.constructor.UNIT_KINDS[kind]}${labels.length > 1 ? "s" : ""}: ${labels.join(", ")}`
+      const traits = [military ? "military" : "economic"]
+      if (damaged) traits.push("below 100% efficiency")
+      const description = `${this.constructor.UNIT_KINDS[kind]}${labels.length > 1 ? "s" : ""}: ${labels.join(", ")} (${traits.join(", ")})`
       marker.setAttribute("role", "img")
       marker.setAttribute("aria-label", description)
       marker.title = description

@@ -29,17 +29,30 @@ RSpec.describe "Map layers, units and navigation", type: :system do
     end
   end
 
+  # How the map draws a marker doesn't depend on how Empire prints a unit, so
+  # these are written by hand; nations_spec.rb records which real unit types
+  # the Nation pane counts as military. One marker of each style: at 2,0 a
+  # full-strength destroyer (solid red) and an unfinished recon plane (hollow
+  # blue); at 0,0 a full-strength fishing boat (solid blue), and a supply unit
+  # with a half-built infantry unit (hollow red: any military, any unfinished).
+  def unit(uid, name, type_name, flags, x, effic, frnge: nil)
+    { "uid" => uid, "name" => name, "type_name" => type_name, "type_flags" => flags,
+      "xloc" => x, "yloc" => 0, "effic" => effic, "mobil" => 30 }.merge(frnge ? { "type_frnge" => frnge } : {})
+  end
+
   let(:nation) do
     {
       "country" => { "xcap" => 300, "ycap" => 0 },
       "ships" => [
-        { "uid" => 1, "name" => "Ariadne", "type_name" => "destroyer", "xloc" => 2, "yloc" => 0, "effic" => 100, "mobil" => 30 }
+        unit(1, "Ariadne", "dd   destroyer", %w[dchrg], 2, 100, frnge: 3),
+        unit(4, "Nellie", "fb   fishing boat", %w[fish canal], 0, 100, frnge: 0)
       ],
       "planes" => [
-        { "uid" => 2, "name" => "", "type_name" => "fighter 1", "xloc" => 2, "yloc" => 0, "effic" => 100, "mobil" => 30 }
+        unit(2, "Scout", "re   recon", %w[spy], 2, 10)
       ],
       "land" => [
-        { "uid" => 3, "name" => "", "type_name" => "infantry", "xloc" => 0, "yloc" => 0, "effic" => 100, "mobil" => 30 }
+        unit(3, "Depot", "sup  supply", %w[supply light], 0, 100),
+        unit(5, "Rifles", "inf  infantry", [], 0, 50)
       ],
       "nukes" => []
     }
@@ -156,11 +169,52 @@ RSpec.describe "Map layers, units and navigation", type: :system do
 
   # R-97
   describe "units on the map" do
-    it "draws the player's ships, planes and land units in their sectors" do
-      expect(cell(2, 0)).to have_css(".pe-map__unit--ships[aria-label='ship: Ariadne']", visible: :all)
-      expect(cell(2, 0)).to have_css(".pe-map__unit--planes[aria-label='plane: fighter 1']", visible: :all)
-      expect(cell(0, 0)).to have_css(".pe-map__unit--land[aria-label='land unit: infantry']", visible: :all)
-      expect(page).to have_css(".pe-map__unit", count: 3, visible: :all)
+    def marker_style(x, y, kind)
+      page.evaluate_script(<<~JS)
+        (function () {
+          var style = getComputedStyle(document.querySelector("td[data-x='#{x}'][data-y='#{y}'] .pe-map__unit--#{kind}"));
+          return { border: style.borderTopColor, fill: style.backgroundColor, outline: style.outlineColor,
+                   width: parseFloat(style.width), height: parseFloat(style.height) };
+        })()
+      JS
+    end
+
+    it "draws one marker per kind per sector, saying whether its units are military and whether any is below 100%" do
+      expect(cell(2, 0)).to have_css(".pe-map__unit--ships[aria-label='ship: Ariadne (military)']", visible: :all)
+      expect(cell(2, 0)).to have_css(".pe-map__unit--planes[aria-label='plane: Scout (economic, below 100% efficiency)']", visible: :all)
+      expect(cell(0, 0)).to have_css(".pe-map__unit--ships[aria-label='ship: Nellie (economic)']", visible: :all)
+      expect(cell(0, 0)).to have_css(".pe-map__unit--land[aria-label='land units: Depot, Rifles (military, below 100% efficiency)']",
+                                      visible: :all)
+      expect(page).to have_css(".pe-map__unit", count: 4, visible: :all)
+    end
+
+    it "draws military red and economic blue, solid when every unit is at 100% and hollow otherwise" do
+      solid_red = marker_style(2, 0, "ships")
+      hollow_blue = marker_style(2, 0, "planes")
+      solid_blue = marker_style(0, 0, "ships")
+      hollow_red = marker_style(0, 0, "land")
+
+      expect(solid_red["border"]).to eq(hollow_red["border"])
+      expect(solid_blue["border"]).to eq(hollow_blue["border"])
+      expect(solid_red["border"]).not_to eq(solid_blue["border"])
+
+      expect(solid_red["fill"]).to eq(solid_red["border"])
+      expect(solid_blue["fill"]).to eq(solid_blue["border"])
+      expect(hollow_red["fill"]).not_to eq(hollow_red["border"])
+      expect(hollow_blue["fill"]).not_to eq(hollow_blue["border"])
+    end
+
+    it "keeps markers edged in dark on a map layer's fill, and large enough to read at the smallest zoom" do
+      click_button "Efficiency"
+      expect(cell(0, 0)["data-layer-fill"]).to eq("80")
+      expect(marker_style(0, 0, "land")["outline"]).to eq(marker_style(0, 0, "land")["fill"])
+
+      zoom = -> { page.evaluate_script("getComputedStyle(document.querySelector('.pe-shell__map-body')).getPropertyValue('--pe-map-zoom')").to_f }
+      6.times { click_button "Zoom out" }
+      expect(zoom.call).to eq(0.6)
+      smallest = marker_style(0, 0, "land")
+      expect(smallest["width"]).to be >= 3
+      expect(smallest["height"]).to be >= 4
     end
 
     it "leaves the sector's own designation text alone" do

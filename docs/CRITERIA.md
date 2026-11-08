@@ -178,7 +178,7 @@ table disagree.
 | R-94 | a message, flash or inform arriving while the page is hidden | the tab title counts them and clears when the page is visible; a browser notification only if the player turned them on; a new message from the app's own messaging counts the same way, through an alert that is not a transcript line | automated |
 | R-95 | a click on a sector, when it is not filling a sector argument into the command | the cell is boxed in the panel's dotted line, keeping any layer fill; a second click on it clears the selection; the always-present panel beside the map shows an owned sector (its designation with any change waiting for the next update, and the designation's name under it inside the column, its figures under short labels, two label/value pairs to a row, with in-ground ore, gold, fert, crude and uran under the sector table's labels), with no scrolling either way even when the sector holds every item; its one button, Designate, fills the command field without sending; a click that fills a sector into the command leaves the panel as it was; a sector in sight but not owned shows only its coordinates and "In sight", one out of sight only its coordinates; with nothing selected the panel is blank and keeps its size; its bottom edge stays inside the map pane; a click between two sectors (x + y odd) selects nothing, fills nothing and shows no tooltip | automated |
 | R-96 | each map layer button | colors each owned sector from the map pane's own data, with exactly one button pressed (None at first); no Food button in a game that doesn't use food; no Empire call | automated |
-| R-97 | the player's units | each is drawn at its location from the player's own `xdump` data; the Nation pane's rows link to them | automated |
+| R-97 | the player's units, military and economic types, at 100% efficiency and below | each kind is drawn once per sector at its location from the player's own `xdump` data, red if any unit there is a military type by its type's flags and firing range, else blue, hollow if any is below 100% efficiency, else solid, with a dark edge and a minimum size; its label says which; the Nation pane's rows link to them | automated |
 | R-98 | zoom and "Show capital"; scrolling the map pane | change only the view; no Empire call; the controls row stays in view as the map and sector table scroll, its zoom buttons the layer buttons' size | automated |
 | R-99 | the sector table | lists only the player's own sectors, from their own `xdump sect`; sorting contacts nothing; a click on a sector's coordinates selects it on the map without scrolling the pane | automated |
 | R-100 | the warnings pane | after an update, in a game that uses food, `starvation` runs on the player's own session within the per-country read limit, and never in one that doesn't; the report shows, with its turn, only when it names something that will starve, and the pane says "(none)" otherwise; the budget never shows here | automated |
@@ -218,13 +218,15 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-11-01)
+## Status (2026-11-07)
 
 **Not yet covered**: X-1, X-3 (no game has finished yet).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 
-**Partial coverage**: R-90 — the specs check the clock's markup and its
+**Partial coverage**: R-18 — no spec has a unit whose type the country's
+tech can't see, and such a unit fails the whole nation read (#101).
+R-90 — the specs check the clock's markup and its
 replacement on a turn change, but nothing runs the countdown in a browser.
 R-93 — a click on a link is checked in a browser; Enter on a focused link is
 not (it is a native `<button>`, so Enter fires the same click).

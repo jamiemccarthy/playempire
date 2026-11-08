@@ -15,7 +15,7 @@ RSpec.describe "Nations", type: :request do
                      "happiness" => 0.0, "btu" => 640, "milreserve" => 0, "login" => 1_787_531_353 },
       "ships" => [
         { "uid" => 1, "owner" => 1, "xloc" => 16, "yloc" => 8, "type" => 0, "type_name" => "fb   fishing boat",
-         "effic" => 100, "mobil" => 50, "name" => "Nellie" }
+         "type_flags" => [ "fish", "canal" ], "type_frnge" => 0, "effic" => 100, "mobil" => 50, "name" => "Nellie" }
       ],
       "planes" => [], "land" => [], "nukes" => []
     }
@@ -84,6 +84,42 @@ RSpec.describe "Nations", type: :request do
         expect(rows.map(&:first)).to all(match(/\A\d+\z/))
         expect(rows.map(&:first).uniq.size).to eq(2)
         expect(rows.map { |row| row[3] }).to contain_exactly("a", "")
+      end
+    end
+
+    # R-97
+    context "with a military and an economic unit of each kind the map draws" do
+      let(:country_name) { "NationKinds" }
+
+      it "marks each unit's row military or economic from its type, with its efficiency" do
+        EmpireReplies.use(self, "nations/military_and_economic_units") do |world|
+          world.country("NationKinds", "break")
+          capital = world.capital("NationKinds")
+          # A country sees only the unit types its tech reaches; no plane or
+          # land unit type is in reach at a new country's tech of 0.
+          world.deity("edit country #{world.number('NationKinds')} T 200")
+          # The deity builds ex nihilo at the type's minimum efficiency; `edit`
+          # then brings the units already in the sector to 100, so the second
+          # type of each kind stays unfinished. Efficiency is `E` for a ship
+          # and `e` for a plane or land unit.
+          world.deity("build ship #{capital} fb", "edit ship #{capital} E 100", "build ship #{capital} dd")
+          world.deity("build plane #{capital} re", "edit plane #{capital} e 100", "build plane #{capital} f1")
+          world.deity("build land #{capital} sup", "edit unit #{capital} e 100", "build land #{capital} inf")
+        end
+        sign_in
+
+        get game_nation_path(game)
+
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML5(response.body).css("tr[data-unit-kind]").to_h do |row|
+          [ row.at_css("td[data-sort-type]").text.split.first,
+            [ row["data-unit-kind"], row["data-unit-military"], row["data-unit-effic"].to_i ] ]
+        end
+        expect(rows).to eq(
+          "fb" => [ "ships", "false", 100 ], "dd" => [ "ships", "true", 20 ],
+          "re" => [ "planes", "false", 100 ], "f1" => [ "planes", "true", 10 ],
+          "sup" => [ "land", "false", 100 ], "inf" => [ "land", "true", 10 ]
+        )
       end
     end
 

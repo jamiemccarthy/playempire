@@ -76,11 +76,17 @@ just advances the world (`nation-levels.md` § The update).
   or `census` gives the numbers. The choice is remembered in the browser and
   sends nothing to the game. Then zoom out, zoom in, **Show capital**, and
   open the map full-size. The map scrolls; there are no pan buttons.
-- **Marks in a sector's corners** show where the player's own units are: a very
-  small `s` top-left for ships, `p` top-right for planes, `l` bottom-left for
-  land units. At normal zoom they look like dots. There's one mark per kind,
-  however many units are there, and holding the pointer right on a mark names
-  them. Nukes and other countries' units aren't marked.
+- **Small rectangles in a sector's corners** show where the player's own units
+  are: top-left for ships, top-right for planes, bottom-left for land units.
+  There's one rectangle per kind, however many units are there. It is **red**
+  if any of them is a military type and **blue** if all are economic (fishing
+  boats, cargo ships, tankers, recon planes and satellites, supply units,
+  trains, radar units and the like). It is **solid** when every unit there is
+  at 100% efficiency and **hollow** when any is below, which includes a unit
+  still being built: new ships start at 20%, new planes and land units at 10%.
+  Holding the pointer right on a rectangle names the units and says military
+  or economic, and whether any is below 100%. Nukes and other countries' units
+  aren't marked.
 - **Clicking a sector** selects it and fills the **sector box** beside the
   map:
   - a sector the player owns: coordinates, designation (a pending change

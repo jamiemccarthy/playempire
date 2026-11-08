@@ -77,6 +77,35 @@ module NationsHelper
   # The unit kinds the map draws as markers (R-97); nukes stay in the table only.
   MAPPED_UNIT_KINDS = %w[ships planes land].freeze
 
+  # Whether a unit's type is military, read from the type's own flags (and a
+  # ship's firing range) as the gateway passes them on, so a game with a
+  # changed unit configuration is judged by what its types can do rather than
+  # by their names (R-97). Economic is everything else.
+  MILITARY_SHIP_FLAGS = %w[torp dchrg plane miss mine sweep sub-torp land anti-missile].freeze
+  MILITARY_PLANE_FLAGS = %w[tactical bomber intercept escort missile cargo para].freeze
+  ECONOMIC_LAND_FLAGS = %w[supply radar].freeze
+
+  def unit_military?(kind, unit)
+    flags = unit.fetch("type_flags")
+    case kind
+    when "ships" then unit.fetch("type_frnge").positive? || flags.intersect?(MILITARY_SHIP_FLAGS)
+    when "planes" then flags.intersect?(MILITARY_PLANE_FLAGS)
+    when "land" then !flags.intersect?(ECONOMIC_LAND_FLAGS)
+    else false
+    end
+  end
+
+  # The data a unit's table row carries for its kind's map marker
+  # (map_interaction_controller.js, drawUnits): where it is and what to call
+  # it, and for a kind the map draws, whether its type is military and how
+  # efficient it is.
+  def unit_row_data(kind, unit)
+    data = { unit_kind: kind, unit_x: unit["xloc"], unit_y: unit["yloc"], unit_label: unit_label(unit) }
+    return data unless MAPPED_UNIT_KINDS.include?(kind)
+
+    data.merge(unit_military: unit_military?(kind, unit), unit_effic: unit["effic"])
+  end
+
   # A unit's location as a button that points the map at it: the same
   # data-coordinate attributes a transcript coordinate carries (so the map
   # scrolls to and selects the sector), plus the unit kind so the map can
