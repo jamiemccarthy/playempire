@@ -217,12 +217,12 @@ RSpec.describe "Map layers, units and navigation", type: :system do
       expect(smallest["height"]).to be >= 4
     end
 
-    it "lists a sector's ships in the sector's own hover, and gives the ship marker no hover of its own" do
+    it "lists a sector's units in the sector's own hover, and gives the markers no hover of their own" do
       cell(2, 0).hover
 
-      expect(page).to have_css(".pe-map__tooltip:not([hidden])", text: /\(2, 0\).*\nAriadne\z/m)
+      expect(page).to have_css(".pe-map__tooltip:not([hidden])", text: /\(2, 0\).*\nAriadne\nScout\z/m)
       expect(cell(2, 0).find(".pe-map__unit--ships", visible: :all)[:title]).to be_blank
-      expect(cell(2, 0).find(".pe-map__unit--planes", visible: :all)[:title]).to be_present
+      expect(cell(2, 0).find(".pe-map__unit--planes", visible: :all)[:title]).to be_blank
     end
 
     it "wraps a long line of ships in the hover and keeps the hover on screen" do

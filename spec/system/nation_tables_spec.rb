@@ -18,13 +18,26 @@ RSpec.describe "Nation pane unit tables", type: :system do
 
   let(:ships) { [ ship(4, "b", 30), ship(7, "", 10), ship(9, "a", 20) ] }
 
+  def plane(uid, wing)
+    { "uid" => uid, "xloc" => 0, "yloc" => 0, "type_name" => "f1   Sopwith Camel", "type_flags" => [ "intercept" ],
+      "wing" => wing, "effic" => 100, "mobil" => 30, "ship" => nil, "land" => nil }
+  end
+
+  def land_unit(uid, army)
+    { "uid" => uid, "xloc" => 0, "yloc" => 0, "type_name" => "inf  infantry", "type_flags" => [],
+      "army" => army, "effic" => 100, "mobil" => 30, "ship" => nil, "land" => nil }
+  end
+
+  let(:planes) { [ plane(12, "c"), plane(3, "") ] }
+  let(:land) { [ land_unit(8, ""), land_unit(5, "d") ] }
+
   before do
     allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "sess-1", "phase" => "playing" })
     @gateway_calls = Hash.new(0)
     allow(EmpireGateway).to receive(:send_line) { @gateway_calls[:send_line] += 1 }
     allow(EmpireGateway).to receive(:nation) do
       @gateway_calls[:nation] += 1
-      { "country" => { "xcap" => 0, "ycap" => 0 }, "ships" => ships, "planes" => [], "land" => [], "nukes" => [] }
+      { "country" => { "xcap" => 0, "ycap" => 0 }, "ships" => ships, "planes" => planes, "land" => land, "nukes" => [] }
     end
     allow(EmpireGateway).to receive(:close_session)
     allow(EmpireGateway).to receive(:sector_map) do
@@ -40,19 +53,35 @@ RSpec.describe "Nation pane unit tables", type: :system do
     find("h4", text: /\ANation/i).click_button("Open")
   end
 
-  def ship_numbers
-    page.all("#nation-pane tr[data-unit-kind='ships'] td:first-child", visible: :all).map(&:text)
+  def numbers(kind)
+    page.all("#nation-pane tr[data-unit-kind='#{kind}'] td:first-child", visible: :all).map(&:text)
+  end
+
+  def ship_numbers = numbers("ships")
+
+  def table(title)
+    page.find("#nation-pane .pe-nation__roster", text: title, visible: :all)
+  end
+
+  # R-127
+  it "gives each plane and land unit its number and its wing or army, empty for one in none" do
+    expect(table("Planes").all("thead th").map { |th| th.text.strip }).to eq([ "No.", "Name", "Type", "Wing", "Location", "Efficiency", "Mobility" ])
+    expect(table("Land units").all("thead th").map { |th| th.text.strip }).to eq([ "No.", "Name", "Type", "Army", "Location", "Efficiency", "Mobility" ])
+    expect(table("Planes").all("tbody tr").map { |tr| tr.all("td").values_at(0, 3).map(&:text) }).to eq([ %w[12 c], [ "3", "" ] ])
+
+    within(table("Land units")) { click_button "Army" }
+    expect(numbers("land")).to eq(%w[5 8])
   end
 
   # R-127
   it "sorts the ship table by a clicked heading, keeping the sort when the pane refreshes" do
     calls_before = @gateway_calls.dup
 
-    within("#nation-pane") { click_button "Fleet" }
+    within(table("Ships")) { click_button "Fleet" }
     expect(ship_numbers).to eq(%w[4 9 7])
-    within("#nation-pane") { click_button "Fleet" }
+    within(table("Ships")) { click_button "Fleet" }
     expect(ship_numbers).to eq(%w[7 9 4])
-    within("#nation-pane") { click_button "Mobility" }
+    within(table("Ships")) { click_button "Mobility" }
     expect(ship_numbers).to eq(%w[4 9 7])
     expect(@gateway_calls).to eq(calls_before)
 

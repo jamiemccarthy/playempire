@@ -63,6 +63,12 @@ module NationsHelper
     unit["type_name"] || "unknown type #{unit['type']}"
   end
 
+  # The column holding a unit's group letter, for the kinds whose table shows
+  # a number and a group (R-127): fleet, wing or army. Nil for nukes.
+  UNIT_GROUP_COLUMNS = { "ships" => "fleet", "planes" => "wing", "land" => "army" }.freeze
+
+  def unit_group_column(kind) = UNIT_GROUP_COLUMNS[kind]
+
   # A column heading that sorts its unit table (sortable_table_controller.js):
   # `key` names the `data-sort-<key>` attribute each row's cell carries, and
   # `kind` is "number" or "text".

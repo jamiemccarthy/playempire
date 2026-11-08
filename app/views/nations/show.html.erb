@@ -43,13 +43,14 @@
               <table class="pe-nation__table">
                 <thead>
                   <tr>
-                    <% if key == "ships" %>
+                    <% group = unit_group_column(key) %>
+                    <% if group %>
                       <%= unit_sort_heading("No.", "uid", "number") %>
                     <% end %>
                     <%= unit_sort_heading("Name", "name", "text") %>
                     <%= unit_sort_heading("Type", "type", "text") %>
-                    <% if key == "ships" %>
-                      <%= unit_sort_heading("Fleet", "fleet", "text") %>
+                    <% if group %>
+                      <%= unit_sort_heading(group.capitalize, "group", "text") %>
                     <% end %>
                     <%= unit_sort_heading("Location", "location", "text") %>
                     <%= unit_sort_heading("Efficiency", "effic", "number") %>
@@ -59,13 +60,13 @@
                 <tbody data-sortable-table-target="body">
                   <% units.each do |unit| %>
                     <%= tag.tr(data: unit_row_data(key, unit)) do %>
-                      <% if key == "ships" %>
+                      <% if group %>
                         <td data-sort-uid="<%= unit["uid"] %>"><%= unit["uid"] %></td>
                       <% end %>
                       <td data-sort-name="<%= unit_label(unit) %>"><%= unit_label(unit) %></td>
                       <td data-sort-type="<%= unit_type_label(unit) %>"><%= unit_type_label(unit) %></td>
-                      <% if key == "ships" %>
-                        <td data-sort-fleet="<%= unit["fleet"] %>"><%= unit["fleet"] %></td>
+                      <% if group %>
+                        <td data-sort-group="<%= unit[group] %>"><%= unit[group] %></td>
                       <% end %>
                       <td data-sort-location="<%= unit_location_sort_value(unit) %>"><%= unit_location_link(key, unit) %></td>
                       <td data-sort-effic="<%= unit["effic"] %>"><%= unit["effic"] %>%</td>

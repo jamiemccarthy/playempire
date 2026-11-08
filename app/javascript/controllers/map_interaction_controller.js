@@ -68,7 +68,7 @@ export default class extends Controller {
     this.lastHelpText = ""
     this.zoomIndex = 2
     this.selectedUnit = null
-    // Each sector's ships, keyed "x,y", from the Nation pane (SectorUnits).
+    // Each sector's units, keyed "x,y", from the Nation pane (SectorUnits).
     this.sectorUnits = {}
     // The full name of the command being typed, from the help endpoint. The
     // route check applies different rules per command.
@@ -735,9 +735,10 @@ export default class extends Controller {
     })
   }
 
-  // The player's ships in the selected sector, grouped by fleet (then those in
-  // no fleet), as SectorUnits built them: each ship's title, its figures in
-  // the same two-pairs-to-a-row list as the sector's, and its notes.
+  // The player's ships, planes and land units in the selected sector, grouped
+  // by fleet, wing or army (then those in none), as SectorUnits built them:
+  // each unit's title, its figures in the same two-pairs-to-a-row list as the
+  // sector's, and its notes.
   renderUnits(units) {
     const area = this.card.querySelector("[data-inspector-field='units']")
     area.hidden = !units
@@ -753,17 +754,17 @@ export default class extends Controller {
       heading.className = "pe-inspector__group-title"
       heading.textContent = group.title
       section.append(heading)
-      for (const ship of group.ships) {
+      for (const unit of group.units) {
         const item = document.createElement("div")
         item.className = "pe-inspector__unit"
         const title = document.createElement("p")
         title.className = "pe-inspector__unit-title"
-        title.textContent = ship.title
+        title.textContent = unit.title
         const stats = document.createElement("dl")
         stats.className = "pe-inspector__stats"
-        stats.append(...this.statPairs(ship.stats))
+        stats.append(...this.statPairs(unit.stats))
         item.append(title, stats)
-        for (const text of ship.notes) {
+        for (const text of unit.notes) {
           const note = document.createElement("p")
           note.className = "pe-inspector__unit-note"
           note.textContent = text
@@ -859,10 +860,12 @@ export default class extends Controller {
   // player's own session. A unit in a sector the map has no cell for is not
   // drawn.
   //
-  // A sector's ships are also listed by fleet in the sector's own hover
-  // (data-unit-tooltip, which map_controller.js adds under the sector's
-  // lines) and in the ship marker's label, which has no hover of its own so
-  // that only one tooltip shows.
+  // A sector's units are also listed by fleet, wing or army in the sector's
+  // own hover (data-unit-tooltip, which map_controller.js adds under the
+  // sector's lines) and each kind's in its marker's label. A marker has no
+  // hover of its own, so only one tooltip shows. A plane or land unit aboard
+  // a ship or land unit is listed under its carrier, so a marker whose units
+  // are all aboard says so.
   drawUnits() {
     for (const old of this.element.querySelectorAll(".pe-map__unit")) old.remove()
     for (const old of this.element.querySelectorAll("[data-unit-tooltip]")) delete old.dataset.unitTooltip
@@ -900,12 +903,11 @@ export default class extends Controller {
       const traits = [military ? "military" : "economic"]
       if (damaged) traits.push("below 100% efficiency")
       const plural = labels.length > 1 ? "s" : ""
-      const ships = kind === "ships" && this.sectorUnits[`${x},${y}`]
-      const listed = ships ? ships.hover.join("; ") : labels.join(", ")
+      const lines = this.sectorUnits[`${x},${y}`]?.labels?.[kind]
+      const listed = lines ? lines.join("; ") : `${labels.join(", ")}, all aboard other units`
       const description = `${this.constructor.UNIT_KINDS[kind]}${plural}: ${listed} (${traits.join(", ")})`
       marker.setAttribute("role", "img")
       marker.setAttribute("aria-label", description)
-      if (!ships) marker.title = description
       cell.appendChild(marker)
     }
     this.applyUnitSelection()

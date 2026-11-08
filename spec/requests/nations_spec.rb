@@ -179,7 +179,7 @@ RSpec.describe "Nations", type: :request do
         expect(capital.fetch("hover")).to eq([ "fleet a: aircraft carrier", "fishing boat" ])
         fleet_a, loose = capital.fetch("groups")
         expect(fleet_a.fetch("title")).to eq("Fleet a")
-        carrier = fleet_a.fetch("ships").sole
+        carrier = fleet_a.fetch("units").sole
         expect(carrier.fetch("title")).to match(/\A#\d+ aircraft carrier\z/)
         # Spd, Rng and Fir are what `sstat *` printed for these ships in the
         # same recording world: 59, 3 and 2 for the carrier at tech 600, and
@@ -193,10 +193,57 @@ RSpec.describe "Nations", type: :request do
           "Retreat: path yu, when injured or torpedoed, with its fleet"
         ])
         expect(loose.fetch("title")).to eq("No fleet")
-        expect(loose.fetch("ships").sole.fetch("stats").map { |label, value, _| [ label, value ] }).to eq([
+        expect(loose.fetch("units").sole.fetch("stats").map { |label, value, _| [ label, value ] }).to eq([
           [ "Eff", "20%" ], [ "Mob", "0" ], [ "Tech", "0" ], [ "Spd", "10" ],
           [ "Civ", "0/300" ], [ "Mil", "0/10" ], [ "Food", "0/900" ], [ "Uw", "0/15" ]
         ])
+      end
+    end
+
+    # R-97
+    context "with planes in a wing and out of one, land units in an army and out of one, and a plane aboard a ship" do
+      let(:country_name) { "NationWingsArmies" }
+
+      it "lists planes by wing and land units by army, with the plane aboard under its ship" do
+        EmpireReplies.use(self, "nations/wings_armies_and_a_plane_aboard") do |world|
+          world.country("NationWingsArmies", "break")
+          capital = world.capital("NationWingsArmies")
+          world.deity("edit country #{world.number('NationWingsArmies')} T 400")
+          build = lambda do |what|
+            reply = world.deity("build #{what}").to_s
+            reply[/#(\d+)/, 1] or raise "no unit number in #{reply}"
+          end
+          carrier = build.call("ship #{capital} car")
+          # Edit keys: w a plane's wing, s the ship it is on; a a land unit's
+          # army, F its fortification, Z the efficiency it retreats below, f food.
+          2.times { world.deity("edit plane #{build.call("plane #{capital} f1")} w a") }
+          build.call("plane #{capital} re")
+          world.deity("edit plane #{build.call("plane #{capital} f1")} s #{carrier}")
+          world.deity("edit unit #{build.call("land #{capital} inf")} a b F 10 Z 30 f 20")
+          world.deity("edit unit #{build.call("land #{capital} inf")} a b")
+          build.call("land #{capital} art")
+        end
+        sign_in
+
+        get game_nation_path(game)
+
+        expect(response).to have_http_status(:ok)
+        html = Nokogiri::HTML5(response.body)
+        capital = JSON.parse(html.at_css("[data-sector-units]")["data-sector-units"]).fetch("0,0")
+        expect(capital.fetch("hover")).to eq([
+          "aircraft carrier", "wing a: 2 Sopwith Camels", "recon", "army b: 2 infantry units", "artillery"
+        ])
+        groups = capital.fetch("groups").to_h { |group| [ group.fetch("title"), group.fetch("units") ] }
+        expect(groups.keys).to eq([ "No fleet", "Wing a", "No wing", "Army b", "No army" ])
+        expect(groups.fetch("No fleet").sole.fetch("notes").first).to match(/\APlanes aboard: #\d+ Sopwith Camel \(holds/)
+        fortified = groups.fetch("Army b").first
+        expect(fortified.fetch("stats").map { |label, value, _| [ label, value ] })
+          .to include([ "Fort", "10" ], [ "Ret", "30%" ], [ "Food", "20" ])
+
+        wings = html.css("tr[data-unit-kind='planes'] td[data-sort-group]").map(&:text)
+        armies = html.css("tr[data-unit-kind='land'] td[data-sort-group]").map(&:text)
+        expect(wings).to contain_exactly("a", "a", "", "")
+        expect(armies).to contain_exactly("b", "b", "")
       end
     end
 

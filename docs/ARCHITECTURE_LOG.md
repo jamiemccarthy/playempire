@@ -12,6 +12,18 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — Planes and land units in the sector hover and info pane
+`SectorUnits` now groups planes by wing and land units by army as it does
+ships by fleet. The sector's hover lists all three kinds, each marker's label
+its own kind's, and no marker keeps a hover of its own. The sector info pane
+lists each plane with its range, hardening, flags and any nuke, and each land
+unit with its fortification, retreat percentage and cargo. A plane or land
+unit aboard a ship or land unit appears only under its carrier. The Nation
+pane's plane and land unit tables gain number and wing or army columns, as
+the ship table had (**units on the map**, **sector inspector**, **Nation
+pane**, R-95, R-97, R-127). A unit's stopped note now says what `stop` means:
+no repairs or production until the update. Issue #97.
+
 ### 2026-11-07 — Ship figures and cargo against capacity
 The **nation view** now passes on each ship type's base speed, firing range
 and gun limit with the tech they are for, its places for planes and land

@@ -84,12 +84,13 @@ just advances the world (`nation-levels.md` § The update).
   trains, radar units and the like). It is **solid** when every unit there is
   at 100% efficiency and **hollow** when any is below, which includes a unit
   still being built: new ships start at 20%, new planes and land units at 10%.
-  Holding the pointer anywhere on a sector lists the player's ships there
-  under the sector's own details: one line per fleet (`fleet a: 2
-  destroyers, cargo ship`), then the ships in no fleet. A named ship appears
-  by name, the rest by type with a count. Holding it right on a plane or
-  land unit rectangle names those units and says military or economic, and
-  whether any is below 100%. Nukes and other countries' units aren't marked.
+  Holding the pointer anywhere on a sector lists the player's units there
+  under the sector's own details: ships, then planes, then land units, one
+  line per fleet, wing or army (`fleet a: 2 destroyers, cargo ship`,
+  `wing a: 2 Sopwith Camels`), then each kind's units in none. A named ship
+  appears by name, the rest by type with a count. A plane or land unit
+  aboard a ship or another land unit isn't listed on its own; the sector box
+  shows it under its carrier. Nukes and other countries' units aren't marked.
 - **Clicking a sector** selects it and fills the **sector box** beside the
   map:
   - a sector the player owns: coordinates, designation (a pending change
@@ -101,15 +102,19 @@ just advances the world (`nation-levels.md` § The update).
     and scouting are how to learn more; `diplomacy-and-communication.md` §
     Scouting);
   - a remembered or never-seen sector: coordinates only;
-  - any sector with the player's ships, at sea too: under the rest, the ships
-    by fleet ("Fleet a", then "No fleet"), each with its number (what ship
-    commands take), type and name, efficiency, mobility and tech; its speed
+  - any sector with the player's units, at sea too: under the rest, ships by
+    fleet, planes by wing and land units by army ("Fleet a", "No fleet",
+    "Wing a", "No wing", ...), each with its number (what unit commands
+    take), type and name, efficiency, mobility and tech. A ship adds its speed
     (Spd), firing range (Rng) and how many guns it can fire (Fir), the same
     figures `sstat` prints, which grow when the ship's tech is well above its
-    type's; its cargo against what it can carry (`Food 12/60`); the planes or
-    land units aboard and how many it holds; and whether it is stopped, on a
-    mission or has retreat orders. A long list scrolls on its own. It's as fresh as the
-    Nation pane, which reloads after each command.
+    type's, and its cargo against what it can carry (`Food 12/60`). A plane
+    adds the range it's set to fly and any nuke it carries; a land unit its
+    fortification (Fort), the efficiency it retreats below (Ret, set with
+    `morale`) and its cargo. Units aboard show under their carrier. Each also
+    says whether it is stopped (no repairs or production until the update),
+    on a mission or has retreat orders. A long list scrolls on its own. It's
+    as fresh as the Nation pane, which reloads after each command.
 - **The sector table**, below the map (scroll the map pane down to reach
   it): one row for each sector the player owns, with its coordinates,
   designation, efficiency, mobility, civilians, military, food and the
@@ -147,10 +152,11 @@ just advances the world (`nation-levels.md` § The update).
   **Browser notifications** checkbox; while the tab is hidden its title
   counts new messages.
 - **Nation** — the country's figures (money, levels, reserve, capital) and
-  tables of its ships, planes, land units and nukes. The ship table also
-  gives each ship's number (what ship commands take) and its fleet letter,
-  blank for a ship in no fleet. Clicking a heading sorts that table, so
-  sorting by fleet puts a fleet's ships together. The site fills it
+  tables of its ships, planes, land units and nukes. The ship, plane and
+  land unit tables also give each unit's number (what unit commands take)
+  and its fleet, wing or army letter, blank for one in none. Clicking a
+  heading sorts that table, so sorting by fleet puts a fleet's ships
+  together. The site fills it
   itself from free reads, so it needs no command and costs no BTUs; it's
   empty while the country is in sanctuary. `nation` at the prompt prints the
   same figures, also free.

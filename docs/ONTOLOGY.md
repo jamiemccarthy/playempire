@@ -1110,7 +1110,8 @@ last login (country "login") → <time datetime title=exact moment>:
 server renders it in UTC (NationsHelper#friendly_time); local_time_controller.js
   (format "friendly") re-renders it in the browser's zone and every 30 s
 unit tables: name (the type when unnamed), type, location, efficiency, mobility;
-  the ship table also has the ship's number ("uid") and fleet letter ("fleet", empty in no fleet)
+  the ship, plane and land unit tables also have the unit's number ("uid") and its fleet,
+  wing or army letter ("fleet", "wing", "army"; empty in none)
 a column heading sorts its table in the browser (sortable_table_controller.js), contacting nothing:
   descending first, then flips; kept in sessionStorage per table, re-applied after each refresh
 ```
@@ -1181,8 +1182,8 @@ notifications: a checkbox in the Messages pane, kept in this browser's localStor
 
 **sector inspector** — *Serves: G-5.* (`R-95`). A panel always present to the
 right of the map (below it at phone width) shows what the map pane already
-carries for the selected sector, and the player's ships there from the Nation
-pane (`SectorUnits`). Its one button, for a sector the player owns, prefills
+carries for the selected sector, and the player's ships, planes and land units
+there from the Nation pane (`SectorUnits`). Its one button, for a sector the player owns, prefills
 `designate x,y`. No new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
@@ -1204,17 +1205,27 @@ selected cell owned by the player → the panel shows coordinates, designation (
   data-sector; no request
 selected cell in sight but not owned → "Sector x,y" and "In sight", nothing more of its own
 selected cell out of sight (remembered, or never seen) → "Sector x,y" alone
-any selected cell with the player's ships → under the rest, a list of them that scrolls on
-  its own while the sector's figures stay put: a heading per fleet ("Fleet a", in order of
-  the letter, a before A), then "No fleet"; each ship by number, type and any name
-  (#3 destroyer "Ariadne"), in number order; Eff, Mob, Tech, then Spd, Rng and Fir as
-  `sstat` prints them (the type's base figure raised for a ship above its type's tech,
-  ShipFigures; a Rng or Fir of 0 left out), then each item the ship carries or its type can
-  carry as load/capacity ("Food 12/60"), as the sector's figures are; then notes for the
-  planes and land units aboard (their `ship` column) with what the type holds ("holds 4
-  planes, 1 helicopter", or "none" aboard), "Stopped" (`off`), its mission and area, and
-  its retreat path and conditions; a ship of a type the country's tech can't see shows only
-  what it carries; from the Nation pane's data, so empty until that pane first loads
+any selected cell with the player's units → under the rest, a list of them that scrolls on
+  its own while the sector's figures stay put: ships, then planes, then land units, each
+  kind with a heading per group in order of the letter, a before A ("Fleet a", "Wing a",
+  "Army a"), then its units in none ("No fleet", "No wing", "No army"); each unit by
+  number, type and any name (#3 destroyer "Ariadne"), in number order, with Eff, Mob and
+  Tech and notes, its figures as the sector's figures are
+  a plane or land unit aboard a ship or land unit (its `ship` or `land` column) is listed
+  only in its carrier's notes
+  ship: Spd, Rng and Fir as `sstat` prints them (the type's base figure raised for a ship
+    above its type's tech, ShipFigures; a Rng or Fir of 0 left out), then each item it
+    carries or its type can carry as load/capacity ("Food 12/60"); notes for the planes and
+    land units aboard with what the type holds ("holds 4 planes, 1 helicopter", or "none"
+    aboard); a ship of a type the country's tech can't see shows only what it carries
+  plane: Rng (the range it is set to fly), Hard (hardened in a silo, if above 0); notes for
+    a nuke it carries (the nuke's `plane` column) and its flags (launched, geosynchronous,
+    nuke set to airburst)
+  land unit: Fort (fortification), Ret (the efficiency it retreats below, `morale`), the
+    items it carries; notes for the planes and land units aboard
+  every unit: notes for "Stopped: no repairs or production until the update" (`off`), its
+  mission and area, and for a ship or land unit its retreat path and conditions
+  from the Nation pane's data, so empty until that pane first loads
 nothing selected → the panel is empty, at the same size
 the Designate button prefills designate x,y; it never sends, and is disabled while a
   question is open
@@ -1250,14 +1261,17 @@ marker color: military if any unit there is a military type, else economic
 marker fill: hollow if any unit there has effic < 100, else solid
   (Empire doesn't tell damaged from unfinished, so a new unit is hollow until built)
 the label says military or economic, and whether any is below 100% efficiency
-ships: the sector's own hover (anywhere on the cell) and the ship marker's label list them
-  (SectorUnits), and the ship marker has no hover of its own, so one tooltip shows:
-    one line per fleet in this sector, "fleet a: 2 destroyers, cargo ship", then the ships
-      in no fleet on a line with no label; fleet letters are case-sensitive
+the sector's own hover (anywhere on the cell) lists its units, and each marker's label its
+  kind's (SectorUnits); a marker has no hover of its own, so one tooltip shows:
+    ships, then planes, then land units: one line per fleet, wing or army in this sector
+      ("fleet a: 2 destroyers, cargo ship", "wing a: 2 Sopwith Camels"), then that kind's
+      units in none on a line with no label; group letters are case-sensitive
     within a line, named ships by name, then the rest by type (Empire's short code
-      dropped) with a count, each alphabetical; no ship numbers
+      dropped) with a count, each alphabetical; a type whose last word takes no plain
+      plural (SectorUnits::NO_PLURAL) counts as "2 infantry units"; no unit numbers
+    a plane or land unit aboard a ship or land unit is left out; a marker whose units are
+      all aboard says so
   the hover wraps a long line and stays on screen
-planes, land units: the marker's label names them, and is also its hover (#97)
 ```
 
 **map navigation** — *Serves: G-5.* (`R-98`). Buttons zoom in and out
