@@ -135,7 +135,8 @@
       <div class="pe-shell__map-body"
            data-controller="map-interaction"
            data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>"
-           data-map-interaction-route-preview-url-value="<%= game_route_preview_path(@game) %>">
+           data-map-interaction-route-preview-url-value="<%= game_route_preview_path(@game) %>"
+           data-map-interaction-distribution-url-value="<%= game_distribution_routes_path(@game) %>">
         <dialog open class="pe-modal" data-modal-target="dialog" aria-label="World map"
                 data-action="click->modal#clickout close->modal#closed">
           <div class="pe-map-layout">

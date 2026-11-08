@@ -136,7 +136,7 @@ RSpec.describe "Map layers, units and navigation", type: :system do
 
     it "names each layer button on hover" do
       expect(page.all(".pe-map-controls__layer").map { |button| button["title"] })
-        .to eq(%w[None Efficiency Mobility Civilians Military Food])
+        .to eq(%w[None Efficiency Mobility Civilians Military Food Distribution])
     end
 
     it "offers no Food layer in a game that doesn't use food" do
@@ -164,6 +164,62 @@ RSpec.describe "Map layers, units and navigation", type: :system do
       sleep 0.5 # a request the page wrongly sent would be in flight by now
 
       expect(gateway_calls).to eq(before_calls)
+    end
+  end
+
+  # R-129
+  describe "the Distribution layer" do
+    # 2,0 distributes to 0,0 along gh; 300,0 distributes to 0,0 with no owned path.
+    let(:routes) do
+      [ { "x" => 2, "y" => 0, "dist_x" => 0, "dist_y" => 0, "path" => "gh" },
+        { "x" => 300, "y" => 0, "dist_x" => 0, "dist_y" => 0, "path" => nil } ]
+    end
+
+    before do
+      @distribution_calls = 0
+      allow(EmpireGateway).to receive(:distribution) { (@distribution_calls += 1) && routes }
+    end
+
+    def overlay_counts
+      page.evaluate_script(<<~JS)
+        (() => {
+          const svg = document.querySelector("svg.pe-map__distribution")
+          return svg ? [svg.querySelectorAll("polyline").length, svg.querySelectorAll("polygon").length,
+                        svg.querySelectorAll("path.pe-map__route-refused").length] : null
+        })()
+      JS
+    end
+
+    it "draws each distributing sector's route to its center, and a cross where there is none, asking once" do
+      within(".pe-map-controls") { click_button "Distribution" }
+
+      expect(page).to have_css("svg.pe-map__distribution polyline", visible: :all)
+      expect(overlay_counts).to eq([ 1, 1, 1 ])
+      expect(page).to have_no_css("td[data-layer-fill]")
+      expect(@distribution_calls).to eq(1)
+
+      within(".pe-map-controls") { click_button "Efficiency" }
+      expect(page).to have_no_css("svg.pe-map__distribution", visible: :all)
+      expect(@distribution_calls).to eq(1)
+    end
+
+    it "keeps its routes over the map when the map reloads, without asking again" do
+      within(".pe-map-controls") { click_button "Distribution" }
+      expect(page).to have_css("svg.pe-map__distribution polyline", visible: :all)
+
+      page.execute_script("document.querySelector('turbo-frame#map-pane').reload()")
+      expect(page).to have_css("svg.pe-map__distribution polyline", visible: :all)
+      expect(@distribution_calls).to eq(1)
+    end
+
+    it "is kept in the browser across a page load, and asks for the routes again" do
+      within(".pe-map-controls") { click_button "Distribution" }
+      expect(page).to have_css("svg.pe-map__distribution polyline", visible: :all)
+      visit game_play_path(game)
+
+      expect(page).to have_css(".pe-map-controls__layer[aria-pressed='true'][aria-label='Distribution']")
+      expect(page).to have_css("svg.pe-map__distribution polyline", visible: :all)
+      expect(@distribution_calls).to eq(2)
     end
   end
 

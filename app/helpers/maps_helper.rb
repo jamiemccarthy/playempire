@@ -56,7 +56,31 @@ module MapsHelper
     pending = map_cell_pending_designation(cell)
     lines << "becomes #{pending} at the next update" if pending
     lines.concat(map_cell_sect_lines(cell["sect"])) if cell["sect"]
+    lines.concat(map_cell_distribution_lines(cell["sect"])) if cell["sect"]
     lines.join("\n")
+  end
+
+  # Where an owned sector distributes to, when its center is another sector
+  # (a sector's center is itself until `distribute` sets one), and each item's
+  # threshold above 0, keyed by the `xdump sect` field for that item: the
+  # item's letter and "_dist" (R-129).
+  def map_cell_distribution(sect)
+    own = sect["xdist"] == sect["xloc"] && sect["ydist"] == sect["yloc"]
+    { center: own || sect["xdist"].nil? ? nil : "#{sect['xdist']},#{sect['ydist']}",
+      thresholds: SectorUnits::CARGO.filter_map do |column, label, name|
+        threshold = sect["#{column[0]}_dist"].to_i
+        [ column, label, name, threshold ] if threshold.positive?
+      end }
+  end
+
+  def map_cell_distribution_lines(sect)
+    distribution = map_cell_distribution(sect)
+    lines = []
+    lines << "distributes to #{distribution[:center]}" if distribution[:center]
+    if distribution[:thresholds].any?
+      lines << "thresholds: #{distribution[:thresholds].map { |column, _, _, value| "#{column} #{value}" }.join(', ')}"
+    end
+    lines
   end
 
   # The designation an owned sector takes at the next update, when it differs
@@ -72,15 +96,18 @@ module MapsHelper
     [ cell["char"], map_cell_pending_designation(cell) ].compact.join(" → ")
   end
 
-  # The layers the map can be coloured by (R-96), in the order the picker
-  # lists them. The value is what map_interaction_controller.js switches on.
+  # The layers the map can show (R-96), in the order the picker lists them.
+  # The value is what map_interaction_controller.js switches on. Each colors
+  # the owned sectors, except Distribution, which draws the player's
+  # distribution routes over the map instead (R-129).
   MAP_LAYERS = [
     [ "none", "None" ],
     [ "efficiency", "Efficiency" ],
     [ "mobility", "Mobility" ],
     [ "civilians", "Civilians" ],
     [ "military", "Military" ],
-    [ "food", "Food" ]
+    [ "food", "Food" ],
+    [ "distribution", "Distribution" ]
   ].freeze
 
   # The layers a game offers: food only where Empire says it can run short.
@@ -98,6 +125,7 @@ module MapsHelper
     "civilians" => "M8 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 14c0-3 2.2-5 5-5s5 2 5 5",
     "military" => "M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7-3-1-5.5-3.5-5.5-7v-4z",
     "food" => "M8 15V2M8 5L5.5 3.5M8 5l2.5-1.5M8 8.5L5.5 7M8 8.5l2.5-1.5M8 12l-2.5-1.5M8 12l2.5-1.5",
+    "distribution" => "M2.5 2.5l4 4M2.5 13.5l4-4M14 8H9.5M8 6.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
     "zoom_out" => "M3 8h10",
     "zoom_in" => "M3 8h10M8 3v10",
     "open" => "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M2 2l4 4M14 2l-4 4M14 14l-4-4M2 14l4-4"
@@ -147,7 +175,11 @@ module MapsHelper
       pending_designation: map_cell_pending_designation(cell),
       designation_name: designation_name(map_cell_pending_designation(cell) || cell["char"]),
       items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact,
-      ground: SECTOR_GROUND_COLUMNS.map { |label, field| [ label, sect[field] ] }
+      ground: SECTOR_GROUND_COLUMNS.map { |label, field| [ label, sect[field] ] },
+      distribution: map_cell_distribution(sect).then do |distribution|
+        { center: distribution[:center],
+          thresholds: distribution[:thresholds].map { |_, label, name, value| [ label, value, name ] } }
+      end
     }.to_json
   end
 

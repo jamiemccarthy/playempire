@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — Distribution routes and thresholds on the map
+A Distribution button after the map's color layers draws each distributing
+sector's route to its center, from Empire's `bestpath` read through a new
+gateway read (**distribution view**, **distribution layer**, R-129, D-77).
+An owned sector's hover and the sector info pane show its distribution
+center and thresholds, from the `xdump sect` row the map already reads.
+Issue #91.
+
 ### 2026-11-07 — Planes and land units in the sector hover and info pane
 `SectorUnits` now groups planes by wing and land units by army as it does
 ships by fleet. The sector's hover lists all three kinds, each marker's label

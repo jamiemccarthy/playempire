@@ -71,6 +71,11 @@
   --pe-status-danger:  var(--pe-palette-signal-red);
   --pe-status-ok:      var(--pe-palette-cyan);
 
+  // ── Distribution routes on the map ─────────────────────────────────────
+  // Each distributing sector's path to its center, drawn by the map's
+  // Distribution layer. Amber, so it reads apart from a typed route's magenta.
+  --pe-route-distribution: var(--pe-palette-amber);
+
   // ── Units on the map ────────────────────────────────────────────────────
   // What a marker's units are for, not whose they are: every marker drawn is
   // the player's own, so red here means military, not hostile. The edge is a

@@ -119,6 +119,15 @@ class EmpireGateway
       get("/games/#{escape(game)}/sessions/#{escape(session_id)}/nation", read_timeout: VIEW_READ_TIMEOUT)
     end
 
+    # The session's distribution routes, live: for each of the player's
+    # sectors with a distribution center elsewhere, Empire's `bestpath` to it.
+    # Returns an array of {"x", "y", "dist_x", "dist_y", "path"}, where
+    # `path` is the direction letters ending in "h", or nil for no route.
+    def distribution(game:, session_id:)
+      get("/games/#{escape(game)}/sessions/#{escape(session_id)}/distribution", read_timeout: VIEW_READ_TIMEOUT)
+        .fetch("routes")
+    end
+
     # The world's news from the session's own `xdump news`, each item with its
     # headline wording. Returns an array of {"actor", "action", "victim",
     # "times", "duration", "time", "story" => [wording, wording]}, where the

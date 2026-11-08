@@ -442,6 +442,13 @@ an owned cell carries its designation and, as new_char, the one it takes at the 
   (Empire's newdes: `designate` on a sector 5% efficient or more changes only that)
 ```
 
+**distribution view** — *Serves: G-5.* (`R-129`). `DistributionView.fetch(session)`:
+`xdump sect *`, then for each sector whose center (`xdist`, `ydist`) is another
+sector, `bestpath x,y dx,dy`; at most `DistributionView::MAX_ROUTES` sectors.
+A sector's center is itself until `distribute` sets another, and the update
+distributes only from one whose center is elsewhere. Each route's `path` is the
+letters ending in "h", or nil for no owned path or one cut short.
+
 **nation view** — *Serves: G-5.* `NationView.fetch(session)`: `xdump country *`,
 then for each of ship, plane, land, nuke: `xdump <t> *`, and `xdump <t>-chr *`
 only if the first was non-empty. Each unit carries its type's `type_name` and
@@ -1075,7 +1082,7 @@ the number of games.
 
 **[D]** (D-56). All built: **game clock**, **command history**,
 **linked coordinates**, **transcript links**, **hidden-tab alerts**, **sector inspector**,
-**map layers**, **units on the map**, **map navigation**, **sector table**,
+**map layers**, **distribution layer**, **units on the map**, **map navigation**, **sector table**,
 **warnings pane**, **budget pane**, **news and relations**, **while you were away**,
 **question choices** and **first-session checklist**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
@@ -1203,6 +1210,9 @@ selected cell owned by the player → the panel shows coordinates, designation (
   labels and order), two label/value pairs to a row under short labels (Eff, Civ, Lcm;
   the full name on hover), fitting with no scrolling either way; all from the cell's
   data-sector; no request
+an owned sector's figures are followed by "Distributes to x,y" when its center is another
+  sector, and "Thresholds" with each threshold above 0 under the same short labels
+  (the **distribution layer**)
 selected cell in sight but not owned → "Sector x,y" and "In sight", nothing more of its own
 selected cell out of sight (remembered, or never seen) → "Sector x,y" alone
 any selected cell with the player's units → under the rest, a list of them that scrolls on
@@ -1235,12 +1245,32 @@ Escape in the panel leaves it alone (a full-size map closes as usual)
 **map layers** — *Serves: G-5.* (`R-96`). A row of icon buttons above the map
 (`MapsHelper::MAP_LAYERS`), each named on hover, colors each owned sector by
 none (the default), efficiency, mobility, civilians, military or food, from the
-cell's own `data-sector`. Exactly one is pressed. Food is offered only while
+cell's own `data-sector`; the last, Distribution, colors nothing and draws the
+**distribution layer** instead. Exactly one is pressed. Food is offered only while
 the game uses food (`Game#uses_food?`, D-71). Efficiency
 shades against 100 and mobility against 127; civilians, military and food
 against the largest owned sector. The choice is kept in the browser
 (localStorage `pe-map-layer`); a kept choice the game doesn't offer falls back
-to none. No request is made.
+to none. No request is made, except by the **distribution layer**.
+
+**distribution layer** — *Serves: G-5.* (`R-129`, D-58, D-77). Choosing the
+Distribution layer draws, over the map, each of the player's sectors that
+distributes to another as an amber line (`--pe-route-distribution`) along the
+route to its center, with an arrowhead there. The routes are Empire's own
+`bestpath`, read live on the player's session when the layer is chosen (no BTU
+cost) and drawn again from that answer when the map reloads or zooms.
+```
+choosing the layer (or a page load with it kept):
+  GET distribution_routes → DistributionRoutesController (rate limited per country)
+    EmpireGateway.distribution → the gateway's **distribution view**
+    → {routes: [{x, y, dist_x, dist_y, path}]}; {routes: null} on any gateway error
+  each route with a path → a line through its sectors, arrowhead on the center
+  each route with no path (no owned path, or one too long to print) → a cross on the sector
+choosing another layer removes the routes; a later answer replaces an earlier one
+an owned sector's hover and the **sector inspector** show its center when it is another
+  sector ("distributes to 0,0") and each threshold above 0 (MapsHelper#map_cell_distribution:
+  the `xdump sect` field `<item letter>_dist`), from the map's own data
+```
 
 **units on the map** — *Serves: G-5.* (`R-97`). The ships, planes and land
 units in the Nation pane's tables (the player's own `xdump` rows, as **nation
@@ -1586,6 +1616,7 @@ The code constant is the source. Refer to these by name.
 | `GET /games/:name/away_headlines?since=` | owner | headlines for **while you were away** (Turbo frame `away-headlines`) |
 | `GET /games/:name/news_relations` | owner | **news and relations** (Turbo frame `news-relations-pane`) |
 | `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
+| `GET /games/:name/distribution_routes` | owner | **distribution layer** → `{routes}` (JSON); 429 over the limit |
 | `GET /games/:name/command_help?input=` | owner | **command help** (JSON) |
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **send message**, mark read, pause or resume alerts, toggle mask |
 | `GET/PATCH /account` | signed in | the player's **display name** and **player record** |
@@ -1618,6 +1649,7 @@ edit; forum categories; players index and display name edit (**display name**);
 | `POST …/sessions/:id/input` `{line}` | **send line** → 202; output arrives by **receive output** | 404, 422 refused |
 | `POST …/sessions/:id/command` `{line, timeout}` | **run** → the batch | 423 question open, 504 timeout |
 | `GET …/sessions/:id/map`, `/nation`, `/news` | **map view**, **nation view**, the headlines of **while you were away** (`NewsView`) | 409 sanctuary |
+| `GET …/sessions/:id/distribution` | **distribution view** | 409 sanctuary |
 | `GET …/sessions/:id/own-relations` | **news and relations**: the session's own `xdump relat`, as Empire masks it (`PlayerRelationsView`) | 409 sanctuary |
 | `GET …/sessions/:id/nations`, `/relations`, `/world` | **deity table reads** | 403 non-deity |
 | `DELETE …/sessions/:id` | close → 204 | |

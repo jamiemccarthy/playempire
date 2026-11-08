@@ -73,7 +73,11 @@ just advances the world (`nation-levels.md` § The update).
   people eat). A stronger fill means more: efficiency against 100%,
   mobility against its 127 cap, and civilians, military and food against
   your own largest sector. It's a glance aid with no legend; the sector box
-  or `census` gives the numbers. The choice is remembered in the browser and
+  or `census` gives the numbers. The last, **Distribution**, colors nothing:
+  it draws an amber arrow from each sector that distributes to another
+  (`distribute`) along the route Empire would use to its center, and a red
+  cross on a sector that has no route there. The routes are read when the
+  button is pressed, so press it again after changing them. The choice is remembered in the browser and
   sends nothing to the game. Then zoom out, zoom in, **Show capital**, and
   open the map full-size. The map scrolls; there are no pan buttons.
 - **Small rectangles in a sector's corners** show where the player's own units
@@ -95,8 +99,10 @@ just advances the world (`nation-levels.md` § The update).
   map:
   - a sector the player owns: coordinates, designation (a pending change
     shows as an arrow, `m → a`), efficiency, mobility, people, food, any other
-    goods, and the ground's resource ratings, plus a **Designate** button that
-    puts `designate x,y ` in the command box (the player still sends it);
+    goods, and the ground's resource ratings; where it distributes to and its
+    thresholds, if it has any (also in the sector's hover); and a
+    **Designate** button that puts `designate x,y ` in the command box (the
+    player still sends it);
   - a sector in sight but not owned: its coordinates and "In sight", nothing
     more — Empire gives a country no figures for land it doesn't own (`spy`
     and scouting are how to learn more; `diplomacy-and-communication.md` §

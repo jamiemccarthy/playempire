@@ -91,6 +91,28 @@ RSpec.describe "Sector inspector", type: :system do
     expect(overflow).to eq([ 0, 0 ])
   end
 
+  # R-129
+  it "shows where an owned sector distributes to and its thresholds" do
+    distributing = { "x" => 6, "y" => 0, "char" => "m", "tier" => "owned",
+                     "sect" => { "effic" => 100, "mobil" => 10, "xloc" => 6, "yloc" => 0, "xdist" => 0, "ydist" => 0,
+                                 "f_dist" => 100, "i_dist" => 50 } }
+    allow(EmpireGateway).to receive(:sector_map).and_return(cells + [ distributing ])
+    page.execute_script("document.querySelector('turbo-frame#map-pane').src = '#{game_map_path(game)}'")
+    cell(6, 0).click
+
+    within("#sector-inspector") do
+      expect(page).to have_text("Distributes to 0,0")
+      thresholds = page.find("[data-inspector-field='threshold-stats']")
+      expect(thresholds).to have_xpath(".//dt[@title='Iron ore threshold'][normalize-space()='Iron']/following-sibling::dd[1][normalize-space()='50']")
+      expect(thresholds).to have_xpath(".//dt[@title='Food threshold'][normalize-space()='Food']/following-sibling::dd[1][normalize-space()='100']")
+    end
+
+    cell(0, 0).click
+    expect(page).to have_css("#sector-inspector h4", text: /sector 0,0/i)
+    expect(page).to have_no_text("Distributes to")
+    expect(page).to have_no_css("#sector-inspector [data-inspector-field='thresholds']")
+  end
+
   # R-95
   it "shows the in-ground resources under the sector table's labels" do
     cell(0, 0).click

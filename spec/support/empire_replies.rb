@@ -45,7 +45,7 @@ module EmpireReplies
   # The EmpireGateway methods that reach the gateway. Each is stubbed on
   # replay and recorded while recording.
   METHODS = %i[
-    up? open_session send_line run_command sector_map nation news nations
+    up? open_session send_line run_command sector_map nation distribution news nations
     relations own_relations capture_world close_session sessions
   ].freeze
 

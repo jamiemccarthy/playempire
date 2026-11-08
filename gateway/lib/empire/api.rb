@@ -16,6 +16,7 @@ module Empire
     COMMAND  = %r{\A/games/([^/]+)/sessions/([^/]+)/command\z}
     MAP      = %r{\A/games/([^/]+)/sessions/([^/]+)/map\z}
     NATION   = %r{\A/games/([^/]+)/sessions/([^/]+)/nation\z}
+    DISTRIBUTION = %r{\A/games/([^/]+)/sessions/([^/]+)/distribution\z}
     NATIONS  = %r{\A/games/([^/]+)/sessions/([^/]+)/nations\z}
     RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/relations\z}
     OWN_RELATIONS = %r{\A/games/([^/]+)/sessions/([^/]+)/own-relations\z}
@@ -73,6 +74,8 @@ module Empire
         sector_map(match[2])
       elsif method == "GET" && (match = NATION.match(path))
         nation(match[2])
+      elsif method == "GET" && (match = DISTRIBUTION.match(path))
+        distribution(match[2])
       elsif method == "GET" && (match = NATIONS.match(path))
         nations(match[2])
       elsif method == "GET" && (match = RELATIONS.match(path))
@@ -149,6 +152,11 @@ module Empire
     # need no ownership filtering of their own.
     def nation(id)
       json(200, **NationView.fetch(@registry.find(id).session))
+    end
+
+    # The player's distribution routes, live. See DistributionView.
+    def distribution(id)
+      json(200, routes: DistributionView.fetch(@registry.find(id).session))
     end
 
     # All nations from a deity session. The decoder strips the passwd field

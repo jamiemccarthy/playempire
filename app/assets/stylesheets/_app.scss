@@ -1160,6 +1160,12 @@ textarea {
   pointer-events: none;
 }
 
+// The Distribution layer's routes, under a typed route's overlay.
+.pe-map__distribution {
+  z-index: 4;
+  pointer-events: none;
+}
+
 
 // ── The replay timeline ─────────────────────────────────────────────────────
 //

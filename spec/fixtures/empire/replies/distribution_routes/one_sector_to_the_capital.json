@@ -1,0 +1,37 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Distributor",
+        "journal_after": 0
+      },
+      "result": {
+        "id": "79587a5b7fe3c99196be483831e1965f",
+        "game": "alpha",
+        "country": "Distributor",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-11-08T03:11:29Z"
+      }
+    },
+    {
+      "method": "distribution",
+      "arguments": {},
+      "result": [
+        {
+          "x": 2,
+          "y": 0,
+          "dist_x": 0,
+          "dist_y": 0,
+          "path": "gh"
+        }
+      ]
+    }
+  ]
+}

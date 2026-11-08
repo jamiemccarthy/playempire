@@ -32,7 +32,8 @@ import { fetchCommandHelp } from "command_help_request"
 //
 // 6. Map layers: a row of buttons colours each owned cell by one figure from
 //    its data-sector (efficiency, mobility, civilians, military, food), or by
-//    none. No request.
+//    none, with no request; or, for Distribution, draws the player's
+//    distribution routes, asked for once each time it is chosen.
 // 7. Units on the map: the player's ships, planes and land units are drawn as
 //    corner markers in their cells, read from the Nation pane's rows (the
 //    same xdump data, so no extra Empire call). A unit's location link in that
@@ -48,7 +49,8 @@ export default class extends Controller {
   static targets = ["layerButton"]
   static values = {
     helpUrl: String,
-    routePreviewUrl: String
+    routePreviewUrl: String,
+    distributionUrl: String
   }
 
   static ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3]
@@ -121,6 +123,7 @@ export default class extends Controller {
     if (frame) frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.clearHighlight()
     this.removeSvg()
+    this.distributionOverlay?.remove()
   }
 
   onAsking(event) {
@@ -328,21 +331,23 @@ export default class extends Controller {
     return 0
   }
 
-  drawPath(points, block = null) {
+  // An SVG laid over the map, appended to the map table's container, and a
+  // function turning a viewport point into the overlay's own coordinates.
+  // Null when the map has no table yet.
+  //
+  // The overlay is positioned inside the table's own container, so it
+  // scrolls with the map whichever way the map scrolls, and its offsets are
+  // in the container's content coordinates: the on-screen gap to the table
+  // plus however far the container is scrolled. Points inside the overlay
+  // are relative to the table, whose top-left corner the overlay sits on.
+  overlay(className) {
     const table = this.element.querySelector("table.pe-map")
-    if (!table) return
-
-    this.removeSvg()
+    if (!table) return null
 
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
-    svg.classList.add("pe-map__path")
+    svg.classList.add(className)
     svg.setAttribute("fill", "none")
 
-    // The overlay is positioned inside the table's own container, so it
-    // scrolls with the map whichever way the map scrolls, and its offsets are
-    // in the container's content coordinates: the on-screen gap to the table
-    // plus however far the container is scrolled. Points inside the overlay
-    // are relative to the table, whose top-left corner the overlay sits on.
     const host = table.parentElement
     const tableRect = table.getBoundingClientRect()
     const hostRect = host.getBoundingClientRect()
@@ -355,29 +360,49 @@ export default class extends Controller {
     svg.style.width = `${tableRect.width}px`
     svg.style.height = `${tableRect.height}px`
     svg.style.pointerEvents = "none"
+    host.style.position = "relative"
+    host.appendChild(svg)
+    return { svg, toLocal: point => ({ x: point.x - tableRect.left, y: point.y - tableRect.top }) }
+  }
 
-    // Centers of the route's cells, up to the first the map has no cell for:
-    // past that point there is nothing to draw the route over.
-    const centers = []
-    for (const p of points) {
-      const center = this.cellCenter(p.x, p.y)
-      if (!center) break
-      centers.push({ x: center.x - tableRect.left, y: center.y - tableRect.top })
-    }
-    if (centers.length < 2) return
-
-    // The arrowhead sits on the last point, and the line stops at its base so
-    // the dots don't show through it.
+  // An arrowhead of `size` on the last of `centers`, and the line's points
+  // with the last pulled back to the arrowhead's base, so the line's dots
+  // don't show through it. The caller colors the head.
+  arrow(centers, size) {
     const last = centers[centers.length - 1]
     const prev = centers[centers.length - 2]
     const dx = last.x - prev.x
     const dy = last.y - prev.y
     const angle = Math.atan2(dy, dx)
-    const size = 14
     const a1 = angle - Math.PI / 6
     const a2 = angle + Math.PI / 6
     const pullBack = Math.min(size * Math.cos(Math.PI / 6), Math.hypot(dx, dy))
-    const lineCenters = [ ...centers.slice(0, -1), { x: last.x - pullBack * Math.cos(angle), y: last.y - pullBack * Math.sin(angle) } ]
+    const line = [ ...centers.slice(0, -1), { x: last.x - pullBack * Math.cos(angle), y: last.y - pullBack * Math.sin(angle) } ]
+    const head = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
+    head.setAttribute("points",
+      `${last.x},${last.y} ${last.x - size * Math.cos(a1)},${last.y - size * Math.sin(a1)} ${last.x - size * Math.cos(a2)},${last.y - size * Math.sin(a2)}`)
+    head.setAttribute("opacity", "0.7")
+    return { line, head }
+  }
+
+  drawPath(points, block = null) {
+    this.removeSvg()
+
+    // Centers of the route's cells, up to the first the map has no cell for:
+    // past that point there is nothing to draw the route over.
+    const viewport = []
+    for (const p of points) {
+      const center = this.cellCenter(p.x, p.y)
+      if (!center) break
+      viewport.push(center)
+    }
+    if (viewport.length < 2) return
+
+    const overlay = this.overlay("pe-map__path")
+    if (!overlay) return
+    const { svg, toLocal } = overlay
+    const centers = viewport.map(toLocal)
+    const { line: lineCenters, head: arrow } = this.arrow(centers, 14)
 
     // The route is dotted in the accent color. A blocked route is drawn in two
     // parts: the steps the server would take, dotted, and from the refused step
@@ -392,15 +417,8 @@ export default class extends Controller {
       svg.appendChild(this.cross(centers[blockedAt]))
     }
 
-    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon")
-    arrow.setAttribute("points",
-      `${last.x},${last.y} ${last.x - size * Math.cos(a1)},${last.y - size * Math.sin(a1)} ${last.x - size * Math.cos(a2)},${last.y - size * Math.sin(a2)}`)
     arrow.setAttribute("fill", blockedAt === null ? "var(--pe-text-accent)" : "var(--pe-status-danger)")
-    arrow.setAttribute("opacity", "0.7")
     svg.appendChild(arrow)
-
-    host.style.position = "relative"
-    host.appendChild(svg)
     this.svgOverlay = svg
   }
 
@@ -717,6 +735,16 @@ export default class extends Controller {
       list.querySelector("dd").append(spelled)
     }
 
+    // Where the sector distributes to, if not to itself, and its thresholds
+    // above 0 (maps_helper.rb, map_cell_distribution).
+    const distribution = sector.distribution || { center: null, thresholds: [] }
+    const center = this.card.querySelector("[data-inspector-field='distribution']")
+    center.hidden = !distribution.center
+    center.textContent = distribution.center ? `Distributes to ${distribution.center}` : ""
+    this.card.querySelector("[data-inspector-field='thresholds']").hidden = distribution.thresholds.length === 0
+    this.card.querySelector("[data-inspector-field='threshold-stats']")
+      .replaceChildren(...this.statPairs(distribution.thresholds.map(([label, value, name]) => [label, String(value), `${name} threshold`])))
+
     for (const button of this.card.querySelectorAll("[data-inspector-text]")) {
       button.dataset.commandTextParam = button.dataset.inspectorText.replace("%s", coords)
     }
@@ -807,8 +835,10 @@ export default class extends Controller {
     // A stored layer this game doesn't offer (food, in a game without it)
     // falls back to none.
     const offered = this.layerButtonTargets.some(button => button.dataset.layer === stored)
-    this.layer = offered && stored in this.constructor.LAYERS ? stored : "none"
+    const known = stored in this.constructor.LAYERS || stored === this.constructor.DISTRIBUTION_LAYER
+    this.layer = offered && known ? stored : "none"
     this.applyLayer()
+    if (this.layer === this.constructor.DISTRIBUTION_LAYER) this.fetchDistribution()
   }
 
   chooseLayer(event) {
@@ -819,6 +849,7 @@ export default class extends Controller {
       // The choice just isn't kept for next time.
     }
     this.applyLayer()
+    if (this.layer === this.constructor.DISTRIBUTION_LAYER) this.fetchDistribution()
   }
 
   applyLayer() {
@@ -828,11 +859,13 @@ export default class extends Controller {
       cell.removeAttribute("data-layer-fill")
       cell.style.removeProperty("--pe-layer-fill")
     }
-    this.element.dataset.mapLayer = spec ? this.layer : "none"
+    const distribution = this.layer === this.constructor.DISTRIBUTION_LAYER
+    this.element.dataset.mapLayer = spec || distribution ? this.layer : "none"
     // Exactly one button is pressed.
     for (const button of this.layerButtonTargets) {
       button.setAttribute("aria-pressed", String(button.dataset.layer === this.element.dataset.mapLayer))
     }
+    this.drawDistribution()
     if (!spec) return
 
     const readings = owned.filter(o => o.sector).map(o => ({ ...o, value: Number(spec.read(o.sector)) || 0 }))
@@ -842,6 +875,61 @@ export default class extends Controller {
       cell.dataset.layerFill = String(fill)
       cell.style.setProperty("--pe-layer-fill", `${fill}%`)
     }
+  }
+
+  // ── Distribution routes ───────────────────────────────────────────────
+
+  // The Distribution layer colors no sector. It draws each of the player's
+  // sectors that distributes elsewhere as a line along Empire's own best path
+  // to its center, with an arrowhead there, and a cross on a sector with no
+  // path (R-129). The routes are asked for once each time the layer is
+  // chosen (DistributionRoutesController, no BTU cost) and drawn again from
+  // that answer when the map reloads.
+  static DISTRIBUTION_LAYER = "distribution"
+
+  async fetchDistribution() {
+    if (!this.hasDistributionUrlValue) return
+    const asked = this.distributionRequest = Symbol("distribution")
+    let routes = null
+    try {
+      const response = await fetch(this.distributionUrlValue, { headers: { Accept: "application/json" } })
+      if (response.ok) routes = (await response.json()).routes
+    } catch {
+      routes = null
+    }
+    // A later choice of the layer has asked again; its answer wins.
+    if (asked !== this.distributionRequest) return
+    this.distributionRoutes = routes
+    this.drawDistribution()
+  }
+
+  drawDistribution() {
+    this.distributionOverlay?.remove()
+    this.distributionOverlay = null
+    if (this.layer !== this.constructor.DISTRIBUTION_LAYER || !this.distributionRoutes) return
+
+    const overlay = this.overlay("pe-map__distribution")
+    if (!overlay) return
+    const { svg, toLocal } = overlay
+    for (const route of this.distributionRoutes) {
+      if (!route.path) {
+        const center = this.cellCenter(route.x, route.y)
+        if (center) svg.appendChild(this.cross(toLocal(center)))
+        continue
+      }
+      const centers = []
+      for (const point of walkRoute(route.x, route.y, route.path.replace(/h$/, ""))) {
+        const center = this.cellCenter(point.x, point.y)
+        if (!center) break
+        centers.push(toLocal(center))
+      }
+      if (centers.length < 2) continue
+      const { line, head } = this.arrow(centers, 10)
+      svg.appendChild(this.routeLine(line, "var(--pe-route-distribution)", "pe-map__distribution-route", { width: 2, dashes: "none" }))
+      head.setAttribute("fill", "var(--pe-route-distribution)")
+      svg.appendChild(head)
+    }
+    this.distributionOverlay = svg
   }
 
   // ── Units on the map ──────────────────────────────────────────────────
@@ -957,6 +1045,7 @@ export default class extends Controller {
       this.setScroll(before[i], i === 0 ? "x" : "y", center * ratio - state.size / 2)
     })
     if (this.lastText) this.update(this.lastText)
+    this.drawDistribution()
   }
 
   applyView() {

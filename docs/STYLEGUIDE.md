@@ -128,6 +128,13 @@ The marker's size (`--pe-unit-width`, `--pe-unit-height`) follows the map's
 zoom but has a floor in pixels, so hollow and solid stay distinguishable at
 the smallest zoom step.
 
+**Distribution routes** — `--pe-route-distribution`, the line and arrowhead
+the map's Distribution layer draws from each distributing sector to its
+center. It shares the amber pigment with `--pe-status-warning`; on the map it
+means a route, not a warning. It is kept apart from the magenta of a route
+typed on the command line, which is the accent's "you can act on this", and a
+sector with no route gets the same red cross a refused step does.
+
 ### Contrast
 
 Every text token clears WCAG AA (4.5:1) on the surface it is documented
