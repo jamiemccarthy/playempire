@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock } from "empire_directions"
 import { routeMobility } from "empire_mobility"
 import { fetchCommandHelp } from "command_help_request"
+import { sailable, seaRoute } from "sea_route"
 
 // Wires the map and the command line together. Three behaviours:
 //
@@ -235,9 +236,11 @@ export default class extends Controller {
     const route = this.routeWord(text)
     if (!route) return null
     const before = coords.filter(c => c.end <= route.start)
-    if (before.length === 0) return null
     const last = before[before.length - 1]
-    const origin = { x: last.x, y: last.y }
+    // `navigate 12 yyg` names ships rather than a sector: the route starts
+    // at the flagship's.
+    const origin = last ? { x: last.x, y: last.y } : this.navigateOrigin(text)
+    if (!origin) return null
 
     const points = walkRoute(origin.x, origin.y, route.letters)
     if (points.length < 2) return null
@@ -501,7 +504,12 @@ export default class extends Controller {
     if (this.asking) return
 
     // `move`/`explore` with the amount typed: the click names the destination,
-    // and Empire's own bestpath supplies the route.
+    // and Empire's own bestpath supplies the route. `navigate` with the ships
+    // typed: the route is worked out here, from the player's own map (D-78).
+    if (destination?.sail) {
+      this.fillSeaRoute(destination.from, cell, destination.tailStart)
+      return
+    }
     if (destination) {
       this.previewRoute(destination.from, cell, destination.tailStart)
       return
@@ -548,6 +556,7 @@ export default class extends Controller {
   // most a destination or route already typed, returns where the route starts
   // and where the text after the amount begins; otherwise null.
   routeDestinationTarget() {
+    if (this.routeCommand === "navigate") return this.navigateDestinationTarget()
     if (!["move", "explore"].includes(this.routeCommand)) return null
 
     const text = document.querySelector("#command_line")?.value || ""
@@ -555,6 +564,91 @@ export default class extends Controller {
     if (!match) return null
 
     return { from: { x: match[1], y: match[2] }, tailStart: match[0].length }
+  }
+
+  // When the command line is `navigate <ships>` plus at most a path already
+  // typed, and the route's start can be worked out (navigateOrigin), returns
+  // that start and where the text after the ships begins, marked to be routed
+  // here (sail); otherwise null.
+  navigateDestinationTarget() {
+    const text = document.querySelector("#command_line")?.value || ""
+    const match = /^\s*\S+\s+\S+(?=\s|$)/.exec(text)
+    if (!match) return null
+    const from = this.navigateOrigin(text)
+    return from ? { from, tailStart: match[0].length, sail: true } : null
+  }
+
+  // Where a typed `navigate` starts: the sector given as the ship selection
+  // (`navigate 2,0 yy`), or else the flagship's sector. Empire's flagship is
+  // the first selected ship that may navigate (`shp_sel` and `shp_may_nav` in
+  // src/lib/subs/shpsub.c): the player's own, with a crew, and not held in
+  // its sector by land, a canal it can't use, or a harbor or bridge under
+  // construction. Ships are worked out for a number, a list like 1/2/3 (in
+  // that order) or a fleet letter (in number order), from the Nation pane's
+  // rows; anything else, such as a condition, gives null, and so does a
+  // selection with no such ship there.
+  navigateOrigin(text) {
+    if (this.routeCommand !== "navigate") return null
+    const selection = text.trim().split(/\s+/)[1]
+    if (!selection) return null
+    const sector = selection.match(/^(-?\d+),(-?\d+)$/)
+    if (sector) return { x: Number(sector[1]), y: Number(sector[2]) }
+
+    const ships = Array.from(document.querySelectorAll("#nation-pane tr[data-unit-kind='ships']")).map(row => ({
+      uid: Number(row.dataset.unitUid), fleet: row.dataset.unitFleet, x: Number(row.dataset.unitX),
+      y: Number(row.dataset.unitY), crewed: row.dataset.unitCrewed === "true", canal: row.dataset.unitCanal === "true"
+    }))
+    let selected
+    if (/^\d+(\/\d+)*$/.test(selection)) {
+      selected = selection.split("/").map(uid => ships.find(ship => ship.uid === Number(uid))).filter(Boolean)
+    } else if (/^[A-Za-z]$/.test(selection)) {
+      selected = ships.filter(ship => ship.fleet === selection).sort((a, b) => a.uid - b.uid)
+    } else {
+      return null
+    }
+    const flagship = selected.find(ship => ship.crewed && !this.shipStuck(ship))
+    return flagship ? { x: flagship.x, y: flagship.y } : null
+  }
+
+  // Whether a ship can't leave its sector (`shp_check_nav`): only a sector the
+  // player owns can hold one, by its type's navigation rule.
+  shipStuck(ship) {
+    const here = this.sectorAt(ship.x, ship.y)
+    if (!here?.owned) return false
+    const figures = here.sector || {}
+    const effic = figures.effic ?? 0
+    switch (figures.nav) {
+      case "sea": return false
+      case "harbor": return effic < 2
+      case "bridge": return effic < 60
+      case "canal": return !ship.canal || effic < 2
+      default: return true
+    }
+  }
+
+  // Puts the route from `from` to the clicked cell on the command line after
+  // the ships, replacing anything typed there: the direction letters and "h",
+  // or the bare coordinate when the map shows no way through.
+  fillSeaRoute(from, cell, tailStart) {
+    const input = document.querySelector("#command_line")
+    if (!input) return
+
+    const to = { x: Number(cell.dataset.x), y: Number(cell.dataset.y) }
+    const letters = seaRoute(from, to, (x, y) => sailable(this.sectorAt(x, y)), this.mapBounds())
+    input.value = `${input.value.slice(0, tailStart)} ${letters || `${to.x},${to.y}`}`
+    input.focus()
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+
+  // The smallest and largest coordinates of the sectors the map draws.
+  mapBounds() {
+    const xs = []
+    const ys = []
+    for (const cell of this.mapCells()) {
+      xs.push(Number(cell.dataset.x))
+      ys.push(Number(cell.dataset.y))
+    }
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
   }
 
   // Asks the server for Empire's bestpath from `from` to the clicked cell and

@@ -131,12 +131,19 @@ just advances the world (`nation-levels.md` § The update).
 - While a command is being typed and the next thing it needs is a sector,
   clicking a cell types that sector's coordinates into the command instead of
   selecting it (for `move` and `explore`, it fills in the best route there).
+  With `navigate` and its ships typed (`navigate 12 `, `navigate a `),
+  clicking a sector fills in a sea route there that the site works out from
+  the player's own map, going around land the map shows and treating unknown
+  sectors as open water, as Empire does. If the ships meet land the map
+  didn't show, Empire stops them there and asks for the rest of the path.
   The mouse pointer over the map shows which a click will do.
 - Coordinates in the transcript are links: clicking one selects that sector
   on the map.
 - Typing direction letters as a command's path (`move c 0,0 10 jjn`) draws the
   route on the map as you type, and the command help pane shows its mobility
-  cost.
+  cost. For `navigate` the route starts at the flagship, the first of the
+  ships that can sail, and a step into land the map shows is marked with a
+  red cross.
 
 ## Sidebar panes
 

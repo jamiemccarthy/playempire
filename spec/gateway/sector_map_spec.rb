@@ -29,6 +29,8 @@ RSpec.describe Empire::SectorMap do
       expect(capital[:tier]).to eq(:owned)
       expect(capital[:char]).to eq("c")
       expect(capital[:sect][:civil]).to eq(1000)
+      # Whether a ship may enter it, from its type's sect-chr row (R-130).
+      expect(capital[:nav]).to eq("land")
 
       other_capital = by_xy[[ 2, 0 ]]
       expect(other_capital[:tier]).to eq(:owned)

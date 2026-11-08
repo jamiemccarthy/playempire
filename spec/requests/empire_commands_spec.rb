@@ -125,6 +125,33 @@ RSpec.describe "Empire commands from the play page", type: :request do
       ->(world) { world.country(name, "break") }
     end
 
+    # A path drawn from the player's own map can run into land the map didn't
+    # show. Empire stops there and asks for the rest of the path.
+    # R-130
+    it "stops a navigate path at land the player hadn't seen and asks for a new one" do
+      @replies = EmpireReplies.use(self, "empire_commands/navigate_into_unseen_land") do |world|
+        world.country("Sailor", "break")
+        cx, cy = world.capital("Sailor").split(",").map(&:to_i)
+        at = ->(dx) { "#{cx + dx},#{cy}" }
+        # The deity's sector edit: s designation, o owner. Sea at 6,0 and 8,0
+        # of the player's own coordinates, and unowned wilderness at 10,0.
+        world.deity("edit l #{at.call(6)} s . o 0", "edit l #{at.call(8)} s . o 0", "edit l #{at.call(10)} s - o 0")
+        built = world.deity("build ship #{world.capital('Sailor')} fb").to_s
+        number = built[/#(\d+)/, 1] or raise "no ship number in #{built}"
+        # The ship's edit: L location, m military (its crew), M mobility.
+        world.deity("edit ship #{number} L #{at.call(6)} m 10 M 100")
+      end
+      play_as("Sailor")
+
+      type("navigate 6,0 jjj")
+
+      expect(transcript).to include("can't go to 10,0")
+      expect(prompt.first).to eq("argument")
+      expect(prompt.last).to include("8,0")
+      type("h")
+      expect(prompt.first).to eq("command")
+    end
+
     it "designates a sector given everything on one line" do
       @replies = EmpireReplies.use(self, "empire_commands/designate_full", &break_sanctuary("DesignateFull"))
       play_as("DesignateFull")

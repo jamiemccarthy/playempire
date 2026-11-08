@@ -64,10 +64,15 @@ export function parseCoordinates(text) {
 // prohibited terrain. Mountains are passable, just expensive.
 const IMPASSABLE = { ".": "sea", "s": "a sanctuary", "\\": "wasteland" }
 
-// The commands whose routes move_ground (src/lib/subs/move.c) walks, and so
-// the only ones checked here. navigate, march and the plane commands follow
-// other rules.
+// The commands whose routes move_ground (src/lib/subs/move.c) walks.
+// navigate is checked by its own rules (navigateBlock); march and the plane
+// commands are not checked.
 const COMMODITY_ROUTE_COMMANDS = ["move", "test", "explore"]
+
+// What another country's sector may show that a ship could still enter: sea,
+// and a harbor, bridge span or unknown designation, which the map can't tell
+// an ally's from anyone else's. Anything else shown is land.
+const SHIP_ENTERABLE_UNOWNED = [".", "h", "=", "?"]
 
 // The first step of a route the server would refuse, as { index, reason },
 // or null if every step is allowed or the map cannot tell. `points` is
@@ -79,6 +84,7 @@ const COMMODITY_ROUTE_COMMANDS = ["move", "test", "explore"]
 // people in, which the map does not show), so only terrain is checked there.
 // A sector the map does not show ends the check: the server decides.
 export function routeBlock(points, command, sectorAt) {
+  if (command === "navigate") return navigateBlock(points, sectorAt)
   if (!COMMODITY_ROUTE_COMMANDS.includes(command)) return null
 
   for (let i = 1; i < points.length; i++) {
@@ -91,6 +97,34 @@ export function routeBlock(points, command, sectorAt) {
     if (terrain) return { index: i, reason: `${where} is ${terrain}, which nothing can move into` }
     if (!sector.owned && command !== "explore") {
       return { index: i, reason: `${where} isn't yours, and ${command} only enters your own sectors (explore claims new ones)` }
+    }
+  }
+  return null
+}
+
+// The first step of a typed `navigate` path the server would refuse, as
+// routeBlock gives it (R-130). Each step is checked against the sector itself
+// (`shp_nav_dir` in src/lib/subs/shpsub.c): one the player owns goes by its
+// type's navigation rule (the cell's `nav`), refusing land, a harbor below 2%
+// and a bridge span below 60%; a canal is left to the server, which lets
+// through only ships built for it. Another country's sector is refused when
+// the map shows it as land. A sector the map shows nothing in is never
+// refused, since Empire treats it as open water, and the check goes on past it.
+function navigateBlock(points, sectorAt) {
+  for (let i = 1; i < points.length; i++) {
+    const { x, y } = points[i]
+    const sector = sectorAt(x, y)
+    if (!sector) continue
+
+    const where = `${x},${y}`
+    if (sector.owned) {
+      const figures = sector.sector || {}
+      const effic = figures.effic ?? 0
+      if (figures.nav === "land") return { index: i, reason: `${where} is land, which ships can't sail into` }
+      if (figures.nav === "harbor" && effic < 2) return { index: i, reason: `${where} is a harbor still being built, which ships can enter at 2%` }
+      if (figures.nav === "bridge" && effic < 60) return { index: i, reason: `${where} is a bridge span below 60%, which ships can't pass yet` }
+    } else if (!SHIP_ENTERABLE_UNOWNED.includes(sector.terrain)) {
+      return { index: i, reason: `${where} is land, which ships can't sail into` }
     }
   }
   return null

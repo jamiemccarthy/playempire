@@ -1,0 +1,187 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Sailor",
+        "journal_after": 0
+      },
+      "result": {
+        "id": "04cd51454f76221ca93c44da79516f6f",
+        "game": "alpha",
+        "country": "Sailor",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-11-08T03:31:31Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "navigate 6,0 jjj",
+        "expect": {
+          "awaiting": "command"
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Sailor",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "You have a new telegram waiting ...",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 640
+            },
+            "session_id": "04cd51454f76221ca93c44da79516f6f"
+          }
+        },
+        {
+          "game": "alpha",
+          "country": "Sailor",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "Flagship is fb   fishing boat (#0)",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "can't go to 10,0",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": " . . ",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": ". . -",
+                    "highlight": false
+                  }
+                ]
+              },
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": " . . ",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "argument",
+              "text": "<-92.0:-92.0: 8,0> ",
+              "command": "navigate"
+            },
+            "session_id": "04cd51454f76221ca93c44da79516f6f"
+          }
+        }
+      ]
+    },
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Sailor",
+        "journal_after": 0
+      },
+      "result": {
+        "id": "04cd51454f76221ca93c44da79516f6f",
+        "game": "alpha",
+        "country": "Sailor",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": "argument",
+        "question": "<-92.0:-92.0: 8,0> ",
+        "command": "navigate",
+        "btus": 640,
+        "opened_at": "2026-11-08T03:31:31Z"
+      }
+    },
+    {
+      "method": "send_line",
+      "arguments": {
+        "line": "h",
+        "expect": {
+          "awaiting": "argument",
+          "question": "<-92.0:-92.0: 8,0> "
+        }
+      },
+      "result": true
+    },
+    {
+      "method": "gateway_posts",
+      "posts": [
+        {
+          "game": "alpha",
+          "country": "Sailor",
+          "output": {
+            "kind": "batch",
+            "lines": [
+              {
+                "kind": "data",
+                "runs": [
+                  {
+                    "text": "fb   fishing boat (#0) stopped at 8,0",
+                    "highlight": false
+                  }
+                ]
+              }
+            ],
+            "prompt": {
+              "type": "command",
+              "minutes": 0,
+              "btus": 639
+            },
+            "journal": {
+              "sequence": 1,
+              "command": "navigate 6,0 jjj",
+              "issued_at": "2026-11-08 03:31:31 UTC"
+            },
+            "session_id": "04cd51454f76221ca93c44da79516f6f"
+          }
+        }
+      ]
+    }
+  ]
+}

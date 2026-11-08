@@ -245,7 +245,12 @@ C source (`~/Projects/empserver-docker`).
 ### D-46 Paths come from Empire, not from Rails — *Decided*
 - **Alternatives:** a pathfinder in Rails over cached sector data.
 - **Why:** `move`, `march`, `navigate` and `explore` accept a destination and Empire finds the cheapest path with its real costs. A clicked destination for `move` or `explore` asks Empire's own `bestpath` on the player's session, which also keeps fog of war correct (G-2, G-3). Typed direction letters are drawn locally, which needs no cost model.
-- **Limits:** `bestpath` needs both sectors owned, so outside the player's territory the click inserts the coordinate and Empire routes when the command runs. Any failure falls back the same way, so the preview can only add help. Rails puts only validated integers into the `bestpath` line. `march` and `navigate` are not previewed yet.
+- **Limits:** `bestpath` needs both sectors owned, so outside the player's territory the click inserts the coordinate and Empire routes when the command runs. Any failure falls back the same way, so the preview can only add help. Rails puts only validated integers into the `bestpath` line. `march` is not previewed yet; `navigate` is, by D-78.
+
+### D-78 On trial: a ship's route for a clicked destination is worked out in the browser — *Decided*
+- **Why:** Empire has no way to ask for a sea route without moving: `bestpath` uses land movement and only the player's own sectors (`best.c`), and sea routing (`MOB_SAIL`) is used only by `navigate` itself, which then moves the ships. So a click on a destination for `navigate` could only put in the bare coordinate. Jamie decided to try computing the route instead (#100), following Empire's own rule (`cost_sail`): the player's own map only (G-2), unknown sectors as open water, fewest steps, which for a ship is also the cheapest.
+- **Scope:** supersedes D-46 for `navigate` only; `move` and `explore` keep asking `bestpath`. All of it lives in `sea_route.js` and `fillSeaRoute`, so it can be removed if it doesn't help play. Typed letters drawing the arrow from the flagship doesn't depend on it and would stay.
+- **Limits:** the route may differ from Empire's in a tie, never goes through an ally's harbor (the map doesn't show alliances), and can run into land the map didn't show; Empire then stops the ships there and asks for the rest of the path.
 
 ### D-47 Plain-English questions are written from the C, and coverage is enforced — *Decided*
 - **Why:** two early translations were wrong until checked against the code; a wrong translation is worse than none. The catalog lists every question a player can reach and a spec fails on any without a translation or a stated reason.

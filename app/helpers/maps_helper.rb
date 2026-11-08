@@ -171,7 +171,7 @@ module MapsHelper
     return nil unless sect
 
     {
-      effic: sect["effic"], road: sect["road"], mobil: sect["mobil"],
+      effic: sect["effic"], road: sect["road"], mobil: sect["mobil"], nav: cell["nav"],
       pending_designation: map_cell_pending_designation(cell),
       designation_name: designation_name(map_cell_pending_designation(cell) || cell["char"]),
       items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact,

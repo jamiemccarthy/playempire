@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — Navigate draws from the flagship, and a click fills in a sea route
+Typed direction letters for `navigate` given ships rather than a sector drew
+nothing, since the arrow started from the last coordinate typed. They now
+start at the flagship, found from the Nation pane's rows by Empire's own
+rule, and steps into land the map shows are marked refused. A click on a
+destination fills in a fewest-steps sea route worked out in the browser from
+the player's own map (`sea_route.js`), a trial against D-46 (D-78). The map's
+owned cells now carry their type's navigation rule (`nav`, from `sect-chr`)
+for both (**sail route**, **map cell click**, R-130). Issue #100.
+
 ### 2026-11-07 — Distribution routes and thresholds on the map
 A Distribution button after the map's color layers draws each distributing
 sector's route to its center, from Empire's `bestpath` read through a new

@@ -114,12 +114,19 @@ module NationsHelper
   # The data a unit's table row carries for its kind's map marker
   # (map_interaction_controller.js, drawUnits): where it is and what to call
   # it, and for a kind the map draws, whether its type is military and how
-  # efficient it is.
+  # efficient it is. A ship's row also says what the map needs to find the
+  # flagship of a typed `navigate` (R-130): its number and fleet, whether it
+  # has a crew, and whether its type may sail through a canal.
   def unit_row_data(kind, unit)
     data = { unit_kind: kind, unit_x: unit["xloc"], unit_y: unit["yloc"], unit_label: unit_label(unit) }
     return data unless MAPPED_UNIT_KINDS.include?(kind)
 
-    data.merge(unit_military: unit_military?(kind, unit), unit_effic: unit["effic"])
+    data.merge!(unit_military: unit_military?(kind, unit), unit_effic: unit["effic"])
+    return data unless kind == "ships"
+
+    data.merge(unit_uid: unit["uid"], unit_fleet: unit["fleet"].to_s,
+               unit_crewed: unit["civil"].to_i.positive? || unit["milit"].to_i.positive?,
+               unit_canal: Array(unit["type_flags"]).include?("canal"))
   end
 
   # A unit's location as a button that points the map at it: the same

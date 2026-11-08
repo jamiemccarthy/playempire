@@ -939,12 +939,14 @@ text alone.
 **map and command line** — *Serves: G-5.* Typed coordinates highlight cells;
 direction letters typed as the command's path argument (the one its form
 spells `<PATH|DESTINATION>`, matched by position) draw a route from the last
-coordinate before them, and the same letters as any other argument draw
-nothing (`empire_directions.js`, `Empire::Directions`); a click puts a cell into the
-command as the **map cell click** rule says. For move, test and explore the
-route is checked against the map and the first step the server would refuse
-is marked; the mobility estimate reproduces the server's costs
-(`empire_mobility.js`). Warnings only.
+coordinate before them, or for `navigate` given ships rather than a sector,
+from the flagship's sector (**sail route**); the same letters as any other
+argument draw nothing (`empire_directions.js`, `Empire::Directions`); a click
+puts a cell into the command as the **map cell click** rule says. For move,
+test, explore and navigate the route is checked against the map and the first
+step the server would refuse is marked; for move, test and explore the
+mobility estimate reproduces the server's costs (`empire_mobility.js`).
+Warnings only.
 
 **map cell click** — *Serves: G-5.* (`R-65`, `R-75`, `R-95`). What choosing a
 sector on the map does, whether the player clicked its cell or a linked
@@ -957,6 +959,8 @@ so a click on it does nothing, it has no hover tooltip and it never highlights.
 a question is open → select the cell; fill nothing
 the line is "move|explore <item> <x,y> <amount>", plus at most a destination already typed
   → fill: the route from Empire's bestpath, else the bare coordinate (**path from Empire**)
+the line is "navigate <ships>", plus at most a path already typed, and the route's start is known
+  → fill: the route worked out from the player's map, else the bare coordinate (**sail route**)
 the argument being typed is a sector, or one of its alternatives is (its type from the help
     endpoint, read without a role before a dash or space: SECT, SECTS, SECTOR, DESTINATION,
     DEST, DISTSECT, so ap-SECT, from-sector, op sect and <DISTSECT|.|h> count)
@@ -972,7 +976,7 @@ for information; a crosshair when it will fill the command, an action.
 
 **path from Empire** — **[D]** *Serves: G-5.* (`R-75`, D-46). A route for a
 clicked destination comes from Empire's own `bestpath` on the player's session.
-Rails doesn't compute paths.
+Rails doesn't compute paths, except a ship's, on trial (**sail route**, D-78).
 ```
 a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
   POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
@@ -987,6 +991,36 @@ a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (any
 `bestpath` costs no BTUs (D-58, R-105) and needs both sectors owned, so a
 preview works only inside the player's own territory; elsewhere the
 coordinate goes in and Empire routes when the command runs.
+
+**sail route** — **[D]** *Serves: G-5.* (`R-130`, D-78). A trial: `navigate`'s
+route is worked out in the browser from the player's own map (`sea_route.js`),
+because Empire can't give a sea route without moving the ships. Everything that
+computes routes is in that module and its one caller, so it can be taken out;
+the arrow for typed letters doesn't depend on it.
+```
+where it starts (navigateOrigin): the sector typed as the ships ("navigate 2,0 yy"), else the
+  flagship: the first selected ship, from the Nation pane's rows, that is the player's, has a
+  crew, and isn't held in its sector (an owned sector of type land, a canal its type can't
+  use, a harbor below 2% or a bridge span below 60%); ships selected by number, a list like
+  1/2/3 in that order, or a fleet letter in number order (`shp_sel`, `shp_may_nav`)
+  anything else (a condition, a ship not in the Nation pane) → no start: no arrow, and a
+  click puts the coordinate in as before
+typed letters: drawn from that start; a step is marked refused (`routeBlock`, D-48) into an
+  owned sector of type land, a harbor below 2% or a bridge span below 60%, or into another
+  country's sector the map shows as land (not sea, a harbor, a bridge span or "?"); never
+  into a sector the map shows nothing in, and the check goes on past one; a canal is left to
+  the server
+a click on a destination: the fewest-steps route (seaRoute) through sectors a ship may enter
+  by Empire's route finder (`cost_sail`): an owned one by its type's `nav` from `sect-chr`
+  (sea; harbor at 2%+; bridge span at 60%+; never a canal or land), any other only if the
+  player's map shows it as sea or shows nothing; within the sectors the map draws, never
+  around the world's edge; written after the ships as letters and "h", replacing anything
+  typed there, else the clicked coordinate; no request, and the player sends the command
+an ally's harbor, which Empire would route through, is never used: the map doesn't show
+  alliances
+a path that runs into land the map didn't show: Empire prints "can't go to x,y", drops the
+  rest, and asks for a new path (**translate question**: "Your ships are at x,y, …")
+```
 
 **manual** — *Serves: G-5.* Pages generated from the `.t` sources plus
 hand-written overlays; see-also lists and inline `info <topic>` become links;
