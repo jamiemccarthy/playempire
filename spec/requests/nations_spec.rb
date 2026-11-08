@@ -152,7 +152,7 @@ RSpec.describe "Nations", type: :request do
     context "with ships in a fleet and out of one, carrying cargo and a plane" do
       let(:country_name) { "NationShipsAboard" }
 
-      it "gives each sector's ships to the map, by fleet, with their cargo, orders and the plane aboard" do
+      it "gives each sector's ships to the map, by fleet, with their own figures, cargo against capacity, orders and the plane aboard" do
         EmpireReplies.use(self, "nations/ships_with_cargo_and_a_plane_aboard") do |world|
           world.country("NationShipsAboard", "break")
           capital = world.capital("NationShipsAboard")
@@ -162,7 +162,9 @@ RSpec.describe "Nations", type: :request do
           # W retreat conditions (1 with the fleet, 2 injured, 4 torpedoed).
           built = world.deity("build ship #{capital} car")
           carrier = built.to_s[/\(#(\d+)\)/, 1] or raise "no ship number in #{built.inspect}"
-          world.deity("edit ship #{carrier} E 100 F a f 30 m 5 R yu W 7")
+          # The carrier's tech is well above its type's, so its speed, range
+          # and guns are raised from the type's base figures.
+          world.deity("edit ship #{carrier} E 100 F a f 30 m 5 R yu W 7 T 600")
           world.deity("build ship #{capital} fb")
           world.deity("build plane #{capital} f1")
           world.deity("edit plane #{capital} s #{carrier}")
@@ -179,11 +181,22 @@ RSpec.describe "Nations", type: :request do
         expect(fleet_a.fetch("title")).to eq("Fleet a")
         carrier = fleet_a.fetch("ships").sole
         expect(carrier.fetch("title")).to match(/\A#\d+ aircraft carrier\z/)
-        expect(carrier.fetch("stats")).to include([ "Eff", "100%", "Efficiency" ], [ "Mil", "5", "Military" ], [ "Food", "30", "Food" ])
-        expect(carrier.fetch("notes")).to match([ a_string_matching(/\APlanes aboard: #\d+ Sopwith Camel\z/),
-                                                  "Retreat: path yu, when injured or torpedoed, with its fleet" ])
+        # Spd, Rng and Fir are what `sstat *` printed for these ships in the
+        # same recording world: 59, 3 and 2 for the carrier at tech 600, and
+        # 10, 0 and 0 for the fishing boat.
+        expect(carrier.fetch("stats").map { |label, value, _| [ label, value ] }).to eq([
+          [ "Eff", "100%" ], [ "Mob", "0" ], [ "Tech", "600" ], [ "Spd", "59" ], [ "Rng", "3" ], [ "Fir", "2" ],
+          [ "Mil", "5/350" ], [ "Shell", "0/500" ], [ "Gun", "0/4" ], [ "Pet", "0/500" ], [ "Food", "30/900" ]
+        ])
+        expect(carrier.fetch("notes")).to match([
+          a_string_matching(/\APlanes aboard: #\d+ Sopwith Camel \(holds 40 planes, 40 helicopters, 10 extra-light planes\)\z/),
+          "Retreat: path yu, when injured or torpedoed, with its fleet"
+        ])
         expect(loose.fetch("title")).to eq("No fleet")
-        expect(loose.fetch("ships").sole.fetch("stats").first).to eq([ "Eff", "20%", "Efficiency" ])
+        expect(loose.fetch("ships").sole.fetch("stats").map { |label, value, _| [ label, value ] }).to eq([
+          [ "Eff", "20%" ], [ "Mob", "0" ], [ "Tech", "0" ], [ "Spd", "10" ],
+          [ "Civ", "0/300" ], [ "Mil", "0/10" ], [ "Food", "0/900" ], [ "Uw", "0/15" ]
+        ])
       end
     end
 

@@ -445,7 +445,10 @@ an owned cell carries its designation and, as new_char, the one it takes at the 
 **nation view** — *Serves: G-5.* `NationView.fetch(session)`: `xdump country *`,
 then for each of ship, plane, land, nuke: `xdump <t> *`, and `xdump <t>-chr *`
 only if the first was non-empty. Each unit carries its type's `type_name` and
-`type_flags`, and a ship its type's firing range, `type_frnge`. Empire lists a
+`type_flags`, and a ship its type's firing range, `type_frnge`, and
+`type_stats`: the type's base speed, firing range and gun limit, the tech they
+are for, its places for planes, helicopters, extra-light planes and land units,
+and its capacity for each item. Empire lists a
 type only when the country's tech reaches it, and a country can own a unit
 above that (captured, bought, or built by the deity); such a unit keeps its
 `type` number with nil for each type field, and the Nation pane calls it
@@ -1204,10 +1207,14 @@ selected cell out of sight (remembered, or never seen) → "Sector x,y" alone
 any selected cell with the player's ships → under the rest, a list of them that scrolls on
   its own while the sector's figures stay put: a heading per fleet ("Fleet a", in order of
   the letter, a before A), then "No fleet"; each ship by number, type and any name
-  (#3 destroyer "Ariadne"), in number order; Eff, Mob, Tech and only the cargo it carries,
-  as the sector's figures are; then notes for the planes and land units aboard (their `ship`
-  column), "Stopped" (`off`), its mission and area, and its retreat path and conditions;
-  from the Nation pane's data, so empty until that pane first loads
+  (#3 destroyer "Ariadne"), in number order; Eff, Mob, Tech, then Spd, Rng and Fir as
+  `sstat` prints them (the type's base figure raised for a ship above its type's tech,
+  ShipFigures; a Rng or Fir of 0 left out), then each item the ship carries or its type can
+  carry as load/capacity ("Food 12/60"), as the sector's figures are; then notes for the
+  planes and land units aboard (their `ship` column) with what the type holds ("holds 4
+  planes, 1 helicopter", or "none" aboard), "Stopped" (`off`), its mission and area, and
+  its retreat path and conditions; a ship of a type the country's tech can't see shows only
+  what it carries; from the Nation pane's data, so empty until that pane first loads
 nothing selected → the panel is empty, at the same size
 the Designate button prefills designate x,y; it never sends, and is disabled while a
   question is open

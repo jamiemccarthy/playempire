@@ -103,9 +103,12 @@ just advances the world (`nation-levels.md` § The update).
   - a remembered or never-seen sector: coordinates only;
   - any sector with the player's ships, at sea too: under the rest, the ships
     by fleet ("Fleet a", then "No fleet"), each with its number (what ship
-    commands take), type and name, efficiency, mobility, tech, cargo, any
-    planes or land units aboard, and whether it is stopped, on a mission or
-    has retreat orders. A long list scrolls on its own. It's as fresh as the
+    commands take), type and name, efficiency, mobility and tech; its speed
+    (Spd), firing range (Rng) and how many guns it can fire (Fir), the same
+    figures `sstat` prints, which grow when the ship's tech is well above its
+    type's; its cargo against what it can carry (`Food 12/60`); the planes or
+    land units aboard and how many it holds; and whether it is stopped, on a
+    mission or has retreat orders. A long list scrolls on its own. It's as fresh as the
     Nation pane, which reloads after each command.
 - **The sector table**, below the map (scroll the map pane down to reach
   it): one row for each sector the player owns, with its coordinates,

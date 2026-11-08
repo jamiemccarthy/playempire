@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-07 — Ship figures and cargo against capacity
+The **nation view** now passes on each ship type's base speed, firing range
+and gun limit with the tech they are for, its places for planes and land
+units, and its capacity for each item (`type_stats`), all from the
+`ship-chr` read it already made. The sector info pane shows each ship's own
+speed, range and guns, raised for tech as Empire raises them (`ShipFigures`,
+checked against `sstat` in a recorded game), its cargo as load/capacity, and
+how many planes and land units it holds (**sector inspector**, R-95). Issue
+#98.
+
 ### 2026-11-07 — Ships in the sector hover and the sector info pane
 The ship marker's own hover named each ship or its type, with no count or
 fleet, and the sector info pane showed nothing about ships and stopped after

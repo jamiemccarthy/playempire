@@ -99,6 +99,24 @@ RSpec.describe Empire::NationView do
       expect(fishing_boat).to include(type_flags: [ "fish", "canal" ], type_frnge: 0)
     end
 
+    # R-95
+    it "gives a ship its type's base figures, the tech they are for, and what the type can carry" do
+      ship_dump = <<~SHIP
+        XDUMP ship 1787568068
+        1 1 16 8 6 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+        /1
+      SHIP
+      allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
+
+      frigate = described_class.fetch(session)[:ships].first
+
+      expect(frigate.fetch(:type_stats)).to eq(
+        speed: 25, frnge: 1, glim: 1, tech: 0, nplanes: 0, nchoppers: 0, nxlight: 1, nland: 2,
+        capacity: { civil: 0, milit: 60, shell: 10, gun: 2, petrol: 0, iron: 0, dust: 0, bar: 0,
+                    food: 60, oil: 0, lcm: 0, hcm: 0, uw: 0, rad: 0 }
+      )
+    end
+
     # A country can own a unit whose type its tech can't see (captured, bought,
     # or built for it by the deity), and `ship-chr` then has no row for it.
     # R-18

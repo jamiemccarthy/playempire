@@ -8,7 +8,7 @@
         "journal_after": 0
       },
       "result": {
-        "id": "022e5cf173c705518e1196609336471c",
+        "id": "f9c957e1bea9b66e2d87eb495c264b9d",
         "game": "alpha",
         "country": "NationKinds",
         "deity": false,
@@ -17,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-11-07T22:29:22Z"
+        "opened_at": "2026-11-08T02:49:50Z"
       }
     },
     {
@@ -25,7 +25,7 @@
       "arguments": {},
       "result": {
         "country": {
-          "cnum": 1,
+          "cnum": 4,
           "flags": [
             "flash",
             "beep",
@@ -45,8 +45,8 @@
           "access": 0,
           "milreserve": 0,
           "money": 25000,
-          "login": 1794090562,
-          "logout": 1794090562,
+          "login": 1794106190,
+          "logout": 1794106190,
           "newstim": 0,
           "annotim": 0,
           "tech": 200.0,
@@ -56,8 +56,8 @@
         },
         "ships": [
           {
-            "uid": 0,
-            "owner": 1,
+            "uid": 3,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 0,
@@ -65,8 +65,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 0,
-            "opx": 20,
-            "opy": 12,
+            "opx": -3,
+            "opy": -27,
             "mission": "none",
             "radius": 0,
             "fleet": "",
@@ -93,11 +93,37 @@
               "fish",
               "canal"
             ],
-            "type_frnge": 0
+            "type_frnge": 0,
+            "type_stats": {
+              "speed": 10,
+              "frnge": 0,
+              "glim": 0,
+              "tech": 0,
+              "nplanes": 0,
+              "nchoppers": 0,
+              "nxlight": 0,
+              "nland": 0,
+              "capacity": {
+                "civil": 300,
+                "milit": 10,
+                "shell": 0,
+                "gun": 0,
+                "petrol": 0,
+                "iron": 0,
+                "dust": 0,
+                "bar": 0,
+                "food": 900,
+                "oil": 0,
+                "lcm": 0,
+                "hcm": 0,
+                "uw": 15,
+                "rad": 0
+              }
+            }
           },
           {
-            "uid": 1,
-            "owner": 1,
+            "uid": 4,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 17,
@@ -105,8 +131,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 70,
-            "opx": 20,
-            "opy": 12,
+            "opx": -3,
+            "opy": -27,
             "mission": "none",
             "radius": 0,
             "fleet": "",
@@ -134,13 +160,39 @@
               "sonar",
               "mine"
             ],
-            "type_frnge": 6
+            "type_frnge": 6,
+            "type_stats": {
+              "speed": 35,
+              "frnge": 6,
+              "glim": 3,
+              "tech": 70,
+              "nplanes": 0,
+              "nchoppers": 0,
+              "nxlight": 1,
+              "nland": 1,
+              "capacity": {
+                "civil": 0,
+                "milit": 60,
+                "shell": 40,
+                "gun": 4,
+                "petrol": 0,
+                "iron": 0,
+                "dust": 0,
+                "bar": 0,
+                "food": 80,
+                "oil": 0,
+                "lcm": 0,
+                "hcm": 0,
+                "uw": 0,
+                "rad": 0
+              }
+            }
           }
         ],
         "planes": [
           {
-            "uid": 0,
-            "owner": 1,
+            "uid": 1,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 22,
@@ -148,8 +200,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 130,
-            "opx": 20,
-            "opy": 12,
+            "opx": -3,
+            "opy": -27,
             "mission": "none",
             "radius": 0,
             "wing": "",
@@ -166,8 +218,8 @@
             ]
           },
           {
-            "uid": 1,
-            "owner": 1,
+            "uid": 2,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 0,
@@ -175,8 +227,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 50,
-            "opx": 20,
-            "opy": 12,
+            "opx": -3,
+            "opy": -27,
             "mission": "none",
             "radius": 0,
             "wing": "",
@@ -198,7 +250,7 @@
         "land": [
           {
             "uid": 0,
-            "owner": 1,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 6,
@@ -206,8 +258,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 50,
-            "opx": 20,
-            "opy": 12,
+            "opx": -3,
+            "opy": -27,
             "mission": "none",
             "radius": 0,
             "army": "",
@@ -240,7 +292,7 @@
           },
           {
             "uid": 1,
-            "owner": 1,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 2,
@@ -248,8 +300,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 50,
-            "opx": 20,
-            "opy": 12,
+            "opx": -3,
+            "opy": -27,
             "mission": "none",
             "radius": 0,
             "army": "",

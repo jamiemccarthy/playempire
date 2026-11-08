@@ -98,6 +98,41 @@ RSpec.describe SectorUnits do
       ])
     end
 
+    it "gives the ship's own speed, range and guns, and cargo against what its type can carry" do
+      capacity = SectorUnits::SHIP_CARGO.to_h { |column, _, _| [ column, 0 ] }.merge("milit" => 60, "food" => 60, "gun" => 2)
+      type = { "speed" => 30, "frnge" => 3, "glim" => 2, "tech" => 50, "nplanes" => 0, "nchoppers" => 0,
+               "nxlight" => 0, "nland" => 0, "capacity" => capacity }
+      result = sectors(ships: [ ship(1, "dd   destroyer", tech: 200, food: 12, iron: 3, type_stats: type) ])
+
+      stats = result.fetch("2,0").fetch("groups").first.fetch("ships").first.fetch("stats")
+      expect(stats.map { |label, value, _| [ label, value ] }).to eq([
+        [ "Eff", "100%" ], [ "Mob", "90" ], [ "Tech", "200" ], [ "Spd", "42" ], [ "Rng", "4" ], [ "Fir", "2" ],
+        [ "Mil", "0/60" ], [ "Gun", "0/2" ], [ "Iron", "3" ], [ "Food", "12/60" ]
+      ])
+    end
+
+    it "leaves out a firing range and gun limit of 0" do
+      type = { "speed" => 15, "frnge" => 0, "glim" => 0, "tech" => 0, "nplanes" => 0, "nchoppers" => 0,
+               "nxlight" => 0, "nland" => 0, "capacity" => {} }
+      result = sectors(ships: [ ship(1, "fb   fishing boat", type_stats: type) ])
+
+      stats = result.fetch("2,0").fetch("groups").first.fetch("ships").first.fetch("stats")
+      expect(stats.map(&:first)).to eq(%w[Eff Mob Tech Spd])
+    end
+
+    it "says how many planes and land units the type holds, even with none aboard" do
+      type = { "speed" => 30, "frnge" => 0, "glim" => 0, "tech" => 0, "nplanes" => 4, "nchoppers" => 1,
+               "nxlight" => 0, "nland" => 2, "capacity" => {} }
+      result = sectors(
+        ships: [ ship(7, "cv   aircraft carrier", type_stats: type) ],
+        planes: [ { "uid" => 11, "type_name" => "f1   Sopwith Camel", "ship" => 7, "xloc" => 2, "yloc" => 0 } ]
+      )
+
+      notes = result.fetch("2,0").fetch("groups").first.fetch("ships").first.fetch("notes")
+      expect(notes).to eq([ "Planes aboard: #11 Sopwith Camel (holds 4 planes, 1 helicopter)",
+                            "Land units aboard: none (holds 2 land units)" ])
+    end
+
     it "leaves out what a ship doesn't have" do
       result = sectors(ships: [ ship(1, "fb   fishing boat") ])
 

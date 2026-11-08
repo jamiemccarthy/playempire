@@ -40,6 +40,15 @@ module Empire
     # the names of the bits set) and, for a ship, its firing range
     # (`type_frnge`), which is what Rails reads to tell a military type from an
     # economic one.
+    #
+    # A ship also carries `type_stats`: its type's base speed, firing range and
+    # gun limit with the tech they are for (Empire raises them for a ship built
+    # above it, `m_speed` and friends in src/lib/global/ship.c), how many
+    # planes, helicopters, light planes and land units it holds, and its
+    # capacity for each item.
+    SHIP_TYPE_STATS = %i[speed frnge glim tech nplanes nchoppers nxlight nland].freeze
+    SHIP_ITEMS = %i[civil milit shell gun petrol iron dust bar food oil lcm hcm uw rad].freeze
+
     def self.units_of(decoder, session, table)
       records = Xdump.decode(decoder, session, table)
       return [] if records.empty?
@@ -48,7 +57,10 @@ module Empire
       records.map do |record|
         chr = type_by_id[record[:type]]
         type_fields = { type_name: chr&.fetch(:name), type_flags: chr&.fetch(:flags) }
-        type_fields[:type_frnge] = chr&.fetch(:frnge) if table == "ship"
+        if table == "ship"
+          type_fields[:type_frnge] = chr&.fetch(:frnge)
+          type_fields[:type_stats] = chr && chr.slice(*SHIP_TYPE_STATS).merge(capacity: chr.slice(*SHIP_ITEMS))
+        end
         record.merge(type_fields)
       end
     end

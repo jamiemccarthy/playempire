@@ -2141,10 +2141,13 @@ textarea {
   height: 100%;
 }
 
+// The gutter keeps the scrollbar clear of the right-aligned values.
 .pe-inspector__units {
   flex: 1 1 auto;
   min-height: var(--pe-space-16);
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-right: var(--pe-space-1);
   margin-top: var(--pe-space-2);
   border-top: var(--pe-line-width) solid var(--pe-line-hairline);
 }
@@ -2155,6 +2158,7 @@ textarea {
   margin: var(--pe-space-2) 0 0;
   font-size: var(--pe-text-sm);
   text-transform: none;
+  letter-spacing: normal;
   color: var(--pe-text-secondary);
 }
 

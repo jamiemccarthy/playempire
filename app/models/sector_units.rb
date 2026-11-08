@@ -76,11 +76,28 @@ class SectorUnits
     { "title" => title, "stats" => ship_stats(ship), "notes" => ship_notes(ship) }
   end
 
+  # Efficiency, mobility and tech; the ship's own speed, firing range and gun
+  # limit as `sstat` shows them (a firing range or gun limit of 0 left out);
+  # then each item the ship carries or its type can carry, as load/capacity.
+  # A ship of a type the country's tech can't see has no type figures (R-18),
+  # so it shows only what it carries.
   def ship_stats(ship)
     stats = [ [ "Eff", "#{ship['effic']}%", "Efficiency" ], [ "Mob", ship["mobil"].to_s, "Mobility" ],
               [ "Tech", ship["tech"].to_s, "Tech level" ] ]
+    type = ship["type_stats"]
+    capacity = type ? type.fetch("capacity") : {}
+    if type
+      figures = ShipFigures.new(type, ship["tech"].to_i)
+      stats << [ "Spd", figures.speed.to_s, "Speed" ]
+      stats << [ "Rng", figures.firing_range.to_s, "Firing range, as sstat shows it" ] if figures.firing_range.positive?
+      stats << [ "Fir", figures.guns.to_s, "Guns it can fire at once" ] if figures.guns.positive?
+    end
     SHIP_CARGO.each do |column, label, name|
-      stats << [ label, ship[column].to_s, name ] if ship[column].to_i.positive?
+      load = ship[column].to_i
+      most = capacity[column].to_i
+      next unless load.positive? || most.positive?
+
+      stats << [ label, most.positive? ? "#{load}/#{most}" : load.to_s, name ]
     end
     stats
   end
@@ -88,7 +105,11 @@ class SectorUnits
   def ship_notes(ship)
     notes = @aboard.filter_map do |label, units|
       carried = units.select { |unit| unit["ship"] == ship["uid"] }.sort_by { |unit| unit["uid"] }
-      "#{label} aboard: #{carried.map { |unit| "##{unit['uid']} #{self.class.type_name(unit)}" }.join(', ')}" if carried.any?
+      holds = aboard_capacity(label, ship["type_stats"])
+      next if carried.empty? && holds.nil?
+
+      listed = carried.any? ? carried.map { |unit| "##{unit['uid']} #{self.class.type_name(unit)}" }.join(", ") : "none"
+      holds ? "#{label} aboard: #{listed} (holds #{holds})" : "#{label} aboard: #{listed}"
     end
     notes << "Stopped" if ship["off"].to_i.positive?
     if ship["mission"].present? && ship["mission"] != "none"
@@ -97,6 +118,20 @@ class SectorUnits
     retreat = retreat_note(ship)
     notes << retreat if retreat
     notes
+  end
+
+  # What the ship's type holds of planes or land units, in words ("4 planes,
+  # 2 helicopters"), or nil if none or unknown. Helicopters and extra-light
+  # planes (Empire's x-light) have places of their own (`nchoppers`,
+  # `nxlight`), and overflow into the plane places (`nplanes`) when those are
+  # full (`ship_can_carry` in the server's src/lib/subs/plnsub.c).
+  def aboard_capacity(label, type)
+    return nil unless type
+
+    counts = label == "Planes" ? { "plane" => type["nplanes"], "helicopter" => type["nchoppers"], "extra-light plane" => type["nxlight"] }
+                               : { "land unit" => type["nland"] }
+    words = counts.select { |_, count| count.to_i.positive? }.map { |word, count| "#{count} #{word.pluralize(count)}" }
+    words.join(", ").presence
   end
 
   def retreat_note(ship)
