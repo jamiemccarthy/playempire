@@ -1,0 +1,78 @@
+# Reading production logs in BetterStack
+
+How to query the production logs through the BetterStack MCP tools, and how to
+follow one player's actions request by request: what they typed, what they
+sent, and what each pane read returned. Learned 2026-11-10 while diagnosing
+play-page bugs in the vulcan and prawn games.
+
+## The source and the query shape
+
+- Source: `playempire-production`, id **2684633**. Query it with
+  `mcp__betterstack__query`, `source_type: "logs"`, and a template that uses
+  `FROM {{source}}` with `dt >= {{start_time}} AND dt < {{end_time}}`.
+- Times are UTC. A player reporting in US Eastern is 5 hours behind in winter
+  (13:15 EST is 18:15 UTC).
+- Each row's whole log line is in the `raw` column as JSON text. Pulling fields
+  out with `JSONExtractString(raw, 'message')` mostly returns empty strings,
+  because the two kinds of line (below) nest things differently. A regex on
+  `raw` works for both:
+
+  ```sql
+  SELECT dt,
+         extract(raw, '"(?:input|line)":"([^"]*)"') AS typed,
+         extract(raw, '"path":"([^"]*)"') AS path
+  FROM {{source}}
+  WHERE dt >= {{start_time}} AND dt < {{end_time}}
+    AND raw LIKE '%/games/prawn/%'
+    AND raw LIKE '%"message":"Completed #%'
+  ORDER BY dt ASC LIMIT 200
+  ```
+
+- Don't select `raw` whole: the first ~400 characters of every row are the
+  Docker container labels, so every row looks the same. Use
+  `substring(raw, position(raw, '"path"'), 200)` or a regex extract to get at
+  the part that matters.
+- Keep result sets small. Narrow by game path (`'%/games/<name>/%'`), and
+  leave out the noisy endpoints unless you need them: `/seen` (each open page
+  sends it once a minute), `/command_help` (once per keystroke), and
+  `/internal/games/<name>/countries/<country>/output` (the gateway posting
+  Empire's output; POGO, the deity country, gets one a minute).
+- To get the shape of a long session first, count per five minutes with
+  `countIf(...)` and `GROUP BY toStartOfFiveMinutes(dt)`, then read the
+  windows that matter row by row.
+
+## Two lines per request
+
+Every web request appears twice, a few milliseconds apart:
+
+| Written by | Recognize by | Carries |
+|---|---|---|
+| Thruster, the proxy in front of Puma (`bin/thrust` in the Dockerfile) | `"msg":"Request"` | path, status, duration, client IP and user agent, query string (`"query":"input=expl+m"`); no request body |
+| Rails, through `rails_semantic_logger` | `"message":"Completed #<action>"` and `"name":"<Controller>"` | controller, action, **params** (including the POST body), status, database time |
+
+Filter on `"message":"Completed #` to get one row per request, with params.
+Use the Thruster line for anything Rails doesn't log. For example, a request
+refused by `rate_limit` shows in Rails only as `Filter chain halted …
+rate_limiting.rb`, while Thruster shows its status. Warn lines that
+controllers write themselves (`[route-preview] …`, `[news-relations] …`) are
+separate rows with their own `message`.
+
+## What each play-page request tells you
+
+| Path | Params in the Rails line | What it shows |
+|---|---|---|
+| `GET /games/<g>/command_help` | `input` | the command line **at every keystroke**, so you can watch the player type, click (a coordinate appears in one step) and delete |
+| `POST /games/<g>/play/input` | `command.line` | each line sent: a command, or an answer to Empire's question |
+| `POST /games/<g>/route_preview` | `from_x`, `from_y`, `to_x`, `to_y` | a click on a destination for `move`/`explore`; the next `command_help` row shows what the click put on the line |
+| `POST /internal/games/<g>/countries/<c>/output` | `output.lines[].runs[].text`, `output.prompt`, `output.journal.command` | Empire's reply, word for word, and whether it then asked a question |
+| `GET /games/<g>/nation`, `/news_relations`, `/map` | — | pane reads after output; 204 means the pane kept its old content (refused by the rate limit, a question open, or the gateway busy) |
+| `POST /games/<g>/play/seen` | — | one series a minute per open page; two interleaved series mean two tabs or windows are open |
+
+Parameters in `config.filter_parameters` are shown as `[FILTERED]`; nothing
+else on these routes is filtered.
+
+## Sentry first, but it's usually quiet
+
+Search Sentry too (`mcp__sentry__search_issues`, org `mccarthy-consulting`,
+project `playempire`). It only records exceptions. A refused, empty or
+fallback response that the app handles itself appears only in BetterStack.

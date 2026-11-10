@@ -497,7 +497,7 @@ when the relevant work is happening), rather than living here.
 | Designing or building the bot that plays Empire | `empire-bot-design` skill |
 | Auth (signup / signin / password reset / rack-attack) | `rails-authentication` skill |
 | Handling any credential, token, or connection string; deciding where a secret belongs; auditing what CI or a pull request can read | `rails-secrets` skill (and § Secrets above for `bin/secrets`) |
-| Deploys / Sentry / BetterStack post-deploy verification; moving the live app to a new domain | `deploy-and-verify` skill |
+| Deploys / Sentry / BetterStack post-deploy verification; reading production logs to follow a player's actions; moving the live app to a new domain | `deploy-and-verify` skill |
 | Building HTML in a helper or view — anything that tempts you toward `html_safe` or `raw` | `rails-html-safety` skill |
 | Looking at the running dev app, signed in as a real user: screenshots, checking a UI change against real dev data | `view-dev-app` skill |
 | Changing behavior the design docs describe; an ID like `D-13` or `R-42` in a comment or spec; asking why something is built this way; filing or closing a GitHub issue | `design-docs` skill |

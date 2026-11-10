@@ -5,6 +5,8 @@ description: >
   and a smoke test, roll back, open a production console or run one-off commands. Also for anything that
   works locally but not in production: an empty env var, `kamal app exec` errors, migration
   lock errors, out-of-memory kills, one Sentry alert splitting into many issues.
+  Also for reading production logs in BetterStack: finding a request, or following one
+  player's commands, clicks and pane reads to diagnose a play-page bug.
   Also for moving a live app to a new domain name.
 ---
 
@@ -74,7 +76,7 @@ Look for issues with a "First seen" timestamp near the deploy time. Any new `Act
 
 ### 3. Check BetterStack logs
 
-Review the BetterStack log tail for the minutes immediately following deploy. Look for repeated 5xx errors, unexpected exceptions, or slow queries (Bullet N+1 warnings don't appear in production, but ActiveRecord slow query logs do).
+Review the BetterStack log tail for the minutes immediately following deploy. `references/reading-production-logs.md` has the source id and queries that work. Look for repeated 5xx errors, unexpected exceptions, or slow queries (Bullet N+1 warnings don't appear in production, but ActiveRecord slow query logs do).
 
 If the project uses WebSockets, note that a deploy is exactly when Action Cable
 delivery can break silently — a bad `cable.yml` value kills the listener thread
@@ -229,4 +231,5 @@ Load only the file that matches the problem.
 | `kamal app exec` with an inline `VAR=value`, the `-e` flag, or a new Kamal alias | `references/kamal-exec.md` |
 | Moving the live app to a new domain name: DNSSEC timing, the new Cloudflare zone, mail, R2, reCAPTCHA, the old domain's redirect, a one-commit cutover | `references/changing-domain.md` |
 | `ConcurrentMigrationError` during deploy; a task that dies with nothing in Sentry or BetterStack (out of memory); a bulk import on the small VM; firewall ports; CSS wrong in production | `references/troubleshooting.md` |
+| Querying production logs; following what one player typed, sent and saw, request by request; which log line carries the request params | `references/reading-production-logs.md` |
 | Sentry making a new issue for every value of an alert; Solid Queue recurring schedules and computing the next run; `retry_on` hiding failures under `perform_now` | `references/jobs-and-alerts.md` |
