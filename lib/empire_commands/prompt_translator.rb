@@ -322,7 +322,7 @@ module EmpireCommands
 
       # conv.c
       fixed("Number to convert:",
-            "How many conquered civilians in each sector should become uncompensated workers?", "a number"),
+            "How many conquered civilians in each sector should become unfree workers?", "a number"),
 
       # decl.c
       fixed("alliance, friendly, neutrality, hostility, or war?", "What relation to declare?",
@@ -510,9 +510,14 @@ module EmpireCommands
       # picked at random. Only an answer starting with y deletes them.
       fixed("Shall I burn it?", "Delete this telegram?", "y deletes it; anything else keeps it", YES_NO),
       fixed("Forget this one?", "Delete this telegram?", "y deletes it; anything else keeps it", YES_NO),
+      fixed("Delete these telegrams?", "Delete these telegrams?", "y deletes them; anything else keeps them", YES_NO),
+      fixed("Into the shredder, boss?", "Delete these telegrams?", "y deletes them; anything else keeps them", YES_NO),
+      # The wording rea.c had in place of "Delete these telegrams?" in game
+      # images built before empserver-docker's sensitivity-adjustments
+      # branch, which the pinned production image still is. Drop it once
+      # no running game uses such an image.
       fixed("Can I throw away these old love letters?", "Delete these telegrams?",
             "y deletes them; anything else keeps them", YES_NO),
-      fixed("Into the shredder, boss?", "Delete these telegrams?", "y deletes them; anything else keeps them", YES_NO),
 
       # reje.c
       fixed("reject or accept?", "Start refusing, or accept again?", "r reject or a accept",
@@ -571,8 +576,8 @@ module EmpireCommands
       fixed("Share bmap with which country?", "Which friendly country gets a copy of your bmap?", COUNTRY_HINT),
 
       # shoo.c
-      fixed("Shoot what <civ or uw>", "Shoot civilians or uncompensated workers?", "c or u",
-            [ Choice.new("Civilians", "c"), Choice.new("Uncompensated workers", "u") ]),
+      fixed("Shoot what <civ or uw>", "Shoot civilians or unfree workers?", "c or u",
+            [ Choice.new("Civilians", "c"), Choice.new("Unfree workers", "u") ]),
       [ /\Anumber of (.+) to shoot\?\z/, lambda do |m, _command|
         say("How many #{m[1]} to shoot in each sector?", "a number")
       end ],

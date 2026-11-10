@@ -54,6 +54,10 @@ Most uses of this skill are a new player's question. What has worked:
   makes nothing below 60% efficiency. Check those before looking for a bug.
 - **Say what words mean.** A new player doesn't know "BTU", "mobility" or
   "designate"; give the plain meaning the first time a term appears.
+- **Enslavement and nuclear attack get a serious tone** (D-79). Elsewhere
+  the game's voice can be casual, but unfree workers are enslaved people,
+  and converting, shooting or nuking a population is described plainly,
+  without jokes and without lecturing the player.
 - When the skill doesn't settle a question, read the server source
   (§ Checking a fact against the server's source) and say which file the
   answer came from.
@@ -143,7 +147,7 @@ water. To learn more about land you don't own, see
 ## Your first session
 
 A new country starts with **two sanctuary sectors**, side by side, holding
-1,000 civilians, 55 military and 75 uncompensated workers each. In
+1,000 civilians, 55 military and 75 unfree workers each. In
 sanctuary nobody can attack you, and nothing happens either: your people
 don't eat, work or grow, and most commands — `move`, `map`, `designate`,
 `budget`, `spy` among them — answer `"move" is not a legal command` until you
@@ -250,8 +254,9 @@ Every sector's population is one of three items:
   there, the sector won't send goods out by delivery or distribution, and
   disloyal civilians may revolt. Sectors you founded yourself need no
   garrison for this.
-- **uw** — uncompensated workers. They work and eat like civilians and pay
-  about a fifth of a civilian's tax.
+- **uw** — unfree workers: people who have been enslaved, most often
+  conquered civilians put through `convert`. They work and eat like
+  civilians and pay about a fifth of a civilian's tax.
 
 ## Mobility, BTUs, and ETL — the three budgets
 
@@ -301,11 +306,11 @@ Whether people eat at all is a game option. With `NOFOOD` on, nobody needs
 food and starvation never happens; it is **on by default in this deployment's
 games**, and `version` says which way a game is set.
 
-In a game with food, every civilian, soldier and uncompensated worker in a
+In a game with food, every civilian, soldier and unfree worker in a
 sector eats at each update, out of food grown by agribusinesses (`a`) and
 moved to where it's needed. A sector short of food first spends half its
 labor growing emergency rations; if that still isn't enough, people starve —
-uncompensated workers first, then civilians, then military, up to half the
+unfree workers first, then civilians, then military, up to half the
 sector's people. Starving also drops the sector's work percentage to 0, so it
 produces almost nothing for several updates afterward. Keep an eye on food
 stockpiles the way you'd keep an eye on money — running out isn't a warning,

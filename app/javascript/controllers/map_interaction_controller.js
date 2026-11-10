@@ -753,7 +753,7 @@ export default class extends Controller {
   // Each item's letter, the short label the panel shows (the sector table's
   // where it has one) and its full name, shown on hover.
   static ITEMS = {
-    c: ["Civ", "Civilians"], m: ["Mil", "Military"], u: ["Uw", "Uncompensated workers"],
+    c: ["Civ", "Civilians"], m: ["Mil", "Military"], u: ["Uw", "Unfree workers"],
     f: ["Food", "Food"], s: ["Shell", "Shells"], g: ["Gun", "Guns"], p: ["Pet", "Petrol"],
     i: ["Iron", "Iron ore"], d: ["Dust", "Gold dust"], b: ["Bar", "Gold bars"], o: ["Oil", "Oil"],
     l: ["Lcm", "Light construction materials"], h: ["Hcm", "Heavy construction materials"],
