@@ -15,8 +15,8 @@ to run a command that costs BTUs (the Budget pane and `budget`).
 ## Layout
 
 - **Sidebar**, top to bottom: game name and country; **Game clock**;
-  **Command help**; **Messages**; **Nation**; **News and relations**;
-  **First steps** (until finished or dismissed); **Warnings**; **Budget**.
+  **Command help**; **First steps** (until finished or dismissed);
+  **Messages**; **Nation**; **News and relations**; **Warnings**; **Budget**.
 - **Main area**: a **While you were away** box when there's news, the
   **map** with its sector box beside it, and the **transcript** — Empire's
   own output, a command at a time.

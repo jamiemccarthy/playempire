@@ -406,7 +406,7 @@ effects of each level are in `references/diplomacy-and-communication.md`.
 ## The play screen
 
 Players use Empire through a web page: a sidebar of panes (game clock,
-command help, messages, nation, news and relations, first steps, warnings,
+command help, first steps, messages, nation, news and relations, warnings,
 budget), a map with a sector box beside it, the transcript of Empire's
 output, and a command box. The site fills most panes itself with reads that
 cost no BTUs; the Budget pane waits for the player to run `budget`, because
