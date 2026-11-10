@@ -130,7 +130,10 @@ just advances the world (`nation-levels.md` § The update).
   `census` also has columns the table doesn't, such as `work` and `avail`.
 - While a command is being typed and the next thing it needs is a sector,
   clicking a cell types that sector's coordinates into the command instead of
-  selecting it (for `move` and `explore`, it fills in the best route there).
+  selecting it. For `move` and `explore` to a sector you own, it fills in
+  Empire's best route there. For an `explore` into a sector you don't own
+  yet, it puts in only the coordinates, which Empire can't route, so type the
+  path instead.
   With `navigate` and its ships typed (`navigate 12 `, `navigate a `),
   clicking a sector fills in a sea route there that the site works out from
   the player's own map, going around land the map shows and treating unknown

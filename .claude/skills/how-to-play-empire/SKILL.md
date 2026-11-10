@@ -25,8 +25,9 @@ This skill is the alternative: a straight path from "never seen this game" to
 **Scope.** This is about the game as a player experiences it — what things
 mean, what commands do, how to read the output. It teaches enough about
 combat, production, and diplomacy to make sound day-to-day decisions, and
-stops there: it does not teach war strategy, opening theory, or how to
-out-think an opponent. It does not cover the server internals, the gateway,
+stops there: beyond the standard first move (explore everything reachable),
+it does not teach war strategy, opening theory, or how to out-think an
+opponent. It does not cover the server internals, the gateway,
 or anything below the command line a player types.
 
 ## Answering a player
@@ -129,7 +130,8 @@ for noise:
   `m` for a map, `h` to stop there.
 - **Printed back.** Give a destination instead of a path (`move c 0,0 20
   2,-2`) and Empire picks the cheapest route and prints it: `Using best path
-  'jjnh', movement cost 0.400`.
+  'jjnh', movement cost 0.400`. It routes only through sectors you own, to a
+  sector you own, so an `explore` into new land needs its path typed out.
 
 On the play page the map is always in view and clicking a sector shows its
 figures; while you're typing a sector into a command, clicking a cell fills
@@ -182,6 +184,34 @@ After breaking:
    is no longer yours (`move` asks before it empties one). `explore` needs
    an active capital and a treasury of $0 or more; without either it answers
    `"explore" is not a legal command`.
+
+   **Explore everything you can reach, first thing after `break`.**
+   Experienced players almost always open this way. On an island that means
+   the whole island; on a continent, every sector within a sensible radius of
+   the capitals. Land you own is land nobody else can take quietly, and it is
+   where your economy will come from. Send **one military per sector**, from
+   the capitals: one soldier is enough to claim and keep a sector, and it
+   leaves the civilians at home working. The mobility used is per person
+   moved, so moving one at a time costs little. Empire has no single command
+   for "put one soldier in every sector I can see". The opening is a run of
+   one-line explores, one per sector, each with its whole path typed out:
+
+   ```
+   expl m 0,0 1 gh
+   expl m 0,0 1 ggh
+   expl m 0,0 1 yh
+   expl m 2,0 1 jh
+   expl m 2,0 1 nnh
+   ```
+
+   Work outward in rings, nearest sectors first. A path may run only through
+   sectors you own, so each ring is reached across the one before it. Start
+   every explore from a capital rather than from newly claimed land, which
+   has no mobility until the next update. The path has to be typed:
+   Empire's own route-finding (`expl m 0,0 1 -2,2`) uses only sectors you
+   own, so it can't reach a sector you don't own yet. On the play page the
+   map draws a typed path as you type it, and the up arrow brings back the
+   last line to change its final letters.
 3. **`designate`** — sets what a sector you own is *for* (see Sectors,
    below); it needs no military there. Newly explored land is wilderness,
    which produces nothing; designating it a mine, an agribusiness (food), or
