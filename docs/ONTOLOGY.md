@@ -736,7 +736,9 @@ production schedule and sends any drift to the logs and Sentry (`R-33`).
 **edit schedule** — *Serves: G-8.* Write the game's schedule file to its
 config volume, set
 `update_minutes` from its first `every N minutes` / `every N hours` line (nil
-if it has none), then `reload` on a deity session and show `xdump updates`.
+if it has none), then `reload` on a deity session, show `xdump updates`, and,
+for a running game, do **refresh status**'s reading and writing on that same
+session, so every play page's game clock shows the new next update at once.
 A game with no container yet has no schedule to edit.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the

@@ -256,7 +256,7 @@ RSpec.describe "Admin game actions", type: :request do
       expect(response.body).to include("every 37 minutes")
     end
 
-    it "writes the schedule file, then sends reload on a deity session, then closes it" do
+    it "writes the schedule file, then sends reload and reads the clock on one deity session, then closes it" do
       game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
       calls = []
       allow(container_manager).to receive(:write_config) do |name, files|
@@ -280,8 +280,54 @@ RSpec.describe "Admin game actions", type: :request do
         [ :open_session, Game::DEITY_NAME, true ],
         [ :run_command, "reload" ],
         [ :run_command, "xdump updates *" ],
+        [ :run_command, "xdump game *" ],
+        [ :run_command, "xdump updates *" ],
         [ :close_session ]
       ])
+    end
+
+    it "moves a running game's clock to the new next update at once, and tells every play page" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1", turn: 2,
+                                      next_update_at: Time.utc(2026, 11, 12, 2, 0))
+      FactoryBot.create(:country, game: game, name: "Freedonia")
+      next_update = Time.utc(2026, 11, 10, 23, 0)
+      replies = {
+        "reload" => { "lines" => [] },
+        "xdump game *" => { "lines" => [ { "runs" => [ { "text" => "0 0 2 30 1789000000" } ] } ] },
+        "xdump updates *" => { "lines" => [
+          { "runs" => [ { "text" => "XDUMP updates 1789000000" } ] },
+          { "runs" => [ { "text" => next_update.to_i.to_s } ] },
+          { "runs" => [ { "text" => "/1" } ] }
+        ] }
+      }
+      allow(container_manager).to receive(:write_config)
+      allow(EmpireGateway).to receive_messages(open_session: { "id" => "s1" }, close_session: nil)
+      allow(EmpireGateway).to receive(:run_command) { |**kwargs| replies.fetch(kwargs[:line]) }
+      allow(EmpireOutputBroadcast).to receive(:clock)
+
+      patch schedule_admin_game_path(game), params: { game: { schedule_content: "2026-11-10 20:00\nevery 60 minutes\n" } }
+
+      expect(response).to have_http_status(:ok)
+      expect(game.reload.next_update_at).to eq(next_update)
+      expect(EmpireOutputBroadcast).to have_received(:clock).with(game: "alpha", country: "Freedonia")
+    end
+
+    it "still reports the schedule saved and reloaded when reading the clock fails" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1",
+                                      next_update_at: Time.utc(2026, 11, 12, 2, 0))
+      allow(container_manager).to receive(:write_config)
+      allow(EmpireGateway).to receive_messages(open_session: { "id" => "s1" }, close_session: nil)
+      allow(EmpireGateway).to receive(:run_command) do |**kwargs|
+        raise EmpireGateway::Unavailable, "gateway went away" if kwargs[:line] == "xdump game *"
+
+        { "lines" => [] }
+      end
+
+      patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 60 minutes\n" } }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Schedule updated and reloaded.")
+      expect(game.reload.next_update_at).to eq(Time.utc(2026, 11, 12, 2, 0))
     end
 
     it "keeps the game's update interval in step with the schedule it writes" do

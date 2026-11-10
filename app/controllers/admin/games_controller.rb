@@ -188,8 +188,20 @@ module Admin
       DeitySession.open(@game, wait: DeitySession::PAGE_WAIT) do |session|
         EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "reload")
         batch = EmpireGateway.run_command(game: @game.name, session_id: session.fetch("id"), line: "xdump updates *")
+        refresh_clock(session)
         parse_update_info(batch)
       end
+    end
+
+    # Reads the new next update onto the game row now, so every play page's
+    # clock moves at once rather than at the next refresh status run. That run
+    # still follows within a minute, so a failure here is only logged.
+    def refresh_clock(session)
+      return unless @game.running?
+
+      GameStatusRefresher.new(@game).refresh(session)
+    rescue EmpireGateway::Error => e
+      Rails.logger.warn("[schedule-edit] #{@game.name}: clock not refreshed: #{e.class}: #{e.message}")
     end
 
     def parse_update_info(batch)

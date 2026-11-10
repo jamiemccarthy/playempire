@@ -21,21 +21,7 @@ class GameStatusRefresher
     opened = false
     DeitySession.open(game) do |session|
       opened = true
-      turn = read_turn(session)
-      next_update = read_next_update(session)
-
-      attributes = { turn: turn, next_update_at: next_update }
-      # A turn that has advanced means an update ran: at the time it was
-      # scheduled for, if that was known, else just now (at most a refresh
-      # interval late).
-      if game.turn && turn && turn > game.turn
-        attributes[:last_update_at] = game.next_update_at || Time.current
-      end
-      previous_turn = game.turn
-      previous_next_update = game.next_update_at
-      game.update!(attributes)
-      announce_changes(previous_turn, previous_next_update)
-      true
+      refresh(session)
     end
   rescue EmpireGateway::Error => e
     detail = opened ? "#{e.class}: #{e.message}" : "could not open deity session: #{e.message}"
@@ -44,6 +30,27 @@ class GameStatusRefresher
   rescue => e
     Rails.logger.error("[game-status-refresh] #{game.name}: #{e.class}: #{e.message}")
     false
+  end
+
+  # The same reading and writing on a deity session the caller already holds
+  # (the admin schedule edit, straight after `reload`). Gateway errors are
+  # the caller's to handle.
+  def refresh(session)
+    turn = read_turn(session)
+    next_update = read_next_update(session)
+
+    attributes = { turn: turn, next_update_at: next_update }
+    # A turn that has advanced means an update ran: at the time it was
+    # scheduled for, if that was known, else just now (at most a refresh
+    # interval late).
+    if game.turn && turn && turn > game.turn
+      attributes[:last_update_at] = game.next_update_at || Time.current
+    end
+    previous_turn = game.turn
+    previous_next_update = game.next_update_at
+    game.update!(attributes)
+    announce_changes(previous_turn, previous_next_update)
+    true
   end
 
   private
