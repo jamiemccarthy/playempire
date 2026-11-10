@@ -17,7 +17,5 @@
 # The regexes are applied to the HTML body string (after parsing, before
 # writing). They use multiline mode so . matches newlines.
 
-- description: "Grey stripes on genitalia — crude plague symptom description"
-  pattern: 'sometimes [^,]*genitalia,\s*'
 - description: "Brownie Scout / Close Encounters anecdote — tasteless digression in the plague article"
   pattern: '\s*\.\.\.\s*\[here Dr\. Welby[^\]]*\]\s*\.\.\.'
