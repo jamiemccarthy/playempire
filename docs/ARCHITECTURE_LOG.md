@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-11-10 — Signed text and changelogs stay as written
+D-80 records which upstream text may be reworded. Following it, the Guide,
+God and Novice help pages were removed from empserver-docker and so from the
+manual, and the changelog pages and two developer docs went back to their
+original wording. A Nazi-era country name was dropped from two credit lists,
+and the Plague page's Brownie Scout anecdote was removed at the source, which
+left `manual_removals.yml` with no entries.
+
 ### 2026-11-08 — Unfree workers, and a serious tone about enslavement
 Empire's item `u`, "uncompensated workers", is now "unfree workers" in
 empserver-docker's item table, server messages and help pages, and in

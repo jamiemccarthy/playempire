@@ -19,13 +19,17 @@ description: >
 # The Empire server, and talking to it
 
 Empire is a 1970s real-time multiplayer strategy game. This deployment runs
-**Wolfpack Empire 4.4.1**, vendored unmodified in a separate checkout
+**Wolfpack Empire 4.4.1**, vendored in a separate checkout
 (`empserver-docker`, a sibling of this repo) and run from
 `ghcr.io/jamiemccarthy/empserver`, one container per game. Rails asks the
 game-containers service to create and run them (`ContainerManager`, D-20).
 The C source is the authority on every question in this skill. **Read it
 rather than guessing** — it is small, plain, and easy to grep, and almost
 every surprising behavior is one function call deep.
+
+Some of its player-facing text has been reworded there. Before editing any upstream wording (server messages, help pages, docs),
+read D-80 for what may be changed and what stays as written, and D-79 for
+the tone about enslavement and nuclear attack.
 
 ## The three processes
 
