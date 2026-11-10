@@ -17,5 +17,4 @@
 # The regexes are applied to the HTML body string (after parsing, before
 # writing). They use multiline mode so . matches newlines.
 
-- description: "Brownie Scout / Close Encounters anecdote — tasteless digression in the plague article"
-  pattern: '\s*\.\.\.\s*\[here Dr\. Welby[^\]]*\]\s*\.\.\.'
+[]
