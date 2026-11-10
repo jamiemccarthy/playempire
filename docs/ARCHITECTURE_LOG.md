@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-11-10 — Ontology review: wording and completeness
+No behavior changed. Jamie accepted D-77 as built, so reading distribution
+routes as one `bestpath` per sector in one gateway read is decided, and
+**distribution view** is tagged [D]. The **pane read slots** rule lists distribution routes among
+the reads that take a slot. ONTOLOGY's numbers gain `MAX_ROUTES`, the
+distribution routes limit and `REUSE_MS`, and `VIEW_READ_TIMEOUT` names every
+read it bounds. **path from Empire** says the browser, not Rails, works out a
+ship's route; **sanctuary hint** names `SanctuaryHint.command_for`. D-56's
+list includes distribution routes, R-129 states the `MAX_ROUTES` cap its spec
+checks and the per-country limit, which a new request spec checks, and the abuse table gains a row for repeated Distribution reads.
+
 ### 2026-11-10 — Signed text and changelogs stay as written
 D-80 records which upstream text may be reworded. Following it, the Guide,
 God and Novice help pages were removed from empserver-docker and so from the

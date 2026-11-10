@@ -45,6 +45,21 @@ RSpec.describe "Distribution routes", type: :request do
     expect(response.parsed_body).to eq("routes" => nil)
   end
 
+  # R-129
+  it "refuses the 7th request within a minute for the same country, without asking the gateway" do
+    allow(EmpireGateway).to receive(:distribution).and_return([])
+    sign_in
+
+    6.times do
+      get game_distribution_routes_path(game), as: :json
+      expect(response).to have_http_status(:ok)
+    end
+    get game_distribution_routes_path(game), as: :json
+
+    expect(response).to have_http_status(:too_many_requests)
+    expect(EmpireGateway).to have_received(:distribution).exactly(6).times
+  end
+
   it "sends someone who is not signed in to sign in" do
     get game_distribution_routes_path(game), as: :json
 

@@ -442,7 +442,7 @@ an owned cell carries its designation and, as new_char, the one it takes at the 
   (Empire's newdes: `designate` on a sector 5% efficient or more changes only that)
 ```
 
-**distribution view** — *Serves: G-5.* (`R-129`). `DistributionView.fetch(session)`:
+**distribution view** — **[D]** *Serves: G-5.* (`R-129`, D-77). `DistributionView.fetch(session)`:
 `xdump sect *`, then for each sector whose center (`xdist`, `ydist`) is another
 sector, `bestpath x,y dx,dy`; at most `DistributionView::MAX_ROUTES` sectors.
 A sector's center is itself until `distribute` sets another, and the update
@@ -488,7 +488,7 @@ if argument prompt: append the open-question line (not saved to scrollback)
 
 **pane read slots** — *Serves: G-4.* (`R-122`). One Puma process serves every
 game's pages and the gateway's output posts, and a pane read (map, nation, news
-and relations, away headlines, route preview) holds a web thread while the
+and relations, away headlines, route preview, distribution routes) holds a web thread while the
 gateway runs commands, up to `EmpireGateway::VIEW_READ_TIMEOUT`. The gateway
 drops an output post that waits too long, so pane reads may hold only
 `GatewayReadSlots::SLOTS` threads at once, leaving `RESERVED_THREADS` for
@@ -898,11 +898,11 @@ reply (`"map" is not a legal command`) for every command that needs an active
 country, until it types `break`. The app says so, from its own copy of the
 permission table (`SanctuaryHint`, `PrefixResolver`), and never asks Empire (D-58).
 ```
-hidden_until_break?(country, word):
+SanctuaryHint.command_for(country:, word:) is a command when:
   not country.broke_sanctuary?
   and word resolves to no command (or several) with sanctuary bits
   and word resolves to exactly one command with active bits
-help pane: no visible match and hidden_until_break? → { error: "no match", hint: SanctuaryHint.message }
+help pane: no visible match and command_for gives a command → { error: "no match", hint: SanctuaryHint.message }
 ```
 The transcript shows Empire's reply unchanged and adds nothing (D-61).
 A command an active country can't see for lack of a capital (`CAP`) or money
@@ -976,7 +976,8 @@ for information; a crosshair when it will fill the command, an action.
 
 **path from Empire** — **[D]** *Serves: G-5.* (`R-75`, D-46). A route for a
 clicked destination comes from Empire's own `bestpath` on the player's session.
-Rails doesn't compute paths, except a ship's, on trial (**sail route**, D-78).
+Neither Rails nor the browser computes a path, except a ship's, which the
+browser works out on trial (**sail route**, D-78).
 ```
 a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
   POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
@@ -1584,7 +1585,8 @@ The code constant is the source. Refer to these by name.
 | `Session#send_line` / `#run` `wait_timeout` | 5 | s | waiting for a turn on a session |
 | `Session#run` `timeout` | 30 | s | waiting for a reply |
 | `EmpireGateway::OPEN_TIMEOUT` / `READ_TIMEOUT` | 2 / 10 | s | Rails → gateway |
-| `EmpireGateway::VIEW_READ_TIMEOUT` | 25 | s | map and nation |
+| `EmpireGateway::VIEW_READ_TIMEOUT` | 25 | s | every view read: map, nation, distribution, news, own relations, and the deity table reads |
+| `Empire::DistributionView::MAX_ROUTES` | 400 | sectors | `bestpath` reads in one **distribution view**; sectors past it get no route |
 | `EmpireGateway::SETUP_READ_TIMEOUT` / `SNAPSHOT_READ_TIMEOUT` | 60 / 60 | s | setup commands, world capture |
 | web role `RAILS_MAX_THREADS` (`config/deploy.yml`) | 10 | threads | one Puma process's threads, and its database pool |
 | `GatewayReadSlots::RESERVED_THREADS` | 2 | threads | web threads pane reads never take (**pane read slots**); `SLOTS` is the rest, at least 2 |
@@ -1593,6 +1595,7 @@ The code constant is the source. Refer to these by name.
 | `MapsController` / `NationsController` / `NewsRelationsController` limits | 12 per min | per country | map, nation, and news and relations reads |
 | `AwayHeadlinesController` limit | 6 per min | per country | **while you were away** headline reads |
 | `RoutePreviewsController` limit | 30 per min | per country | **path from Empire** requests |
+| `DistributionRoutesController` limit | 6 per min | per country | **distribution layer** reads, each up to `MAX_ROUTES` Empire commands |
 | `JoinsController` limit | 5 per min | per player | **join until sanctuary ends** attempts, each a deity-session rename |
 | `RoutePreviewsController::COORDINATE_LIMIT` | 100000 | | largest coordinate, either sign, a route preview accepts; beyond it, 400 |
 | `Forum::ThreadsController::THREAD_LIMIT` | 3 per hour | per player | new forum threads |
@@ -1608,6 +1611,7 @@ The code constant is the source. Refer to these by name.
 | `Command::BUDGET_RELOAD_TURNS` | 5 | turns | how old the latest budget is before the **budget pane** offers Reload |
 | `Command::HISTORY_LIMIT` (mirrored as `HISTORY_LIMIT` in `command_controller.js`) | 100 | lines | **command history** kept for the up arrow |
 | `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
+| `command_help_request.js` `REUSE_MS` | 5000 | ms | how long the latest text's help reply is reused (**command help**) |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
 | `WorldSnapshot::FULL_INTERVAL` | 10 | snapshots | full snapshot spacing |
 | `BackupFreshnessJob::GRACE_PERIOD` | 5 | min | after an update before alerting |
