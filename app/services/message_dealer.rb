@@ -9,6 +9,9 @@
 # message "reaches exactly the countries it should" and that set is frozen the
 # moment it is sent.
 #
+# The Message also keeps the names a direct message was addressed to, for the
+# sender's Sent list, whoever it actually reached.
+#
 # Returns the Message, or nil when there is nobody to send to. The Empire read
 # for an allies broadcast failing (gateway down) yields no recipients, so a wall
 # collapses to nothing rather than going home correct — the sender is not told
@@ -37,13 +40,21 @@ class MessageDealer
     return nil if recipients.empty?
 
     ActiveRecord::Base.transaction do
-      message = Message.create!(game: @game, sender: @sender, kind: @kind, body: @body)
+      message = Message.create!(game: @game, sender: @sender, kind: @kind, body: @body,
+                                addressed_to: addressed_names)
       recipients.each { |country| message.deliveries.create!(recipient: country) }
       message
     end
   end
 
   private
+
+  # Who a direct message was addressed to, kept for the sender's Sent list.
+  # It names everyone the sender chose, blocked or not, so the list never shows
+  # who was dropped (D-41). Announcements and allied messages have no names.
+  def addressed_names
+    @kind.to_sym == :direct ? @to.map(&:name) : []
+  end
 
   # A block is mutual, so one in either direction keeps the pair's mail apart:
   # among the countries a message was addressed to, drop any whose player has

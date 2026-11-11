@@ -1,18 +1,18 @@
 --- !ruby/object:ActiveRecord::ConnectionAdapters::SchemaCache
 columns:
   active_storage_attachments:
-  - &6 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
     identity:
     generated: ''
-    name: blob_id
-    cast_type: &1 !ruby/object:ActiveModel::Type::Integer
+    name: id
+    cast_type: &3 !ruby/object:ActiveModel::Type::Integer
       precision:
       scale:
       limit: 8
       max: 9223372036854775808
       min: -9223372036854775808
-    sql_type_metadata: &2 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
+    sql_type_metadata: &4 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
       delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
         sql_type: bigint
         type: :integer
@@ -21,6 +21,67 @@ columns:
         scale:
       oid: 20
       fmod: -1
+    'null': false
+    default:
+    default_function: nextval('active_storage_attachments_id_seq'::regclass)
+    collation:
+    comment:
+  - &19 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: name
+    cast_type: &1 !ruby/object:ActiveModel::Type::String
+      true: t
+      false: f
+      precision:
+      scale:
+      limit:
+    sql_type_metadata: &2 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
+      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
+        sql_type: character varying
+        type: :string
+        limit:
+        precision:
+        scale:
+      oid: 1043
+      fmod: -1
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: record_type
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: record_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - &6 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: blob_id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function:
@@ -50,124 +111,14 @@ columns:
     default_function:
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('active_storage_attachments_id_seq'::regclass)
-    collation:
-    comment:
-  - &19 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: name
-    cast_type: &3 !ruby/object:ActiveModel::Type::String
-      true: t
-      false: f
-      precision:
-      scale:
-      limit:
-    sql_type_metadata: &4 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
-      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
-        sql_type: character varying
-        type: :string
-        limit:
-        precision:
-        scale:
-      oid: 1043
-      fmod: -1
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: record_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: record_type
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
   active_storage_blobs:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: byte_size
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: checksum
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: content_type
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: filename
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('active_storage_blobs_id_seq'::regclass)
@@ -178,9 +129,33 @@ columns:
     identity:
     generated: ''
     name: key
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: filename
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: content_type
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
     default:
     default_function:
     collation:
@@ -215,6 +190,18 @@ columns:
     identity:
     generated: ''
     name: service_name
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: byte_size
     cast_type: *3
     sql_type_metadata: *4
     'null': false
@@ -222,27 +209,40 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: checksum
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
   active_storage_variant_records:
-  - *6
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('active_storage_variant_records_id_seq'::regclass)
     collation:
     comment:
+  - *6
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
     name: variation_digest
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': false
     default:
     default_function:
@@ -254,8 +254,8 @@ columns:
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('ahoy_events_id_seq'::regclass)
@@ -266,8 +266,8 @@ columns:
     identity:
     generated: ''
     name: name
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -313,8 +313,8 @@ columns:
     identity:
     generated: ''
     name: user_id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': true
     default:
     default_function:
@@ -325,8 +325,8 @@ columns:
     identity:
     generated: ''
     name: visit_id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': true
     default:
     default_function:
@@ -334,12 +334,24 @@ columns:
     comment:
   ahoy_visits:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('ahoy_visits_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
     name: app_version
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -350,8 +362,8 @@ columns:
     identity:
     generated: ''
     name: browser
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -362,8 +374,8 @@ columns:
     identity:
     generated: ''
     name: city
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -374,8 +386,8 @@ columns:
     identity:
     generated: ''
     name: country
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -386,23 +398,11 @@ columns:
     identity:
     generated: ''
     name: device_type
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('ahoy_visits_id_seq'::regclass)
     collation:
     comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
@@ -410,8 +410,8 @@ columns:
     identity:
     generated: ''
     name: ip
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -469,8 +469,8 @@ columns:
     identity:
     generated: ''
     name: os
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -481,8 +481,8 @@ columns:
     identity:
     generated: ''
     name: os_version
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -493,8 +493,8 @@ columns:
     identity:
     generated: ''
     name: platform
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -517,8 +517,8 @@ columns:
     identity:
     generated: ''
     name: referring_domain
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -529,8 +529,8 @@ columns:
     identity:
     generated: ''
     name: region
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -566,8 +566,8 @@ columns:
     identity:
     generated: ''
     name: utm_campaign
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -578,8 +578,8 @@ columns:
     identity:
     generated: ''
     name: utm_content
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -590,8 +590,8 @@ columns:
     identity:
     generated: ''
     name: utm_medium
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -602,8 +602,8 @@ columns:
     identity:
     generated: ''
     name: utm_source
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -614,8 +614,8 @@ columns:
     identity:
     generated: ''
     name: utm_term
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -626,8 +626,8 @@ columns:
     identity:
     generated: ''
     name: visit_token
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -638,16 +638,28 @@ columns:
     identity:
     generated: ''
     name: visitor_token
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
     collation:
     comment:
   ar_internal_metadata:
-  - *5
   - *14
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: value
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
   - &15 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -660,29 +672,17 @@ columns:
     default_function:
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: value
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
   blocks:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
+    serial: true
     identity:
     generated: ''
-    name: blocked_id
-    cast_type: *1
-    sql_type_metadata: *2
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
-    default_function:
+    default_function: nextval('blocks_id_seq'::regclass)
     collation:
     comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
@@ -690,94 +690,69 @@ columns:
     identity:
     generated: ''
     name: blocker_id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: blocked_id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function:
     collation:
     comment:
   - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('blocks_id_seq'::regclass)
-    collation:
-    comment:
   - *15
   commands:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: command
-    cast_type: *9
-    sql_type_metadata: *10
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - &32 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: country_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *5
-  - &18 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: game_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('commands_id_seq'::regclass)
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - &18 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: issued_at
-    cast_type: *7
-    sql_type_metadata: *8
+    name: game_id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function:
     collation:
     comment:
-  - &27 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - &30 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: kind
+    name: country_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: sequence
     cast_type: &16 !ruby/object:ActiveModel::Type::Integer
       precision:
       scale:
@@ -794,29 +769,6 @@ columns:
       oid: 23
       fmod: -1
     'null': false
-    default: 0
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: output
-    cast_type: &30 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Bytea
-      precision:
-      scale:
-      limit:
-    sql_type_metadata: &31 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
-      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
-        sql_type: bytea
-        type: :binary
-        limit:
-        precision:
-        scale:
-      oid: 17
-      fmod: -1
-    'null': false
     default:
     default_function:
     collation:
@@ -825,9 +777,9 @@ columns:
     serial:
     identity:
     generated: ''
-    name: sequence
-    cast_type: *16
-    sql_type_metadata: *17
+    name: issued_at
+    cast_type: *7
+    sql_type_metadata: *8
     'null': false
     default:
     default_function:
@@ -845,22 +797,69 @@ columns:
     default_function:
     collation:
     comment:
+  - &26 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: kind
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '0'
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: command
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: output
+    cast_type: &31 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Bytea
+      precision:
+      scale:
+      limit:
+    sql_type_metadata: &32 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
+      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
+        sql_type: bytea
+        type: :binary
+        limit:
+        precision:
+        scale:
+      oid: 17
+      fmod: -1
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
   - *15
   container_restarts:
-  - *5
-  - *18
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('container_restarts_id_seq'::regclass)
     collation:
     comment:
+  - *18
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -885,113 +884,30 @@ columns:
     default_function:
     collation:
     comment:
-  countries:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: broke_sanctuary_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: capital_x
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: capital_y
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: checklist_dismissed_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: claimed_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
   - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: empire_password
-    cast_type: *9
-    sql_type_metadata: *10
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *18
+  countries:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('countries_id_seq'::regclass)
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - *18
+  - *13
+  - &29 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: last_seen_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: last_seen_turn
+    name: number
     cast_type: *16
     sql_type_metadata: *17
-    'null': true
+    'null': false
     default:
     default_function:
     collation:
@@ -1021,14 +937,52 @@ columns:
     default_function:
     collation:
     comment:
-  - &29 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: number
+    name: empire_password
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - *15
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: capital_x
     cast_type: *16
     sql_type_metadata: *17
-    'null': false
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: capital_y
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: claimed_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
     default:
     default_function:
     collation:
@@ -1049,7 +1003,7 @@ columns:
     serial:
     identity:
     generated: ''
-    name: sector_table_viewed_at
+    name: broke_sanctuary_at
     cast_type: *7
     sql_type_metadata: *8
     'null': true
@@ -1073,6 +1027,18 @@ columns:
     serial:
     identity:
     generated: ''
+    name: starvation_turn
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: starvation_read_at
     cast_type: *7
     sql_type_metadata: *8
@@ -1085,7 +1051,7 @@ columns:
     serial:
     identity:
     generated: ''
-    name: starvation_turn
+    name: last_seen_turn
     cast_type: *16
     sql_type_metadata: *17
     'null': true
@@ -1093,9 +1059,67 @@ columns:
     default_function:
     collation:
     comment:
-  - *15
-  - *13
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: last_seen_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: checklist_dismissed_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: sector_table_viewed_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   email_addresses:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('email_addresses_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: hmac
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1108,7 +1132,18 @@ columns:
     default_function:
     collation:
     comment:
-  - *5
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: verified_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1126,94 +1161,57 @@ columns:
     identity:
     generated: ''
     name: disabled_reason
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: hmac
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
     cast_type: *1
     sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('email_addresses_id_seq'::regclass)
-    collation:
-    comment:
-  - *15
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: verified_at
-    cast_type: *7
-    sql_type_metadata: *8
     'null': true
     default:
     default_function:
     collation:
     comment:
-  flipper_features:
   - *5
+  - *15
+  flipper_features:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('flipper_features_id_seq'::regclass)
     collation:
     comment:
   - *14
+  - *5
   - *15
   flipper_gates:
-  - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: feature_key
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('flipper_gates_id_seq'::regclass)
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: feature_key
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
   - *14
-  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1226,36 +1224,62 @@ columns:
     default_function:
     collation:
     comment:
-  forum_categories:
   - *5
+  - *15
+  forum_categories:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('forum_categories_id_seq'::regclass)
     collation:
     comment:
   - *19
+  - *5
   - *15
   forum_posts:
-  - &20 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('forum_posts_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: author_id
-    cast_type: *1
-    sql_type_metadata: *2
+    name: thread_id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function:
     collation:
     comment:
-  - &26 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - &20 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: author_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - &27 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
@@ -1268,53 +1292,15 @@ columns:
     collation:
     comment:
   - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('forum_posts_id_seq'::regclass)
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: thread_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
   - *15
   forum_threads:
-  - *20
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: category_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('forum_threads_id_seq'::regclass)
@@ -1324,7 +1310,7 @@ columns:
     serial:
     identity:
     generated: ''
-    name: title
+    name: category_id
     cast_type: *3
     sql_type_metadata: *4
     'null': false
@@ -1332,16 +1318,43 @@ columns:
     default_function:
     collation:
     comment:
-  - *15
-  game_reservations:
+  - *20
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: cancelled_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
+    name: title
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - *15
+  game_reservations:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('game_reservations_id_seq'::regclass)
+    collation:
+    comment:
+  - *18
+  - &28 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: user_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
     default:
     default_function:
     collation:
@@ -1358,20 +1371,6 @@ columns:
     default_function:
     collation:
     comment:
-  - *5
-  - *18
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('game_reservations_id_seq'::regclass)
-    collation:
-    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1384,29 +1383,91 @@ columns:
     default_function:
     collation:
     comment:
-  - *15
-  - &28 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: user_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  games:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: backup_uploaded_at
+    name: cancelled_at
     cast_type: *7
     sql_type_metadata: *8
     'null': true
     default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - *15
+  games:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('games_id_seq'::regclass)
+    collation:
+    comment:
+  - *19
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: status
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default: pending
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: world_x
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '64'
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: world_y
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '32'
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: etu_per_update
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '60'
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: max_btus
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '640'
     default_function:
     collation:
     comment:
@@ -1429,47 +1490,12 @@ columns:
       oid: 16
       fmod: -1
     'null': false
-    default: false
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: container_name
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
+    default: 'false'
     default_function:
     collation:
     comment:
   - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: deity_lock_token
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: deity_locked_until
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
+  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1486,9 +1512,21 @@ columns:
     serial:
     identity:
     generated: ''
+    name: set_up_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: empire_host
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -1510,21 +1548,9 @@ columns:
     serial:
     identity:
     generated: ''
-    name: ending_checked_turn
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: ending_reason
-    cast_type: *3
-    sql_type_metadata: *4
+    name: container_name
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
@@ -1535,38 +1561,14 @@ columns:
     identity:
     generated: ''
     name: ending_rule
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: ends_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: etu_per_update
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': false
-    default: 60
-    default_function:
-    collation:
-    comment:
-  - &40 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - &42 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
@@ -1582,96 +1584,11 @@ columns:
     serial:
     identity:
     generated: ''
-    name: finished_by_id
+    name: ending_reason
     cast_type: *1
     sql_type_metadata: *2
     'null': true
     default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('games_id_seq'::regclass)
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: last_update_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: max_btus
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': false
-    default: 640
-    default_function:
-    collation:
-    comment:
-  - *19
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: next_update_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: reminder_offset_minutes
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': false
-    default: 1440
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: set_up_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: settings
-    cast_type: *23
-    sql_type_metadata: *24
-    'null': false
-    default: "{}"
     default_function:
     collation:
     comment:
@@ -1703,11 +1620,11 @@ columns:
     serial:
     identity:
     generated: ''
-    name: status
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default: pending
+    name: ends_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
     default_function:
     collation:
     comment:
@@ -1715,7 +1632,56 @@ columns:
     serial:
     identity:
     generated: ''
-    name: status_before_stop
+    name: reminder_offset_minutes
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '1440'
+    default_function:
+    collation:
+    comment:
+  - *25
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: next_update_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: ending_checked_turn
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: last_update_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: finished_by_id
     cast_type: *3
     sql_type_metadata: *4
     'null': true
@@ -1723,7 +1689,6 @@ columns:
     default_function:
     collation:
     comment:
-  - *25
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1736,16 +1701,15 @@ columns:
     default_function:
     collation:
     comment:
-  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: world_x
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': false
-    default: 64
+    name: deity_locked_until
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
     default_function:
     collation:
     comment:
@@ -1753,23 +1717,58 @@ columns:
     serial:
     identity:
     generated: ''
-    name: world_y
-    cast_type: *16
-    sql_type_metadata: *17
+    name: deity_lock_token
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: backup_uploaded_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: status_before_stop
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: settings
+    cast_type: *23
+    sql_type_metadata: *24
     'null': false
-    default: 32
+    default: "{}"
     default_function:
     collation:
     comment:
   message_deliveries:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('message_deliveries_id_seq'::regclass)
@@ -1780,8 +1779,20 @@ columns:
     identity:
     generated: ''
     name: message_id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: recipient_id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function:
@@ -1799,41 +1810,90 @@ columns:
     default_function:
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: recipient_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
+  - *5
   - *15
   messages:
-  - *26
-  - *5
-  - *18
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('messages_id_seq'::regclass)
     collation:
     comment:
-  - *27
+  - *18
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
     name: sender_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *26
+  - *27
+  - *5
+  - *15
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: addressed_to
+    cast_type: !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Array
+      subtype: !ruby/object:ActiveModel::Type::String
+        true: t
+        false: f
+        precision:
+        scale:
+        limit:
+      delimiter: ","
+      pg_encoder: !ruby/object:PG::TextEncoder::Array
+        name: string[]
+        elements_type:
+      pg_decoder: !ruby/object:PG::TextDecoder::Array
+        name: string[]
+        elements_type:
+    sql_type_metadata: !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata
+      delegate_dc_obj: !ruby/object:ActiveRecord::ConnectionAdapters::SqlTypeMetadata
+        sql_type: character varying[]
+        type: :string
+        limit:
+        precision:
+        scale:
+      oid: 1015
+      fmod: -1
+    'null': false
+    default: "{}"
+    default_function:
+    collation:
+    comment:
+  password_resets:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('password_resets_id_seq'::regclass)
+    collation:
+    comment:
+  - *28
+  - &36 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: token_digest
     cast_type: *1
     sql_type_metadata: *2
     'null': false
@@ -1841,21 +1901,6 @@ columns:
     default_function:
     collation:
     comment:
-  - *15
-  password_resets:
-  - &36 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: consumed_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - *5
   - &37 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1868,16 +1913,16 @@ columns:
     default_function:
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
+  - &38 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
     identity:
     generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
+    name: consumed_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
     default:
-    default_function: nextval('password_resets_id_seq'::regclass)
+    default_function:
     collation:
     comment:
   - &35 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
@@ -1885,44 +1930,30 @@ columns:
     identity:
     generated: ''
     name: ip_address
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
     collation:
     comment:
-  - &38 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: token_digest
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *15
-  - *28
-  planned_capitals:
   - *5
-  - *18
+  - *15
+  planned_capitals:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('planned_capitals_id_seq'::regclass)
     collation:
     comment:
+  - *18
   - *29
-  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -1947,50 +1978,26 @@ columns:
     default_function:
     collation:
     comment:
-  reports:
-  - *26
   - *5
-  - &33 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: game_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
+  - *15
+  reports:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('reports_id_seq'::regclass)
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - &33 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: reportable_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: reportable_type
+    name: game_id
     cast_type: *3
     sql_type_metadata: *4
     'null': true
@@ -2003,6 +2010,19 @@ columns:
     identity:
     generated: ''
     name: reporter_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *27
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: sender_name
     cast_type: *1
     sql_type_metadata: *2
     'null': false
@@ -2010,6 +2030,8 @@ columns:
     default_function:
     collation:
     comment:
+  - *5
+  - *15
   - &34 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2026,23 +2048,34 @@ columns:
     serial:
     identity:
     generated: ''
-    name: sender_name
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
+    name: reportable_type
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
     default:
     default_function:
     collation:
     comment:
-  - *15
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: reportable_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   schema_migrations:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
     name: version
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': false
     default:
     default_function:
@@ -2050,31 +2083,18 @@ columns:
     comment:
   scrollbacks:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: archive
-    cast_type: *30
-    sql_type_metadata: *31
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - *32
-  - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('scrollbacks_id_seq'::regclass)
     collation:
     comment:
+  - *30
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2087,20 +2107,59 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: archive
+    cast_type: *31
+    sql_type_metadata: *32
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
   - *15
   serious_matches:
-  - *5
-  - *33
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('serious_matches_id_seq'::regclass)
+    collation:
+    comment:
+  - *33
+  - &47 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: word
     cast_type: *1
     sql_type_metadata: *2
     'null': false
     default:
-    default_function: nextval('serious_matches_id_seq'::regclass)
+    default_function:
+    collation:
+    comment:
+  - *5
+  - *15
+  - *34
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: recordable_type
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
     collation:
     comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
@@ -2108,32 +2167,6 @@ columns:
     identity:
     generated: ''
     name: recordable_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: recordable_type
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *34
-  - *15
-  - &47 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: word
     cast_type: *3
     sql_type_metadata: *4
     'null': false
@@ -2142,33 +2175,20 @@ columns:
     collation:
     comment:
   sessions:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('sessions_id_seq'::regclass)
     collation:
     comment:
+  - *28
   - *35
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: last_used_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2194,51 +2214,77 @@ columns:
     default_function:
     collation:
     comment:
-  - *28
-  signup_sessions:
-  - *36
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: email_address
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *37
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('signup_sessions_id_seq'::regclass)
-    collation:
-    comment:
-  - *35
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: password_digest
-    cast_type: *3
-    sql_type_metadata: *4
+    name: last_used_at
+    cast_type: *7
+    sql_type_metadata: *8
     'null': true
     default:
     default_function:
     collation:
     comment:
+  - *5
+  - *15
+  signup_sessions:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('signup_sessions_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: email_address
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *36
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: password_digest
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - *37
   - *38
+  - *35
+  - *5
   - *15
   slices:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('slices_id_seq'::regclass)
+    collation:
+    comment:
+  - *18
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2261,20 +2307,6 @@ columns:
     'null': false
     default:
     default_function:
-    collation:
-    comment:
-  - *5
-  - *18
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('slices_id_seq'::regclass)
     collation:
     comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
@@ -2301,40 +2333,16 @@ columns:
     default_function:
     collation:
     comment:
+  - *5
   - *15
   solid_cable_messages:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: channel
-    cast_type: *30
-    sql_type_metadata: *31
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: channel_hash
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_cable_messages_id_seq'::regclass)
@@ -2344,15 +2352,89 @@ columns:
     serial:
     identity:
     generated: ''
+    name: channel
+    cast_type: *31
+    sql_type_metadata: *32
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
     name: payload
-    cast_type: *30
-    sql_type_metadata: *31
+    cast_type: *31
+    sql_type_metadata: *32
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: channel_hash
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function:
     collation:
     comment:
   solid_cache_entries:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('solid_cache_entries_id_seq'::regclass)
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: key
+    cast_type: *31
+    sql_type_metadata: *32
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: value
+    cast_type: *31
+    sql_type_metadata: *32
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: key_hash
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2365,77 +2447,14 @@ columns:
     default_function:
     collation:
     comment:
-  - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('solid_cache_entries_id_seq'::regclass)
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: key
-    cast_type: *30
-    sql_type_metadata: *31
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: key_hash
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: value
-    cast_type: *30
-    sql_type_metadata: *31
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
   solid_queue_blocked_executions:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: concurrency_key
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *5
-  - *37
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_blocked_executions_id_seq'::regclass)
@@ -2446,6 +2465,18 @@ columns:
     identity:
     generated: ''
     name: job_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - &40 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: queue_name
     cast_type: *1
     sql_type_metadata: *2
     'null': false
@@ -2461,31 +2492,32 @@ columns:
     cast_type: *16
     sql_type_metadata: *17
     'null': false
-    default: 0
+    default: '0'
     default_function:
     collation:
     comment:
-  - &42 !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: queue_name
-    cast_type: *3
-    sql_type_metadata: *4
+    name: concurrency_key
+    cast_type: *1
+    sql_type_metadata: *2
     'null': false
     default:
     default_function:
     collation:
     comment:
-  solid_queue_claimed_executions:
+  - *37
   - *5
+  solid_queue_claimed_executions:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_claimed_executions_id_seq'::regclass)
@@ -2497,15 +2529,28 @@ columns:
     identity:
     generated: ''
     name: process_id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': true
     default:
     default_function:
     collation:
     comment:
-  solid_queue_failed_executions:
   - *5
+  solid_queue_failed_executions:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('solid_queue_failed_executions_id_seq'::regclass)
+    collation:
+    comment:
+  - *39
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2518,28 +2563,29 @@ columns:
     default_function:
     collation:
     comment:
+  - *5
+  solid_queue_jobs:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
-    default_function: nextval('solid_queue_failed_executions_id_seq'::regclass)
+    default_function: nextval('solid_queue_jobs_id_seq'::regclass)
     collation:
     comment:
-  - *39
-  solid_queue_jobs:
+  - *40
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: active_job_id
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
+    name: class_name
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
     default:
     default_function:
     collation:
@@ -2556,46 +2602,19 @@ columns:
     default_function:
     collation:
     comment:
+  - *41
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: class_name
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: concurrency_key
-    cast_type: *3
-    sql_type_metadata: *4
+    name: active_job_id
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
     collation:
     comment:
-  - *5
-  - *40
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('solid_queue_jobs_id_seq'::regclass)
-    collation:
-    comment:
-  - *41
-  - *42
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2608,43 +2627,44 @@ columns:
     default_function:
     collation:
     comment:
-  - *15
-  solid_queue_pauses:
-  - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('solid_queue_pauses_id_seq'::regclass)
-    collation:
-    comment:
   - *42
-  solid_queue_processes:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: hostname
-    cast_type: *3
-    sql_type_metadata: *4
+    name: concurrency_key
+    cast_type: *1
+    sql_type_metadata: *2
     'null': true
     default:
     default_function:
     collation:
     comment:
+  - *5
+  - *15
+  solid_queue_pauses:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function: nextval('solid_queue_pauses_id_seq'::regclass)
+    collation:
+    comment:
+  - *40
+  - *5
+  solid_queue_processes:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial: true
+    identity:
+    generated: ''
+    name: id
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_processes_id_seq'::regclass)
@@ -2655,8 +2675,8 @@ columns:
     identity:
     generated: ''
     name: kind
-    cast_type: *3
-    sql_type_metadata: *4
+    cast_type: *1
+    sql_type_metadata: *2
     'null': false
     default:
     default_function:
@@ -2674,8 +2694,18 @@ columns:
     default_function:
     collation:
     comment:
-  - *43
-  - *19
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: supervisor_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2692,7 +2722,7 @@ columns:
     serial:
     identity:
     generated: ''
-    name: supervisor_id
+    name: hostname
     cast_type: *1
     sql_type_metadata: *2
     'null': true
@@ -2700,38 +2730,52 @@ columns:
     default_function:
     collation:
     comment:
-  solid_queue_ready_executions:
+  - *43
   - *5
+  - *19
+  solid_queue_ready_executions:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_ready_executions_id_seq'::regclass)
     collation:
     comment:
   - *39
+  - *40
   - *41
-  - *42
-  solid_queue_recurring_executions:
   - *5
+  solid_queue_recurring_executions:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_recurring_executions_id_seq'::regclass)
     collation:
     comment:
   - *39
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: task_key
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2744,28 +2788,29 @@ columns:
     default_function:
     collation:
     comment:
+  - *5
+  solid_queue_recurring_tasks:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
+    serial: true
     identity:
     generated: ''
-    name: task_key
+    name: id
     cast_type: *3
     sql_type_metadata: *4
     'null': false
     default:
-    default_function:
+    default_function: nextval('solid_queue_recurring_tasks_id_seq'::regclass)
     collation:
     comment:
-  solid_queue_recurring_tasks:
-  - *44
+  - *14
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: class_name
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
+    name: schedule
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
     default:
     default_function:
     collation:
@@ -2795,7 +2840,55 @@ columns:
     default_function:
     collation:
     comment:
-  - *5
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: class_name
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - *44
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: queue_name
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: priority
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': true
+    default: '0'
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: static
+    cast_type: *45
+    sql_type_metadata: *46
+    'null': false
+    default: 'true'
+    default_function:
+    collation:
+    comment:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2808,85 +2901,24 @@ columns:
     default_function:
     collation:
     comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial: true
-    identity:
-    generated: ''
-    name: id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function: nextval('solid_queue_recurring_tasks_id_seq'::regclass)
-    collation:
-    comment:
-  - *14
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: priority
-    cast_type: *16
-    sql_type_metadata: *17
-    'null': true
-    default: 0
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: queue_name
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: schedule
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: static
-    cast_type: *45
-    sql_type_metadata: *46
-    'null': false
-    default: true
-    default_function:
-    collation:
-    comment:
+  - *5
   - *15
   solid_queue_scheduled_executions:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_scheduled_executions_id_seq'::regclass)
     collation:
     comment:
   - *39
+  - *40
   - *41
-  - *42
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2899,23 +2931,21 @@ columns:
     default_function:
     collation:
     comment:
-  solid_queue_semaphores:
   - *5
-  - *37
+  solid_queue_semaphores:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('solid_queue_semaphores_id_seq'::regclass)
     collation:
     comment:
   - *14
-  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -2924,55 +2954,21 @@ columns:
     cast_type: *16
     sql_type_metadata: *17
     'null': false
-    default: 1
+    default: '1'
     default_function:
     collation:
     comment:
-  users:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: admin
-    cast_type: *45
-    sql_type_metadata: *46
-    'null': false
-    default: false
-    default_function:
-    collation:
-    comment:
+  - *37
   - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: display_name
-    cast_type: *3
-    sql_type_metadata: *4
-    'null': true
-    default:
-    default_function:
-    collation:
-    comment:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: email_address_id
-    cast_type: *1
-    sql_type_metadata: *2
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
+  - *15
+  users:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('users_id_seq'::regclass)
@@ -2982,10 +2978,22 @@ columns:
     serial:
     identity:
     generated: ''
-    name: last_login_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': true
+    name: email_address_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: password_digest
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': false
     default:
     default_function:
     collation:
@@ -3006,23 +3014,25 @@ columns:
     serial:
     identity:
     generated: ''
-    name: mask_language
-    cast_type: *45
-    sql_type_metadata: *46
-    'null': false
-    default: true
+    name: last_login_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': true
+    default:
     default_function:
     collation:
     comment:
+  - *5
+  - *15
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
     generated: ''
-    name: password_digest
-    cast_type: *3
-    sql_type_metadata: *4
+    name: admin
+    cast_type: *45
+    sql_type_metadata: *46
     'null': false
-    default:
+    default: 'false'
     default_function:
     collation:
     comment:
@@ -3034,68 +3044,65 @@ columns:
     cast_type: *45
     sql_type_metadata: *46
     'null': false
-    default: false
+    default: 'false'
     default_function:
     collation:
     comment:
-  - *15
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: mask_language
+    cast_type: *45
+    sql_type_metadata: *46
+    'null': false
+    default: 'true'
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: display_name
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   words:
-  - *5
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('words_id_seq'::regclass)
     collation:
     comment:
-  - *27
-  - *15
+  - *26
   - *47
-  world_snapshots:
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: captured_at
-    cast_type: *7
-    sql_type_metadata: *8
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
   - *5
-  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
-    serial:
-    identity:
-    generated: ''
-    name: data
-    cast_type: *30
-    sql_type_metadata: *31
-    'null': false
-    default:
-    default_function:
-    collation:
-    comment:
-  - *18
+  - *15
+  world_snapshots:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
     identity:
     generated: ''
     name: id
-    cast_type: *1
-    sql_type_metadata: *2
+    cast_type: *3
+    sql_type_metadata: *4
     'null': false
     default:
     default_function: nextval('world_snapshots_id_seq'::regclass)
     collation:
     comment:
-  - *27
+  - *18
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial:
     identity:
@@ -3108,6 +3115,32 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: captured_at
+    cast_type: *7
+    sql_type_metadata: *8
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *26
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: data
+    cast_type: *31
+    sql_type_metadata: *32
+    'null': false
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
   - *15
 primary_keys:
   active_storage_attachments: id
@@ -4768,4 +4801,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261101204104
+version: 20261111005339

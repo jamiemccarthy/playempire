@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Messages", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia") }
@@ -35,6 +37,44 @@ RSpec.describe "Messages", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Erewhon", "fall back", "Unread")
+    end
+  end
+
+  # R-131
+  describe "the Sent list" do
+    it "lists what the player sent, newest first, with who each was addressed to" do
+      third = FactoryBot.create(:country, game: game, number: 3, name: "Erewhon")
+      MessageDealer.deliver(game: game, sender: country, kind: :direct, body: "first word", to: [ other, third ])
+      travel 1.minute do
+        MessageDealer.deliver(game: game, sender: country, kind: :announce, body: "second word")
+      end
+      MessageDealer.deliver(game: game, sender: other, kind: :direct, body: "not mine", to: [ country ])
+
+      sign_in
+      get game_messages_path(game)
+
+      sent = Nokogiri::HTML(response.body).at_css("#messages-sent")
+      expect(sent.text).to include("To Sylvania and Erewhon", "first word", "To every country", "second word")
+      expect(sent.text).not_to include("not mine")
+      expect(sent.text.index("second word")).to be < sent.text.index("first word")
+    end
+
+    it "names a country the message was addressed to even when a block kept it from arriving" do
+      third = FactoryBot.create(:country, game: game, number: 3, name: "Erewhon")
+      Block.place(third.user, user)
+      MessageDealer.deliver(game: game, sender: country, kind: :direct, body: "psst", to: [ other, third ])
+
+      sign_in
+      get game_messages_path(game)
+
+      expect(Nokogiri::HTML(response.body).at_css("#messages-sent").text).to include("To Sylvania and Erewhon")
+    end
+
+    it "says so when nothing has been sent" do
+      sign_in
+      get game_messages_path(game)
+
+      expect(Nokogiri::HTML(response.body).at_css("#messages-sent").text).to include("Nothing sent yet.")
     end
   end
 

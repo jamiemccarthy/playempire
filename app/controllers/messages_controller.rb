@@ -1,6 +1,6 @@
 # The messages between countries, stored in Rails because the free-form
 # communication commands are intercepted in the gateway rather than sent to
-# Empire (D-40). This is the inbox and the composer: it reads the
+# Empire (D-40). This is the inbox, the sent list and the composer: it reads the
 # countries' messages, sends new ones through MessageDealer (which captures
 # the exact recipient list), and hands each delivered message to
 # MessageBroadcast so it lands on recipients' play pages without a refresh.
@@ -14,6 +14,7 @@ class MessagesController < ApplicationController
     @messages = @country.received_deliveries
                         .includes(message: :sender)
                         .order(created_at: :desc)
+    @sent_messages = @country.sent_messages.order(created_at: :desc)
   end
 
   def create

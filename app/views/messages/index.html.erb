@@ -97,6 +97,40 @@
         <% end %>
       </div>
     </section>
+
+    <section class="pe-messages">
+      <h2 class="pe-messages__heading">Sent</h2>
+
+      <div id="messages-sent">
+        <% if @sent_messages.any? %>
+          <% @sent_messages.each do |message| %>
+            <article class="pe-messages__item">
+              <header class="pe-messages__item-head">
+                <span class="pe-label"><%= message.kind %></span>
+                <span class="pe-text-secondary">
+                  <%= local_time_tag(message.created_at) %>
+                </span>
+              </header>
+              <%# Who the sender addressed, never who it reached: a recipient
+                  blocked either way is dropped without telling the sender (D-41). %>
+              <p class="pe-messages__from">
+                <% case message.kind %>
+                <% when "announce" %>
+                  To every country
+                <% when "wall" %>
+                  To your allies
+                <% else %>
+                  To <%= message.addressed_to.any? ? message.addressed_to.to_sentence : "a country" %>
+                <% end %>
+              </p>
+              <p class="pe-messages__body"><%= Masking.mask(message.body, mask_words: current_user.mask_language?) %></p>
+            </article>
+          <% end %>
+        <% else %>
+          <p class="pe-text-secondary">Nothing sent yet.</p>
+        <% end %>
+      </div>
+    </section>
     <% end %>
   </main>
 </div>

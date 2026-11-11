@@ -89,6 +89,21 @@ RSpec.describe MessageDealer, type: :service do
       expect(message.deliveries).to all(be_unread)
     end
 
+    it "keeps the names a direct message was addressed to, including any a block dropped" do
+      Block.place(neutral.user, sender.user)
+
+      message = MessageDealer.deliver(game:, sender:, kind: :direct, body: "psst", to: [ ally, neutral ])
+
+      expect(message.addressed_to).to eq([ ally.name, neutral.name ])
+      expect(message.deliveries.map(&:recipient)).to contain_exactly(ally)
+    end
+
+    it "keeps no names for an announcement" do
+      message = MessageDealer.deliver(game:, sender:, kind: :announce, body: "hear ye")
+
+      expect(message.addressed_to).to eq([])
+    end
+
     it "frees the recipient list at send time, so a later change is invisible" do
       message = MessageDealer.deliver(game:, sender:, kind: :direct, body: "psst", to: [ ally ])
       message.deliveries.first.update!(read_at: Time.current)

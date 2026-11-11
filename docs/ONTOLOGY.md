@@ -227,7 +227,7 @@ file is an Active Storage attachment.
 
 | Entity | Fields | Notes |
 |---|---|---|
-| Message | `game_id`, `sender_id` (Country), `kind` (`direct`, `announce`, `wall`), `body` | body is stored exactly as written |
+| Message | `game_id`, `sender_id` (Country), `kind` (`direct`, `announce`, `wall`), `body`, `addressed_to` (country names) | body is stored exactly as written; `addressed_to` holds the names a direct message was sent to, including any a block dropped, and is empty for the other kinds |
 | MessageDelivery | `message_id`, `recipient_id` (Country), `read_at` | one per recipient, created at send time, never added or removed afterwards |
 | Block | `blocker_id`, `blocked_id` (User) | either direction blocks both ways; global across games |
 | Report | `reporter_id`, `reportable` (Message or ForumPost), `game_id` (nullable), `body`, `sender_name`, `resolved_at` | body and sender copied at report time |
@@ -807,7 +807,8 @@ all call it. Refusal is a 404.
 audience = direct: the named countries | announce: every country | wall: sender's allies read live (relations, deity session)
 drop recipients whose player is blocked either way with the sender's
 none left → nil (nothing stored)
-one transaction: Message + one MessageDelivery per recipient
+one transaction: Message (addressed_to = direct: every named country's name | otherwise empty)
+                 + one MessageDelivery per recipient
 ```
 A failed relations read gives a wall no recipients.
 
@@ -815,6 +816,13 @@ A failed relations read gives a wall no recipients.
 recipient except the sender, a fresh unread count and, unless they paused
 alerts, a hidden-tab alert (`EmpireOutputBroadcast.alert`, into
 `#tab-alert-feed`, never the transcript).
+
+**sent list** — *Serves: G-6.* (`R-131`). The Messages pane lists the
+player's own messages under Sent, newest first. Each shows its kind, its time,
+its body (masked like the inbox) and who it was addressed to: the
+`addressed_to` names for a direct message, "every country" or "your allies"
+for the other kinds. It never lists deliveries, so a recipient dropped by a
+block stays hidden from the sender (D-41).
 
 **block / unblock** — *Serves: G-6.* One row per pair; either direction counts;
 can't block yourself.
@@ -1658,7 +1666,7 @@ The code constant is the source. Refer to these by name.
 | `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
 | `GET /games/:name/distribution_routes` | owner | **distribution layer** → `{routes}` (JSON); 429 over the limit |
 | `GET /games/:name/command_help?input=` | owner | **command help** (JSON) |
-| `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **send message**, mark read, pause or resume alerts, toggle mask |
+| `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **sent list**, **send message**, mark read, pause or resume alerts, toggle mask |
 | `GET/PATCH /account` | signed in | the player's **display name** and **player record** |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
 | `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/slices/:id` | **see history** | snapshots, replay, slice image |

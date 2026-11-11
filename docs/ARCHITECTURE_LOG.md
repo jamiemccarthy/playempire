@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-11-10 — A Sent list in the Messages pane
+The Messages pane had only an inbox, so a player couldn't see what they had
+sent. It now has a Sent list (the **sent list** rule, R-131). Listing each
+message's deliveries would have shown the sender which country blocked them,
+so `Message` gained `addressed_to`, the names a direct message was sent to,
+blocked or not (D-41). Messages sent before the column existed show "To a
+country".
+
 ### 2026-11-10 — Intercepted messages say "Not sent."
 The gateway's answers to `telegram`, `announce`, `wall`, `flash` and `pray`
 now start with "Not sent.", because "are sent and read in the Messages pane"
