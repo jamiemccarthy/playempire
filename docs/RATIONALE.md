@@ -96,6 +96,7 @@ C source (`~/Projects/empserver-docker`).
 ### D-18 The map is three tiers composited in the gateway, and never polled on a timer — *Decided*
 - **Why:** ownership is narrower than knowledge, and explored-but-unowned terrain exists only in Empire's `map` and `bmap` memory. Running `map` writes that memory to disk, so reads happen on demand, limited per country, and the panes reload one at a time after output lands, throttled by `paneReloadInterval` (G-4 without hammering the server).
 - **Retrying a failed first load isn't polling.** A pane that has never loaded tries again after a growing wait, at most `PANE_RETRY_LIMIT` times, and then waits for the next command's refresh. That is recovery from a failure, bounded, not a timer that keeps a working pane fresh.
+- **Known gap (#103):** a pane that has loaded once and then has a refresh refused by its rate limit keeps its old content until the next output, because the refusal answers the same 204 as "nothing new".
 
 ## Games
 
@@ -260,6 +261,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** Empire has no way to ask for a sea route without moving: `bestpath` uses land movement and only the player's own sectors (`best.c`), and sea routing (`MOB_SAIL`) is used only by `navigate` itself, which then moves the ships. So a click on a destination for `navigate` could only put in the bare coordinate. Jamie decided to try computing the route instead (#100), following Empire's own rule (`cost_sail`): the player's own map only (G-2), unknown sectors as open water, fewest steps, which for a ship is also the cheapest.
 - **Scope:** supersedes D-46 for `navigate` only; `move` and `explore` keep asking `bestpath`. All of it lives in `sea_route.js` and `fillSeaRoute`, so it can be removed if it doesn't help play. Typed letters drawing the arrow from the flagship doesn't depend on it and would stay.
 - **Limits:** the route may differ from Empire's in a tie, never goes through an ally's harbor (the map doesn't show alliances), and can run into land the map didn't show; Empire then stops the ships there and asks for the rest of the path.
+- **Known gap (#104):** neither this route nor a typed route's line wraps around the world's edge; the line stops at the last sector before it, and a click on a destination just across the edge gets the long way round or no route.
 
 ### D-47 Plain-English questions are written from the C, and coverage is enforced — *Decided*
 - **Why:** two early translations were wrong until checked against the code; a wrong translation is worse than none. The catalog lists every question a player can reach and a spec fails on any without a translation or a stated reason.
