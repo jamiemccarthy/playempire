@@ -401,7 +401,7 @@ RSpec.describe "Sector inspector", type: :system do
 
       within("#sector-inspector") do
         expect(page).to have_text("In sight")
-        expect(page.all("h5").map(&:text)).to eq([ "Fleet a", "No fleet" ])
+        expect(page.all("summary").map(&:text)).to eq([ "Fleet a", "No fleet" ])
         expect(page.all(".pe-inspector__unit-title").map(&:text)).to eq([ "#3 destroyer \"Ariadne\"", "#5 cargo ship", "#8 frigate" ])
         destroyer = page.find(".pe-inspector__unit", text: "Ariadne")
         expect(destroyer).to have_xpath(".//dt[normalize-space()='Mob']/following-sibling::dd[1][normalize-space()='71']")
@@ -412,7 +412,7 @@ RSpec.describe "Sector inspector", type: :system do
     end
 
     # R-95
-    it "scrolls a long list of ships on its own, leaving the sector's figures in place" do
+    it "scrolls a long list of ships with the rest of the panel, not in a box of its own" do
       cell(0, 0).click
       expect(page).to have_css("#sector-inspector .pe-inspector__unit-title", text: "#59 fishing boat")
 
@@ -420,10 +420,29 @@ RSpec.describe "Sector inspector", type: :system do
         (() => {
           const card = document.querySelector("#sector-inspector")
           const list = card.querySelector(".pe-inspector__units")
-          return [card.scrollHeight - card.clientHeight, list.scrollHeight > list.clientHeight]
+          return [card.scrollHeight > card.clientHeight, list.scrollHeight > list.clientHeight]
         })()
       JS
-      expect(overflow).to eq([ 0, true ])
+      expect(overflow).to eq([ true, false ])
+    end
+
+    # R-95
+    it "folds a fleet's ships away under its title, and keeps it folded when the panel is redrawn" do
+      cell(4, 0).click
+      within("#sector-inspector") do
+        find("summary", text: "Fleet a").click
+        expect(page).to have_no_css(".pe-inspector__unit-title", text: "Ariadne")
+        expect(page).to have_css(".pe-inspector__unit-title", text: "#8 frigate")
+      end
+
+      cell(2, 0).click
+      cell(4, 0).click
+      within("#sector-inspector") do
+        expect(page).to have_css("summary", text: "Fleet a")
+        expect(page).to have_no_css(".pe-inspector__unit-title", text: "Ariadne")
+        find("summary", text: "Fleet a").click
+        expect(page).to have_css(".pe-inspector__unit-title", text: "#3 destroyer \"Ariadne\"")
+      end
     end
 
     # R-95

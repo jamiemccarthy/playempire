@@ -1030,7 +1030,8 @@ Neither Rails nor the browser computes a path, except a ship's, which the
 browser works out on trial (**sail route**, D-78).
 ```
 a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
-  POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
+  explore, and the cell is one step from <x,y> → write "<letter>h" after the amount, owned or not; no request
+  otherwise POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
     each coordinate an integer within bounds, else 400 and no Empire call
     run "bestpath fx,fy tx,ty" on the player's own session (EmpireGateway.run_command)
     path = EmpireCommands::BestpathOutput.path(output)   # "<letters>h", or nil
@@ -1041,7 +1042,8 @@ a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (any
 ```
 `bestpath` costs no BTUs (D-58, R-105) and needs both sectors owned, so a
 preview works only inside the player's own territory; elsewhere the
-coordinate goes in and Empire routes when the command runs.
+coordinate goes in and Empire routes when the command runs. The one-step
+`explore` is the exception: its route needs no lookup, so the browser writes it.
 
 **sail route** — **[D]** *Serves: G-5.* (`R-130`, D-78). A trial: `navigate`'s
 route is worked out in the browser from the player's own map (`sea_route.js`),
@@ -1303,12 +1305,14 @@ an owned sector's figures are followed by "Distributes to x,y" when its center i
   (the **distribution layer**)
 selected cell in sight but not owned → "Sector x,y" and "In sight", nothing more of its own
 selected cell out of sight (remembered, or never seen) → "Sector x,y" alone
-any selected cell with the player's units → under the rest, a list of them that scrolls on
-  its own while the sector's figures stay put: ships, then planes, then land units, each
-  kind with a heading per group in order of the letter, a before A ("Fleet a", "Wing a",
-  "Army a"), then its units in none ("No fleet", "No wing", "No army"); each unit by
-  number, type and any name (#3 destroyer "Ariadne"), in number order, with Eff, Mob and
-  Tech and notes, its figures as the sector's figures are
+any selected cell with the player's units → under the rest, as more of the same panel,
+  which scrolls as a whole: ships, then planes, then land units, each kind with a heading
+  per group in order of the letter, a before A ("Fleet a", "Wing a", "Army a"), then its
+  units in none ("No fleet", "No wing", "No army"); each heading has a triangle that folds
+  its units away and back, and a folded group stays folded, by title, while the page is
+  open; each unit indented under its heading, by number, type and any name (#3 destroyer
+  "Ariadne"), in number order, with Eff, Mob and Tech and notes, its figures as the
+  sector's figures are
   a plane or land unit aboard a ship or land unit (its `ship` or `land` column) is listed
   only in its carrier's notes
   ship: Spd, Rng and Fir as `sstat` prints them (the type's base figure raised for a ship

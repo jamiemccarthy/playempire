@@ -211,7 +211,8 @@ After breaking:
    Empire's own route-finding (`expl m 0,0 1 -2,2`) uses only sectors you
    own, so it can't reach a sector you don't own yet. On the play page the
    map draws a typed path as you type it, and the up arrow brings back the
-   last line to change its final letters.
+   last line to change its final letters. A click on a sector right next to
+   the explore's starting sector fills in that one step for you.
 3. **`designate`** — sets what a sector you own is *for* (see Sectors,
    below); it needs no military there. Newly explored land is wilderness,
    which produces nothing; designating it a mine, an agribusiness (food), or

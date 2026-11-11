@@ -88,6 +88,21 @@ RSpec.describe "Route preview on the play page", type: :system do
     end
 
     # R-75
+    it "fills a one-step explore's route without asking Empire, even into a sector not owned" do
+      stub_map(cells + [ { "x" => 1, "y" => 1, "char" => "-", "tier" => "sighted", "sect" => nil } ])
+      allow(EmpireGateway).to receive(:run_command)
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='1'][data-y='1']")
+
+      type_command("explore m 0,0 1 ")
+      wait_for_route_command("explore")
+      page.find("td[data-x='1'][data-y='1']").click
+
+      expect(page).to have_field("command_line", with: "explore m 0,0 1 nh")
+      expect(EmpireGateway).not_to have_received(:run_command)
+    end
+
+    # R-75
     it "asks nothing of Empire before the amount is typed" do
       stub_map(cells)
       allow(EmpireGateway).to receive(:run_command)

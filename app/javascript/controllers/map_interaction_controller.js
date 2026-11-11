@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock } from "empire_directions"
+import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock, stepBetween } from "empire_directions"
 import { routeMobility } from "empire_mobility"
 import { pageCommandHelp } from "command_line_help"
 import { sailable, seaRoute } from "sea_route"
@@ -653,12 +653,20 @@ export default class extends Controller {
   // Asks the server for Empire's bestpath from `from` to the clicked cell and
   // puts the direction letters on the command line after the amount. When no
   // route comes back, the clicked coordinate goes there instead, as a
-  // destination for Empire to route when the command runs.
+  // destination for Empire to route when the command runs. An `explore` one
+  // step away needs no asking: the route is that step's letter and `h`, which
+  // also covers a sector not yet owned, where bestpath has no answer (D-46).
   async previewRoute(from, cell, tailStart) {
     const input = document.querySelector("#command_line")
     if (!input) return
 
     const typed = input.value
+    const step = this.routeCommand === "explore" ? stepBetween(from, cell.dataset) : null
+    if (step) {
+      this.fillRoute(input, tailStart, `${step}h`)
+      return
+    }
+
     const coord = `${cell.dataset.x},${cell.dataset.y}`
     let replacement = coord
 
@@ -680,7 +688,13 @@ export default class extends Controller {
     // The player may have kept typing while Empire answered; their text wins.
     if (input.value !== typed) return
 
-    input.value = `${typed.slice(0, tailStart)} ${replacement}`
+    this.fillRoute(input, tailStart, replacement)
+  }
+
+  // Puts a route or destination on the command line after the amount,
+  // replacing whatever followed it.
+  fillRoute(input, tailStart, replacement) {
+    input.value = `${input.value.slice(0, tailStart)} ${replacement}`
     input.focus()
     input.dispatchEvent(new Event("input", { bubbles: true }))
   }
@@ -830,7 +844,10 @@ export default class extends Controller {
   // The player's ships, planes and land units in the selected sector, grouped
   // by fleet, wing or army (then those in none), as SectorUnits built them:
   // each unit's title, its figures in the same two-pairs-to-a-row list as the
-  // sector's, and its notes.
+  // sector's, and its notes. Each group folds away under its title's
+  // triangle. Which groups are folded is kept by title ("Fleet a" is the same
+  // fleet in any sector) for as long as the page is open, so a re-render
+  // after a command or a new selection leaves them as the player set them.
   renderUnits(units) {
     const area = this.card.querySelector("[data-inspector-field='units']")
     area.hidden = !units
@@ -839,10 +856,16 @@ export default class extends Controller {
       return
     }
 
+    this.foldedUnitGroups ||= new Set()
     area.replaceChildren(...units.groups.map(group => {
-      const section = document.createElement("section")
+      const section = document.createElement("details")
       section.className = "pe-inspector__group"
-      const heading = document.createElement("h5")
+      section.open = !this.foldedUnitGroups.has(group.title)
+      section.addEventListener("toggle", () => {
+        if (section.open) this.foldedUnitGroups.delete(group.title)
+        else this.foldedUnitGroups.add(group.title)
+      })
+      const heading = document.createElement("summary")
       heading.className = "pe-inspector__group-title"
       heading.textContent = group.title
       section.append(heading)

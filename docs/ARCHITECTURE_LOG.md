@@ -12,6 +12,22 @@ current should cite them.
 
 ---
 
+### 2026-11-11 — A one-step explore click fills in its route
+A click on a sector next to an `explore`'s starting sector put in the bare
+coordinate when the sector wasn't owned yet, because `bestpath` routes only
+through owned land, and Empire then refused it. The browser now writes that
+step's letter and `h` itself, with no `bestpath`, owned or not (**path from
+Empire**, D-46 exception by Jamie, R-75). The wider case, exploring into a
+sector next to any owned sector, stays open as #102.
+
+### 2026-11-11 — The sector panel's units scroll with it and fold by group
+The player's units in the selected sector were in a box of their own under the
+sector's figures, scrolling separately. They are now more text in the same
+panel, which scrolls as a whole. Each fleet, wing or army heading (and each
+kind's units in none) is a disclosure that folds its units away, remembered
+by title while the page is open, and units are indented under their heading
+(**sector inspector**, R-95).
+
 ### 2026-11-11 — The map hover and the sector panel show the same figures
 The hover spelled figures as Empire's census does (effic, mobil, min, oil)
 while the panel used the sector table's labels (Eff, Mob, Ore, Crude), and

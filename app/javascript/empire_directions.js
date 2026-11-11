@@ -20,6 +20,16 @@ export const DIRECTIONS = {
   n: { dx:  1, dy:  1 }
 }
 
+// The direction letter for the one step from `from` to `to` ({x, y}, numbers
+// or strings), or null when `to` isn't next to `from`. Doesn't wrap around
+// the world's edge.
+export function stepBetween(from, to) {
+  const dx = Number(to.x) - Number(from.x)
+  const dy = Number(to.y) - Number(from.y)
+  const step = Object.entries(DIRECTIONS).find(([, d]) => d.dx === dx && d.dy === dy)
+  return step ? step[0] : null
+}
+
 // Walk a route string from a starting coordinate, returning the list of
 // sectors the route passes through (including the origin). Non-movement
 // letters (h, v, m) are skipped: h stops the walk, v and m are ignored

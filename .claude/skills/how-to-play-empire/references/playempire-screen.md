@@ -128,7 +128,9 @@ just advances the world (`nation-levels.md` § The update).
     fortification (Fort), the efficiency it retreats below (Ret, set with
     `morale`) and its cargo. Units aboard show under their carrier. Each also
     says whether it is stopped (no repairs or production until the update),
-    on a mission or has retreat orders. A long list scrolls on its own. It's
+    on a mission or has retreat orders. The triangle beside a group's
+    title folds its units away, and it stays folded while the page is open.
+    A long list scrolls with the rest of the box. It's
     as fresh as the Nation pane, which reloads after each command.
 - **The sector table**, below the map (scroll the map pane down to reach
   it): one row for each sector the player owns, with its coordinates,
@@ -142,9 +144,10 @@ just advances the world (`nation-levels.md` § The update).
 - While a command is being typed and the next thing it needs is a sector,
   clicking a cell types that sector's coordinates into the command instead of
   selecting it. For `move` and `explore` to a sector you own, it fills in
-  Empire's best route there. For an `explore` into a sector you don't own
-  yet, it puts in only the coordinates, which Empire can't route, so type the
-  path instead.
+  Empire's best route there. For an `explore` to a sector right next to
+  the one it starts from, it fills in that one step (`nh`), owned or not. For
+  an `explore` any further into a sector you don't own yet, it puts in only
+  the coordinates, which Empire can't route, so type the path instead.
   With `navigate` and its ships typed (`navigate 12 `, `navigate a `),
   clicking a sector fills in a sea route there that the site works out from
   the player's own map, going around land the map shows and treating unknown
