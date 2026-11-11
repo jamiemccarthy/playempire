@@ -102,7 +102,10 @@ upward:
   and putting them ashore.
 - **Warships** — frigates (buildable at tech 0), patrol boats, destroyers,
   light and heavy cruisers, battleships and battlecruisers, and later
-  missile, anti-aircraft and aegis cruisers.
+  missile, anti-aircraft and aegis cruisers. Guns fire only with shells,
+  which need tech 20 to make. Until then a frigate is a transport for up to
+  60 military that can put them ashore with `assault` (its `semi-land`
+  flag), not a gun platform.
 - **Submarines** — torpedo attack from hiding; later missile and nuclear
   subs.
 - **Carriers** — light, fleet and nuclear, carrying and launching planes.
