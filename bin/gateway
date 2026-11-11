@@ -95,10 +95,11 @@ end
 launcher = Puma::Launcher.new(configuration, log_writer: Puma::LogWriter.stdio)
 
 # Say goodbye to every server rather than dropping the sockets, so no country
-# is left looking logged in until max_idle expires it.
+# is left looking logged in until max_idle expires it. Each open play page is
+# told the site restarted, rather than shown Empire's bare "so long...".
 at_exit do
   registry.stop_keepalive
-  registry.close_all
+  registry.close_all(notice: Empire::Registry::RESTART_NOTICE)
 end
 
 logger.info("gateway posting to #{rails_url}; resolving game endpoints through Rails")

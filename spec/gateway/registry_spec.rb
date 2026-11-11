@@ -225,6 +225,20 @@ RSpec.describe Empire::Registry do
     end
   end
 
+  describe "#close_all" do
+    it "closes every session and tells each one's handler the notice" do
+      registry = build_registry
+      alpha = registry.open(game: "alpha", country: "1", password: "secret")
+      beta = registry.open(game: "beta", country: "2", password: "secret")
+      wait_until { alpha.session.idle? && beta.session.idle? }
+      registry.close_all(notice: Empire::Registry::RESTART_NOTICE)
+
+      expect(registry.entries).to be_empty
+      expect(handler_for(alpha).closures).to eq([ Empire::Registry::RESTART_NOTICE ])
+      expect(handler_for(beta).closures).to eq([ Empire::Registry::RESTART_NOTICE ])
+    end
+  end
+
   describe "the reading thread" do
     # R-9
     it "forgets a session whose server hangs up" do

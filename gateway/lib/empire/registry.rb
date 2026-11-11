@@ -96,16 +96,24 @@ module Empire
       find(id).session.run(text, timeout: timeout)
     end
 
-    def close(id)
+    # What the play page shows when the gateway shuts down, in place of
+    # Empire's "so long...". Every session reopens on the page's next read or
+    # command, through #open.
+    RESTART_NOTICE = "The site restarted, which closed your connection to the game. " \
+                     "It reconnects with your next command."
+
+    # `notice`, if given, is what the session's handler is told in place of
+    # the server's goodbye (Session#hang_up).
+    def close(id, notice: nil)
       entry = find(id)
-      entry.session.signal_eof if entry.session.phase == :playing
+      entry.session.hang_up(notice: notice) if entry.session.phase == :playing
       entry.session.close
       forget(entry)
       entry
     end
 
-    def close_all
-      entries.each { |entry| close(entry.id) rescue nil }
+    def close_all(notice: nil)
+      entries.each { |entry| close(entry.id, notice: notice) rescue nil }
     end
 
     # Send a zero-cost command to every idle session, often enough that the

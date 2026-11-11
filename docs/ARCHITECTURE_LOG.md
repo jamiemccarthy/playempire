@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-11-10 — The gateway says why when a restart closes a session
+A deploy restarts the gateway, which closes every Empire session, and the
+play page showed only Empire's goodbye, "so long...". The gateway now posts
+its own notice instead, saying the site restarted and that the next command
+reconnects (the **shut down gateway** rule). Sessions closed at Rails' request
+still show Empire's own text.
+
 ### 2026-11-10 — A Sent list in the Messages pane
 The Messages pane had only an inbox, so a player couldn't see what they had
 sent. It now has a Sent list (the **sent list** rule, R-131). Listing each

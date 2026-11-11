@@ -230,6 +230,23 @@ RSpec.describe Empire::Session do
       expect(session.phase).to eq(:closed)
     end
 
+    it "reports a hang-up's notice instead of the server's goodbye" do
+      session, = logged_in("3 so long...")
+      session.hang_up(notice: "The site restarted.")
+      session.poll
+      session.close
+
+      expect(handler.closures).to eq([ "The site restarted." ])
+    end
+
+    it "reports a hang-up's notice even when the goodbye never arrives" do
+      session, = logged_in
+      session.hang_up(notice: "The site restarted.")
+      session.close
+
+      expect(handler.closures).to eq([ "The site restarted." ])
+    end
+
     it "returns false once the server closes its end" do
       session, = logged_in
 

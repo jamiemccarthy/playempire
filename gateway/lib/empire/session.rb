@@ -136,6 +136,9 @@ module Empire
       @batch = []
       @discard_reason = nil
       @waiting = nil
+      # Set by #hang_up when this side ends the session for a reason the
+      # player should hear in place of the server's own goodbye.
+      @hang_up_notice = nil
 
       # The pending journal record for the command in flight (set when the line
       # is written, settled against its output batch at the command prompt), and
@@ -296,6 +299,15 @@ module Empire
       write("ctld")
     end
 
+    # Ends the session from this side. With a notice, #close posts the notice
+    # as the session's last word, and the server's own goodbye ("so long...")
+    # is dropped: it says nothing about why, and it may not even arrive before
+    # the socket closes.
+    def hang_up(notice: nil)
+      @mutex.synchronize { @hang_up_notice = notice }
+      signal_eof
+    end
+
     # "aborted" is the wire word for an interrupt, the equivalent of Ctrl-C.
     # It cancels the command in progress.
     def signal_interrupt
@@ -306,11 +318,13 @@ module Empire
       # Marked closed before the socket goes, so the reading thread can tell a
       # deliberate shutdown from a connection that failed under it.
       # Broadcasting wakes any #run or #send_line call still waiting its turn.
-      @mutex.synchronize do
+      notice = @mutex.synchronize do
         @phase = :closed
         @cv.broadcast
+        @hang_up_notice
       end
       @connection.close
+      @handler.closed(text: notice) if notice
     end
 
     private
@@ -494,7 +508,7 @@ module Empire
         @handler.inform(text: Protocol.plain_text(line.text))
       when :exit
         @phase = :closed
-        @handler.closed(text: Protocol.plain_text(line.text))
+        @handler.closed(text: Protocol.plain_text(line.text)) unless @hang_up_notice
       when :execute
         handle_execute(line.text)
       when :redir, :pipe

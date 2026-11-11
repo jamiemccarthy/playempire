@@ -312,7 +312,7 @@ session does with each, from `Session#dispatch`:
 | `C_FLUSH` (4) | a question mid-command | `awaiting = :argument`, `question = text`, deliver the batch so far |
 | `C_DATA` (1), unknown IDs | output | append to the batch |
 | `C_FLASH` (13), `C_INFORM` (14) | asynchronous message | hand to the output handler at once |
-| `C_EXIT` (3) | server ends the session | `phase = :closed` |
+| `C_EXIT` (3) | server ends the session | `phase = :closed`; hand the text to the output handler, unless this side hung up with a notice (**shut down gateway**) |
 | `C_EXECUTE` (12) | server asks the client to stream a file | refuse unless registered (none are) |
 | `C_REDIR` (8), `C_PIPE` (9) | server asks the client to write a file or run a shell | refuse and interrupt |
 
@@ -431,6 +431,16 @@ elsif not discarded: post batch (with journal) to Rails
 
 **keepalive** — *Serves: G-4.* Every `EMPIRE_KEEPALIVE_SECONDS`, send
 `version` silently to each session that is idle at a command prompt.
+
+**shut down gateway** — *Serves: G-4.* `bin/gateway`'s exit hook,
+`Registry#close_all(notice: RESTART_NOTICE)`.
+```
+for each session: hang up with the notice (send ctld), close the socket, forget it
+the handler is told the notice, never Empire's "so long...", which may not arrive in time
+```
+A deploy restarts the gateway, so every open play page sees the notice. Its
+next pane read or command reopens the session through **open session**, and
+Empire's login then reports the previous connection's times.
 
 **map view** — *Serves: G-2, G-5.* `SectorMapView.fetch(session)`.
 ```
