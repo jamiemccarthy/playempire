@@ -217,7 +217,7 @@ C source (`~/Projects/empserver-docker`).
   1. text players write to each other (`telegram`, `announce`, `flash`, `wall`, `pray`, and the reader `wire`) is intercepted and handled in Rails, where it can be moderated and backed up;
   2. mechanics that happen to notify (`declare`, `consider`) stay, because relations affect combat; `declare` is rate-limited instead;
   3. text Empire generates (`newspaper`, `headlines`, and `read`) stays. With `telegram` intercepted, Empire's mailbox holds only the notices Empire writes itself (attacks, sales, a deity's changes), so `read` is how a player sees them.
-- Each interception answers with where the feature went, so it doesn't read as a broken game.
+- Each interception answers with where the feature went, so it doesn't read as a broken game. One that would have sent something starts with "Not sent.", so nobody takes a typed `telegram` for a delivered one.
 
 ### D-41 Moderation: block, report, two word lists, masking on render — *Decided*
 - **Why:** blocks are between people, so they're global and work both ways, and the sender isn't told. Reports copy the text so they survive deletion. The replaceable list is a reading preference, so each reader switches it. The serious list isn't switchable, and every hit is recorded for an admin. Stored text is never altered, so nothing reported is destroyed. Ship names can't be masked after Empire stores them, so a `name` that would be masked is refused.

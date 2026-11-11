@@ -125,6 +125,13 @@ RSpec.describe Empire::Interceptions do
           .to be_any { |t| t.include?("Messages pane") }
       end
     end
+
+    it "says first that a command that would have sent something wasn't sent" do
+      described_class::COMMUNICATION.reject { |interception| interception.command == "wire" }.each do |interception|
+        expect(interception.respond.call("#{interception.command} Freedonia hello").first)
+          .to start_with("Not sent."), "#{interception.command} doesn't say it wasn't sent"
+      end
+    end
   end
 
   # R-5

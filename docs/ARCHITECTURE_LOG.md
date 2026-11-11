@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-11-10 — Intercepted messages say "Not sent."
+The gateway's answers to `telegram`, `announce`, `wall`, `flash` and `pray`
+now start with "Not sent.", because "are sent and read in the Messages pane"
+read to a player as if the telegram had gone (D-40).
+
 ### 2026-11-10 — Ontology review: wording and completeness
 No behavior changed. Jamie accepted D-77 as built, so reading distribution
 routes as one `bestpath` per sector in one gateway read is decided, and

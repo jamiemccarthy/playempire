@@ -247,7 +247,7 @@ RSpec.describe "The play page command field", type: :system do
     # R-120
     it "opens the Messages pane from its name" do
       open_play_page
-      put_transcript_line("Messages to other countries are sent and read in the Messages pane.")
+      put_transcript_line("Not sent. Messages to other countries are sent and read in the Messages pane.")
 
       find("#empire-transcript button.pe-transcript__link", text: "Messages pane").click
 

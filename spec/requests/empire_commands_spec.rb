@@ -259,7 +259,7 @@ RSpec.describe "Empire commands from the play page", type: :request do
 
       type("telegram Telegrams")
 
-      expect(transcript).to include("Messages to other countries are sent and read in the Messages pane.")
+      expect(transcript).to include("Not sent. Messages to other countries are sent and read in the Messages pane.")
       expect(prompt.first).to eq("command")
     end
 
