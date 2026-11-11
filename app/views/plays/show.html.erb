@@ -8,7 +8,6 @@
     to fetch something the server cannot answer until the player replies. %>
 <div class="pe-shell" data-controller="command seen" data-seen-url-value="<%= game_play_seen_path(@game) %>"
      data-command-asking-value="<%= @session.awaiting_argument? %>"
-     data-command-commands-value="<%= command_names_for(@country).to_json %>"
      data-command-history-value="<%= Command.history_lines(@country).to_json %>">
   <%= render "shared/masthead" %>
 
@@ -39,6 +38,8 @@
                 class="pe-btn pe-btn-quiet">Open</button>
       </h4>
       <div class="pe-cmdhelp" data-command-help-target="output"></div>
+      <%= render "plays/command_help_catalog" %>
+      <%= render "plays/command_help_standing", country: @country %>
 
       <dialog class="pe-modal pe-modal--fixed-height" data-modal-target="dialog" aria-label="Empire manual"
               data-action="click->modal#clickout turbo:before-fetch-request->modal#leavingPage turbo:before-frame-render->modal#pageRendering">
@@ -135,7 +136,6 @@
              data-modal-inline-value="true">
       <div class="pe-shell__map-body"
            data-controller="map-interaction"
-           data-map-interaction-help-url-value="<%= game_command_help_path(@game) %>"
            data-map-interaction-route-preview-url-value="<%= game_route_preview_path(@game) %>"
            data-map-interaction-distribution-url-value="<%= game_distribution_routes_path(@game) %>">
         <dialog open class="pe-modal" data-modal-target="dialog" aria-label="World map"

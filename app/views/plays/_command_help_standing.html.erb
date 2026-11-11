@@ -1,0 +1,4 @@
+<%# Whether the country is still in sanctuary, for command_line_help.js.
+    Replaced by a Turbo Stream when the server confirms a `break`
+    (EmpireOutputBroadcast.standing). %>
+<%= tag.span(id: "command-help-standing", hidden: true, data: { sanctuary: !country.broke_sanctuary? }) %>

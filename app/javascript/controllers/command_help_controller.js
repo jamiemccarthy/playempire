@@ -1,14 +1,13 @@
 import { Controller } from "@hotwired/stimulus"
 import { formatMobility } from "empire_mobility"
-import { fetchCommandHelp } from "command_help_request"
+import { pageCommandHelp } from "command_line_help"
 
-// The command help pane: as the player types, fetches what the command
-// expects next and shows it — without sending anything to Empire.
-//
-// Debounced: a request fires after the player pauses, not on every
-// keystroke. When the server is mid-question (the page's `asking` state),
-// command hints switch off, because the line being typed is an answer,
-// not a command.
+// The command help pane: as the player types, shows what the command expects
+// next, worked out in the browser (command_line_help.js) with no request.
+// Only `info <topic>` and `help <topic>` ask the server, for the manual page,
+// and those wait until typing pauses. When the server is mid-question (the
+// page's `asking` state), command hints switch off, because the line being
+// typed is an answer, not a command.
 export default class extends Controller {
   static targets = ["input", "output"]
   static values = {
@@ -19,7 +18,6 @@ export default class extends Controller {
   initialize() {
     this.debounceTimer = null
     this.debounceMs = 250
-    this.lastRequest = 0
     this.asking = this.askingValue
   }
 
@@ -80,33 +78,42 @@ export default class extends Controller {
       return
     }
 
-    this.debounceTimer = setTimeout(() => this.fetchHelp(text), this.debounceMs)
+    const data = pageCommandHelp(text)
+    if (data?.info) {
+      this.debounceTimer = setTimeout(() => this.fetchManual(text), this.debounceMs)
+      return
+    }
+    this.show(text, data)
   }
 
   // The pane's Open button: the manual at the page for the command being
-  // typed, or at the index when there is none (or the line is an answer).
-  // A reply not yet fetched for the latest text is fetched first.
-  async open(event) {
+  // typed, or for the topic of `info <topic>`, or at the index when there is
+  // none (or the line is an answer).
+  open(event) {
     const url = event.params.indexUrl
     const text = this.asking ? "" : (this.typed || "").trim()
-    if (text && this.lastText !== this.typed) {
-      this.clearTimer()
-      await this.fetchHelp(this.typed)
-    }
-    const page = text && this.lastText === this.typed ? this.lastData?.manual_page : null
+    const data = text ? (this.lastText === this.typed ? this.lastData : pageCommandHelp(this.typed)) : null
+    const manual = data?.manual_page
+    const page = typeof manual === "string" ? manual : manual?.name?.toLowerCase()
     this.dispatch("manual", { detail: { url: page ? `/manual/${encodeURIComponent(page)}` : url } })
   }
 
-  // The map has usually asked about this same text already, so this reuses
-  // its reply rather than sending a second request (command_help_request.js).
-  async fetchHelp(text) {
+  show(text, data) {
+    this.lastData = data
+    this.lastText = text
+    this.render(data)
+  }
+
+  // The manual page for `info <topic>` or `help <topic>`, from the server.
+  async fetchManual(text) {
     try {
-      const data = await fetchCommandHelp(this.urlValue, text)
+      const request = new URL(this.urlValue, window.location.origin)
+      request.searchParams.set("input", text)
+      const response = await fetch(request, { headers: { "Accept": "application/json" } })
+      const data = await response.json()
       // Replies can land out of order; only the latest typed text's may render.
       if (text !== this.typed) return
-      this.lastData = data
-      this.lastText = text
-      this.render(data)
+      this.show(text, data)
     } catch (e) {
       // Network errors are not worth showing — the pane just stays empty.
     }

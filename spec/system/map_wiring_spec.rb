@@ -216,31 +216,6 @@ RSpec.describe "Map and command line wiring", type: :system do
         expect(rows_above_pane_bottom(6, 6)).to be_within(0.1).of(2)
       end
 
-      it "still follows a typed route that is first drawn after the map refreshed" do
-        sign_in_and_visit
-        expect(page).to have_css("td[data-x='0'][data-y='0']")
-        put_at_bottom_of_pane(0, 0)
-        # Hold the help replies, which say which argument is the path, so the
-        # map refreshes before the route can be drawn.
-        page.execute_script(<<~JS)
-          window.heldHelp = []
-          const realFetch = window.fetch
-          window.fetch = (url, options) => String(url).includes("#{game_command_help_path(game)}")
-            ? new Promise(resolve => window.heldHelp.push(() => resolve(realFetch(url, options))))
-            : realFetch(url, options)
-        JS
-
-        type_command("move c 0,0 10 nnnnnn")
-        page.execute_script(
-          "document.getElementById('map-pane').dispatchEvent(new Event('turbo:frame-load'))"
-        )
-        expect(page).to have_no_css("svg.pe-map__path polyline", visible: :all)
-        page.execute_script("window.heldHelp.forEach(release => release())")
-
-        expect(page).to have_css("svg.pe-map__path polyline", visible: :all)
-        expect(rows_above_pane_bottom(6, 6)).to be_within(0.1).of(2)
-      end
-
       it "does not scroll when the map refreshes under a route already drawn" do
         sign_in_and_visit
         expect(page).to have_css("td[data-x='0'][data-y='0']")

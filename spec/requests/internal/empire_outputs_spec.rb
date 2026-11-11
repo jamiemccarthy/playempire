@@ -224,6 +224,22 @@ RSpec.describe "Internal::EmpireOutputs", type: :request do
 
       expect(record.reload.broke_sanctuary_at).to be_present
     end
+
+    # The browser works out command help with the country's standing, so the
+    # sanctuary hint stops once the break is confirmed, without a reload.
+    # R-111
+    it "tells the page the country has left sanctuary when the server confirms break" do
+      FactoryBot.create(:country, game: FactoryBot.create(:game, name: "alpha"), name: "Freedonia")
+      break_confirmed = batch.deep_dup
+      break_confirmed[:output][:lines] = [
+        { kind: "data", runs: [ { text: "0,0 is no longer a sanctuary.", highlight: false } ] }
+      ]
+
+      post path, params: break_confirmed, as: :json, headers: headers
+
+      standing = sent_html.find { |html| html.include?(%(target="command-help-standing")) }
+      expect(standing).to include(%(data-sanctuary="false"))
+    end
   end
 
   # R-37

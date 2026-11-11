@@ -19,6 +19,8 @@ class EmpireOutputBroadcast
   BUDGET = "budget-pane".freeze
   CHECKLIST = "checklist-pane".freeze
   COMMAND_STATUS = "command-status".freeze
+  # Whether the country is in sanctuary, for the browser's command help.
+  STANDING = "command-help-standing".freeze
   # Where a new-message alert is appended: an element outside the transcript
   # that tab_alerts_controller.js watches.
   ALERT_FEED = "tab-alert-feed".freeze
@@ -128,7 +130,8 @@ class EmpireOutputBroadcast
     end
 
     ScrollbackCapture.append(game: game, country: country, payload: payload)
-    SanctuaryBreakCapture.observe(game: game, country: country, payload: payload)
+    broke = SanctuaryBreakCapture.observe(game: game, country: country, payload: payload)
+    broadcast_standing(stream, broke) if broke
 
     # An answer closes the open question; so does any new prompt, including
     # the command prompt that ends a command nobody answered.
@@ -162,6 +165,15 @@ class EmpireOutputBroadcast
     )
   end
   private_class_method :broadcast_command_status
+
+  # The command help and Tab completion in the browser widen to an active
+  # country's commands without a reload.
+  def self.broadcast_standing(stream, country)
+    Turbo::StreamsChannel.broadcast_replace_to(
+      stream, target: STANDING, partial: "plays/command_help_standing", locals: { country: country }
+    )
+  end
+  private_class_method :broadcast_standing
 
   def self.closes_question?(payload)
     payload[:kind].to_s == "answer" || payload[:prompt].present?

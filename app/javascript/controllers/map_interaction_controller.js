@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock } from "empire_directions"
 import { routeMobility } from "empire_mobility"
-import { fetchCommandHelp } from "command_help_request"
+import { pageCommandHelp } from "command_line_help"
 import { sailable, seaRoute } from "sea_route"
 
 // Wires the map and the command line together. Three behaviours:
@@ -49,7 +49,6 @@ import { sailable, seaRoute } from "sea_route"
 export default class extends Controller {
   static targets = ["layerButton"]
   static values = {
-    helpUrl: String,
     routePreviewUrl: String,
     distributionUrl: String
   }
@@ -170,9 +169,9 @@ export default class extends Controller {
       return
     }
 
-    // Fetch the current argument type so click-to-fill knows whether
+    // Work out the current argument type so click-to-fill knows whether
     // a click should insert a coordinate.
-    this.fetchArgType(text)
+    this.updateArgType(text)
 
     // Highlight typed coordinate tokens.
     const coords = parseCoordinates(text)
@@ -699,36 +698,25 @@ export default class extends Controller {
     })
   }
 
-  async fetchArgType(text) {
-    // Debounce: only fetch if the text changed since last fetch.
+  // The help for the typed line, worked out in the browser
+  // (command_line_help.js), says which argument is being typed.
+  updateArgType(text) {
     if (text === this.lastHelpText) return
     this.lastHelpText = text
 
-    try {
-      // Shared with the help pane, which asks about the same text
-      // (command_help_request.js).
-      const data = await fetchCommandHelp(this.helpUrlValue, text)
-      // One request goes out per keystroke and replies can land out of order;
-      // only the reply for the latest text may set the argument type.
-      if (text !== this.lastHelpText) return
-
-      const known = data && !data.error && !data.info
-      this.pathArgIndex = known ? this.pathIndexIn(data.arguments || []) : null
-      this.noteCommand(known ? data.command : null)
-      if (!data || data.error || data.info) {
-        this.currentArgType = null
-        return
-      }
-
+    const data = pageCommandHelp(text)
+    const known = data && !data.error && !data.info && data.command
+    this.pathArgIndex = known ? this.pathIndexIn(data.arguments || []) : null
+    this.noteCommand(known ? data.command : null)
+    if (!known) {
+      this.currentArgType = null
+    } else {
       const current = (data.arguments || []).find(a => a.current)
       this.currentArgType = current ? (current.type === "choice" && current.alternatives
         ? current.alternatives.join("|")
         : current.name) : null
-    } catch {
-      if (text === this.lastHelpText) this.currentArgType = null
-    } finally {
-      if (text === this.lastHelpText) this.showClickMode()
     }
+    this.showClickMode()
   }
 
   // The position of the argument that takes a path: every command with a

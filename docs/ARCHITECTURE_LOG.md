@@ -12,6 +12,19 @@ current should cite them.
 
 ---
 
+### 2026-11-10 — Command help is worked out in the browser
+The help pane and the map asked `GET command_help` about each typed text.
+They now work it out in the browser (`command_line_help.js`) from a catalog
+the server renders into the page (`EmpireCommands::CommandHelp.catalog`), and
+ask the endpoint only for an `info`/`help` manual page (#90). The Ruby logic
+moved from `CommandHelpController` into `EmpireCommands::CommandHelp`, which
+also took over `SanctuaryHint`; a new criterion, R-132, compares the two
+copies over thousands of lines, and R-128 now expects no request for a
+command line. `command_help_request.js` and its `REUSE_MS` are gone. Tab
+completion reads the same catalog, and the page's standing is replaced when
+the server confirms a `break`, so both widen without a reload. A path argument
+is now checked for ASCII letters only.
+
 ### 2026-11-10 — The gateway says why when a restart closes a session
 A deploy restarts the gateway, which closes every Empire session, and the
 play page showed only Empire's goodbye, "so long...". The gateway now posts

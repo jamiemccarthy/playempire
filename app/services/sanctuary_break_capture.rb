@@ -9,6 +9,7 @@
 class SanctuaryBreakCapture
   CONFIRMATION = / is no longer a sanctuary\.\z/
 
+  # The country, when this output is what stamped it; otherwise nil.
   def self.observe(game:, country:, payload:)
     return unless payload[:kind].to_s == "batch"
     return unless Array(payload[:lines]).any? { |line| confirms_break?(line) }
@@ -17,6 +18,7 @@ class SanctuaryBreakCapture
     return if record.nil? || record.broke_sanctuary?
 
     record.update!(broke_sanctuary_at: Time.current)
+    record
   end
 
   def self.confirms_break?(line)

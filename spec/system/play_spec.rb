@@ -338,7 +338,7 @@ RSpec.describe "Playing a game", type: :system do
     end
 
     # R-128
-    it "asks the help endpoint about each typed text once, though the map and the pane both use the reply" do
+    it "works out a command's help in the browser, asking the server only for an info page" do
       sign_in_as(user)
       visit game_play_path(game)
       page.execute_script(<<~JS)
@@ -354,10 +354,11 @@ RSpec.describe "Playing a game", type: :system do
 
       find_field("command_line").send_keys("mov")
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
+      expect(page.evaluate_script("window.helpInputs")).to eq([])
 
-      inputs = page.evaluate_script("window.helpInputs")
-      expect(inputs).to include("mov")
-      expect(inputs.tally.select { |_input, count| count > 1 }).to be_empty
+      type_command("info move")
+      expect(page).to have_css(".pe-cmdhelp__manual-page")
+      expect(page.evaluate_script("window.helpInputs")).to eq([ "info move" ])
     end
 
     # R-61

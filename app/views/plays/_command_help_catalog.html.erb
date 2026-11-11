@@ -1,0 +1,4 @@
+<%# What command_line_help.js works out command help from, so typing sends no
+    request (EmpireCommands::CommandHelp.catalog). The same for every country;
+    which commands a country can see comes from the standing element. %>
+<%= tag.div(id: "command-help-catalog", hidden: true, data: { catalog: CommandHelpCatalog.json }) %>

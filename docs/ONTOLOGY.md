@@ -894,42 +894,48 @@ with no container to read, is reported the same way, since neither lets the chec
 
 ### 4.8 Help
 
-**command help** — *Serves: G-5.* (`R-128`). `CommandHelpController#show`, debounced by
-the page. Never touches Empire.
+**command help** — *Serves: G-5.* (`R-128`, `R-132`). Worked out in the browser
+from the typed line alone (`command_line_help.js`), so typing sends nothing; the
+server has the same logic (`EmpireCommands::CommandHelp`). Never touches Empire.
 ```
-asked from one place on the page (command_help_request.js): the map on each keystroke,
-  the help pane once typing pauses; the latest text's reply is reused for
-  REUSE_MS there, so each typed text is asked about once
-word = first token; resolve by prefix against the commands this country can see
-  (permit bits; sanctuary vs active from broke_sanctuary_at)
-info/help <topic> → that manual page
-else → the command's arguments from its form, the next one marked, each glossed,
-       each typed word checked by ArgumentValidator (a word still being typed only as a prefix)
+catalog = CommandHelp.catalog, built once per process (CommandHelpCatalog), rendered
+  into the play page: every command visible in sanctuary or once active, in
+  CommandTable order, with its form parsed into arguments, each glossed, the
+  command's manual page, and ArgumentValidator's tables
+standing = sanctuary until broke_sanctuary_at; replaced on the page when the server
+  confirms a break (SanctuaryBreakCapture → EmpireOutputBroadcast)
+word = first token; resolve by prefix against the commands visible in that standing
+info/help <topic> → the pane asks GET command_help for that manual page, once typing pauses
+else → the command's arguments, the next one marked, each typed word checked by
+       ArgumentValidator's rules (a word still being typed only as a prefix)
        a number may be negative only where the command gives that a meaning
          (ArgumentValidator::SIGNED_NUMBER_COMMANDS: enlist's quota, demobilize, load, tend, sell, ...)
 words split as Empire's parse() splits them (EmpireCommands::LineWords): a double-quoted
   name with a space is one word, and an unclosed quote is a word still being typed
 a country argument's gloss says a name with a space goes in double quotes
+the map reads the same answer to know which argument is being typed
 ```
+The browser copy and the Ruby one must agree on every line; R-132 runs both
+over a long list of lines and compares them (D-53).
 
 **sanctuary hint** — *Serves: G-5.* (`R-111`). Empire hides every command
 whose permission bits a country lacks, so a country in sanctuary gets the typo
 reply (`"map" is not a legal command`) for every command that needs an active
 country, until it types `break`. The app says so, from its own copy of the
-permission table (`SanctuaryHint`, `PrefixResolver`), and never asks Empire (D-58).
+permission table (**command help**'s catalog, from `PrefixResolver`), and never asks Empire (D-58).
 ```
-SanctuaryHint.command_for(country:, word:) is a command when:
-  not country.broke_sanctuary?
-  and word resolves to no command (or several) with sanctuary bits
-  and word resolves to exactly one command with active bits
-help pane: no visible match and command_for gives a command → { error: "no match", hint: SanctuaryHint.message }
+a hint is given when:
+  the page's standing is sanctuary
+  and word resolves to no command (or several) among those visible in sanctuary
+  and word resolves to exactly one command among those visible once active
+help pane: no visible match and a hint → { error: "no match", hint: CommandHelp.sanctuary_message }
 ```
 The transcript shows Empire's reply unchanged and adds nothing (D-61).
 A command an active country can't see for lack of a capital (`CAP`) or money
 (`MONEY`) gets no hint: the app has no record of either without a new Empire read.
 
 **autocomplete** — *Serves: G-5.* Tab completes the first word against
-`PrefixResolver.visible_commands` for this country, embedded in the page;
+the commands **command help**'s catalog shows visible in the page's standing;
 deity and testing commands are never in it. In the command field Tab belongs to
 completion (D-59): it never moves focus to the next control, even when there is
 nothing to complete. Shift-Tab keeps the browser's meaning, so a keyboard
@@ -1630,8 +1636,7 @@ The code constant is the source. Refer to these by name.
 | `NewsRelationsController::HEADLINE_LIMIT` | 8 | headlines | how many recent headlines **news and relations** shows |
 | `Command::BUDGET_RELOAD_TURNS` | 5 | turns | how old the latest budget is before the **budget pane** offers Reload |
 | `Command::HISTORY_LIMIT` (mirrored as `HISTORY_LIMIT` in `command_controller.js`) | 100 | lines | **command history** kept for the up arrow |
-| `command_help_controller.js` `debounceMs` | 250 | ms | help requests while typing |
-| `command_help_request.js` `REUSE_MS` | 5000 | ms | how long the latest text's help reply is reused (**command help**) |
+| `command_help_controller.js` `debounceMs` | 250 | ms | the pause before an `info`/`help` line asks for its manual page |
 | `Scrollback::SWEEP_THRESHOLD` | 4 | KB | moving `recent` into `archive` |
 | `WorldSnapshot::FULL_INTERVAL` | 10 | snapshots | full snapshot spacing |
 | `BackupFreshnessJob::GRACE_PERIOD` | 5 | min | after an update before alerting |
@@ -1675,7 +1680,7 @@ The code constant is the source. Refer to these by name.
 | `GET /games/:name/news_relations` | owner | **news and relations** (Turbo frame `news-relations-pane`) |
 | `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
 | `GET /games/:name/distribution_routes` | owner | **distribution layer** → `{routes}` (JSON); 429 over the limit |
-| `GET /games/:name/command_help?input=` | owner | **command help** (JSON) |
+| `GET /games/:name/command_help?input=` | owner | the manual page for `info`/`help <topic>`; for any other line, `CommandHelp.payload` (**command help**) (JSON) |
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **sent list**, **send message**, mark read, pause or resume alerts, toggle mask |
 | `GET/PATCH /account` | signed in | the player's **display name** and **player record** |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |

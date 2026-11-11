@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { matchingCommands, pageCatalog, pageStanding } from "command_line_help"
 
 // How long a question has to have been on screen before an empty line
 // answers it. Empire reads an empty answer as no, stop, or skip, and a player
@@ -27,7 +28,6 @@ export default class extends Controller {
     // The command names this player can see, embedded at render. Tab completes
     // against the same vocabulary the help pane uses, not the bare 183-name
     // table — deity and testing commands never leak to a player's autocomplete.
-    commands: { type: Array, default: [] },
     // This player's recent command lines in this game, oldest first, embedded
     // at render. Up and down in the field step through them; lines sent during
     // the page's life are appended as they go.
@@ -339,7 +339,10 @@ export default class extends Controller {
     }
 
     const prefix = value.trim().toLowerCase()
-    const matches = this.commandsValue.filter((name) => name.startsWith(prefix))
+    // The commands this country can see now, from the page's command help
+    // catalog, so a `break` widens them without a reload.
+    const catalog = pageCatalog()
+    const matches = catalog ? matchingCommands(catalog, prefix, pageStanding()).map((command) => command.name) : []
 
     // No match, ambiguous, or already the full name: nothing to fill in.
     if (matches.length !== 1 || matches[0].toLowerCase() === prefix) {

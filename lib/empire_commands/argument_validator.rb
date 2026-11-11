@@ -42,8 +42,9 @@ module EmpireCommands
     ].freeze
 
     # Direction letters and the path commands' own letters (v, m, and so on)
-    # vary by command, so a path is checked only for being letters.
-    PATH = /\A[a-z]+\z/i
+    # vary by command, so a path is checked only for being letters. ASCII
+    # letters only: a case-insensitive [a-z] would also take the Kelvin sign.
+    PATH = /\A[a-zA-Z]+\z/
 
     # What each checked kind of argument expects, as the pane words it.
     EXPECTED = {
