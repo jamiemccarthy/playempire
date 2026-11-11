@@ -901,7 +901,9 @@ server has the same logic (`EmpireCommands::CommandHelp`). Never touches Empire.
 catalog = CommandHelp.catalog, built once per process (CommandHelpCatalog), rendered
   into the play page: every command visible in sanctuary or once active, in
   CommandTable order, with its form parsed into arguments, each glossed, the
-  command's manual page, and ArgumentValidator's tables
+  command's manual page, and ArgumentValidator's tables; an argument that takes
+  one of ValueTypes' fixed sets of words names it (value_type), and the catalog
+  carries each set with what its words mean
 standing = sanctuary until broke_sanctuary_at; replaced on the page when the server
   confirms a break (SanctuaryBreakCapture → EmpireOutputBroadcast)
 word = first token; resolve by prefix against the commands visible in that standing
@@ -917,6 +919,28 @@ the map reads the same answer to know which argument is being typed
 ```
 The browser copy and the Ruby one must agree on every line; R-132 runs both
 over a long list of lines and compares them (D-53).
+
+**context line** — **[D]** *Serves: G-5.* (`R-133`, D-81). One line above the
+command field, in the prompt block while Empire isn't asking a question. Worked
+out in the browser on every change to the field (`commandContext` in
+`command_line_help.js`); nothing on the server shows it, so it has no Ruby copy.
+```
+nothing typed → blank
+first word, no space after it yet:
+  it names one command (command help's resolve) → that command's form
+  else → the names of the visible commands it begins, in name order (none → blank)
+after it, the argument command help marks current has a value type
+  (EmpireCommands::ValueTypes: designate's designation; every <COMM> argument):
+  the word being typed names one value, by Empire's matching rule → "<value> <meaning>"
+  else → every value, in ASCII order
+anything else (no value type, an invalid word, no command, info/help) → blank
+the prompt block is replaced each time Empire prompts; the line refills from the field
+```
+A designation is one exact character (`sct_typematch`) and only those a player
+may designate are listed; a commodity is its first character, case-sensitive
+(`item_by_name`). A choice such as `<COMM|"land"|"plane">` has no value type,
+since its words come from more than one set. The line is monospace and keeps
+the case typed, because case matters to Empire.
 
 **sanctuary hint** — *Serves: G-5.* (`R-111`). Empire hides every command
 whose permission bits a country lacks, so a country in sanctuary gets the typo

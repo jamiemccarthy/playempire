@@ -6,6 +6,7 @@ require_relative "form_parser"
 require_relative "glossary"
 require_relative "line_words"
 require_relative "argument_validator"
+require_relative "value_types"
 
 module EmpireCommands
   # What the command help pane shows for a typed line, worked out from the
@@ -30,7 +31,8 @@ module EmpireCommands
     # Everything the browser needs to do the same work: each command a player
     # can see in sanctuary or once active, in CommandTable order (the order
     # prefix matching walks them), with its arguments parsed from its form and
-    # glossed, and the rules ArgumentValidator checks words by.
+    # glossed, the rules ArgumentValidator checks words by, and the fixed
+    # sets of words some arguments take (ValueTypes), for the context line.
     #
     # `manual_pages` is the set of manual page names that exist; this module
     # doesn't read the filesystem.
@@ -47,7 +49,7 @@ module EmpireCommands
           manual_page: (command.name.downcase if manual_pages.include?(command.name.downcase)),
           sanctuary: sanctuary.include?(command.name),
           active: active.include?(command.name),
-          arguments: FormParser.parse(command.form).arguments.map { |arg| catalog_argument(arg) }
+          arguments: FormParser.parse(command.form).arguments.map { |arg| catalog_argument(command.name, arg) }
         }
       end
 
@@ -58,11 +60,12 @@ module EmpireCommands
           signed_number_commands: ArgumentValidator::SIGNED_NUMBER_COMMANDS,
           kinds: ArgumentValidator::KINDS.transform_values(&:to_s),
           expected: ArgumentValidator::EXPECTED.transform_keys(&:to_s)
-        }
+        },
+        value_types: ValueTypes.catalog
       }
     end
 
-    def self.catalog_argument(arg)
+    def self.catalog_argument(command_name, arg)
       entry = {
         name: arg[:name],
         type: arg[:type].to_s,
@@ -70,6 +73,8 @@ module EmpireCommands
         repeatable: arg[:repeatable]
       }
       entry[:alternatives] = arg[:alternatives] if arg[:type] == :choice
+      value_type = ValueTypes.for(command_name, arg)
+      entry[:value_type] = value_type if value_type
       if Glossary.has?(arg[:name])
         gloss = Glossary.for(arg[:name])
         entry[:description] = gloss[:description]

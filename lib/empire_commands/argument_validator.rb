@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "value_types"
+
 module EmpireCommands
   # Checks one typed word against the argument it fills, by the rules the
   # Empire server itself applies to that kind of argument. A plain Ruby class
@@ -14,11 +16,10 @@ module EmpireCommands
   # Returns [status, problem]: status is :ok, :bad, or :unchecked, and
   # problem is a short phrase saying what was expected, set only when :bad.
   class ArgumentValidator
-    # The first letter of each item in empserver's item table
-    # (src/lib/global/item.config). `item_by_name` matches on the first
-    # character alone and is case-sensitive, so "civ" and "c" are both
-    # civilians and "C" is nothing.
-    ITEM_LETTERS = "cmsgpidbfolhur"
+    # The letter of each item in empserver's item table. `item_by_name`
+    # matches on the first character alone and is case-sensitive, so "civ"
+    # and "c" are both civilians and "C" is nothing.
+    ITEM_LETTERS = ValueTypes::COMMODITIES.keys.join
 
     # sarg_xy: two integers joined by a comma, negatives allowed.
     SECTOR = /\A(-?\d+),(-?\d+)\z/

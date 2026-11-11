@@ -69,9 +69,16 @@ function noMatch(catalog, word, sanctuary) {
   return payload
 }
 
-function commandPayload(catalog, command, input) {
+// The words typed after the command word, and whether the last of them is
+// still being typed: no space after it yet, or inside a quote not yet closed.
+function argumentWords(input) {
   const typed = splitWords(input).slice(1)
   const stillTyping = typed.length > 0 && (!new RegExp(`${SPACE}$`).test(input) || openQuote(input))
+  return { typed, stillTyping }
+}
+
+function commandPayload(catalog, command, input) {
+  const { typed, stillTyping } = argumentWords(input)
   const currentIndex = stillTyping ? typed.length - 1 : typed.length
   const [invalidIndex, problem] = firstInvalid(catalog, command, typed, stillTyping)
 
@@ -98,6 +105,45 @@ function firstInvalid(catalog, command, typed, stillTyping) {
     if (arg.repeatable) break
   }
   return [null, null]
+}
+
+// The context line above the command field, for one typed line: while the
+// command word is being typed, the names of the commands it could still
+// become; once it names one command, that command's form; after that, while
+// the current argument takes one of the catalog's value types (a designation,
+// a commodity), the values it takes, or the one value the typed word names,
+// with its meaning. Anything else gives "" and the line is blank. This has no
+// Ruby copy: nothing on the server shows it.
+export function commandContext(line, catalog, { sanctuary }) {
+  const input = String(line ?? "").replace(LEADING, "")
+  if (input.replace(STRIPPED, "") === "") return ""
+
+  const standing = sanctuary ? "sanctuary" : "active"
+  if (!SPACES.test(input)) {
+    const word = input.toLowerCase()
+    const command = resolve(catalog, word, standing)
+    if (command) return command.form
+    return matchingCommands(catalog, word, standing).map((match) => match.name).sort().join(" ")
+  }
+
+  const help = commandHelp(line, catalog, { sanctuary })
+  const arg = help.arguments?.find((candidate) => candidate.current)
+  const type = arg?.value_type && catalog.value_types[arg.value_type]
+  if (!type) return ""
+
+  const { typed, stillTyping } = argumentWords(input)
+  const word = stillTyping ? typed[typed.length - 1] : ""
+  const matches = word === "" ? [] : type.values.filter((value) => namesValue(type.match, word, value.value))
+  if (matches.length === 1) return `${matches[0].value} ${matches[0].name}`
+  return type.values.map((value) => value.value).join(" ")
+}
+
+// Whether a typed word names a value, by the value type's matching rule
+// (EmpireCommands::ValueTypes).
+function namesValue(match, word, value) {
+  if (match === "single-character") return word === value
+  if (match === "first-character") return [...word][0] === value
+  return false
 }
 
 // EmpireCommands::LineWords.split: whitespace separates words except inside
@@ -175,6 +221,15 @@ export function pageCatalog() {
 
 export function pageStanding() {
   return document.getElementById("command-help-standing")?.dataset.sanctuary === "true" ? "sanctuary" : "active"
+}
+
+// The context line for a line typed on this page, or "" if the page has no
+// catalog.
+export function pageCommandContext(line) {
+  const catalog = pageCatalog()
+  if (!catalog) return ""
+
+  return commandContext(line, catalog, { sanctuary: pageStanding() === "sanctuary" })
 }
 
 // The help for a line typed on this page, or null if the page has no catalog.

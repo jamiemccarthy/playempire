@@ -3,7 +3,8 @@
 
     While a command is waiting for an answer, this says so plainly, shows the
     question in Empire's own words, and gives its meaning when
-    EmpireCommands::PromptTranslator has a rule for it. %>
+    EmpireCommands::PromptTranslator has a rule for it. Otherwise it holds the
+    context line for the command being typed. %>
 <% asking = prompt[:type].to_s == "argument" %>
 <% translation = asking ? EmpireCommands::PromptTranslator.translate(prompt[:text], command: prompt[:command]) : nil %>
 <div id="empire-prompt" class="pe-prompt<%= " pe-prompt--asking" if asking %>"
@@ -44,6 +45,7 @@
       </div>
     </dl>
   <% else %>
-    <span class="pe-label">Ready for a new command</span>
+    <%# Filled as the player types (command_context_controller.js). %>
+    <span id="command-context" class="pe-prompt__context" data-controller="command-context"></span>
   <% end %>
 </div>

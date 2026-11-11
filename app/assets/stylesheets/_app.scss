@@ -819,6 +819,15 @@ textarea {
   padding-top: var(--pe-space-3);
 }
 
+// The context line for the command being typed: matching commands, a form,
+// or an argument's values. Monospace and in the case typed, because case
+// matters to Empire ("c" is civilians, "C" is nothing). It keeps one line's
+// height while blank, so the field below doesn't move as it fills.
+.pe-prompt__context {
+  font-family: var(--pe-font-mono);
+  min-height: 1lh;
+}
+
 .pe-prompt__question {
   font-family: var(--pe-font-mono);
   color: var(--pe-text-primary);

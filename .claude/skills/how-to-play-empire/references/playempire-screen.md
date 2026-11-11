@@ -35,6 +35,12 @@ just advances the world (`nation-levels.md` § The update).
 
 - Type an Empire command and press **Send** (or Enter). Tab completes a
   command name; the up and down arrows walk back through earlier commands.
+- The line just above the box follows what you type: the commands your
+  letters could still become ("de" lists declare, deliver, demobilize and
+  designate), then the command's form once only one fits. While you type a
+  designation or a commodity it lists the letters you can use, or names the
+  one you typed ("j light manufacturing", "c civilians"). It is blank for
+  sectors, numbers and anything else without a fixed set of answers.
 - When a command asks a follow-up question (most do, if you leave off
   arguments — `move` asks for a path, `designate` for a type), the question
   appears at the end of the transcript and the button changes to **Answer**:

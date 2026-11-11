@@ -43,6 +43,7 @@ require_relative "support/active_job"
 require_relative "support/capybara"
 require_relative "support/system_authentication_helpers"
 require_relative "support/empire_replies"
+require_relative "support/command_line_help_js"
 
 # Ensures that the test database schema matches the current schema file.
 # If there are pending migrations it will invoke `db:test:prepare` to

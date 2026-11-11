@@ -1,5 +1,4 @@
 require "rails_helper"
-require "open3"
 
 # The play page works out command help in the browser
 # (app/javascript/command_line_help.js), and the server can work out the same
@@ -7,9 +6,6 @@ require "open3"
 # of lines, from sensible to line noise, in both standings, and fails on any
 # line where they differ. It needs Node on the PATH, as CI's runners have.
 RSpec.describe EmpireCommands::CommandHelp do
-  MODULE_PATH = Rails.root.join("app/javascript/command_line_help.js")
-  RUNNER_PATH = Rails.root.join("spec/support/javascript/command_line_help_runner.mjs")
-
   SENSIBLE = [
     "", " ", "   ", "m", "mo", "mov", "move", "move ", "move c", "move c ", "move c 10",
     "move c 10 ", "move c 10 0,0", "move c 10 0,0 ", "move c 10 0,0 yujh", "move c 10 0,0 yujh ",
@@ -79,15 +75,7 @@ RSpec.describe EmpireCommands::CommandHelp do
     lines = (SENSIBLE + self.class.prefixes + self.class.with_arguments + self.class.noise).uniq
     cases = lines.flat_map { |line| [ { line: line, sanctuary: true }, { line: line, sanctuary: false } ] }
 
-    answers = Dir.mktmpdir do |dir|
-      copy = File.join(dir, "command_line_help.mjs")
-      FileUtils.cp(MODULE_PATH, copy)
-      stdout, stderr, status = Open3.capture3("node", RUNNER_PATH.to_s, copy,
-                                              stdin_data: { catalog: catalog, cases: cases }.to_json)
-      raise "node failed: #{stderr}" unless status.success?
-
-      JSON.parse(stdout)
-    end
+    answers = CommandLineHelpJs.run("commandHelp", catalog: catalog, cases: cases)
 
     differences = cases.zip(answers).filter_map do |kase, browser|
       server = JSON.parse(described_class.payload(kase[:line], catalog: catalog, sanctuary: kase[:sanctuary]).to_json)

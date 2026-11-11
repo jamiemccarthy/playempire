@@ -203,7 +203,7 @@ RSpec.describe "Playing a game", type: :system do
       sign_in_as(user)
       visit game_play_path(game)
       wait_for_subscription
-      expect(page).to have_css("#empire-prompt", text: /ready for a new command/i)
+      expect(page).to have_css("#empire-prompt #command-context", visible: :all)
 
       ask("<127.0: c 0,0> ")
 
@@ -218,7 +218,8 @@ RSpec.describe "Playing a game", type: :system do
 
       ready
 
-      expect(page).to have_css("#empire-prompt", text: /ready for a new command/i)
+      expect(page).to have_css("#empire-prompt #command-context", visible: :all)
+      expect(page).to have_no_css(".pe-prompt__badge")
       expect(page).to have_no_css("form.pe-command--asking")
       expect(page).to have_button("Send")
     end
@@ -359,6 +360,33 @@ RSpec.describe "Playing a game", type: :system do
       type_command("info move")
       expect(page).to have_css(".pe-cmdhelp__manual-page")
       expect(page.evaluate_script("window.helpInputs")).to eq([ "info move" ])
+    end
+
+    # R-133
+    it "shows the context of what is being typed above the command field, and keeps it when Empire prompts" do
+      sign_in_as(user)
+      visit game_play_path(game)
+      wait_for_subscription
+      expect(page).to have_css("#command-context", exact_text: "", visible: :all)
+
+      type_command("de")
+      expect(page).to have_css("#command-context", exact_text: "declare deliver demobilize designate")
+
+      type_command("des")
+      expect(page).to have_css("#command-context", exact_text: "designate <SECTS> <type>")
+
+      type_command("des 0,0 ")
+      expect(page).to have_css("#command-context", text: /\A! # % \) \* \+ - a b c/)
+
+      type_command("des 0,0 j")
+      expect(page).to have_css("#command-context", exact_text: "j light manufacturing")
+
+      EmpireOutputBroadcast.deliver(
+        game: "alpha", country: "Freedonia",
+        payload: { kind: "batch", lines: [], prompt: { type: "command", minutes: 0, btus: 640 } }
+      )
+      expect(page).to have_css("#command-btus", text: "640 BTU")
+      expect(page).to have_css("#command-context", exact_text: "j light manufacturing")
     end
 
     # R-61

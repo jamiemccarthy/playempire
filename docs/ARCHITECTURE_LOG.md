@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-11-11 — A context line above the command field
+The prompt block's idle text, "Ready for a new command", became the context
+line (D-81, R-133): matching commands, a command's form, or the values the
+current argument takes, worked out in the browser from the help catalog
+(#90). The catalog gained value types (`EmpireCommands::ValueTypes`): the
+designations a player may make and the commodities, which `ArgumentValidator`
+now takes its item letters from.
+
 ### 2026-11-10 — Command help is worked out in the browser
 The help pane and the map asked `GET command_help` about each typed text.
 They now work it out in the browser (`command_line_help.js`) from a catalog
