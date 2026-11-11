@@ -51,10 +51,22 @@ RSpec.describe "Sector table", type: :system do
     expect(sectors_in_order).to eq(%w[0,0 2,0 4,0])
   end
 
+  def headings
+    page.all(".pe-sectors thead th", visible: :all).map { |th| th.text(:all).strip }
+  end
+
   # R-99
-  it "orders the column headings from early-game to late-game importance" do
-    headings = page.all(".pe-sectors thead th", visible: :all).map { |th| th.text(:all).strip }
-    expect(headings).to eq(%w[Sect Des Eff Mob Civ Mil Food Fert Ore Gold Iron Crude Uran Oil Dust])
+  it "orders the columns as the sector panel lists them, with no food or fertility in a game without food" do
+    expect(headings).to eq(%w[Sect Des Eff Mob Civ Mil Iron Dust Oil Ore Gold Crude Uran])
+  end
+
+  # R-99
+  it "adds food and fertility in a game that uses food" do
+    game.update!(settings: game.settings.merge("uses_food" => true))
+    visit game_play_path(game)
+    expect(page).to have_css(".pe-sectors tbody tr", count: 3, visible: :all)
+
+    expect(headings).to eq(%w[Sect Des Eff Mob Civ Mil Food Iron Dust Oil Fert Ore Gold Crude Uran])
   end
 
   # R-99

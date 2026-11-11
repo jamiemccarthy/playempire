@@ -1,6 +1,8 @@
 <%# The player's own sectors, from the cells the map already read (R-99).
-    Sorting happens in sortable_table_controller.js and sends nothing. %>
+    Sorting happens in sortable_table_controller.js and sends nothing.
+    food: whether the game uses food, which adds the Food and Fert columns. %>
 <% rows = sector_table_cells(cells) %>
+<% columns = sector_table_columns(food: food) %>
 <% if rows.any? %>
   <details class="pe-sectors" open data-controller="sortable-table" data-sortable-table-storage-key-value="sector-table">
     <summary class="pe-sectors__title">Sector table (<%= rows.size %>)</summary>
@@ -10,7 +12,7 @@
           <tr>
             <th aria-sort="none"><button type="button" class="pe-nation__sort" data-action="sortable-table#sort" data-sortable-table-key-param="coords" data-sortable-table-kind-param="text">Sect</button></th>
             <th aria-sort="none"><button type="button" class="pe-nation__sort" data-action="sortable-table#sort" data-sortable-table-key-param="des" data-sortable-table-kind-param="text">Des</button></th>
-            <% MapsHelper::SECTOR_TABLE_COLUMNS.each do |label, field| %>
+            <% columns.each do |label, field| %>
               <th aria-sort="none"><button type="button" class="pe-nation__sort" data-action="sortable-table#sort" data-sortable-table-key-param="<%= field %>" data-sortable-table-kind-param="number"><%= label %></button></th>
             <% end %>
           </tr>
@@ -21,7 +23,7 @@
             <tr>
               <td data-sort-coords="<%= format('%06d,%06d', cell['y'] + 100_000, cell['x'] + 100_000) %>"><%= sector_coordinate_button(cell) %></td>
               <td data-sort-des="<%= cell['char'] %>"><%= map_cell_designation_text(cell) %></td>
-              <% MapsHelper::SECTOR_TABLE_COLUMNS.each do |_label, field| %>
+              <% columns.each do |_label, field| %>
                 <td data-sort-<%= field %>="<%= sect[field] %>"><%= sect[field] %></td>
               <% end %>
             </tr>

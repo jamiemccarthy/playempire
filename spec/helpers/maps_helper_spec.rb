@@ -8,14 +8,15 @@ RSpec.describe MapsHelper, type: :helper do
 
     it "shows beside the current one in the sector table, the tooltip and the panel's data" do
       expect(helper.map_cell_designation_text(pending)).to eq("- → h")
-      expect(helper.map_cell_tooltip(pending, 4, 0)).to include("becomes h at the next update")
-      expect(JSON.parse(helper.map_cell_sector_json(pending))["pending_designation"]).to eq("h")
+      expect(helper.map_cell_tooltip(pending, 4, 0, food: false)).to include("Des - → h  Eff 40%  Mob 0\n(→ harbor)\nbecomes h at the next update\n")
+      expect(JSON.parse(helper.map_cell_sector_json(pending, food: false))["pending_designation"]).to eq("h")
     end
 
     it "is left out when the sector already has the designation it will keep" do
       expect(helper.map_cell_designation_text(settled)).to eq("c")
-      expect(helper.map_cell_tooltip(settled, 0, 0)).not_to include("becomes")
-      expect(JSON.parse(helper.map_cell_sector_json(settled))["pending_designation"]).to be_nil
+      expect(helper.map_cell_tooltip(settled, 0, 0, food: false)).to include("Des c  Eff 100%  Mob 0\n(capital)\nCiv")
+      expect(helper.map_cell_tooltip(settled, 0, 0, food: false)).not_to include("becomes")
+      expect(JSON.parse(helper.map_cell_sector_json(settled, food: false))["pending_designation"]).to be_nil
     end
   end
 
@@ -34,17 +35,48 @@ RSpec.describe MapsHelper, type: :helper do
       cell = { "tier" => "owned", "char" => "m", "nav" => "land",
                "sect" => { "effic" => 100, "road" => 40, "mobil" => 127, "civil" => 1000, "milit" => 5, "min" => 30, "gold" => 2 } }
 
-      expect(JSON.parse(helper.map_cell_sector_json(cell))).to eq(
+      expect(JSON.parse(helper.map_cell_sector_json(cell, food: false))).to include(
         "effic" => 100, "road" => 40, "mobil" => 127, "nav" => "land", "pending_designation" => nil, "designation_name" => "mine",
         "items" => { "c" => 1000, "m" => 5 },
-        "ground" => [ [ "Fert", nil ], [ "Ore", 30 ], [ "Gold", 2 ], [ "Crude", nil ], [ "Uran", nil ] ],
         "distribution" => { "center" => nil, "thresholds" => [] }
       )
     end
 
     it "is nil for a sector the player does not own" do
-      expect(helper.map_cell_sector_json({ "tier" => "sighted", "sect" => nil })).to be_nil
-      expect(helper.map_cell_sector_json(nil)).to be_nil
+      expect(helper.map_cell_sector_json({ "tier" => "sighted", "sect" => nil }, food: false)).to be_nil
+      expect(helper.map_cell_sector_json(nil, food: false)).to be_nil
+    end
+  end
+
+  # R-95
+  describe "an owned sector's figures in the hover and the panel" do
+    let(:mine) do
+      { "x" => 4, "y" => 0, "char" => "m", "tier" => "owned",
+        "sect" => { "effic" => 100, "mobil" => 127, "civil" => 1000, "milit" => 1, "uw" => 0, "food" => 7,
+                    "iron" => 2897, "dust" => 0, "min" => 79, "gold" => 47, "fert" => 12, "ocontent" => 0, "uran" => 48 } }
+    end
+
+    it "lists the same labels in the same order in both, people always and other items only when held" do
+      hover = helper.map_cell_tooltip(mine, 4, 0, food: false)
+      panel = JSON.parse(helper.map_cell_sector_json(mine, food: false))["stats"]
+
+      expect(hover).to eq(<<~TEXT.chomp)
+        (4, 0)  Owned
+        Des m  Eff 100%  Mob 127
+        (mine)
+        Civ 1000  Mil 1  Uw 0
+        Iron 2897
+        Ore 79  Gold 47  Crude 0  Uran 48
+      TEXT
+      expect(panel.map(&:first)).to eq(%w[Eff Mob Civ Mil Uw Iron Ore Gold Crude Uran])
+      expect(panel.map { |label, value, _| "#{label} #{value}" }.join("  "))
+        .to eq(hover.lines.drop(1).map(&:chomp).reject { |line| line == "(mine)" }.join("  ").delete_prefix("Des m  "))
+    end
+
+    it "shows food and fertility only in a game that uses food" do
+      expect(helper.map_cell_tooltip(mine, 4, 0, food: true)).to include("Uw 0  Food 7", "Fert 12  Ore 79")
+      expect(JSON.parse(helper.map_cell_sector_json(mine, food: true))["stats"].map(&:first)).to include("Food", "Fert")
+      expect(helper.map_cell_tooltip(mine, 4, 0, food: false)).not_to include("Food", "Fert")
     end
   end
 
@@ -60,19 +92,19 @@ RSpec.describe MapsHelper, type: :helper do
     end
 
     it "shows a center elsewhere and the thresholds above 0 in the hover" do
-      expect(helper.map_cell_tooltip(distributing, 2, 0)).to end_with("distributes to 0,0\nthresholds: iron 50, food 100")
+      expect(helper.map_cell_tooltip(distributing, 2, 0, food: true)).to end_with("Distributes to 0,0\nThresholds: Iron 50  Food 100")
     end
 
     it "gives the panel the center and each threshold under the panel's short labels" do
-      expect(JSON.parse(helper.map_cell_sector_json(distributing))["distribution"]).to eq(
+      expect(JSON.parse(helper.map_cell_sector_json(distributing, food: true))["distribution"]).to eq(
         "center" => "0,0", "thresholds" => [ [ "Iron", 50, "Iron ore" ], [ "Food", 100, "Food" ] ]
       )
     end
 
     it "names no center for a sector whose center is itself, but still shows its thresholds" do
-      expect(helper.map_cell_tooltip(home, 0, 0)).not_to include("distributes")
-      expect(helper.map_cell_tooltip(home, 0, 0)).to end_with("thresholds: oil 20")
-      expect(JSON.parse(helper.map_cell_sector_json(home))["distribution"]).to eq(
+      expect(helper.map_cell_tooltip(home, 0, 0, food: false)).not_to include("Distributes")
+      expect(helper.map_cell_tooltip(home, 0, 0, food: false)).to end_with("Thresholds: Oil 20")
+      expect(JSON.parse(helper.map_cell_sector_json(home, food: false))["distribution"]).to eq(
         "center" => nil, "thresholds" => [ [ "Oil", 20, "Oil" ] ]
       )
     end
@@ -94,17 +126,18 @@ RSpec.describe MapsHelper, type: :helper do
   end
 
   # R-99
-  describe "SECTOR_TABLE_COLUMNS" do
-    it "runs from early-game to late-game importance" do
-      expect(MapsHelper::SECTOR_TABLE_COLUMNS.map(&:first)).to eq(
-        %w[Eff Mob Civ Mil Food Fert Ore Gold Iron Crude Uran Oil Dust]
-      )
+  describe "#sector_table_columns" do
+    it "keeps the sector panel's order" do
+      full = SectorUnits::CARGO.to_h { |field, _, _| [ field, 1 ] }
+      panel = helper.map_cell_stat_groups(full, food: true).flatten(1).map(&:first)
+      table = helper.sector_table_columns(food: true).map(&:first)
+
+      expect(panel & table).to eq(table)
     end
 
-    it "keeps the in-ground columns in the same relative order as the sector panel" do
-      ground_labels = MapsHelper::SECTOR_GROUND_COLUMNS.map(&:first)
-      table_ground = MapsHelper::SECTOR_TABLE_COLUMNS.map(&:first) & ground_labels
-      expect(table_ground).to eq(ground_labels)
+    it "leaves out food and fertility in a game without food" do
+      expect(helper.sector_table_columns(food: false).map(&:first)).not_to include("Food", "Fert")
+      expect(helper.sector_table_columns(food: true).map(&:first)).to include("Food", "Fert")
     end
   end
 end

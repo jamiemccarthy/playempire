@@ -1289,12 +1289,15 @@ the selected cell is boxed in a dotted line, the same as the panel's border; a l
 selected cell owned by the player → the panel shows coordinates, designation (with any
   designation waiting for the next update, "- → h"), the designation's name on a line
   under its letter ("(harbor)", or "(→ harbor)" for one waiting; MapsHelper::designation_name
-  shortens the names too wide for the column), efficiency,
-  mobility, civilians, military, food, any other item above 0, then the in-ground fert,
-  ore, gold, crude and uran (MapsHelper::SECTOR_GROUND_COLUMNS, the sector table's
-  labels and order), two label/value pairs to a row under short labels (Eff, Civ, Lcm;
-  the full name on hover), fitting with no scrolling either way; all from the cell's
-  data-sector; no request
+  shortens the names too wide for the column), then MapsHelper#map_cell_stat_groups:
+  efficiency and mobility; civilians, military and unfree workers (and food, in a game
+  with food); any other item above 0; the in-ground ore, gold, crude and uran (and fert
+  first, in a game with food) under the sector table's labels (SECTOR_GROUND_COLUMNS);
+  two label/value pairs to a row under short labels (Eff, Civ, Uw, Lcm; the full name on
+  hover), fitting with no scrolling either way; all from the cell's data-sector; no request
+an owned sector's hover shows the same figures, labels and order, a group to a line,
+  with the designation's name on a line under the designation, as in the panel, and
+  "becomes h at the next update" under that when a change is waiting
 an owned sector's figures are followed by "Distributes to x,y" when its center is another
   sector, and "Thresholds" with each threshold above 0 under the same short labels
   (the **distribution layer**)
@@ -1353,7 +1356,7 @@ choosing the layer (or a page load with it kept):
   each route with no path (no owned path, or one too long to print) → a cross on the sector
 choosing another layer removes the routes; a later answer replaces an earlier one
 an owned sector's hover and the **sector inspector** show its center when it is another
-  sector ("distributes to 0,0") and each threshold above 0 (MapsHelper#map_cell_distribution:
+  sector ("Distributes to 0,0") and each threshold above 0 under the panel's labels (MapsHelper#map_cell_distribution:
   the `xdump sect` field `<item letter>_dist`), from the map's own data
 ```
 
@@ -1406,7 +1409,8 @@ keyboard shortcuts (D-59).
 player's own sectors, in place of reading `census`, `commodity` and `resource`
 output side by side. It sits under the map inside the map pane and is drawn
 from the same `xdump sect` read the map makes, so it adds no Empire read and
-refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`; the
+refreshes with the map. Columns are `MapsHelper::SECTOR_TABLE_COLUMNS`, in the
+**sector inspector**'s order, without Food and Fert in a game without food; the
 coordinate is a linked coordinate (a click selects the sector without scrolling
 the pane, so the reader stays at the table), and the designation column shows a change
 waiting for the next update as "- → h". A column heading sorts descending, and a

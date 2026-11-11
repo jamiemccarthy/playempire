@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-11 — The map hover and the sector panel show the same figures
+The hover spelled figures as Empire's census does (effic, mobil, min, oil)
+while the panel used the sector table's labels (Eff, Mob, Ore, Crude), and
+each left out things the other had: the hover had no stock beyond food, the
+panel no unfree workers at 0. Both now come from
+`MapsHelper#map_cell_stat_groups`, with the panel's labels and order, and leave
+out food and fertility in a game without food (R-95). The sector table's
+columns follow the same order, which had run from early-game to late-game
+importance, and drop Food and Fert in a game without food too (R-99).
+
 ### 2026-11-11 — A context line above the command field
 The prompt block's idle text, "Ready for a new command", became the context
 line (D-81, R-133): matching commands, a command's form, or the values the

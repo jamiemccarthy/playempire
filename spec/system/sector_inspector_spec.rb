@@ -69,6 +69,8 @@ RSpec.describe "Sector inspector", type: :system do
 
   # R-95
   it "offers only the Designate button, and fits a sector holding every item with no scrolling" do
+    # The longest panel: a game with food also lists food and fertility.
+    game.update!(settings: game.settings.merge("uses_food" => true))
     full = { "effic" => 100, "mobil" => 127, "civil" => 9999, "milit" => 9999, "uw" => 9999, "food" => 9999,
              "shell" => 9999, "gun" => 9999, "petrol" => 9999, "iron" => 9999, "dust" => 9999, "bar" => 9999,
              "oil" => 9999, "lcm" => 9999, "hcm" => 9999, "rad" => 9999,
@@ -118,11 +120,19 @@ RSpec.describe "Sector inspector", type: :system do
     cell(0, 0).click
 
     within("#sector-inspector") do
-      { "Ore" => "61", "Gold" => "12", "Fert" => "33", "Crude" => "48", "Uran" => "5" }.each do |label, value|
+      { "Ore" => "61", "Gold" => "12", "Crude" => "48", "Uran" => "5" }.each do |label, value|
         expect(page).to have_css("dt", text: /\A#{label}\z/)
         expect(page).to have_xpath(".//dt[normalize-space()='#{label}']/following-sibling::dd[1][normalize-space()='#{value}']")
       end
     end
+  end
+
+  # R-95
+  it "lists the figures in the hover's order, leaving out food and fertility in a game without food" do
+    cell(0, 0).click
+
+    labels = page.all("#sector-inspector [data-inspector-field='stats'] dt").map(&:text)
+    expect(labels).to eq(%w[Des Eff Mob Civ Mil Uw Iron Ore Gold Crude Uran])
   end
 
   # R-95

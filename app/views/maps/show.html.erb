@@ -22,6 +22,7 @@
         <p>Nothing sighted or remembered yet.</p>
       <% else %>
         <% xs, ys = map_bounds(@cells) %>
+        <% food = @country.starvation_can_happen? %>
         <div class="pe-map__scroll" data-controller="map">
           <table class="pe-map">
             <tbody>
@@ -39,8 +40,8 @@
                       class="pe-map__cell <%= map_cell_class(cell) %>"
                       data-x="<%= xs[j] %>"
                       data-y="<%= ys[i] %>"
-                      data-tooltip="<%= map_cell_tooltip(cell, xs[j], ys[i]) %>"
-                      data-sector="<%= map_cell_sector_json(cell) %>"
+                      data-tooltip="<%= map_cell_tooltip(cell, xs[j], ys[i], food: food) %>"
+                      data-sector="<%= map_cell_sector_json(cell, food: food) %>"
                     ><%= cell&.dig("char") %></td>
                   <% end %>
                 </tr>
@@ -48,7 +49,7 @@
             </tbody>
           </table>
         </div>
-        <%= render "maps/sector_table", cells: @cells %>
+        <%= render "maps/sector_table", cells: @cells, food: @country.starvation_can_happen? %>
       <% end %>
     <% end %>
   </main>

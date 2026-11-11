@@ -49,15 +49,53 @@ module MapsHelper
   # doesn't own) — so only an owned cell's `sect` data (already fetched in
   # bulk via `xdump sect`, not a per-sector call) has anything beyond
   # coordinates and allegiance to show.
-  def map_cell_tooltip(cell, x, y)
+  #
+  # An owned sector's figures are the sector panel's, under the same labels
+  # and in the same order (map_cell_stat_groups), one group to a line, with
+  # the designation's name on a line of its own under it, as in the panel.
+  # `food:` is whether the game uses food; without it, food and fertility are
+  # left out.
+  def map_cell_tooltip(cell, x, y, food:)
     return "(#{x}, #{y})" if cell.nil?
 
     lines = [ "(#{x}, #{y})  #{TOOLTIP_TIER_LABEL.fetch(cell['tier'], cell['tier'])}" ]
+    sect = cell["sect"]
+    return lines.join("\n") unless sect
+
+    groups = map_cell_stat_groups(sect, food: food)
+    lines << ([ "Des #{map_cell_designation_text(cell)}" ] + stat_texts(groups.first)).join("  ")
     pending = map_cell_pending_designation(cell)
+    name = designation_name(pending || cell["char"])
+    lines << "(#{'→ ' if pending}#{name})" if name
     lines << "becomes #{pending} at the next update" if pending
-    lines.concat(map_cell_sect_lines(cell["sect"])) if cell["sect"]
-    lines.concat(map_cell_distribution_lines(cell["sect"])) if cell["sect"]
+    groups.drop(1).each { |group| lines << stat_texts(group).join("  ") }
+    lines.concat(map_cell_distribution_lines(sect))
     lines.join("\n")
+  end
+
+  # An owned sector's figures as [label, value, full name], in the groups the
+  # hover puts on one line each and the panel lists in the same order:
+  #   efficiency and mobility;
+  #   the people, always (and food, in a game with food);
+  #   any other item the sector holds;
+  #   what is in the ground (fertility only in a game with food).
+  def map_cell_stat_groups(sect, food:)
+    always = %w[civil milit uw]
+    always << "food" if food
+    items = SectorUnits::CARGO.filter_map do |field, label, name|
+      next if field == "food" && !food
+
+      [ field, [ label, sect[field].to_i, name ] ]
+    end.to_h
+
+    [
+      [ [ "Eff", "#{sect['effic'].to_i}%", "Efficiency" ], [ "Mob", sect["mobil"].to_i, "Mobility" ] ],
+      always.map { |field| items.fetch(field) },
+      items.except(*always).values.select { |_, value, _| value.positive? },
+      SECTOR_GROUND_COLUMNS.filter_map do |label, field, name|
+        [ label, sect[field].to_i, name ] unless field == "fert" && !food
+      end
+    ].reject(&:empty?)
   end
 
   # Where an owned sector distributes to, when its center is another sector
@@ -76,9 +114,9 @@ module MapsHelper
   def map_cell_distribution_lines(sect)
     distribution = map_cell_distribution(sect)
     lines = []
-    lines << "distributes to #{distribution[:center]}" if distribution[:center]
+    lines << "Distributes to #{distribution[:center]}" if distribution[:center]
     if distribution[:thresholds].any?
-      lines << "thresholds: #{distribution[:thresholds].map { |column, _, _, value| "#{column} #{value}" }.join(', ')}"
+      lines << "Thresholds: #{distribution[:thresholds].map { |_, label, _, value| "#{label} #{value}" }.join('  ')}"
     end
     lines
   end
@@ -166,7 +204,7 @@ module MapsHelper
   # the mobility it has to spend, and its stock of each item (a move of more
   # than the sector holds moves what it holds). JSON for a data attribute;
   # nil for a cell with no `xdump sect` record.
-  def map_cell_sector_json(cell)
+  def map_cell_sector_json(cell, food:)
     sect = cell&.dig("sect")
     return nil unless sect
 
@@ -175,7 +213,7 @@ module MapsHelper
       pending_designation: map_cell_pending_designation(cell),
       designation_name: designation_name(map_cell_pending_designation(cell) || cell["char"]),
       items: ITEM_FIELDS.transform_values { |field| sect[field] }.compact,
-      ground: SECTOR_GROUND_COLUMNS.map { |label, field| [ label, sect[field] ] },
+      stats: map_cell_stat_groups(sect, food: food).flatten(1),
       distribution: map_cell_distribution(sect).then do |distribution|
         { center: distribution[:center],
           thresholds: distribution[:thresholds].map { |_, label, name, value| [ label, value, name ] } }
@@ -183,22 +221,30 @@ module MapsHelper
     }.to_json
   end
 
-  # The in-ground figures the sector panel beside the map shows: a label and the
-  # `xdump sect` field, in the same relative order as the sector table.
+  # The in-ground figures the sector panel and hover show: a label, the
+  # `xdump sect` field and the full name, in the same relative order as the
+  # sector table.
   SECTOR_GROUND_COLUMNS = [
-    [ "Fert", "fert" ], [ "Ore", "min" ], [ "Gold", "gold" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
+    [ "Fert", "fert", "Fertility" ], [ "Ore", "min", "Iron ore in the ground" ],
+    [ "Gold", "gold", "Gold in the ground" ], [ "Crude", "ocontent", "Oil in the ground" ],
+    [ "Uran", "uran", "Uranium in the ground" ]
   ].freeze
 
   # The sector table's columns after the coordinates and designation (R-99):
-  # a heading and the `xdump sect` field it shows, ordered from what matters
-  # early in the game to what matters late. In-ground figures (fert, ore, gold,
-  # crude, uran) are interleaved with stock figures (food, iron, oil, dust).
+  # a heading and the `xdump sect` field it shows, in the order the sector
+  # panel and hover list them (map_cell_stat_groups): efficiency and mobility,
+  # people, goods, then what is in the ground.
   SECTOR_TABLE_COLUMNS = [
     [ "Eff", "effic" ], [ "Mob", "mobil" ], [ "Civ", "civil" ], [ "Mil", "milit" ],
-    [ "Food", "food" ], [ "Fert", "fert" ], [ "Ore", "min" ], [ "Gold", "gold" ],
-    [ "Iron", "iron" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ],
-    [ "Oil", "oil" ], [ "Dust", "dust" ]
+    [ "Food", "food" ], [ "Iron", "iron" ], [ "Dust", "dust" ], [ "Oil", "oil" ],
+    [ "Fert", "fert" ], [ "Ore", "min" ], [ "Gold", "gold" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
   ].freeze
+
+  # The sector table's columns for a game: food and fertility only in a game
+  # with food.
+  def sector_table_columns(food:)
+    food ? SECTOR_TABLE_COLUMNS : SECTOR_TABLE_COLUMNS.reject { |_, field| %w[food fert].include?(field) }
+  end
 
   # The player's own sectors, taken from the cells the map already read: only
   # an owned cell carries `xdump sect` data, so this lists nothing else.
@@ -216,11 +262,7 @@ module MapsHelper
 
   private
 
-  def map_cell_sect_lines(sect)
-    [
-      "effic #{sect['effic']}%  mobil #{sect['mobil']}",
-      "civ #{sect['civil']}  mil #{sect['milit']}  uw #{sect['uw']}  food #{sect['food']}",
-      "min #{sect['min']}  gold #{sect['gold']}  fert #{sect['fert']}  oil #{sect['ocontent']}  uran #{sect['uran']}"
-    ]
+  def stat_texts(group)
+    group.map { |label, value, _| "#{label} #{value}" }
   end
 end

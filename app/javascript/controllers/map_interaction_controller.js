@@ -738,16 +738,6 @@ export default class extends Controller {
 
   // ── Sector inspector ──────────────────────────────────────────────────
 
-  // Each item's letter, the short label the panel shows (the sector table's
-  // where it has one) and its full name, shown on hover.
-  static ITEMS = {
-    c: ["Civ", "Civilians"], m: ["Mil", "Military"], u: ["Uw", "Unfree workers"],
-    f: ["Food", "Food"], s: ["Shell", "Shells"], g: ["Gun", "Guns"], p: ["Pet", "Petrol"],
-    i: ["Iron", "Iron ore"], d: ["Dust", "Gold dust"], b: ["Bar", "Gold bars"], o: ["Oil", "Oil"],
-    l: ["Lcm", "Light construction materials"], h: ["Hcm", "Heavy construction materials"],
-    r: ["Rad", "Radioactive materials"]
-  }
-
   select(cell, { toggle = false } = {}) {
     const again = this.selected && this.selected.x === cell.dataset.x && this.selected.y === cell.dataset.y
     this.selected = toggle && again ? null : { x: cell.dataset.x, y: cell.dataset.y }
@@ -793,19 +783,11 @@ export default class extends Controller {
     const rows = [
       sector.pending_designation
         ? ["Des", `${designation} → ${sector.pending_designation}`, `Designation (becomes ${sector.pending_designation} at the next update)`]
-        : ["Des", designation, "Designation"],
-      ["Eff", `${sector.effic ?? 0}%`, "Efficiency"],
-      ["Mob", String(sector.mobil ?? 0), "Mobility"]
+        : ["Des", designation, "Designation"]
     ]
-    const items = sector.items || {}
-    const named = this.constructor.ITEMS
-    for (const letter of ["c", "m", "f"]) rows.push([named[letter][0], String(items[letter] ?? 0), named[letter][1]])
-    for (const [letter, [label, name]] of Object.entries(named)) {
-      if (["c", "m", "f"].includes(letter)) continue
-      if (items[letter]) rows.push([label, String(items[letter]), name])
-    }
-    // What is in the ground, labeled as in the sector table.
-    for (const [label, value] of sector.ground || []) rows.push([label, String(value ?? 0)])
+    // The rest, under the same labels and in the same order as the cell's
+    // hover (maps_helper.rb, map_cell_stat_groups).
+    for (const [label, value, name] of sector.stats || []) rows.push([label, String(value), name])
     const list = this.card.querySelector("[data-inspector-field='stats']")
     list.replaceChildren(...this.statPairs(rows))
     // The designation spelled out on a line of its own under Des: the one it
