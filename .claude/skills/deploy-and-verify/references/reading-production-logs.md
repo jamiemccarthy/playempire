@@ -71,6 +71,34 @@ separate rows with their own `message`.
 Parameters in `config.filter_parameters` are shown as `[FILTERED]`; nothing
 else on these routes is filtered.
 
+## The game servers' and game-containers' own logs
+
+Every container on the VM ships its output, not only Rails. Each row's `raw`
+names its container (`extract(raw, '"container_name":"([^"]*)"')`):
+
+| Container | What it logs |
+|---|---|
+| `playempire-game-<id>` | the game's Empire server (`emp_server`), as plain text in `"message"`: "Update schedule read", "Next update at …", each update's phases ("production update (60 ETUs)", "End update …"), "Missed the update!", deity logins from the gateway ("@172.19.0.4 logged in as country #0"), and `empire-backup ok …` before each update |
+| `playempire-game-containers-<sha>` | the service that runs game containers: one line per request, such as `PUT /games/6/config 204` when the admin page writes a schedule |
+| `playempire-web-<sha>` | Rails and Thruster (above) |
+
+The number in `playempire-game-<id>` is the game's id, not its name; the
+game's `container_name` (admin game page) gives the mapping. To check that
+Empire took a new schedule, look for "Next update at" in the game's container
+right after the admin page's `update_schedule` request. To pull the plain-text
+lines of the game servers and the game-containers service, without the JSON
+rows from Rails:
+
+```sql
+SELECT dt, extract(raw, '"container_name":"([^"]*)"') AS c,
+       substring(raw, position(raw, '"message":"'), 200) AS line
+FROM {{source}}
+WHERE dt >= {{start_time}} AND dt < {{end_time}}
+  AND raw LIKE '%playempire-game-%'
+  AND raw NOT LIKE '%"message":{%'
+ORDER BY dt LIMIT 100
+```
+
 ## Sentry first, but it's usually quiet
 
 Search Sentry too (`mcp__sentry__search_issues`, org `mccarthy-consulting`,
