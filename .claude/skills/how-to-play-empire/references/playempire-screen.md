@@ -132,8 +132,8 @@ just advances the world (`nation-levels.md` § The update).
     as fresh as the Nation pane, which reloads after each command.
 - **The sector table**, below the map (scroll the map pane down to reach
   it): one row for each sector the player owns, with its coordinates,
-  designation, efficiency, mobility, civilians, military, its iron, gold
-  dust and oil, and the ground's resource ratings, in the sector box's
+  designation, efficiency, mobility, civilians, military, unfree workers,
+  its iron, gold dust and oil, and the ground's resource ratings, in the sector box's
   order and under its labels. Food and fertility appear only in a game with
   food. Clicking a heading sorts by that column;
   clicking a coordinate selects that sector on the map. The title above it

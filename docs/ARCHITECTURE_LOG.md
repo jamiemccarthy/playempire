@@ -20,7 +20,8 @@ panel no unfree workers at 0. Both now come from
 `MapsHelper#map_cell_stat_groups`, with the panel's labels and order, and leave
 out food and fertility in a game without food (R-95). The sector table's
 columns follow the same order, which had run from early-game to late-game
-importance, and drop Food and Fert in a game without food too (R-99).
+importance, and drop Food and Fert in a game without food too; the table
+gained a Uw column (R-99).
 
 ### 2026-11-11 — A context line above the command field
 The prompt block's idle text, "Ready for a new command", became the context

@@ -1296,8 +1296,8 @@ selected cell owned by the player → the panel shows coordinates, designation (
   two label/value pairs to a row under short labels (Eff, Civ, Uw, Lcm; the full name on
   hover), fitting with no scrolling either way; all from the cell's data-sector; no request
 an owned sector's hover shows the same figures, labels and order, a group to a line,
-  with the designation's name on a line under the designation, as in the panel, and
-  "becomes h at the next update" under that when a change is waiting
+  with the designation's name on a line under the designation, as in the panel, or
+  "becomes h at the next update" there instead when a change is waiting
 an owned sector's figures are followed by "Distributes to x,y" when its center is another
   sector, and "Thresholds" with each threshold above 0 under the same short labels
   (the **distribution layer**)

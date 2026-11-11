@@ -51,8 +51,10 @@ module MapsHelper
   # coordinates and allegiance to show.
   #
   # An owned sector's figures are the sector panel's, under the same labels
-  # and in the same order (map_cell_stat_groups), one group to a line, with
-  # the designation's name on a line of its own under it, as in the panel.
+  # and in the same order (map_cell_stat_groups), one group to a line. Under
+  # the designation is its name on a line of its own, as in the panel, or,
+  # with a change waiting, "becomes h at the next update", where the panel
+  # has room only for "(→ harbor)".
   # `food:` is whether the game uses food; without it, food and fertility are
   # left out.
   def map_cell_tooltip(cell, x, y, food:)
@@ -65,9 +67,11 @@ module MapsHelper
     groups = map_cell_stat_groups(sect, food: food)
     lines << ([ "Des #{map_cell_designation_text(cell)}" ] + stat_texts(groups.first)).join("  ")
     pending = map_cell_pending_designation(cell)
-    name = designation_name(pending || cell["char"])
-    lines << "(#{'→ ' if pending}#{name})" if name
-    lines << "becomes #{pending} at the next update" if pending
+    if pending
+      lines << "becomes #{pending} at the next update"
+    elsif (name = designation_name(cell["char"]))
+      lines << "(#{name})"
+    end
     groups.drop(1).each { |group| lines << stat_texts(group).join("  ") }
     lines.concat(map_cell_distribution_lines(sect))
     lines.join("\n")
@@ -235,7 +239,7 @@ module MapsHelper
   # panel and hover list them (map_cell_stat_groups): efficiency and mobility,
   # people, goods, then what is in the ground.
   SECTOR_TABLE_COLUMNS = [
-    [ "Eff", "effic" ], [ "Mob", "mobil" ], [ "Civ", "civil" ], [ "Mil", "milit" ],
+    [ "Eff", "effic" ], [ "Mob", "mobil" ], [ "Civ", "civil" ], [ "Mil", "milit" ], [ "Uw", "uw" ],
     [ "Food", "food" ], [ "Iron", "iron" ], [ "Dust", "dust" ], [ "Oil", "oil" ],
     [ "Fert", "fert" ], [ "Ore", "min" ], [ "Gold", "gold" ], [ "Crude", "ocontent" ], [ "Uran", "uran" ]
   ].freeze

@@ -8,7 +8,8 @@ RSpec.describe MapsHelper, type: :helper do
 
     it "shows beside the current one in the sector table, the tooltip and the panel's data" do
       expect(helper.map_cell_designation_text(pending)).to eq("- → h")
-      expect(helper.map_cell_tooltip(pending, 4, 0, food: false)).to include("Des - → h  Eff 40%  Mob 0\n(→ harbor)\nbecomes h at the next update\n")
+      expect(helper.map_cell_tooltip(pending, 4, 0, food: false)).to include("Des - → h  Eff 40%  Mob 0\nbecomes h at the next update\nCiv")
+      expect(helper.map_cell_tooltip(pending, 4, 0, food: false)).not_to include("(→ harbor)")
       expect(JSON.parse(helper.map_cell_sector_json(pending, food: false))["pending_designation"]).to eq("h")
     end
 
