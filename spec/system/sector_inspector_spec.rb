@@ -33,6 +33,11 @@ RSpec.describe "Sector inspector", type: :system do
     sign_in_as(user)
     visit game_play_path(game)
     expect(page).to have_css("td[data-x='0'][data-y='0']")
+    # Each pane's frame-load handler redraws the panel (onFrameLoad,
+    # onNationLoad), so an example that reads the panel races any load still
+    # to come. Wait for both to finish first.
+    expect(page).to have_css("turbo-frame#map-pane[complete]", visible: :all)
+    expect(page).to have_css("turbo-frame#nation-pane[complete]", visible: :all)
   end
 
   def cell(x, y)
