@@ -5,7 +5,7 @@
 // about it lives in this module and its one caller, so it can be taken out
 // cleanly; typed direction letters drawing their arrow don't depend on it.
 
-import { DIRECTIONS } from "empire_directions"
+import { DIRECTIONS, wrapCoordinate } from "empire_directions"
 
 // Whether a ship may sail into a sector, following Empire's own route
 // finder for `navigate` (`cost_sail` in src/lib/common/pathfind.c).
@@ -36,25 +36,26 @@ export function sailable(sector) {
 // The fewest-steps route from `from` to `to` through sectors `canEnter(x, y)`
 // allows, as direction letters ending in "h", or null when there is none. A
 // ship's mobility cost doesn't depend on the sector it enters
-// (`shp_mobcost`), so the fewest steps are also the cheapest. Only sectors
-// within `bounds` ({ minX, maxX, minY, maxY }, the sectors the map draws) are
-// tried, so a route never goes around the wrapped edge of the world. Empire
-// may pick a different route of the same length.
-export function seaRoute(from, to, canEnter, bounds) {
+// (`shp_mobcost`), so the fewest steps are also the cheapest. The search
+// covers the whole world (`world`, { width, height }) and wraps around its
+// edges as Empire does; a 64×32 world has 1,024 sectors. Empire may pick a
+// different route of the same length.
+export function seaRoute(from, to, canEnter, world) {
+  // Without the world's size the search would never end.
+  if (!world?.width || !world?.height) return null
   if (from.x === to.x && from.y === to.y) return null
   if (!canEnter(to.x, to.y)) return null
 
   const key = (x, y) => `${x},${y}`
-  const inBounds = (x, y) => x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY
   const cameFrom = new Map([[key(from.x, from.y), null]])
   const queue = [from]
   while (queue.length > 0) {
     const here = queue.shift()
     for (const [letter, { dx, dy }] of Object.entries(DIRECTIONS)) {
-      const x = here.x + dx
-      const y = here.y + dy
+      const x = wrapCoordinate(here.x + dx, world.width)
+      const y = wrapCoordinate(here.y + dy, world.height)
       const next = key(x, y)
-      if (cameFrom.has(next) || !inBounds(x, y) || !canEnter(x, y)) continue
+      if (cameFrom.has(next) || !canEnter(x, y)) continue
       cameFrom.set(next, { from: key(here.x, here.y), letter })
       if (x === to.x && y === to.y) return lettersTo(cameFrom, next) + "h"
       queue.push({ x, y })

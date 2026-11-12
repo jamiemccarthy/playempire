@@ -996,7 +996,11 @@ puts a cell into the command as the **map cell click** rule says. For move,
 test, explore and navigate the route is checked against the map and the first
 step the server would refuse is marked; for move, test and explore the
 mobility estimate reproduces the server's costs (`empire_mobility.js`).
-Warnings only.
+Warnings only. A route wraps around the world's edge as Empire's does, from
+the world's size the page is given (`Game#world_x`, `#world_y`); a step across
+the edge is drawn as half a step leaving the map on one side and half a step
+coming in on the other, and the arrowhead is on the route's last sector. The
+Distribution layer's routes are drawn the same way.
 
 **map cell click** — *Serves: G-5.* (`R-65`, `R-75`, `R-95`). What choosing a
 sector on the map does, whether the player clicked its cell or a linked
@@ -1066,8 +1070,8 @@ typed letters: drawn from that start; a step is marked refused (`routeBlock`, D-
 a click on a destination: the fewest-steps route (seaRoute) through sectors a ship may enter
   by Empire's route finder (`cost_sail`): an owned one by its type's `nav` from `sect-chr`
   (sea; harbor at 2%+; bridge span at 60%+; never a canal or land), any other only if the
-  player's map shows it as sea or shows nothing; within the sectors the map draws, never
-  around the world's edge; written after the ships as letters and "h", replacing anything
+  player's map shows it as sea or shows nothing; over the whole world, wrapping around its
+  edges; written after the ships as letters and "h", replacing anything
   typed there, else the clicked coordinate; no request, and the player sends the command
 an ally's harbor, which Empire would route through, is never used: the map doesn't show
   alliances

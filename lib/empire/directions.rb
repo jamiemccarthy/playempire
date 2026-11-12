@@ -25,11 +25,24 @@ module Empire
 
     MOVEMENT_LETTERS = OFFSETS.keys.freeze
 
+    # A coordinate brought into the range Empire prints for a world `size`
+    # sectors across: -size/2 up to size/2 - 1. Empire's world wraps, so
+    # stepping off one edge comes in at the other. A nil size leaves the
+    # coordinate as it is.
+    def self.wrap(value, size)
+      return value unless size
+
+      half = size / 2
+      ((value + half) % size) - half
+    end
+
     # Walk a route string from a starting coordinate, returning the list
     # of [x, y] sectors the route passes through (including the origin).
     # Non-movement letters (h, v, m) are skipped: h stops the walk, v and
-    # m are ignored.
-    def self.walk(start_x, start_y, route)
+    # m are ignored. With world_x and world_y, each step wraps around the
+    # world's edge as Empire's does; without them the coordinates are
+    # unbounded.
+    def self.walk(start_x, start_y, route, world_x: nil, world_y: nil)
       points = [ [ start_x, start_y ] ]
       x = start_x
       y = start_y
@@ -39,8 +52,8 @@ module Empire
         offset = OFFSETS[ch]
         next unless offset
 
-        x += offset[0]
-        y += offset[1]
+        x = wrap(x + offset[0], world_x)
+        y = wrap(y + offset[1], world_y)
         points << [ x, y ]
       end
 

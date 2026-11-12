@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-11-11 — Routes wrap around the world's edge
+Typed routes, the route check, the mobility estimate and the Distribution
+layer walked direction letters without wrapping, so a route across the
+world's edge stopped at the last sector before it, and the sea route for a
+clicked `navigate` destination searched only the sectors the map draws. The
+page is now given the world's size, every route walk wraps as Empire does,
+and a step across the edge is drawn as two half steps, one at each side of
+the map (**map and command line**, **sail route**, R-64, R-65, R-130; #104).
+`Empire::Directions.walk` takes the same world size for the comparison in
+R-64. A one-step `explore` click across the edge gets its letter too.
+
 ### 2026-11-11 — A one-step explore click fills in its route
 A click on a sector next to an `explore`'s starting sector put in the bare
 coordinate when the sector wasn't owned yet, because `bestpath` routes only

@@ -20,13 +20,24 @@ export const DIRECTIONS = {
   n: { dx:  1, dy:  1 }
 }
 
+// A coordinate brought into the range Empire prints for a world `size`
+// sectors across: -size/2 up to size/2 - 1. Empire's world wraps, so
+// stepping off one edge comes in at the other (`xnorm`/`ynorm` and the
+// relative coordinates in src/lib/common/xy.c). A missing or zero size
+// leaves the coordinate as it is.
+export function wrapCoordinate(v, size) {
+  if (!size) return v
+  const half = Math.floor(size / 2)
+  return ((((v + half) % size) + size) % size) - half
+}
+
 // The direction letter for the one step from `from` to `to` ({x, y}, numbers
-// or strings), or null when `to` isn't next to `from`. Doesn't wrap around
-// the world's edge.
-export function stepBetween(from, to) {
-  const dx = Number(to.x) - Number(from.x)
-  const dy = Number(to.y) - Number(from.y)
-  const step = Object.entries(DIRECTIONS).find(([, d]) => d.dx === dx && d.dy === dy)
+// or strings), or null when `to` isn't next to `from`. With `world`
+// ({ width, height }), a step across the world's edge counts.
+export function stepBetween(from, to, world = null) {
+  const step = Object.entries(DIRECTIONS).find(([, d]) =>
+    wrapCoordinate(Number(from.x) + d.dx, world?.width) === wrapCoordinate(Number(to.x), world?.width) &&
+    wrapCoordinate(Number(from.y) + d.dy, world?.height) === wrapCoordinate(Number(to.y), world?.height))
   return step ? step[0] : null
 }
 
@@ -34,7 +45,12 @@ export function stepBetween(from, to) {
 // sectors the route passes through (including the origin). Non-movement
 // letters (h, v, m) are skipped: h stops the walk, v and m are ignored
 // and the walk continues.
-export function walkRoute(startX, startY, route) {
+//
+// With `world` ({ width, height }), each step wraps around the world's edge
+// as Empire's does, and a point reached across the edge carries the step's
+// offset as `crossed: { dx, dy }`, so a drawing can show the step leaving one
+// edge and coming in at the other. Without it the coordinates are unbounded.
+export function walkRoute(startX, startY, route, world = null) {
   const points = [{ x: startX, y: startY }]
   let x = startX
   let y = startY
@@ -43,9 +59,13 @@ export function walkRoute(startX, startY, route) {
     if (ch === "h") break
     const dir = DIRECTIONS[ch]
     if (!dir) continue
-    x += dir.dx
-    y += dir.dy
-    points.push({ x, y })
+    const nextX = wrapCoordinate(x + dir.dx, world?.width)
+    const nextY = wrapCoordinate(y + dir.dy, world?.height)
+    const point = { x: nextX, y: nextY }
+    if (nextX !== x + dir.dx || nextY !== y + dir.dy) point.crossed = { dx: dir.dx, dy: dir.dy }
+    x = nextX
+    y = nextY
+    points.push(point)
   }
 
   return points

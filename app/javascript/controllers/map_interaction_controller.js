@@ -50,7 +50,11 @@ export default class extends Controller {
   static targets = ["layerButton"]
   static values = {
     routePreviewUrl: String,
-    distributionUrl: String
+    distributionUrl: String,
+    // The world's size in sectors (Game#world_x, #world_y), so a route can
+    // wrap around its edges as Empire's does.
+    worldX: Number,
+    worldY: Number
   }
 
   static ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5, 2, 3]
@@ -241,7 +245,7 @@ export default class extends Controller {
     const origin = last ? { x: last.x, y: last.y } : this.navigateOrigin(text)
     if (!origin) return null
 
-    const points = walkRoute(origin.x, origin.y, route.letters)
+    const points = walkRoute(origin.x, origin.y, route.letters, this.world())
     if (points.length < 2) return null
 
     const sectorAt = (x, y) => this.sectorAt(x, y)
@@ -362,6 +366,8 @@ export default class extends Controller {
     svg.style.width = `${tableRect.width}px`
     svg.style.height = `${tableRect.height}px`
     svg.style.pointerEvents = "none"
+    // A step across the world's edge is drawn half a step past the map.
+    svg.style.overflow = "visible"
     host.style.position = "relative"
     host.appendChild(svg)
     return { svg, toLocal: point => ({ x: point.x - tableRect.left, y: point.y - tableRect.top }) }
@@ -390,38 +396,83 @@ export default class extends Controller {
   drawPath(points, block = null) {
     this.removeSvg()
 
-    // Centers of the route's cells, up to the first the map has no cell for:
-    // past that point there is nothing to draw the route over.
-    const viewport = []
-    for (const p of points) {
-      const center = this.cellCenter(p.x, p.y)
-      if (!center) break
-      viewport.push(center)
-    }
-    if (viewport.length < 2) return
-
     const overlay = this.overlay("pe-map__path")
     if (!overlay) return
     const { svg, toLocal } = overlay
-    const centers = viewport.map(toLocal)
-    const { line: lineCenters, head: arrow } = this.arrow(centers, 14)
+    const pieces = this.routePieces(points, toLocal)
+    if (pieces.length === 0) {
+      svg.remove()
+      return
+    }
 
     // The route is dotted in the accent color. A blocked route is drawn in two
     // parts: the steps the server would take, dotted, and from the refused step
     // on, dashed in the danger color, with a cross on the refused sector. Dots,
     // dashes and the cross carry the meaning for anyone who cannot tell the two
-    // colors apart.
-    const blockedAt = block && block.index < centers.length ? block.index : null
-    const allowed = blockedAt === null ? lineCenters : lineCenters.slice(0, blockedAt)
-    if (allowed.length >= 2) svg.appendChild(this.routeLine(allowed, "var(--pe-text-accent)", "pe-map__route", { width: 3, dashes: "0 7" }))
-    if (blockedAt !== null) {
-      svg.appendChild(this.routeLine(lineCenters.slice(blockedAt - 1), "var(--pe-status-danger)", "pe-map__route--blocked", { width: 2, dashes: "4 3" }))
-      svg.appendChild(this.cross(centers[blockedAt]))
+    // colors apart. A line into an entry belongs to that entry's step.
+    const blockedAt = block ? block.index : null
+    const refused = entry => blockedAt !== null && entry.index >= blockedAt
+    const last = pieces[pieces.length - 1]
+    const { line: lastLine, head: arrow } = this.arrow(last, 14)
+    pieces[pieces.length - 1] = lastLine.map((p, i) => ({ ...p, index: last[i].index }))
+
+    for (const piece of pieces) {
+      const firstRefused = piece.findIndex(refused)
+      const blocked = firstRefused === -1 ? [] : piece.slice(Math.max(0, firstRefused - 1))
+      const dotted = firstRefused === -1 ? piece : piece.slice(0, firstRefused)
+      if (dotted.length >= 2) svg.appendChild(this.routeLine(dotted, "var(--pe-text-accent)", "pe-map__route", { width: 3, dashes: "0 7" }))
+      if (blocked.length >= 2) svg.appendChild(this.routeLine(blocked, "var(--pe-status-danger)", "pe-map__route--blocked", { width: 2, dashes: "4 3" }))
     }
 
-    arrow.setAttribute("fill", blockedAt === null ? "var(--pe-text-accent)" : "var(--pe-status-danger)")
+    if (blockedAt !== null && pieces.some(piece => piece.some(entry => entry.index === blockedAt))) {
+      const center = this.cellCenter(points[blockedAt].x, points[blockedAt].y)
+      if (center) svg.appendChild(this.cross(toLocal(center)))
+    }
+
+    arrow.setAttribute("fill", refused(last[last.length - 1]) ? "var(--pe-status-danger)" : "var(--pe-text-accent)")
     svg.appendChild(arrow)
     this.svgOverlay = svg
+  }
+
+  // The route's points as lines to draw, in the overlay's coordinates: one
+  // list of { x, y, index } per stretch of the route the map can show, where
+  // `index` is the route step the entry belongs to. A step across the world's
+  // edge (a point walkRoute marks `crossed`) ends one stretch with half a step
+  // leaving the near edge and starts the next with half a step coming in at
+  // the far one, rather than a line across the whole map. The route stops at
+  // the first sector the map has no cell for, since there is nothing to draw
+  // it over; a step across the edge into such a sector keeps its half step
+  // leaving, so the line still shows which way the route goes.
+  routePieces(points, toLocal) {
+    const unit = this.cellSize()
+    const pieces = [[]]
+    for (const [index, point] of points.entries()) {
+      const center = this.cellCenter(point.x, point.y)
+      const piece = pieces[pieces.length - 1]
+      if (point.crossed && piece.length > 0 && unit) {
+        const prev = piece[piece.length - 1]
+        const half = { x: point.crossed.dx * unit.width / 2, y: point.crossed.dy * unit.height / 2 }
+        piece.push({ x: prev.x + half.x, y: prev.y + half.y, index })
+        if (!center) break
+        const here = toLocal(center)
+        pieces.push([ { x: here.x - half.x, y: here.y - half.y, index }, { x: here.x, y: here.y, index } ])
+        continue
+      }
+      if (!center) break
+      const here = toLocal(center)
+      piece.push({ x: here.x, y: here.y, index })
+    }
+    return pieces.filter(piece => piece.length >= 2)
+  }
+
+  // The width of one x coordinate and the height of one y coordinate on the
+  // map, in pixels: every grid position, sector or gap, is one table cell.
+  cellSize() {
+    const table = this.element.querySelector("table.pe-map")
+    const columns = table?.rows[0]?.cells.length
+    if (!columns) return null
+    const rect = table.getBoundingClientRect()
+    return { width: rect.width / columns, height: rect.height / table.rows.length }
   }
 
   // A dash of length 0 with round caps draws a dot as wide as the stroke.
@@ -633,21 +684,17 @@ export default class extends Controller {
     if (!input) return
 
     const to = { x: Number(cell.dataset.x), y: Number(cell.dataset.y) }
-    const letters = seaRoute(from, to, (x, y) => sailable(this.sectorAt(x, y)), this.mapBounds())
+    const letters = seaRoute(from, to, (x, y) => sailable(this.sectorAt(x, y)), this.world())
     input.value = `${input.value.slice(0, tailStart)} ${letters || `${to.x},${to.y}`}`
     input.focus()
     input.dispatchEvent(new Event("input", { bubbles: true }))
   }
 
-  // The smallest and largest coordinates of the sectors the map draws.
-  mapBounds() {
-    const xs = []
-    const ys = []
-    for (const cell of this.mapCells()) {
-      xs.push(Number(cell.dataset.x))
-      ys.push(Number(cell.dataset.y))
-    }
-    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  // The world's size, for wrapping routes around its edges, or null when the
+  // page wasn't given it.
+  world() {
+    if (!this.worldXValue || !this.worldYValue) return null
+    return { width: this.worldXValue, height: this.worldYValue }
   }
 
   // Asks the server for Empire's bestpath from `from` to the clicked cell and
@@ -661,7 +708,7 @@ export default class extends Controller {
     if (!input) return
 
     const typed = input.value
-    const step = this.routeCommand === "explore" ? stepBetween(from, cell.dataset) : null
+    const step = this.routeCommand === "explore" ? stepBetween(from, cell.dataset, this.world()) : null
     if (step) {
       this.fillRoute(input, tailStart, `${step}h`)
       return
@@ -1004,15 +1051,12 @@ export default class extends Controller {
         if (center) svg.appendChild(this.cross(toLocal(center)))
         continue
       }
-      const centers = []
-      for (const point of walkRoute(route.x, route.y, route.path.replace(/h$/, ""))) {
-        const center = this.cellCenter(point.x, point.y)
-        if (!center) break
-        centers.push(toLocal(center))
+      const pieces = this.routePieces(walkRoute(route.x, route.y, route.path.replace(/h$/, ""), this.world()), toLocal)
+      if (pieces.length === 0) continue
+      const { line, head } = this.arrow(pieces.pop(), 10)
+      for (const piece of [ ...pieces, line ]) {
+        svg.appendChild(this.routeLine(piece, "var(--pe-route-distribution)", "pe-map__distribution-route", { width: 2, dashes: "none" }))
       }
-      if (centers.length < 2) continue
-      const { line, head } = this.arrow(centers, 10)
-      svg.appendChild(this.routeLine(line, "var(--pe-route-distribution)", "pe-map__distribution-route", { width: 2, dashes: "none" }))
       head.setAttribute("fill", "var(--pe-route-distribution)")
       svg.appendChild(head)
     }
