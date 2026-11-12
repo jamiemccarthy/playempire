@@ -1,0 +1,40 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Stranded",
+        "journal_after": 0
+      },
+      "result": {
+        "id": "36c3e8fcf5475c1c1e6b56a2eefd2b4f",
+        "game": "alpha",
+        "country": "Stranded",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-11-12T13:30:55Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "bestpath 0,0 @20,0:1",
+        "timeout": 5
+      },
+      "result": {
+        "lines": [],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    }
+  ]
+}

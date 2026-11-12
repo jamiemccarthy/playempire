@@ -1,0 +1,50 @@
+{
+  "image": "empserver:4.4.1",
+  "calls": [
+    {
+      "method": "open_session",
+      "arguments": {
+        "country": "Explorer",
+        "journal_after": 0
+      },
+      "result": {
+        "id": "35a9b3606522ad39e13f29e494da4be1",
+        "game": "alpha",
+        "country": "Explorer",
+        "deity": false,
+        "phase": "playing",
+        "awaiting": null,
+        "question": null,
+        "command": null,
+        "btus": null,
+        "opened_at": "2026-11-12T13:30:55Z"
+      }
+    },
+    {
+      "method": "run_command",
+      "arguments": {
+        "line": "bestpath 0,0 @4,0:1",
+        "timeout": 5
+      },
+      "result": {
+        "lines": [
+          {
+            "kind": "data",
+            "runs": [
+              {
+                "text": "Best path from 0,0 to 2,0 is jh (cost 0.200)",
+                "highlight": false
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "type": "command",
+          "minutes": 0,
+          "btus": 640
+        },
+        "discarded": null
+      }
+    }
+  ]
+}

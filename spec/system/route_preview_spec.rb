@@ -73,18 +73,49 @@ RSpec.describe "Route preview on the play page", type: :system do
     end
 
     # R-75
-    it "fills the clicked coordinate when Empire offers no route" do
+    it "fills the clicked coordinate for move when Empire offers no route" do
       stub_map(cells)
       allow(EmpireGateway).to receive(:run_command)
         .and_return(bestpath_reply("No owned path from 0,0 to 4,0 exists!"))
       sign_in_and_visit
       expect(page).to have_css("td[data-x='4'][data-y='0']")
 
-      type_command("explore c 0,0 10 ")
-      wait_for_route_command("explore")
+      type_command("move c 0,0 10 ")
+      wait_for_route_command("move")
       page.find("td[data-x='4'][data-y='0']").click
 
-      expect(page).to have_field("command_line", with: "explore c 0,0 10 4,0")
+      expect(page).to have_field("command_line", with: "move c 0,0 10 4,0")
+    end
+
+    # R-75
+    it "fills an explore's route into a sector not owned, through the owned sector next to it" do
+      stub_map(cells + [ { "x" => 6, "y" => 0, "char" => "-", "tier" => "sighted", "sect" => nil } ])
+      allow(EmpireGateway).to receive(:run_command)
+        .and_return(bestpath_reply("Best path from 0,0 to 4,0 is jjh (cost 0.400)"))
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='6'][data-y='0']")
+
+      type_command("explore m 0,0 1 ")
+      wait_for_route_command("explore")
+      page.find("td[data-x='6'][data-y='0']").click
+
+      expect(page).to have_field("command_line", with: "explore m 0,0 1 jjjh")
+      expect(EmpireGateway).to have_received(:run_command).with(hash_including(line: "bestpath 0,0 @6,0:1"))
+    end
+
+    # R-75
+    it "leaves an explore as typed and says why when no owned sector next to the destination can be reached" do
+      stub_map(cells + [ { "x" => 10, "y" => 0, "char" => "-", "tier" => "sighted", "sect" => nil } ])
+      allow(EmpireGateway).to receive(:run_command).and_return(bestpath_reply(""))
+      sign_in_and_visit
+      expect(page).to have_css("td[data-x='10'][data-y='0']")
+
+      type_command("explore m 0,0 1 ")
+      wait_for_route_command("explore")
+      page.find("td[data-x='10'][data-y='0']").click
+
+      expect(page).to have_css("#command-status", text: "Can't explore to 10,0")
+      expect(page).to have_field("command_line", with: "explore m 0,0 1 ")
     end
 
     # R-75

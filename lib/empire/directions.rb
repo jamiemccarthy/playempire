@@ -36,6 +36,15 @@ module Empire
       ((value + half) % size) - half
     end
 
+    # The letter for the one step from one sector to the next, or nil when
+    # they aren't next to each other. With world_x and world_y, a step across
+    # the world's edge counts.
+    def self.step_between(from_x, from_y, to_x, to_y, world_x: nil, world_y: nil)
+      OFFSETS.find do |_letter, (dx, dy)|
+        wrap(from_x + dx, world_x) == wrap(to_x, world_x) && wrap(from_y + dy, world_y) == wrap(to_y, world_y)
+      end&.first
+    end
+
     # Walk a route string from a starting coordinate, returning the list
     # of [x, y] sectors the route passes through (including the origin).
     # Non-movement letters (h, v, m) are skipped: h stops the walk, v and

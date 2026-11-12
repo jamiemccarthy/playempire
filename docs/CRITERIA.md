@@ -171,7 +171,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session; an `explore` one step from its starting sector gets that step and `h` with no `bestpath`, owned or not | automated |
+| R-75 | a clicked destination | the route comes from Empire's `bestpath` on the player's own session; an `explore` one step from its starting sector gets that step and `h` with no `bestpath`, owned or not; a further `explore` asks one `bestpath` to the destination and its neighbors and gets the destination's own route, or the cheapest owned neighbor's plus the step into it; with neither the line stays as typed and the status line says why | automated |
 | R-90 | a running game's play page | the clock pane shows `games.turn`, a countdown to `next_update_at` and the update frequency without contacting Empire; it is replaced on every country stream when the turn changes | automated |
 | R-91 | the turn changing | a divider naming the new turn is appended to every country's transcript | retired |
 | R-92 | up and down arrows in the command field | step through only this player's earlier command lines in this game, not their answers to questions; down past the newest restores the line being typed | automated |

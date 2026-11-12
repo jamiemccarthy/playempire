@@ -6,6 +6,12 @@
 # The response is JSON: `{ "path": "jjnh" }`, or `{ "path": null }` when Empire
 # offers no route (not owned, no owned path, a question open, no reply in time).
 # The browser then inserts the bare coordinate instead.
+#
+# With `explore`, the destination need not be owned: one `bestpath` to it and
+# its six neighbors (`@x,y:1`) gives the route through owned land and the last
+# step into it (BestpathOutput.explore_path). `"unreachable": true` then says
+# Empire answered and none of those sectors has an owned path from the start,
+# so a coordinate would fail too.
 class RoutePreviewsController < ApplicationController
   include EmpireSessionScoped
   include GatewayReadSlots
@@ -23,11 +29,17 @@ class RoutePreviewsController < ApplicationController
     return head :bad_request if coordinates.any?(&:nil?)
 
     from_x, from_y, to_x, to_y = coordinates
+    explore = params[:explore] == true || params[:explore] == "true"
+    destination = explore ? "@#{to_x},#{to_y}:1" : "#{to_x},#{to_y}"
     batch = EmpireGateway.run_command(
       game: @game.name, session_id: @session.id,
-      line: "bestpath #{from_x},#{from_y} #{to_x},#{to_y}", timeout: 5
+      line: "bestpath #{from_x},#{from_y} #{destination}", timeout: 5
     )
-    render json: { path: EmpireCommands::BestpathOutput.path(batch_text(batch)) }
+    return render(json: { path: EmpireCommands::BestpathOutput.path(batch_text(batch)) }) unless explore
+
+    path = EmpireCommands::BestpathOutput.explore_path(batch_text(batch), to_x: to_x, to_y: to_y,
+                                                       world_x: @game.world_x, world_y: @game.world_y)
+    render json: { path: path, unreachable: path.nil? && batch["discarded"].nil? }
   end
 
   private

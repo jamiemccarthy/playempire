@@ -79,4 +79,24 @@ RSpec.describe Empire::Directions, type: :model do
       expect(described_class.walk(0, 0, "JJJ")).to eq(described_class.walk(0, 0, "jjj"))
     end
   end
+
+  # R-75
+  describe ".step_between" do
+    it "names the letter for each of the six neighbors" do
+      described_class::OFFSETS.each do |letter, (dx, dy)|
+        expect(described_class.step_between(1, 1, 1 + dx, 1 + dy)).to eq(letter)
+      end
+    end
+
+    it "is nil for a sector that isn't next to it, or the same sector" do
+      expect(described_class.step_between(0, 0, 4, 0)).to be_nil
+      expect(described_class.step_between(0, 0, 0, 0)).to be_nil
+    end
+
+    it "counts a step across the world's edge" do
+      expect(described_class.step_between(6, 0, -8, 0, world_x: 16, world_y: 8)).to eq("j")
+      expect(described_class.step_between(-1, -4, 0, 3, world_x: 16, world_y: 8)).to eq("u")
+      expect(described_class.step_between(6, 0, -8, 0)).to be_nil
+    end
+  end
 end

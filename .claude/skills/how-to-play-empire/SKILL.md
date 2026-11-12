@@ -207,12 +207,13 @@ After breaking:
    Work outward in rings, nearest sectors first. A path may run only through
    sectors you own, so each ring is reached across the one before it. Start
    every explore from a capital rather than from newly claimed land, which
-   has no mobility until the next update. The path has to be typed:
+   has no mobility until the next update. The path has to be given as letters:
    Empire's own route-finding (`expl m 0,0 1 -2,2`) uses only sectors you
    own, so it can't reach a sector you don't own yet. On the play page the
    map draws a typed path as you type it, and the up arrow brings back the
-   last line to change its final letters. A click on a sector right next to
-   the explore's starting sector fills in that one step for you.
+   last line to change its final letters. A click on the sector to explore
+   fills in the path for you: Empire's best route to a sector you own next to
+   it, then the step in.
 3. **`designate`** — sets what a sector you own is *for* (see Sectors,
    below); it needs no military there. Newly explored land is wilderness,
    which produces nothing; designating it a mine, an agribusiness (food), or

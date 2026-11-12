@@ -1015,7 +1015,8 @@ so a click on it does nothing, it has no hover tooltip and it never highlights.
 ```
 a question is open → select the cell; fill nothing
 the line is "move|explore <item> <x,y> <amount>", plus at most a destination already typed
-  → fill: the route from Empire's bestpath, else the bare coordinate (**path from Empire**)
+  → fill: the route from Empire's bestpath, else the bare coordinate, or nothing for an explore
+          Empire can't route (**path from Empire**)
 the line is "navigate <ships>", plus at most a path already typed, and the route's start is known
   → fill: the route worked out from the player's map, else the bare coordinate (**sail route**)
 the argument being typed is a sector, or one of its alternatives is (its type from the help
@@ -1038,19 +1039,35 @@ browser works out on trial (**sail route**, D-78).
 ```
 a **map cell click** while the line is "move|explore <item> <x,y> <amount>" (anything after the amount is replaced):
   explore, and the cell is one step from <x,y> → write "<letter>h" after the amount, owned or not; no request
-  otherwise POST route_preview {from_x, from_y, to_x, to_y} → RoutePreviewsController (rate limited per country)
+  otherwise POST route_preview {from_x, from_y, to_x, to_y, explore?} → RoutePreviewsController (rate limited per country)
     each coordinate an integer within bounds, else 400 and no Empire call
-    run "bestpath fx,fy tx,ty" on the player's own session (EmpireGateway.run_command)
-    path = EmpireCommands::BestpathOutput.path(output)   # "<letters>h", or nil
-    nil when: no owned path, a sector not owned (Empire prints nothing), a path cut short ("..."),
-              a question open, a timeout, a refusal
-  browser: write path after the amount, else the clicked "x,y"; the route overlay draws it
+    move: run "bestpath fx,fy tx,ty" on the player's own session (EmpireGateway.run_command)
+      path = EmpireCommands::BestpathOutput.path(output)   # "<letters>h", or nil
+      nil when: no owned path, a sector not owned (Empire prints nothing), a path cut short ("..."),
+                a question open, a timeout, a refusal
+      → {path}
+    explore: run "bestpath fx,fy @tx,ty:1"   # the destination and its six neighbors; a line for each owned one
+      path = BestpathOutput.explore_path(output, world size)
+        the destination has a line → its own path (nil for no owned path)
+        else the cheapest neighbor with a path, its "h" replaced by the step into the destination, then "h"
+        else nil
+      → {path, unreachable: path is nil and Empire answered (the gateway discarded nothing)}
+  browser:
+    path → write it after the amount; the route overlay draws it
+    no path, move, or explore to a sector the map shows owned → write the clicked "x,y"
+    no path, explore to a sector not owned → leave the line as typed
+    unreachable → leave the line as typed; the status line says no owned path reaches the sector or one next to it
   typing while the request is out wins; the player sends the command (D-57)
 ```
-`bestpath` costs no BTUs (D-58, R-105) and needs both sectors owned, so a
-preview works only inside the player's own territory; elsewhere the
-coordinate goes in and Empire routes when the command runs. The one-step
-`explore` is the exception: its route needs no lookup, so the browser writes it.
+`bestpath` costs no BTUs (D-58, R-105) and routes only between sectors the
+player owns, so a `move` preview works only inside the player's own territory;
+elsewhere the coordinate goes in and Empire routes when the command runs.
+Empire routes a typed `explore` destination through owned sectors only too, so
+a coordinate not owned would fail; an `explore`'s route is instead Empire's
+path to an owned sector next to the destination plus the step into it, the
+same route a player would type. The one-step `explore` needs no lookup, so the
+browser writes it. `@x,y:1` wraps at the world's edge as Empire's sector
+ranges do (`xydist_range` in src/lib/common/xy.c).
 
 **sail route** — **[D]** *Serves: G-5.* (`R-130`, D-78). A trial: `navigate`'s
 route is worked out in the browser from the player's own map (`sea_route.js`),
@@ -1722,7 +1739,7 @@ The code constant is the source. Refer to these by name.
 | `POST /games/:name/play/sector_table_view` | owner | the player scrolled to the sector table (**first-session checklist**) → 204 |
 | `GET /games/:name/away_headlines?since=` | owner | headlines for **while you were away** (Turbo frame `away-headlines`) |
 | `GET /games/:name/news_relations` | owner | **news and relations** (Turbo frame `news-relations-pane`) |
-| `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}` (JSON); 400 bad coordinates, 429 over the limit |
+| `POST /games/:name/route_preview` | owner | **path from Empire** → `{path}`, or `{path, unreachable}` with `explore` (JSON); 400 bad coordinates, 429 over the limit |
 | `GET /games/:name/distribution_routes` | owner | **distribution layer** → `{routes}` (JSON); 429 over the limit |
 | `GET /games/:name/command_help?input=` | owner | the manual page for `info`/`help <topic>`; for any other line, `CommandHelp.payload` (**command help**) (JSON) |
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **sent list**, **send message**, mark read, pause or resume alerts, toggle mask |

@@ -63,7 +63,7 @@ separate rows with their own `message`.
 |---|---|---|
 | `GET /games/<g>/command_help` | `input` | only a manual page for `info` or `help`; command help for what is typed is worked out in the browser, so keystrokes and clicks don't appear in the logs |
 | `POST /games/<g>/play/input` | `command.line` | each line sent: a command, or an answer to Empire's question |
-| `POST /games/<g>/route_preview` | `from_x`, `from_y`, `to_x`, `to_y` | a click on a destination for `move`/`explore`; what it put on the line shows only in the next `play/input` row, if the player sent it |
+| `POST /games/<g>/route_preview` | `from_x`, `from_y`, `to_x`, `to_y`, and `explore` for an explore | a click on a destination for `move`/`explore`; what it put on the line shows only in the next `play/input` row, if the player sent it |
 | `POST /internal/games/<g>/countries/<c>/output` | `output.lines[].runs[].text`, `output.prompt`, `output.journal.command` | Empire's reply, word for word, and whether it then asked a question |
 | `GET /games/<g>/nation`, `/news_relations`, `/map` | — | pane reads after output; 204 means the pane kept its old content (a question open, or the gateway busy); 429 means the per-country rate limit refused it, and the page reads it again after the `Retry-After` wait |
 | `POST /games/<g>/play/seen` | — | one series a minute per open page; two interleaved series mean two tabs or windows are open |

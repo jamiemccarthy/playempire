@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-12 — An explore click routes into land not owned yet
+A click on an `explore` destination more than one step away put in the bare
+coordinate when the sector wasn't owned, and Empire refused it, because it
+routes an explore only through owned sectors. The click now asks one
+`bestpath` to the destination and its six neighbors (`@x,y:1`), and the route
+is the destination's own, or the cheapest owned neighbor's with the step into
+the destination added (`BestpathOutput.explore_path`). With neither, the line
+stays as typed and the status line says why; the response carries
+`unreachable` for that (**path from Empire**, D-46, R-75; #102).
+
 ### 2026-11-11 — A refused pane refresh is tried again
 A pane refresh refused by the per-country rate limit answered 204, the same as
 "nothing new", so a pane that had loaded once kept showing the state from

@@ -146,8 +146,10 @@ just advances the world (`nation-levels.md` § The update).
   selecting it. For `move` and `explore` to a sector you own, it fills in
   Empire's best route there. For an `explore` to a sector right next to
   the one it starts from, it fills in that one step (`nh`), owned or not. For
-  an `explore` any further into a sector you don't own yet, it puts in only
-  the coordinates, which Empire can't route, so type the path instead.
+  an `explore` further into a sector you don't own yet, it fills in Empire's
+  best route to a sector you own next to it, then the step in. If none of the
+  sectors next to it can be reached through your own land, the line stays as
+  it was and the line under the command says so.
   With `navigate` and its ships typed (`navigate 12 `, `navigate a `),
   clicking a sector fills in a sea route there that the site works out from
   the player's own map, going around land the map shows and treating unknown

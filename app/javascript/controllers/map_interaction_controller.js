@@ -703,39 +703,66 @@ export default class extends Controller {
   // destination for Empire to route when the command runs. An `explore` one
   // step away needs no asking: the route is that step's letter and `h`, which
   // also covers a sector not yet owned, where bestpath has no answer (D-46).
+  // A further `explore` asks with `explore`, which also routes into a sector
+  // not yet owned. Empire can't route an explore to a coordinate it doesn't
+  // own, so with no route the line stays as typed, and the status line says
+  // why when Empire found none.
   async previewRoute(from, cell, tailStart) {
     const input = document.querySelector("#command_line")
     if (!input) return
 
     const typed = input.value
-    const step = this.routeCommand === "explore" ? stepBetween(from, cell.dataset, this.world()) : null
+    const explore = this.routeCommand === "explore"
+    const step = explore ? stepBetween(from, cell.dataset, this.world()) : null
     if (step) {
       this.fillRoute(input, tailStart, `${step}h`)
       return
     }
 
     const coord = `${cell.dataset.x},${cell.dataset.y}`
-    let replacement = coord
+    let replacement = explore && !this.sectorAt(cell.dataset.x, cell.dataset.y)?.owned ? null : coord
+    let unreachable = false
 
     try {
       const token = document.querySelector("meta[name='csrf-token']")?.content
       const response = await fetch(this.routePreviewUrlValue, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": token || "" },
-        body: JSON.stringify({ from_x: from.x, from_y: from.y, to_x: cell.dataset.x, to_y: cell.dataset.y })
+        body: JSON.stringify({
+          from_x: from.x, from_y: from.y, to_x: cell.dataset.x, to_y: cell.dataset.y, ...(explore && { explore: true })
+        })
       })
       if (response.ok) {
         const data = await response.json()
         if (data && data.path) replacement = data.path
+        unreachable = Boolean(data && !data.path && data.unreachable)
       }
     } catch {
-      // Keep the coordinate.
+      // Keep the coordinate, or the line as typed.
     }
 
     // The player may have kept typing while Empire answered; their text wins.
     if (input.value !== typed) return
 
-    this.fillRoute(input, tailStart, replacement)
+    if (unreachable) {
+      this.noteRoute(`Can't explore to ${coord}: no owned path from ${from.x},${from.y} reaches it or a sector next to it.`)
+    } else if (replacement) {
+      this.noteRoute("")
+      this.fillRoute(input, tailStart, replacement)
+    }
+  }
+
+  // Says on the status line why a click put no route in, or clears what this
+  // said before. Anything else on the status line, such as a refusal, stays.
+  noteRoute(text) {
+    const status = document.getElementById("command-status")
+    if (!status) return
+    if (text) {
+      status.textContent = text
+    } else if (this.routeNote && status.textContent === this.routeNote) {
+      status.textContent = ""
+    }
+    this.routeNote = text
   }
 
   // Puts a route or destination on the command line after the amount,
