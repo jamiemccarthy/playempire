@@ -28,6 +28,19 @@ RSpec.describe EmpireOutputBroadcast, "transcript contents" do
     expect(Scrollback.find_by(country: country)&.full_text.to_s).not_to include("too often")
   end
 
+  # R-134
+  it "replaces the prompt before appending the output, so the page knows a question is open before output reloads its panes" do
+    payload = { kind: "batch", lines: [ { kind: "data", runs: [ { text: "Wolfpack Empire 4.4.1", highlight: false } ] } ],
+                prompt: { type: "argument", text: "<127.0: c 0,0> ", command: "navigate" } }
+    described_class.deliver(game: "alpha", country: "Freedonia", payload: payload)
+
+    prompt_at = sent.index { |html| html.include?(%(target="empire-prompt")) }
+    output_at = sent.index { |html| html.include?(%(target="empire-transcript")) && html.include?("Wolfpack Empire 4.4.1") }
+    expect(prompt_at).not_to be_nil
+    expect(output_at).not_to be_nil
+    expect(prompt_at).to be < output_at
+  end
+
   # R-94
   it "raises a new-message alert on the alert feed, not in the transcript" do
     described_class.alert(game: "alpha", country: "Freedonia", kind: "message")

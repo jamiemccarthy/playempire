@@ -4,12 +4,14 @@
 class MapsController < ApplicationController
   include EmpireSessionScoped
   include GatewayReadSlots
+  include PaneRateLimit
 
   # `map` and `bmap` rewrite the player's own map file on the server, so this
   # is a deliberate poll, never something to put behind Turbo on a timer
   # (D-18). The limit exists so a reload loop cannot hammer it.
-  rate_limit to: 12, within: 1.minute, name: "empire-map",
-             by: -> { @country.id }, with: -> { report_too_fast }
+  pane_rate_limit(name: "empire-map") do
+    redirect_to(game_play_path(@game), alert: "The map was just refreshed. Try again in a moment.")
+  end
 
   # rescue_from checks its handlers in reverse declaration order, so the more
   # specific SanctuaryBlocked handler has to come after the general one to
@@ -23,11 +25,6 @@ class MapsController < ApplicationController
   end
 
   private
-
-  def report_too_fast
-    hold_pane || redirect_to(game_play_path(@game),
-      alert: "The map was just refreshed. Try again in a moment.")
-  end
 
   # On the play page the pane says why it's empty, rather than holding its
   # "Loading…" placeholder until the player leaves sanctuary.

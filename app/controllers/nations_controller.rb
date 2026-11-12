@@ -5,9 +5,11 @@
 class NationsController < ApplicationController
   include EmpireSessionScoped
   include GatewayReadSlots
+  include PaneRateLimit
 
-  rate_limit to: 12, within: 1.minute, name: "empire-nation",
-             by: -> { @country.id }, with: -> { report_too_fast }
+  pane_rate_limit(name: "empire-nation") do
+    redirect_to(game_play_path(@game), alert: "The nation status was just refreshed. Try again in a moment.")
+  end
 
   # rescue_from checks its handlers in reverse declaration order, so the more
   # specific SanctuaryBlocked handler has to come after the general one to
@@ -21,11 +23,6 @@ class NationsController < ApplicationController
   end
 
   private
-
-  def report_too_fast
-    hold_pane || redirect_to(game_play_path(@game),
-      alert: "The nation status was just refreshed. Try again in a moment.")
-  end
 
   # On the play page the pane says why it's empty, rather than holding its
   # "Loading…" placeholder until the player leaves sanctuary.

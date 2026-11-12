@@ -101,6 +101,77 @@ RSpec.describe "Playing a game", type: :system do
     expect(page).to have_css("#nation-pane", text: "27,487")
   end
 
+  # R-134
+  describe "pane refreshes" do
+    let(:nation_with_money) do
+      ->(money) { { "country" => { "money" => money }, "ships" => [], "planes" => [], "land" => [], "nukes" => [] } }
+    end
+
+    def command_controller_js
+      %(window.Stimulus.getControllerForElementAndIdentifier(document.querySelector('[data-controller~="command"]'), "command"))
+    end
+
+    before do
+      allow(EmpireGateway).to receive(:nation).and_return(nation_with_money.call(27_487))
+      allow(EmpireGateway).to receive(:sector_map).and_return([])
+      sign_in_as(user)
+      visit game_play_path(game)
+      expect(page).to have_css("#nation-pane", text: "27,487")
+    end
+
+    it "reads a loaded pane again once a refresh its rate limit refused has waited out its Retry-After" do
+      allow(EmpireGateway).to receive(:nation).and_return(nation_with_money.call(30_000))
+      # The first nation read is refused as the rate limit refuses it; the
+      # retry goes through to the server.
+      page.execute_script(<<~JS)
+        const realFetch = window.fetch
+        let refused = false
+        window.fetch = (url, options) => {
+          if (!refused && String(url).includes("/nation")) {
+            refused = true
+            document.body.dataset.refused = ""
+            return Promise.resolve(new Response(null, { status: 429, headers: { "Retry-After": "1" } }))
+          }
+          return realFetch(url, options)
+        }
+        #{command_controller_js}.reloadPanesNow()
+      JS
+      expect(page).to have_css("body[data-refused]", visible: :all)
+      expect(page).to have_css("#nation-pane", text: "27,487")
+
+      using_wait_time(5) do
+        expect(page).to have_css("#nation-pane", text: "30,000")
+      end
+    end
+
+    it "sends no pane reads from a hidden page, and refreshes once when it is shown again" do
+      reads = 0
+      allow(EmpireGateway).to receive(:nation) do
+        reads += 1
+        nation_with_money.call(30_000)
+      end
+
+      page.execute_script(<<~JS)
+        window.peVisibility = "hidden"
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => window.peVisibility })
+        document.dispatchEvent(new Event("visibilitychange"))
+        #{command_controller_js}.lastPaneReload = 0
+        #{command_controller_js}.refreshPanes()
+      JS
+      sleep 0.5 # a read the page wrongly sent would have reached the server by now
+      expect(reads).to eq(0)
+      expect(page).to have_css("#nation-pane", text: "27,487")
+
+      page.execute_script(<<~JS)
+        window.peVisibility = "visible"
+        document.dispatchEvent(new Event("visibilitychange"))
+      JS
+
+      expect(page).to have_css("#nation-pane", text: "30,000")
+      expect(reads).to eq(1)
+    end
+  end
+
   it "shows the game and country" do
     sign_in_as(user)
     visit game_play_path(game)

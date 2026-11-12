@@ -137,6 +137,13 @@ class EmpireOutputBroadcast
     # the command prompt that ends a command nobody answered.
     Turbo::StreamsChannel.broadcast_remove_to(stream, target: OPEN_QUESTION) if closes_question?(payload)
 
+    # A batch ends at a prompt, and the prompt is what the input needs to know:
+    # whether the server wants a command or the answer to a question, and how
+    # many BTUs are left to spend. It goes before the output, because new
+    # output makes the play page reload its panes, and a page that already
+    # knows a question is open holds those reads, which would only be refused.
+    broadcast_prompt(stream, payload[:prompt]) if payload[:prompt].present?
+
     Turbo::StreamsChannel.broadcast_append_to(
       stream,
       target: TRANSCRIPT,
@@ -147,10 +154,6 @@ class EmpireOutputBroadcast
       locals: { payload: payload, alert: !alerts_paused?(game: game, country: country) }
     )
 
-    # A batch ends at a prompt, and the prompt is what the input needs to know:
-    # whether the server wants a command or the answer to a question, and how
-    # many BTUs are left to spend.
-    broadcast_prompt(stream, payload[:prompt]) if payload[:prompt].present?
     broadcast_open_question(stream, payload[:prompt]) if payload.dig(:prompt, :type).to_s == "argument"
 
     true

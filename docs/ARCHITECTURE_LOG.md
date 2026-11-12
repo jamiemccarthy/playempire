@@ -12,6 +12,18 @@ current should cite them.
 
 ---
 
+### 2026-11-11 — A refused pane refresh is tried again
+A pane refresh refused by the per-country rate limit answered 204, the same as
+"nothing new", so a pane that had loaded once kept showing the state from
+before the command, such as a ship where it no longer was. The refusal now
+answers 429 with `Retry-After` (`PaneRateLimit`, shared by the map, nation,
+and news and relations controllers), and the page reads that pane again after
+the wait, at most `PANE_REFUSED_LIMIT` times in a row (D-18, R-134; #103).
+Two changes leave fewer reads to refuse: a page in a hidden tab skips its pane
+refreshes until shown, and `EmpireOutputBroadcast.deliver` replaces the prompt
+before appending the output, so a page reloading after output already knows a
+question is open.
+
 ### 2026-11-11 — Routes wrap around the world's edge
 Typed routes, the route check, the mobility estimate and the Distribution
 layer walked direction letters without wrapping, so a route across the

@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "News and relations pane", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia") }
@@ -86,6 +88,22 @@ RSpec.describe "News and relations pane", type: :request do
     get game_news_relations_path(game)
 
     expect(response.body).to include("Headlines could not be read just now").and include("Sylvania: you allied")
+  end
+
+  # R-134
+  it "answers a pane refresh past its rate limit with 429 and how long to wait, and a full page with an empty 204" do
+    frame = { "Turbo-Frame" => "news-relations-pane" }
+
+    freeze_time do
+      12.times { get game_news_relations_path(game), headers: frame }
+      expect(response).to have_http_status(:ok)
+      get game_news_relations_path(game), headers: frame
+      expect(response).to have_http_status(:too_many_requests)
+      expect(response.headers["Retry-After"]).to eq(PaneRateLimit::RETRY_AFTER.to_i.to_s)
+
+      get game_news_relations_path(game)
+      expect(response).to have_http_status(:no_content)
+    end
   end
 
   it "refuses a player with no country in the game, without opening a session" do

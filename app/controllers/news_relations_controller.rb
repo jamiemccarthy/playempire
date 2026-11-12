@@ -6,11 +6,11 @@
 class NewsRelationsController < ApplicationController
   include EmpireSessionScoped
   include GatewayReadSlots
+  include PaneRateLimit
 
   HEADLINE_LIMIT = 8
 
-  rate_limit to: 12, within: 1.minute, name: "empire-news-relations",
-             by: -> { @country.id }, with: -> { head :no_content }
+  pane_rate_limit(name: "empire-news-relations") { head :no_content }
 
   # Neither read was tried: the session couldn't be opened, or no read slot was
   # free. A refresh answers 204, which leaves the pane showing what it had; a

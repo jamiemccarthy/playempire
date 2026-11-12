@@ -490,11 +490,14 @@ refuse kinds outside KINDS
 refused → replace the command status line (COMMAND_STATUS) and stop: nothing saved, nothing in the transcript
 append to scrollback; observe sanctuary break
 if answer or any prompt: remove the open-question line
-append the payload to the transcript (flash and inform marked as alerts unless the player paused alerts)
 if prompt: replace the prompt element
 if command prompt: replace the BTU count beside Send (kept as it is while a question is open)
+append the payload to the transcript (flash and inform marked as alerts unless the player paused alerts)
 if argument prompt: append the open-question line (not saved to scrollback)
 ```
+The prompt goes before the output because new output makes the play page reload
+its panes, and a page that already knows a question is open holds those reads
+(`R-134`).
 
 **pane read slots** — *Serves: G-4.* (`R-122`). One Puma process serves every
 game's pages and the gateway's output posts, and a pane read (map, nation, news
@@ -1181,7 +1184,10 @@ still sends every command (D-57). None runs a command that costs BTUs (D-58,
 session can see (G-2), and any that asks Empire for data goes through a
 per-country limited route like **map view** and refreshes after output or an
 update lands, never on a timer (D-18). A pane whose first load failed retries
-a few times on its own (`PANE_RETRY_LIMIT`), which is recovery, not polling.
+a few times on its own (`PANE_RETRY_LIMIT`), and a read refused by the pane's
+rate limit (429 with `Retry-After`) is tried again after that wait, at most
+`PANE_REFUSED_LIMIT` times in a row; both are recovery, not polling. A page in
+a hidden tab skips its pane refreshes and refreshes once when shown (`R-134`).
 
 The **Nation pane** and **command status line** rules below are parts of the
 play page that D-56 doesn't list; they sit here beside the aids they appear with.
@@ -1654,7 +1660,8 @@ The code constant is the source. Refer to these by name.
 | `GatewayReadSlots::RESERVED_THREADS` | 2 | threads | web threads pane reads never take (**pane read slots**); `SLOTS` is the rest, at least 2 |
 | `PlaysController` strict / relaxed limits | 3 / 20 per 10 min | per country per command | free commands |
 | `PlaysController` listing limit | 100 per 10 min | per country, all listing commands together | free maps and listings |
-| `MapsController` / `NationsController` / `NewsRelationsController` limits | 12 per min | per country | map, nation, and news and relations reads |
+| `PaneRateLimit::LIMIT` | 12 per min | per country, per pane | map, nation, and news and relations reads |
+| `PaneRateLimit::RETRY_AFTER` | 10 | s | the `Retry-After` on a pane refresh the limit refuses |
 | `AwayHeadlinesController` limit | 6 per min | per country | **while you were away** headline reads |
 | `RoutePreviewsController` limit | 30 per min | per country | **path from Empire** requests |
 | `DistributionRoutesController` limit | 6 per min | per country | **distribution layer** reads, each up to `MAX_ROUTES` Empire commands |
@@ -1667,6 +1674,7 @@ The code constant is the source. Refer to these by name.
 | `command_controller.js` pane load fallback | 8000 | ms | a frame that never reports loading |
 | `command_controller.js` `PANE_RETRY_FIRST_MS` / `PANE_RETRY_MAX_MS` | 15000 / 120000 | ms | retry of a pane whose first load failed, doubling up to the maximum; the pane says "Couldn't be read just now. Trying again shortly." meanwhile, and a pane that loaded once keeps its content through a refused refresh |
 | `command_controller.js` `PANE_RETRY_LIMIT` | 5 | retries | timed retries of a pane that never loaded; after them it says it will be tried again after the next command, and waits for that refresh (D-18) |
+| `command_controller.js` `PANE_REFUSED_LIMIT` | 6 | retries | reads of a pane after its rate limit refused one, each after the `Retry-After` wait; counted again from the next refresh after output (D-18) |
 | `EMPTY_ANSWER_DELAY_MS` | 800 | ms | before Enter on an empty line answers a question |
 | `StarvationReadJob::MIN_INTERVAL` | 30 | s | shortest gap between one country's automatic `starvation` reads (**warnings pane**) |
 | `NewsRelationsController::HEADLINE_LIMIT` | 8 | headlines | how many recent headlines **news and relations** shows |
@@ -1802,7 +1810,7 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 
 ### 7.7 What a client may and may not do
 
-- The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer. The one exception is a pane whose first load failed, which retries at most `PANE_RETRY_LIMIT` times (D-18).
+- The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer. The exceptions are a pane whose first load failed, which retries at most `PANE_RETRY_LIMIT` times, and a pane read refused by its rate limit, tried again after its `Retry-After` at most `PANE_REFUSED_LIMIT` times in a row (D-18). A page in a hidden tab reads no panes until it is shown.
 - Nothing in a browser receives an Empire password, a deity record, or another country's session data.
 - Command help, autocomplete, route drawing and the mobility estimate run without contacting Empire.
 - No page shows a player where any country's capital is, except their own through the Nation pane's `xdump` (G-2, `R-115`). Capitals come from fairland's plan, which only the deity knows.

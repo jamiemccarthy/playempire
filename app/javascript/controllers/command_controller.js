@@ -41,6 +41,9 @@ export default class extends Controller {
     this.paneLoadChain = Promise.resolve()
     // Per pane: the wait before retrying a first load that failed, and its timer.
     this.paneRetries = new Map()
+    // Per pane: refreshes refused by the pane's rate limit in a row, and the
+    // timer that tries again.
+    this.paneRefusals = new Map()
     this.asking = this.askingValue
     this.history = [...this.historyValue]
     this.resetHistoryStepping()
@@ -57,13 +60,37 @@ export default class extends Controller {
     this.scrollToLatest()
     this.shortcutToFocus = this.shortcutToFocus.bind(this)
     document.addEventListener("keydown", this.shortcutToFocus)
+    this.onVisibilityChange = this.onVisibilityChange.bind(this)
+    document.addEventListener("visibilitychange", this.onVisibilityChange)
   }
 
   disconnect() {
     this.observer?.disconnect()
     if (this.pendingPaneReload) clearTimeout(this.pendingPaneReload)
     for (const { timer } of this.paneRetries.values()) clearTimeout(timer)
+    for (const { timer } of this.paneRefusals.values()) clearTimeout(timer)
     document.removeEventListener("keydown", this.shortcutToFocus)
+    document.removeEventListener("visibilitychange", this.onVisibilityChange)
+  }
+
+  // A page in a background tab skips its pane refreshes, so two open play
+  // pages don't share one country's pane reads between them, and catches up
+  // once when it is shown again.
+  onVisibilityChange() {
+    if (document.visibilityState !== "visible" || !this.panesStale) return
+    this.panesStale = false
+    this.refreshPanes()
+  }
+
+  // Whether a pane refresh has to wait. Mid-question it can't succeed, and the
+  // answer's prompt refreshes every pane; a hidden page refreshes when shown.
+  panesMustWait() {
+    if (this.asking) return true
+    if (document.visibilityState === "hidden") {
+      this.panesStale = true
+      return true
+    }
+    return false
   }
 
   // On the play page the keyboard belongs to the command field. A key pressed
@@ -217,6 +244,10 @@ export default class extends Controller {
   // fetch them the instant they connect — this queues each one instead,
   // which keeps the very first page load serialized too.
   paneTargetConnected(frame) {
+    // A response with no matching frame (a refusal, an error page, a
+    // rate-limit page) would otherwise replace the pane with Turbo's
+    // "Content missing"; the pane keeps what it showed instead.
+    frame.addEventListener("turbo:frame-missing", (event) => event.preventDefault())
     if (this.asking) return
 
     this.queuePaneLoad(frame)
@@ -366,26 +397,30 @@ export default class extends Controller {
   // limit rather than firing once per line of output.
   refreshPanes() {
     if (!this.hasPaneTarget) return
-    // Both panes are read by sending Empire commands, which the server only
+    // The panes are read by sending Empire commands, which the server only
     // accepts at a command prompt. While it is waiting for the answer to a
     // question the player's own command asked, a pane request cannot succeed,
     // so don't make one — promptTargetConnected refreshes once they answer.
-    if (this.asking) return
+    if (this.panesMustWait()) return
 
     const elapsed = Date.now() - this.lastPaneReload
     if (elapsed >= this.paneReloadIntervalValue) {
       this.reloadPanesNow()
     } else if (!this.pendingPaneReload) {
-      this.pendingPaneReload = setTimeout(
-        () => this.reloadPanesNow(),
-        this.paneReloadIntervalValue - elapsed
-      )
+      this.pendingPaneReload = setTimeout(() => {
+        this.pendingPaneReload = null
+        if (!this.panesMustWait()) this.reloadPanesNow()
+      }, this.paneReloadIntervalValue - elapsed)
     }
   }
 
+  // A refresh after output starts each pane's count of refused refreshes
+  // again, and replaces any retry of one still waiting.
   reloadPanesNow() {
     this.pendingPaneReload = null
     this.lastPaneReload = Date.now()
+    for (const { timer } of this.paneRefusals.values()) clearTimeout(timer)
+    this.paneRefusals.clear()
     this.paneTargets.forEach((frame) => this.queuePaneLoad(frame))
   }
 
@@ -403,16 +438,18 @@ export default class extends Controller {
 
     return new Promise((resolve) => {
       let settled = false
-      // A response with no matching frame (a refusal, an error page, a
-      // rate-limit page) would otherwise replace the pane with Turbo's
-      // "Content missing"; the pane keeps what it showed instead.
-      const missing = (event) => event.preventDefault()
+      // Seconds to wait before trying again, when the pane's rate limit
+      // refused this read (429 with Retry-After).
+      let refusedFor = null
+      // A response with no matching frame ends the request too
+      // (paneTargetConnected keeps the pane's content).
+      const missing = () => setTimeout(settle)
       const settle = () => {
         if (settled) return
         settled = true
         clearTimeout(giveUp)
         frame.removeEventListener("turbo:frame-missing", missing)
-        this.notePaneOutcome(frame)
+        this.notePaneOutcome(frame, refusedFor)
         resolve()
       }
       // A frame that errors out (gateway refusal, network trouble) may never
@@ -429,9 +466,17 @@ export default class extends Controller {
         frame.src = frame.dataset.paneUrl
       }
       // An empty 204 (the server leaving the pane as it is) ends the request
-      // with no frame-load; the fetch finishing is enough to know.
+      // with no frame-load; the fetch finishing is enough to know. So does a
+      // 429 from the pane's rate limit, which says how long to wait before
+      // trying again.
       frame.addEventListener("turbo:before-fetch-response", (event) => {
-        if (event.detail.fetchResponse.response.status === 204) setTimeout(settle)
+        const response = event.detail.fetchResponse.response
+        if (response.status === 204) setTimeout(settle)
+        if (response.status === 429) {
+          const wait = parseInt(response.headers.get("Retry-After"), 10)
+          if (wait > 0) refusedFor = wait
+          setTimeout(settle)
+        }
       }, { once: true })
     })
   }
@@ -447,7 +492,9 @@ export default class extends Controller {
   static PANE_RETRY_MAX_MS = 120000
   static PANE_RETRY_LIMIT = 5
 
-  notePaneOutcome(frame) {
+  notePaneOutcome(frame, refusedFor = null) {
+    if (refusedFor) return this.retryRefusedPane(frame, refusedFor)
+
     const placeholder = frame.querySelector(".pe-shell__pane-loading")
     const retry = this.paneRetries.get(frame)
     if (!placeholder) {
@@ -477,5 +524,35 @@ export default class extends Controller {
       this.queuePaneLoad(frame)
     }, wait)
     this.paneRetries.set(frame, { wait, timer, attempts })
+  }
+
+  // A read the pane's rate limit refused is tried again once its Retry-After
+  // has passed, whether or not the pane has loaded before, so a refused
+  // refresh doesn't leave the map showing what it showed before the command.
+  // At most PANE_REFUSED_LIMIT times in a row; after that the pane waits for
+  // the refresh that follows the next output. Like the first-load retry, this
+  // is bounded recovery from a failure, not a timer (D-18).
+  static PANE_REFUSED_LIMIT = 6
+
+  retryRefusedPane(frame, seconds) {
+    const firstLoad = this.paneRetries.get(frame)
+    if (firstLoad?.timer) clearTimeout(firstLoad.timer)
+    const earlier = this.paneRefusals.get(frame)
+    if (earlier?.timer) clearTimeout(earlier.timer)
+
+    const count = (earlier?.count ?? 0) + 1
+    const placeholder = frame.querySelector(".pe-shell__pane-loading")
+    if (count > this.constructor.PANE_REFUSED_LIMIT) {
+      if (placeholder) placeholder.textContent = "Couldn't be read. It will be tried again after your next command."
+      this.paneRefusals.set(frame, { count, timer: null })
+      return
+    }
+
+    if (placeholder) placeholder.textContent = "Couldn't be read just now. Trying again shortly."
+    const timer = setTimeout(() => {
+      this.paneRefusals.set(frame, { count, timer: null })
+      if (!this.panesMustWait()) this.queuePaneLoad(frame)
+    }, seconds * 1000)
+    this.paneRefusals.set(frame, { count, timer })
   }
 }

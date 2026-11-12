@@ -96,7 +96,8 @@ C source (`~/Projects/empserver-docker`).
 ### D-18 The map is three tiers composited in the gateway, and never polled on a timer — *Decided*
 - **Why:** ownership is narrower than knowledge, and explored-but-unowned terrain exists only in Empire's `map` and `bmap` memory. Running `map` writes that memory to disk, so reads happen on demand, limited per country, and the panes reload one at a time after output lands, throttled by `paneReloadInterval` (G-4 without hammering the server).
 - **Retrying a failed first load isn't polling.** A pane that has never loaded tries again after a growing wait, at most `PANE_RETRY_LIMIT` times, and then waits for the next command's refresh. That is recovery from a failure, bounded, not a timer that keeps a working pane fresh.
-- **Known gap (#103):** a pane that has loaded once and then has a refresh refused by its rate limit keeps its old content until the next output, because the refusal answers the same 204 as "nothing new".
+- **Retrying a refused refresh isn't polling either.** A refresh the pane's rate limit refuses answers 429 with `Retry-After`, not the 204 that means "nothing new", so the page reads that pane again after the wait, at most `PANE_REFUSED_LIMIT` times in a row, rather than showing the state from before the command until the next output.
+- **Fewer reads to refuse.** A page in a hidden tab skips its pane refreshes and catches up once when shown, so two open play pages don't split one country's reads between them. The prompt is broadcast before the output, so a page whose command asked a question doesn't spend reads that would only be refused.
 
 ## Games
 

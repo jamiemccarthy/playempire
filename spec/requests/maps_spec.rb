@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Maps", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { FactoryBot.create(:user) }
   let(:game) { FactoryBot.create(:game, name: "alpha") }
   # Each recorded example names its own country, so it gets a fresh capital in
@@ -142,13 +144,20 @@ RSpec.describe "Maps", type: :request do
         expect(response).to have_http_status(:no_content)
       end
 
-      it "leaves the pane alone when the poll has outrun its rate limit" do
+      # R-134
+      it "answers a refresh past its rate limit with 429 and how long to wait" do
         allow(EmpireGateway).to receive(:sector_map).and_return([])
         sign_in
 
-        13.times { get game_map_path(game), headers: frame }
+        freeze_time do
+          12.times { get game_map_path(game), headers: frame }
+          expect(response).to have_http_status(:ok)
+          get game_map_path(game), headers: frame
+        end
 
-        expect(response).to have_http_status(:no_content)
+        expect(response).to have_http_status(:too_many_requests)
+        expect(response.headers["Retry-After"]).to eq(PaneRateLimit::RETRY_AFTER.to_i.to_s)
+        expect(response.body).to be_empty
       end
     end
 
