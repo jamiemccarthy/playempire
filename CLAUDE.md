@@ -29,7 +29,7 @@ before changing documented behavior or filing an issue.
 
 ## Project environment
 
-- Ruby 4.0.5 via rbenv; development host is macOS on arm64
+- Ruby 4.0.10 via rbenv; development host is macOS on arm64
 - Development Postgres: Docker container `playempire-postgres-dev`
   (`pgvector/pgvector:pg18`) on **host port 5435**, volume `playempire-pgdata`.
   Connects over TCP â€” there is no Unix socket at `/tmp`. If the container is
@@ -107,7 +107,7 @@ Applies to what Claude writes to the user **and** to durable text in the repo â€
 
 ## Stack
 
-- Ruby 4.0.5 / Rails 8.1.3 / PostgreSQL 18 with pgvector / Kamal 2 to Hetzner
+- Ruby 4.0.10 / Rails 8.1.3 / PostgreSQL 18 with pgvector / Kamal 2 to Hetzner
   Cloud (Nuremberg)
 - Production database: Neon, Postgres 18, Frankfurt. The dev container runs the
   same major version, so `StrongMigrations.target_version = 18` is correct.

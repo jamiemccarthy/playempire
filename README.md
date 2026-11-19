@@ -14,7 +14,7 @@ there meanwhile.
 
 ## Getting started
 
-Requires Ruby 4.0.5 (via rbenv), Docker, and libvips.
+Requires Ruby 4.0.10 (via rbenv), Docker, and libvips.
 
 ```bash
 bin/setup                  # bundle, prepare the database, seed
@@ -62,7 +62,7 @@ bin/brakeman                       # security scan
 
 ## Stack
 
-Ruby 4.0.5 and Rails 8.1.3, PostgreSQL 18 with pgvector, server-rendered views
+Ruby 4.0.10 and Rails 8.1.3, PostgreSQL 18 with pgvector, server-rendered views
 with Hotwire, SCSS through dartsass-rails, and RSpec with FactoryBot. Solid
 Queue, Solid Cache, and Solid Cable all run on the primary Postgres database
 rather than Redis, and jobs run inside the Puma process rather than a separate

@@ -22,7 +22,7 @@ The decisions assumed the following ecosystem state:
 
 - Rails 8.1 is mature and stable
 - Kamal is considered a mainstream Rails deployment path
-- Ruby 4.0.5 is the current stable release
+- Ruby 4.0.10 is the current stable release
 - VS Code is a commonly-preferred IDE
 - Most development is assisted by Claude Code
 - Rails defaults are preferred unless there is a strong reason to deviate
@@ -402,7 +402,7 @@ Runs on a schedule (see § Dependency audit policy) and on manual trigger. Inclu
 ## Final chosen defaults
 
 - **Rails version:** 8.1.x
-- **Ruby version:** 4.0.5
+- **Ruby version:** 4.0.10
 - **Test framework:** RSpec
 - **Frontend approach:** Rails defaults (Propshaft / Hotwire / Importmap)
 - **CSS:** Dart Sass via dartsass-rails
