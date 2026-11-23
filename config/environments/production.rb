@@ -46,7 +46,8 @@ Rails.application.configure do
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
   # Prevent health checks from clogging up the logs.
-  config.silence_healthcheck_path = "/up"
+  # Matched with ===, so a Regexp covers /up and /up/jobs.
+  config.silence_healthcheck_path = %r{\A/up(/jobs)?\z}
 
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
