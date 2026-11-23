@@ -1,0 +1,31 @@
+name: Set up Ruby
+description: >
+  Install the newest patch release of the Ruby minor series that .ruby-version
+  names (4.0.10 there installs the latest 4.0.x), then install gems with
+  bundler-cache.
+
+# .ruby-version pins an exact patch so the Dockerfile and local development
+# agree. CI asks setup-ruby for the series instead, because newer GitHub runner
+# images carry prebuilt binaries for only the latest patch of each series, and
+# an exact pin stops resolving the day a newer patch ships. Changing the minor
+# version is still done in .ruby-version, and CI follows it.
+runs:
+  using: composite
+  steps:
+    - name: Read the Ruby series from .ruby-version
+      id: series
+      shell: bash
+      run: |
+        series="$(tr -d '[:space:]' < .ruby-version | sed -E 's/^ruby-//; s/^([0-9]+\.[0-9]+)\..*$/\1/')"
+        if ! [[ "$series" =~ ^[0-9]+\.[0-9]+$ ]]; then
+          echo "::error file=.ruby-version::expected a version like 4.0.10, got '$(cat .ruby-version)'"
+          exit 1
+        fi
+        echo "Ruby series: $series"
+        echo "version=$series" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ steps.series.outputs.version }}
+        bundler-cache: true
