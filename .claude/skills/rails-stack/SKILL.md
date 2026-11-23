@@ -26,9 +26,10 @@ before acting on a strongly worded statement here:
 - **Postgres is 18, with pgvector.**
   `bin/rails runner 'puts ActiveRecord::Base.connection.select_value("show server_version")'`.
   The major version is also written into the `pgvector/pgvector:pg18` service
-  images in `.github/workflows/ci.yml`, into `strong_migrations.target_version`
-  if that initializer is present, and into the name of the
-  `strong-migrations-pg18` skill.
+  images in `.github/workflows/ci.yml`, into `ARG PG_MAJOR` in the `Dockerfile`
+  (the version of `psql` and `pg_dump` in the production image), into
+  `strong_migrations.target_version` if that initializer is present, and into
+  the name of the `strong-migrations-pg18` skill.
 - **File storage is R2.** `grep -n 'service:' config/storage.yml`. `region:
   auto` and `force_path_style: true` exist for R2 and are wrong against real
   S3.
@@ -47,7 +48,12 @@ before acting on a strongly worded statement here:
 | Updating gems, or hitting the 3-day publish cooldown / a lockfile `PLATFORMS` change | `references/gems.md` § top |
 | A Solid Queue update logs "Solid Queue has pending database migrations" | `references/gems.md` § Upgrading Solid Queue in an existing fork |
 | A Dependabot security PR, alert, or malware alert arrived | `references/gems.md` § Security updates from Dependabot |
-| Bumping `json`, or an `ArgumentError: wrong number of arguments (given 2, expected 1)` from a signed cookie or a `jsonb` column | `references/gems.md` § json is pinned to 2.x |
+| Bumping `json`, a `JSON::ParserError` on a duplicate key, or an `ArgumentError: wrong number of arguments (given 2, expected 1)` from a signed cookie or a `jsonb` column | `references/gems.md` § json 3 |
+| Bumping Ruby, or CI fails with `Unavailable version ... for ruby on ubuntu-26.04` | `references/configuration.md` § The Ruby version: pinned locally, a series in CI |
+| Logged client IPs are Cloudflare addresses, rack-attack banned a real visitor, or an `IpSpoofAttackError` | `references/configuration.md` § Cloudflare and the firewall (the middleware is `references/cloudflare_real_ip.rb`) |
+| Jobs stopped running, `/up/jobs` answers 503, or adding a job that legitimately runs over an hour | `references/configuration.md` § Watching the queue from outside it |
+| Reading a `config.x` setting with a fallback, or a `config.x` value that is never nil | `references/configuration.md` § `config.x` |
+| Copying production tables into the development database | `references/production-data-in-development.md` |
 | Adding a step to a scheduled import that skips unchanged downloads | `references/configuration.md` § Adding a step to an existing import |
 | Local dev is broken — Postgres, dartsass, `bin/dev`, devcontainers, spec environment mismatch, your own Chrome won't open after a test run | `references/local-dev-troubleshooting.md` |
 | A stack choice just changed (service dropped, provider switched, Postgres major bumped) and the docs may still describe the old one | `references/changing-a-stack-choice.md` |

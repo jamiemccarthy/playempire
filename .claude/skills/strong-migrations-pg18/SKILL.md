@@ -130,6 +130,13 @@ The safe pattern is multi-deploy:
 4. **Deploy 3:** stop writing the old column and add it to `ignored_columns`.
 5. **Deploy 4:** drop the old column.
 
+**Two-deploy form**, when the column is nullable and written from one code path:
+
+- **Deploy 1:** a migration adds the new column and copies the old one into it (`safety_assured { execute "UPDATE widgets SET new_col = old_col WHERE new_col IS NULL" }`, with a comment on table size). The code reads and writes only the new column and puts the old one in `ignored_columns`.
+- **Deploy 2**, after deploy 1 is live: a migration copies again, then drops the old column; remove the `ignored_columns` line.
+
+The second copy matters: between deploy 1's migration and the new container taking traffic, the old container keeps writing only the old column.
+
 For low-traffic / personal-project speed, `safety_assured` is acceptable here if downtime is OK — but be explicit in the migration's comment that you've accepted the trade-off.
 
 A worked variant of this dance — replacing a plaintext `users.email_address` column with a `NOT NULL` FK to a new `email_addresses` table (add the FK `validate: false` → backfill → validate → `change_column_null`), across three rollback-safe deploys — is in the `rails-authentication` skill's `references/email_addresses.md` § Retrofitting. The load-bearing rule there is the same as below: never bundle the column drop into the same deploy as the read/write switch-over.
@@ -162,6 +169,45 @@ This is the **two-deploy** dance for a column drop:
 This is the column-level instance of the general rule in "Ordered deploys"
 below — gate Deploy 2 on Deploy 1 actually being live in production, not just
 committed.
+
+### Renaming a table: leave a view under the old name for one deploy
+
+`rename_table` breaks the still-running old container the same way a column
+rename does: its SQL names the old table. Two deploys:
+
+- **Deploy 1:** rename the table and leave a plain view under the old name;
+  rename the model (or set `self.table_name`).
+
+  ```ruby
+  def up
+    safety_assured do
+      rename_table :feed_entries, :rss_entries
+      execute "CREATE VIEW feed_entries AS SELECT * FROM rss_entries"
+    end
+  end
+
+  def down
+    safety_assured do
+      execute "DROP VIEW feed_entries"
+      rename_table :rss_entries, :feed_entries
+    end
+  end
+  ```
+
+- **Deploy 2**, after deploy 1 is live: `safety_assured { execute "DROP VIEW IF EXISTS feed_entries" }`,
+  then re-dump `db/schema_cache.yml`, which listed the view as a table while it
+  existed.
+
+Postgres reads, inserts, updates and deletes through a view over a single table
+without any extra setup, and a unique index on the table still raises
+`RecordNotUnique` for an insert made through the view (checked on Postgres 18,
+2026-10-31, with an Active Record class pointed at the view the way the old
+container's would be). The view is not written to `schema.rb`, which is fine:
+only the outgoing container uses it.
+
+Not checked: `INSERT ... ON CONFLICT` (`upsert` / `insert_all` with
+`unique_by:`) through the view. If the old code writes the table that way, test
+it before relying on the view.
 
 ## Rejection #5: `add_foreign_key` as a standalone statement
 
@@ -323,12 +369,21 @@ end
 
 # ✅ safe — raw SQL doesn't depend on the model class
 def up
-  execute "DELETE FROM widgets"
+  safety_assured { execute "DELETE FROM widgets" } # small table; no long lock
   safety_assured { change_column :widgets, :weight, :decimal, precision: 4, scale: 1 }
 end
 ```
 
-Reach for `execute "DELETE FROM ..."` or `connection.truncate(:widgets)`. The
+strong_migrations rejects every bare `execute`, whatever the SQL, because it
+can't see inside it ("Strong Migrations does not support inspecting what
+happens inside an execute call", strong_migrations 2.8.0). So raw SQL always
+goes in `safety_assured`, with a comment saying why it is safe — usually the
+table's size and how long the statement holds its lock. The same goes for
+changing a column's type (`change_column ..., using:`): on a table of a few
+rows, `safety_assured` with a comment is fine; on a populated one, add a new
+column, backfill it, and switch over instead.
+
+Reach for `safety_assured { execute "DELETE FROM ..." }` or `connection.truncate(:widgets)`. The
 same applies to *any* model method call in a migration — scopes, callbacks,
 validations all evolve independently of the migration and can't be trusted.
 
@@ -359,7 +414,8 @@ deployed and the model file exists in the deployed codebase.
 | Add a concurrent index alongside other schema changes | Two migrations: the index alone with `disable_ddl_transaction!`, the rest in an ordinary one |
 | Add the same column to multiple tables | One top-level `add_column` per table, no `change_table` block |
 | Add NOT NULL to a populated table | `add_column ..., default: X, null: false` (PG 18 safe) |
-| Rename a column on a running app | Multi-deploy: add → dual-write → switch reads → drop |
+| Rename a column on a running app | Multi-deploy: add → dual-write → switch reads → drop; two deploys if the column is nullable and written from one place |
+| Rename a table on a running app | Rename + a view with the old name; drop the view next deploy |
 | Add a foreign key on a new table | Declare inline in `create_table` (`t.references ..., foreign_key: {...}`) — no `safety_assured` |
 | Standalone `add_foreign_key`, empty table | `safety_assured { add_foreign_key ... }` (validation is moot on zero rows) |
 | Standalone `add_foreign_key`, populated table | `add_foreign_key ..., validate: false`, then `validate_foreign_key` in a later migration |
@@ -368,7 +424,8 @@ deployed and the model file exists in the deployed codebase.
 | Add a check constraint on a new table | `t.check_constraint "...", name: "..."` inside `create_table` |
 | Drop an index | `remove_index :table, name: "..."` (cheap; no special form) |
 | Drop a column on a running app | Two deploys: add `ignored_columns` first, drop the column second |
-| Delete/truncate rows in a migration | `execute "DELETE FROM table"` — never `Model.delete_all` |
+| Delete/truncate rows in a migration | `safety_assured { execute "DELETE FROM table" }` with a comment on why it is safe — never `Model.delete_all` |
+| Backfill rows with raw SQL | `safety_assured { execute "UPDATE ..." }` with a comment on why it is safe (table size, lock) |
 | Drop a model + its table | Two deploys: remove code refs first, drop table second; confirm deploy 1 is live before writing deploy 2 |
 
 ## Verifying the migration before committing
@@ -377,7 +434,15 @@ deployed and the model file exists in the deployed codebase.
 2. Run `bin/rails db:rollback` and confirm `down` works (or that `change` is reversible).
 3. Re-apply with `bundle exec rails db:migrate`.
 4. **Migrate the test env too**: `bundle exec rails db:migrate RAILS_ENV=test`. Skipping this leaves the test DB on the old schema; specs blow up with missing columns or run against stale validators. The `rspec:claude` rake task does NOT auto-migrate. **Discipline: migrate both envs whenever migration work pauses, regardless of whether you're about to run specs.**
-5. **Refresh the schema cache**: `bundle exec rails db:schema:cache:dump`. Writes `db/schema_cache.yml`, which Rails consults at boot to skip per-class introspection queries. Stale cache after a migration causes confusing column-not-found errors at app boot or in specs.
+5. **Refresh the schema cache**: `bundle exec rails db:schema:cache:dump`. Writes `db/schema_cache.yml`, which Rails consults at boot to skip per-class introspection queries; commit it with the migration. If you skip this, Rails notices the cache's schema version doesn't match the database's and ignores the whole file, printing "Ignoring db/schema_cache.yml because it has expired" on every boot (Rails 8.1.3, checked 2026-10-31). Nothing errors, so a forgotten dump goes unnoticed, and the cache saves nothing — in production, the boot-time table queries it exists to skip. `spec/config/schema_cache_spec.rb` fails when the cache's version differs from `db/schema.rb`'s, so CI catches it. The dump's diff renumbers YAML anchors throughout the file (`&1` becoming `&3`) and flips some defaults between quoted and unquoted; that's expected, so commit it as is rather than looking for what changed.
 6. Run the spec suite — schema changes can break factories, fixtures, and serializers in non-obvious ways.
+
+**`db/schema.rb` can show hundreds of reordered column lines that the migration didn't cause.** Rails 8.1.0–8.1.3 wrote each table's columns in alphabetical order; 8.1.4 went back to writing them in the order the database holds them (its Active Record CHANGELOG: alphabetical order "creates improper production tables when using `db:prepare`"). A database built by running migrations holds columns in the order they were added, so the first dump from one after upgrading reorders every table that a sort had changed. A database loaded from an alphabetical `schema.rb` holds them alphabetically and dumps unchanged — rails-base's own test database does (checked 2026-11-22 on Rails 8.1.4.1). The reorder is expected: commit the dump as it comes, after checking it with
+
+```bash
+diff <(git show HEAD:db/schema.rb | sort) <(sort db/schema.rb)
+```
+
+which should list only the migration's own changes and the version line. Don't hand-edit the file back to alphabetical order; every later dump will undo it.
 
 If you're touching a large table (>100k rows in production), also test on a dump of production data locally before deploying. The "safe in PG 11+" optimizations are about lock behavior, not about query plans — a new index can still take minutes to build concurrently on a 50M-row table, and you want to know that before kicking it off in production.

@@ -600,7 +600,7 @@ config.x.enable_recaptcha = true
 
 Dev and test leave it unset, so the `== true` check fails and the wrapper short-circuits before any network call (see "Defense behaviors" below).
 
-**Rails 8 gotcha:** `config.x` auto-vivifies any unset key as an empty `OrderedOptions` object, which is truthy. A bare truthiness check (`unless config.x.enable_recaptcha`) will always pass in Rails 8 — the unset state doesn't produce `nil`. Use `== true` explicitly everywhere this flag is checked.
+**Rails 8 gotcha:** `config.x` auto-vivifies any unset key as an empty `OrderedOptions` object, which is truthy. A bare truthiness check (`unless config.x.enable_recaptcha`) will always pass in Rails 8 — the unset state doesn't produce `nil`. Use `== true` explicitly everywhere this flag is checked. The general rule, including numbers with a fallback and how to spec the unset case, is in the `rails-stack` skill's `references/configuration.md` § `config.x`.
 
 Why a flag and not "is the secret blank?":
 

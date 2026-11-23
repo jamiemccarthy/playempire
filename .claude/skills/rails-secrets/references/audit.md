@@ -148,8 +148,9 @@ bin/secrets lint .kamal/secrets     # and in the Kamal file
 
 `lint` reports, by line number and never by content: empty values, duplicate
 names (the later silently wins, so the earlier line is dead), lines that are not
-`NAME=VALUE`, trailing whitespace that is invisible but part of the value, and
-CRLF endings that put a carriage return on the end of every value.
+`NAME=VALUE`, trailing whitespace that is invisible but part of the value,
+CRLF endings that put a carriage return on the end of every value, and a file
+other users on the machine can read. `bin/secrets perms FILE` sets it to 600.
 
 An empty value is its own finding: it passes every structural check, satisfies
 Kamal, and fails at runtime. It also makes `ENV.fetch("X") { default }` return

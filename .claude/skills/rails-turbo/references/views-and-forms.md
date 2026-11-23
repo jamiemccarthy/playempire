@@ -229,6 +229,12 @@ You may encounter Stack Overflow answers or docs suggesting the server set a `Tu
 | Success redirect to page with matching frame | Frame content replaced | ✓ Works if page has the frame |
 | Success redirect to page with no matching frame (no listener) | "Content missing" placeholder in frame | ✗ User is stuck |
 | Success redirect to page with no matching frame (+ listener) | `turbo:frame-missing` → `event.detail.visit(url)` → full-page nav | ✓ Correct |
+| Response that isn't HTML (plain-text 403, JSON), any status | Ignored: no event, no placeholder, frame left as it was | Nothing to handle |
+
+**A frame response that isn't HTML never reaches `turbo:frame-missing`.** `FrameController#loadResponse` proceeds only when `fetchResponse.responseHTML` is defined, and it is undefined unless the response's content type is HTML; `requestFailedWithResponse` goes through the same method (turbo-rails 2.0.23, `turbo.js`, checked 2026-11-22). So a plain-text 403 — rack-attack's default blocklist reply, for one — leaves the frame exactly as it was. Two consequences:
+
+- A `turbo:frame-missing` handler only matters for an **HTML** response without the frame: an error page, a rate-limit page, a redirect to sign-in.
+- **A spec for that handler must answer with HTML that lacks the frame**, or it tests Turbo, not the handler. One way, from a system spec: replace the browser's `fetch` with `execute_script` so only that frame's request gets a 429 with `Content-Type: text/html` and a body without the frame.
 
 ## CSS gotcha: `button_to` inside a flex action row
 

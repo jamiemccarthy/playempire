@@ -10,7 +10,7 @@ comes from.
 
 ## VM out-of-memory: silent SIGKILL, no Sentry/BetterStack trace
 
-Symptom: a `kamal app exec` task (or in-Puma job) dies with **nothing in Sentry/BetterStack** — the SSH session just closes and nothing was written. With no swap, the kernel OOM-killer fires instantly and SIGKILLs the process; SIGKILL leaves no Ruby trace, hence the silent death.
+Symptom: a `kamal app exec` task (or in-Puma job) dies with **nothing in Sentry/BetterStack** — the SSH session just closes and nothing was written. Kamal reports it as `docker exit status: 137` with `Nothing written` on stdout and stderr: 137 is 128 + 9, a SIGKILL. With no swap, the kernel OOM-killer fires instantly and SIGKILLs the process; SIGKILL leaves no Ruby trace, hence the silent death.
 
 Two surprises:
 
@@ -38,6 +38,7 @@ Note: with Solid Queue running **in Puma** (`SOLID_QUEUE_IN_PUMA`), moving heavy
 For a rake task or job that parses a large blob and bulk-inserts on a small VM:
 
 - **One `JSON.parse` of a big file is the memory floor** — it materializes the whole array. Holding raw + a translated copy + a merged-for-`insert_all` copy is ~3× the dataset and OOMs a 2 GB box. **Stream translate→insert in slices** (`each_slice(5_000)`) so peak is the raw array plus one slice, not 3× the whole thing. (Bounding below the raw array needs a streaming parser like `oj`/`yajl` — rarely worth a gem for a one-time load; swap/resize is simpler.)
+- **Measure the peak in development before running in production.** On macOS, `/usr/bin/time -l bin/rails some:task DRY_RUN=1` prints "maximum resident set size" in bytes; on Linux, `/usr/bin/time -v` prints "Maximum resident set size" in KB. A task that scores every row and then writes them all holds everything at once: in one fork a derived-data rebuild peaked at 3.07 GB and was killed on a 4 GB server, and loading, scoring and writing 200 units at a time, still inside one transaction, brought it to 0.97 GB with identical results (2026-11-14). The memory was the Ruby objects, not the transaction, which Postgres holds.
 - **Log RSS at each stage** so a long run isn't silent and the peak is visible (Linux-only; nil on macOS dev):
   ```ruby
   def rss_mb

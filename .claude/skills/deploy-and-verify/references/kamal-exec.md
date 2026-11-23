@@ -23,6 +23,8 @@ Without `--reuse`, Kamal starts a new container, `bin/docker-entrypoint` runs th
 bundle exec kamal app exec --reuse 'bin/rails some:task APPLY=1'
 ```
 
+`kamal app exec 'env APPLY=1 bin/rails some:task'` also works, because `env` is a program that sets the variable and then runs the rest, not shell syntax. Prefer the form above: it is the one Rails documents (`bin/rails db:migrate VERSION=...`), and it reads the same locally and remotely.
+
 This works for constants only. A value that has to expand a variable from the container's own environment (the `DATABASE_URL` example below) still needs `sh -c`. (Checked on Rails 8.1.3 and Kamal 2.12, 2026-10-25.) The same form works locally, so a rake task's usage comment should show `bin/rails some:task APPLY=1` rather than `APPLY=1 bin/rails some:task`, which works in a local shell and fails when copied into `kamal app exec`.
 
 The other common case breaks the same way: a hook that tries to override an env var inline, e.g. running migrations against an unpooled connection:

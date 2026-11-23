@@ -93,16 +93,20 @@ there is orthogonal to the diff and shouldn't block a build.
 bundle exec rake rspec:claude                            # full suite
 bundle exec rake rspec:claude ARGS="spec/models/foo.rb"  # single file
 bundle exec rake rspec:claude ARGS="--seed 1234"         # replay a specific seed
+bundle exec rake rspec:claude ARGS="spec/models/foo.rb:42"              # one example, by line
+bundle exec rake rspec:claude ARGS="spec/models/foo.rb -e 'does a thing'"  # examples by name
 ```
 
 **Why:** bare `bundle exec rspec` discards the seed (needed to replay ordering failures) and runs SimpleCov (slow, rarely needed). The rake task:
 
+- Splits `ARGS` the way a shell does (`Shellwords.split`), so a quoted argument like `-e 'does a thing'` reaches RSpec whole
 - Always passes `--order random` so RSpec prints `Randomized with seed N` (config.order = :random alone doesn't print it)
 - Sets `NO_COVERAGE=1` to skip SimpleCov (if you've configured it to honor that env var)
 - Writes full output — backtraces, failure messages, everything — to `tmp/rspec_claude_runs/TIMESTAMP_seedN.txt`
 - Emits one line on success: `GREEN  N examples, 0 failures  seed=XXXXX`
 - On failure: summary + `rspec ./path:line` re-run lines + log path
 - Purges log files older than 30 days; also deletes any Capybara screenshot PNGs referenced by deleted logs
+- Runs `bin/rails dartsass:build` first when a stylesheet is newer than `app/assets/builds/` (or nothing is built yet), printing one `CSS    rebuilt` line. System specs load the built CSS as it is on disk, and bare RSpec never rebuilds it (dartsass-rails hooks the build onto `test:prepare`, which RSpec doesn't run). So a bare `rspec` run without `bin/dev`'s watcher can fail a layout spec, or pass one, against CSS that no longer matches the SCSS.
 
 The seed in the log filename makes it trivial to re-run: `ARGS="--seed XXXXX"`.
 

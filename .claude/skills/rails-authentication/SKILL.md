@@ -273,7 +273,7 @@ Every item below is a decision the skill makes deliberately. Read once before sc
 - **CSRF stays on.** Don't disable `protect_from_forgery`.
 - **`secure_compare` for the shared signup secret** even though stakes are low — costs nothing, right reflex.
 - **Don't double-bcrypt.** `password=` on `SignupSession` (which bcrypts), then copy `password_digest` directly to `User.create!` — never `password=` on `User`. Verifying this in specs prevents a future refactor from reintroducing it.
-- **HTTP Verb Confusion** (`request.get?` vs `request.head?`) only shows up under Brakeman, which is why it's part of the three-gates CI loop. The Authentication concern uses `request.get? || request.head?` for `return_to_after_authenticating` precisely because of this.
+- **HTTP Verb Confusion** (`request.get?` vs `request.head?`) only shows up under Brakeman, which is why it's part of the three-gates CI loop. The Authentication concern's `page_load?` checks `request.get? || request.head?` precisely because of this.
 - **Cloudflare real-IP must be at the middleware layer.** Anything in a `before_action` is too late; rack-attack already ran.
 
 ## What "done" looks like

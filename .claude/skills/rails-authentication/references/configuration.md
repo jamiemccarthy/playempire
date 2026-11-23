@@ -370,89 +370,15 @@ On the app server (Hetzner, DigitalOcean, etc.):
 
 ### Middleware
 
-`app/middleware/cloudflare_real_ip.rb`:
+`CloudflareRealIp` lives in `app/middleware/cloudflare_real_ip.rb`, with its spec in `spec/middleware/cloudflare_real_ip_spec.rb`. The reference copies live in the `rails-stack` skill: `references/cloudflare_real_ip.rb` and `references/cloudflare_real_ip_spec.rb`. Both files say where they go, and the middleware's header comment shows the two lines for `config/application.rb`. It must be inserted **before `ActionDispatch::RemoteIp`**, and the `require_relative` is needed because `app/middleware/` isn't autoloaded early enough for the middleware stack build.
 
-```ruby
-class CloudflareRealIp
-  HEADER = "HTTP_CF_CONNECTING_IP".freeze
+On a project that already has the middleware, compare it with the template copy before relying on it. It has to rewrite X-Forwarded-For as well as `REMOTE_ADDR`, because `request.remote_ip` reads X-Forwarded-For (and `Forwarded`, and `Client-Ip`) before it falls back to `REMOTE_ADDR`. A version that sets only `REMOTE_ADDR` leaves `remote_ip` as the Cloudflare edge address. How the middleware decides a request came through Cloudflare, and why the firewall is still needed, is in `rails-stack` `references/configuration.md` § Cloudflare and the firewall.
 
-  def initialize(app)
-    @app = app
-  end
-
-  def call(env)
-    if (real_ip = env[HEADER]) && !real_ip.empty?
-      env["REMOTE_ADDR"] = real_ip
-    end
-    @app.call(env)
-  end
-end
-```
-
-Wire it in `config/application.rb`:
-
-```ruby
-require "rails/all"
-require_relative "../app/middleware/cloudflare_real_ip"
-
-module App
-  class Application < Rails::Application
-    config.load_defaults 8.1
-
-    # Trust Cloudflare's CF-Connecting-IP as the real client IP. Must run before
-    # ActionDispatch::RemoteIp so request.remote_ip and rack-attack's req.ip both
-    # see the user's IP, not Cloudflare's edge. Safe because port 443 on the app
-    # server is firewalled to Cloudflare's published ranges only.
-    config.middleware.insert_before ActionDispatch::RemoteIp, CloudflareRealIp
-  end
-end
-```
-
-The `require_relative` is necessary because `app/middleware/` files aren't autoloaded early enough for the middleware stack build. After this, `request.remote_ip`, `req.ip` (rack-attack), and access logs all show the real client IP — no `before_action` patch needed anywhere.
+After this, `request.remote_ip`, `req.ip` (rack-attack), and access logs all show the real client IP — no `before_action` patch needed anywhere.
 
 ### Spec
 
-```ruby
-# spec/requests/cloudflare_real_ip_spec.rb
-require "rails_helper"
-
-RSpec.describe CloudflareRealIp do
-  let(:downstream) { ->(env) { [ 200, {}, [ env["REMOTE_ADDR"] ] ] } }
-  let(:middleware) { described_class.new(downstream) }
-
-  it "rewrites REMOTE_ADDR from CF-Connecting-IP when present" do
-    env = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_CF_CONNECTING_IP" => "203.0.113.42" }
-    _, _, body = middleware.call(env)
-    expect(body.first).to eq("203.0.113.42")
-  end
-
-  it "leaves REMOTE_ADDR untouched when the header is absent" do
-    env = { "REMOTE_ADDR" => "127.0.0.1" }
-    _, _, body = middleware.call(env)
-    expect(body.first).to eq("127.0.0.1")
-  end
-
-  it "ignores an empty CF-Connecting-IP header" do
-    env = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_CF_CONNECTING_IP" => "" }
-    _, _, body = middleware.call(env)
-    expect(body.first).to eq("127.0.0.1")
-  end
-end
-
-RSpec.describe "Cloudflare real-IP middleware order" do
-  it "runs before ActionDispatch::RemoteIp" do
-    stack      = Rails.application.middleware.middlewares.map { |m| m.klass.to_s }
-    cf_idx     = stack.index("CloudflareRealIp")
-    remote_idx = stack.index("ActionDispatch::RemoteIp")
-
-    expect(cf_idx).not_to be_nil, "CloudflareRealIp middleware not in stack"
-    expect(remote_idx).not_to be_nil
-    expect(cf_idx).to be < remote_idx
-  end
-end
-```
-
-The order assertion is what saves you when someone reorders the middleware stack later.
+Copy `rails-stack` `references/cloudflare_real_ip_spec.rb` to `spec/middleware/cloudflare_real_ip_spec.rb`. It covers production's proxy chain (`"<Cloudflare edge>, 172.18.0.5"`), forged chains, the dropped `Forwarded` and `Client-Ip` headers, the result through a real `ActionDispatch::RemoteIp`, and the middleware order. The order assertion is what saves you when someone reorders the middleware stack later.
 
 ---
 

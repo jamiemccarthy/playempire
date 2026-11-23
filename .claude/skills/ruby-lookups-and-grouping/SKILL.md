@@ -1,6 +1,6 @@
 ---
 name: ruby-lookups-and-grouping
-description: Building a hash keyed on a field, looking a record up by an id, or reducing many rows to one value — and getting a plausible wrong answer instead of an error. Load when writing `to_h`, `index_by`, `Hash[]`, `group_by`, `find_by`, or any code that turns several rows into one, when importing or reconciling data from an external source, or when a rake task or script writes a file other code reads. Covers duplicate hash keys, nil lookups that mean "my query didn't match" rather than "it isn't there", and derived files with no generator.
+description: Building a hash keyed on a field, looking a record up by an id, or reducing many rows to one value — and getting a plausible wrong answer instead of an error. Load when writing `to_h`, `index_by`, `Hash[]`, `group_by`, `find_by`, `find_each` over an ordered relation, or any code that turns several rows into one, when importing or reconciling data from an external source, or when a rake task or script writes a file other code reads. Covers duplicate hash keys, batch iteration that drops the order you asked for, nil lookups that mean "my query didn't match" rather than "it isn't there", and derived files with no generator.
 ---
 
 # Lookups and grouping: when the wrong answer doesn't raise
@@ -89,3 +89,20 @@ Related: before computing over a set, say what set it is. "Every record the
 provider publishes" and "every record in the one feed I downloaded" can differ
 by a handful out of thousands — small enough to miss, large enough to change a
 conclusion.
+
+## 6. Batching drops the order you asked for
+
+`relation.order(:fetched_at).find_each` walks the rows in primary-key order,
+not `fetched_at` order. `find_each`, `find_in_batches` and `in_batches` batch on
+their `cursor:` (the primary key by default) and ignore the scope's order,
+logging only "Scoped order is ignored, use :cursor with :order to configure
+custom order." (activerecord 8.1.4.1, `relation/batches.rb`, checked
+2026-11-22). Code that needs "oldest first, so the latest values win" gets a
+different winner and no error.
+
+- For a few thousand rows, use `.order(...).each`.
+- For more, batch on the ordered column itself:
+  `find_each(cursor: [:fetched_at, :id])`, with `id` after it so the cursor is
+  unique.
+- `config.active_record.error_on_ignored_order = true` turns the log line into
+  an `ArgumentError`, in every environment it is set for.

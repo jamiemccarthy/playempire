@@ -107,7 +107,7 @@ Applies to what Claude writes to the user **and** to durable text in the repo �
 
 ## Stack
 
-- Ruby 4.0.10 / Rails 8.1.3 / PostgreSQL 18 with pgvector / Kamal 2 to Hetzner
+- Ruby 4.0.10 / Rails 8.1.4 / PostgreSQL 18 with pgvector / Kamal 2 to Hetzner
   Cloud (Nuremberg)
 - Production database: Neon, Postgres 18, Frankfurt. The dev container runs the
   same major version, so `StrongMigrations.target_version = 18` is correct.
@@ -369,6 +369,7 @@ A secret printed to a terminal is in the session transcript permanently, and the
   bin/secrets diff FILE1 FILE2        # which names each file defines
   bin/secrets same NAME FILE1 FILE2   # whether two files agree on a value
   bin/secrets set NAME=VALUE [FILE]   # add or replace one line
+  bin/secrets perms [FILE...]         # owner-only (600); lint flags anything looser
   ```
 
   FILE defaults to `.env`; pass `.kamal/secrets` for the Kamal file.
@@ -490,6 +491,7 @@ when the relevant work is happening), rather than living here.
 | Running or debugging specs | `rails-testing` skill |
 | Anything Cloudflare AI Gateway / Anthropic / pgvector / RAG | `ai-features` skill |
 | Keying a hash, grouping rows, reconciling data from another system, or a script that writes a file other code reads | `ruby-lookups-and-grouping` skill |
+| Copying production tables into the development database | `rails-stack` skill § `production-data-in-development.md` |
 | R2 uploads | `r2-upload` skill |
 | Anything in `gateway/`, an Empire command, the line protocol, or empserver C source | `empire-server` skill |
 | Writing or fixing a spec for code that calls `EmpireGateway` (record real replies, don't write them by hand) | `empire-server` skill § `testing-with-recorded-replies.md` |
@@ -518,7 +520,7 @@ The few items that don't fit any of the above:
 - `.mcp.json` is project-scoped and gitignored. Copy `.mcp.json.example` if MCP servers aren't configured.
 - Never edit a file in place with `ruby -i` (or `ruby -pi`, `-0pi`, and so on). Ruby empties the file before the script runs, so if the script raises, the file is left empty or cut short, and only a git commit or a backup can bring the contents back. Use the Edit tool. For a scripted edit, read the file, build the new text, check it, and only then write it back (`File.write`, or Python's `open(f, "w")`). Checked 2026-10-04 on Ruby 4.0.5: `perl -i` and macOS `sed -i ''` left the original intact when the script failed.
 - Every CI gate runs in `RAILS_ENV=test`. A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "Every gate runs in `RAILS_ENV=test`".
-- The app trusts `CF-Connecting-IP` without verifying it, which is only safe while the Hetzner firewall keeps ports 80 and 443 closed to everything but Cloudflare. `dotenv bin/check-origin-firewall` checks that, exiting 1 if the origin is directly reachable and 2 if it could not tell — 2 is not a pass. Run it after touching DNS, the firewall, or Cloudflare's proxy settings; the failure is invisible from inside the app, because every rate limit keyed on `request.remote_ip` simply stops protecting anything.
+- The app trusts `CF-Connecting-IP` on any connection from a Cloudflare address (`app/middleware/cloudflare_real_ip.rb`). That check can't tell this site's traffic from anything else leaving Cloudflare's network, so it is only safe while the Hetzner firewall keeps ports 80 and 443 closed to everything but Cloudflare. `dotenv bin/check-origin-firewall` checks that, exiting 1 if the origin is directly reachable and 2 if it could not tell — 2 is not a pass. Run it after touching DNS, the firewall, or Cloudflare's proxy settings; the failure is invisible from inside the app, because every rate limit keyed on `request.remote_ip` simply stops protecting anything.
 - `bin/check-game-containers` checks, over SSH, that every running game container on the production host is locked down (D-20): unprivileged, no shell, and able to reach only the gateway and other games. It exits 1 on a failed check and 2 when it couldn't check, which includes there being no running game. Run it after changing `ContainerManager`, the game image, the network, or the hook that sets them up.
 
 ### Supervising a backgrounded `rails runner` job

@@ -18,7 +18,7 @@ SVG text, or `Vips::Image.text`, would render blank. It does not.
 `libvips` depends on `librsvg`, which pulls `fontconfig-config`, which
 pulls `fonts-dejavu-core` and `fonts-dejavu-mono`.
 
-Measured 2026-08-28 by building the base stage (`ruby:4.0.5-slim` plus
+Measured 2026-08-28 by building the base stage (`ruby:4.0.10-slim` plus
 that `apt-get install` line) and running `fc-list` inside it. Exactly
 eight faces:
 

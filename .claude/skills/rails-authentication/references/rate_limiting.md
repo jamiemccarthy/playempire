@@ -32,9 +32,14 @@ until someone removes it.
 ```ruby
 # config/initializers/rack_attack.rb
 class Rack::Attack
-  # Generic IP throttle (catches scanners) — skip /assets so static files aren't counted
+  # Generic IP throttle (catches scanners). Skip /assets so static files aren't
+  # counted, and /rate_limited, where throttled_responder sends a throttled
+  # browser: throttling that page too redirects the browser to itself in a
+  # loop, and every round counts toward the auto-ban.
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.ip unless req.path.start_with?("/assets")
+    next if req.path.start_with?("/assets") || req.path == "/rate_limited"
+
+    req.ip
   end
 
   # Sign-in: 5/min and 20/hour, by IP and by email.
@@ -97,7 +102,9 @@ end
 
 `req.ip` in rack-attack ultimately reads `REMOTE_ADDR` from the Rack env. If the app is behind Cloudflare without the `CloudflareRealIp` middleware (`references/configuration.md` § Cloudflare), then **every throttle keys on Cloudflare's edge IPs**, not the user's. A single bot will exhaust the throttle for everyone.
 
-The fix MUST be at the middleware layer (run before rack-attack), not in a Rails `before_action` (rack-attack runs first). Verify by sending a request with `CF-Connecting-IP: 203.0.113.42` and confirming `request.remote_ip` reflects it.
+The fix MUST be at the middleware layer (run before rack-attack), not in a Rails `before_action` (rack-attack runs first).
+
+The chain of addresses Rails sees depends on every proxy in front of Puma (kamal-proxy, then Thruster), and no spec can see the real one. After deploying, check that the client addresses in the logs, and in rack-attack's throttle log line, are visitors' addresses, not Cloudflare ranges.
 
 The middleware and the firewall fail in opposite directions, and every throttle here depends on both:
 
@@ -110,15 +117,26 @@ The middleware and the firewall fail in opposite directions, and every throttle 
 
 The defaults (100 throttle hits in a day → two-week ban) are deliberately conservative. Real users almost never hit 100 throttles even when fat-fingering; sustained abuse always does. A shared address (an office, a phone carrier's NAT) is the case to watch. If you tighten this, watch the throttle log line during normal operation for a week first — false positives quickly become support tickets.
 
+Before relying on the `req/ip` limit (300 requests in 5 minutes), count the requests an ordinary page sends by itself: polling, a lookup on every keystroke, a pane that refreshes. A fast typist on a page that fetches per keystroke can pass 300, and every throttled request after that counts toward the ban. Leave such a path out of `req/ip` (as `/assets` and `/rate_limited` are) or debounce it.
+
+To lift a ban, from a production console:
+
+```ruby
+Rack::Attack::Allow2Ban.reset("throttled:<ip>", Rack::Attack::AUTO_BAN)
+```
+
+That deletes both the ban and the count (rack-attack 6.8.0, `Fail2Ban.reset`, checked 2026-10-29).
+
 Two weeks is about as long as Solid Cache keeps an entry (its default `max_age`, solid_cache 1.0.10), so a longer `bantime` would be cut short without saying so, and size eviction can end a ban sooner. For a longer or reviewable ban, keep bans in an ActiveRecord model (`BlockedIp`) instead. The auto-ban and scanner ban use different discriminator prefixes (`throttled:`, `scan:`) so they don't share a count or a ban.
 
 ## Specs
 
-See `references/specs.md` § Rate limiting. The three essential request specs:
+See `references/specs.md` § Rate limiting. The four essential request specs:
 
 - Hitting `POST /session` 6× from the same IP gets a 302 to `/rate_limited` on the 6th.
 - Hitting `POST /signup` 4× from the same IP within an hour gets throttled.
 - After `AUTO_BAN[:maxretry]` throttled requests, an ordinary request gets 403, and stops getting it once `bantime` has passed. This is the spec that fails if the auto-ban stops counting.
+- A throttled address can still load `/rate_limited` any number of times without being banned. This is the spec that fails if `/rate_limited` goes back under `req/ip`, which loops a throttled browser through its own redirect until the auto-ban fires.
 
 Rack::Attack is **on by default, in the test environment too** (the gem's default). It counts in `Rails.cache`, which is `:null_store` in test, so nothing ever counts and no spec trips a throttle by accident — and no throttle spec can pass without its own store. The helper turns rack-attack off for untagged specs and gives tagged ones a fresh memory store:
 
@@ -129,26 +147,33 @@ Rack::Attack is **on by default, in the test environment too** (the gem's defaul
 Rack::Attack.enabled = false
 
 RSpec.configure do |config|
+  config.include ActiveSupport::Testing::TimeHelpers, :rack_attack
+
   config.before(:each, :rack_attack) do
     Rack::Attack.enabled = true
     # Rails.cache is :null_store in test, which never counts anything.
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+    # Rack::Attack counts in fixed clock windows (a minute, an hour, a day). Start
+    # every one together, frozen, so a spec's requests can't fall either side of a
+    # boundary and be counted apart.
+    travel_to Time.current.utc.beginning_of_day
   end
   config.after(:each, :rack_attack) do
+    travel_back
     Rack::Attack.enabled = false
     Rack::Attack.cache.store = Rails.cache
   end
 end
 ```
 
-A throttle spec sends a burst against a fixed window, so it can flake when the burst straddles a window boundary. Pin the clock to the start of a window for those examples: `rails-testing` skill, `references/rspec-patterns.md` § "Pin the clock in any spec that counts against a time window". The auto-ban spec below moves time with `travel`, which works inside a pinned clock.
+`spec/rails_helper.rb` requires support files one at a time rather than globbing `spec/support/`, and `require_relative "support/rack_attack"` is among them. Without it the hook never loads, rack-attack stays at its default for every spec, and the throttle specs fail as though nothing were counted.
+
+A throttle spec sends a burst against a fixed window: Rack::Attack keys each count on `Time.now.to_i / period` (rack-attack 6.8.0), so a burst that straddles a boundary is counted as two smaller ones and the throttle never fires. In one fork the scanner ban's five requests in a minute fell either side of a minute boundary, and CI got 200 where it expected 403. The hook pins the clock for every tagged example, so no example can forget to (the general rule is in the `rails-testing` skill, `references/rspec-patterns.md` § "Pin the clock in any spec that counts against a time window"). The specs below move time with `travel`, which works inside a pinned clock.
 
 The auto-ban spec, tagged `:rack_attack` (the first five sign-ins in a minute pass, every one after that is throttled):
 
 ```ruby
 describe "auto-ban", :rack_attack do
-  include ActiveSupport::Testing::TimeHelpers
-
   it "blocks an address for AUTO_BAN[:bantime] once it has been throttled AUTO_BAN[:maxretry] times in a day" do
     limit = Rack::Attack::AUTO_BAN[:maxretry]
     (5 + limit - 1).times { post session_path, params: { email_address: "x@example.com", password: "wrong" } }
@@ -170,6 +195,26 @@ describe "auto-ban", :rack_attack do
   end
 end
 ```
+
+The `/rate_limited` spec, also tagged `:rack_attack`. `req/ip` allows 300 requests in 5 minutes, so the 301st is the first throttled one:
+
+```ruby
+describe "the rate-limited page", :rack_attack do
+  it "stays reachable for a throttled address, and visiting it doesn't count toward the auto-ban" do
+    301.times { get "/up" }
+    expect(response).to redirect_to("/rate_limited")
+
+    (Rack::Attack::AUTO_BAN[:maxretry] + 1).times { get "/rate_limited" }
+    expect(response).to have_http_status(:too_many_requests)
+
+    travel 6.minutes
+    get "/up"
+    expect(response).to have_http_status(:ok)
+  end
+end
+```
+
+With `/rate_limited` under `req/ip`, the second expectation gets 403: the visits to the page were throttled, counted, and banned the address (checked against rack-attack 6.8.0, 2026-11-22).
 
 **Stubbing the controller's own `rate_limit`.** Rails 8's `rate_limit` counts in the controller's `cache_store`, which is `Rails.cache` — the same object rack-attack uses outside the helper above. A spec that stubs `cache_store.increment` to push the controller over its limit pushes every rack-attack counter over too, and rack-attack then redirects to `/rate_limited` before the controller runs. Stub only the controller's key, which Rails builds as `rate-limit:<controller path>:<by>` (with the `name:` option, if given, before `<by>`):
 

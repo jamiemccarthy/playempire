@@ -3,6 +3,11 @@
 How Sentry groups alerts, and how Solid Queue's recurring and retrying jobs
 behave outside a worker.
 
+**Jobs aren't running, or the uptime monitor on `/up/jobs` is failing?** Its
+503 body names the failed check. What each check means, and the first console
+queries for a jam, are in the `rails-stack` skill's
+`references/configuration.md` § "Watching the queue from outside it".
+
 ## Sentry alert grouping: static message, variable detail in `extra`
 
 Sentry groups issues by the **message string**. For a recurring or parametrized alert (a periodic health check, a per-record warning), interpolating the variable detail into the message makes **every distinct value a separate Sentry issue** — a spreading problem fragments into dozens of alerts. Use a **static** message and put the variable detail in `extra:`:

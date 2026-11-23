@@ -3,7 +3,8 @@ name: r2-upload
 description: >
   Uploading static binary assets to Cloudflare R2 in this project (one bucket per environment,
   served via a custom assets subdomain). Load when adding images/fonts to R2, asking about
-  the CDN, or referencing either bucket.
+  the CDN, referencing either bucket, or reading an object back from R2 in Ruby
+  (`get_object`, gzipped bodies).
 ---
 
 # Uploading Static Assets to Cloudflare R2
@@ -79,6 +80,24 @@ https://assets.playempire.net/images/filename.jpg
 ```
 
 In development (before custom domain is configured), use the R2 public bucket URL or the endpoint directly.
+
+## Reading objects back in Ruby: call `.b` on the body
+
+`Aws::S3::Client#get_object(...).body.read` returns a String tagged UTF-8, even
+for a gzipped object stored with `content_type: "application/json",
+content_encoding: "gzip"` (aws-sdk-s3 1.229.0 against R2, observed 2026-11-14).
+Ruby's `==` treats a UTF-8 string and a binary string holding non-ASCII bytes as
+unequal, so a check like `body.byteslice(0, 2) == "\x1f\x8b".b` is always false,
+the gzip is never unwrapped, and `JSON.parse` fails with
+`unexpected character: '' at line 1 column 1` (the gzip header's first byte,
+0x1F, prints as nothing).
+
+Call `.b` on the body before inspecting or decompressing it:
+
+```ruby
+body = client.get_object(bucket: bucket, key: key).body.read.b
+body = Zlib.gunzip(body) if body.start_with?("\x1f\x8b".b)
+```
 
 ## Referencing static R2 assets in views
 

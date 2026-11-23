@@ -58,8 +58,7 @@ services the verification steps below lean on are both in use here:
 
 Open `https://playempire.net/` and confirm:
 - The page loads (no 500, no blank screen)
-- If the launch-gate Flipper flag is disabled: coming soon page appears
-- If enabled: homepage renders correctly
+- The homepage renders, matching the launch gate's current state (CLAUDE.md § Launch gate): with `:f202608_launched` off, the coming-soon page, and every other path 404s for anyone but a signed-in admin; with it on, the real homepage.
 
 ### 2. Check Sentry for new errors
 
@@ -232,4 +231,4 @@ Load only the file that matches the problem.
 | Moving the live app to a new domain name: DNSSEC timing, the new Cloudflare zone, mail, R2, reCAPTCHA, the old domain's redirect, a one-commit cutover | `references/changing-domain.md` |
 | `ConcurrentMigrationError` during deploy; a task that dies with nothing in Sentry or BetterStack (out of memory); a bulk import on the small VM; firewall ports; CSS wrong in production | `references/troubleshooting.md` |
 | Querying production logs; following what one player typed, sent and saw, request by request; which log line carries the request params | `references/reading-production-logs.md` |
-| Sentry making a new issue for every value of an alert; Solid Queue recurring schedules and computing the next run; `retry_on` hiding failures under `perform_now` | `references/jobs-and-alerts.md` |
+| Sentry making a new issue for every value of an alert; Solid Queue recurring schedules and computing the next run; `retry_on` hiding failures under `perform_now`; jobs not running or `/up/jobs` failing | `references/jobs-and-alerts.md` |

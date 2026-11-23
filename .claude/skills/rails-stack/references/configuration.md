@@ -13,6 +13,33 @@ the settings it justified change with it.
 Read before changing anything in `config/`, the `Dockerfile`, or the Kamal
 deploy configuration.
 
+## The Ruby version: pinned locally, a series in CI
+
+`.ruby-version` names an exact patch release, and `ARG RUBY_VERSION` in the
+`Dockerfile` must name the same one, so the production image and local
+development run identical Ruby. Nothing checks that the two agree; bump them
+together.
+
+CI does not install that exact patch. Every workflow job sets Ruby up through
+the local composite action `.github/actions/setup-ruby`, which reads the
+major.minor series out of `.ruby-version` (`4.0.10` → `4.0`) and hands that to
+`ruby/setup-ruby`, which installs the newest patch of the series. The reason:
+newer GitHub runner images (`ubuntu-26.04`, which `ubuntu-latest` pointed at
+as of 2026-11-14) have prebuilt Ruby for only the latest patch of each series, so an exact
+pin fails with `Unavailable version 4.0.x for ruby on ubuntu-26.04` the day a
+newer patch ships.
+
+Consequences:
+
+- CI can run a newer patch than production. Patch releases are bug and
+  security fixes, so this is accepted; when CI's log shows a newer patch than
+  `.ruby-version`, that is the cue to bump `.ruby-version` and the `Dockerfile`.
+- A minor-version upgrade (4.0 → 4.1) is still made in `.ruby-version`, and CI
+  follows it.
+- Don't put `ruby-version:` directly on a `ruby/setup-ruby` step, and don't call
+  `ruby/setup-ruby` from a workflow without the composite action — either one
+  brings back the exact pin.
+
 ## Active Storage and R2
 
 Both settings here exist because the store is R2 — `grep -n 'service:'
@@ -96,6 +123,73 @@ either onto its own database is a normal thing to do once write volume
 justifies it, and `connects_to` then names that database instead. Where the
 setting lives does not change — application.rb, for the reason above.
 
+### Watching the queue from outside it: `GET /up/jobs`
+
+A stuck worker thread fails as silently as a missing `SOLID_QUEUE_IN_PUMA`:
+with Solid Queue inside Puma (one process, a few threads), a few jobs that
+never return hold every thread, `/up` stays green because web threads are
+fine, and Sentry hears nothing because nothing runs or raises. In one fork the
+queue sat stalled for eight days this way. **Anything that checks on the queue
+must not run in the queue:** a recurring "is the queue OK" job is silenced by
+the jam it should report. And folding the check into `/up` would make Kamal's
+deploy health check fail, blocking the deploy that would fix it.
+
+So a web thread answers `GET /up/jobs` by reading Solid Queue's tables, and an
+uptime monitor polls it. It answers 200 `ok`, or 503 with one line per failed
+check:
+
+| Check | Fails when | Catches |
+|---|---|---|
+| Processes alive | No `SolidQueue::Process` of kind `Worker`, `Dispatcher` or `Scheduler` has heartbeated within `SolidQueue.process_alive_threshold` (5 minutes by default) | The supervisor or one of its processes dead; no recurring jobs being enqueued |
+| Queue moving | The oldest `SolidQueue::ReadyExecution` is older than 30 minutes (ready rows hold only jobs due now) | Every thread busy or stuck |
+| Nothing overdue | A `SolidQueue::ClaimedExecution` is older than its job class's `max_runtime` (an `ApplicationJob` `class_attribute`, default 1 hour) | One stuck thread, before it starves the rest |
+
+This project has it (adopted 2026-11-22). The reference copies are in this
+skill's `references/job_queue_health/`, and live here:
+
+| Reference | Lives at |
+|---|---|
+| `job_queue_health.rb` | `app/queries/job_queue_health.rb` |
+| `jobs_controller.rb` | `app/controllers/health/jobs_controller.rb` |
+| `jobs_spec.rb` | `spec/requests/health/jobs_spec.rb` |
+
+plus three one-line edits:
+
+- `app/jobs/application_job.rb`: `class_attribute :max_runtime, instance_accessor: false, default: 1.hour`, with a comment saying `GET /up/jobs` reports a run longer than this as stuck.
+- `config/routes.rb`, next to `/up`: `get "up/jobs" => "health/jobs#show", as: :jobs_health_check`
+- `config/environments/production.rb`: `config.silence_healthcheck_path = %r{\A/up(/jobs)?\z}` in place of `= "/up"`. `Rails::Rack::SilenceRequest` matches with `===`, so a Regexp works.
+
+The spec needs the Solid Queue tables in the test database; here they are in
+`db/schema.rb`, since Solid Queue shares the primary database. An uptime
+monitor has to poll `https://playempire.net/up/jobs` for any of this to reach a
+person.
+
+Rules for living with it:
+
+- **A job meant to run long sets `self.max_runtime = …`.** If it also has
+  `limits_concurrency duration:`, tie both to the same constant.
+- **Keep it apart from `/up`.**
+- The controller is built on `ActionController::Base`, as
+  `Rails::HealthController` is, so no session, sign-in or `allow_browser`
+  filter runs. It skips Ahoy's `track_ahoy_visit` and `set_ahoy_request_store`;
+  the spec sends a browser User-Agent to prove the skip, because Ahoy already
+  ignores rack-test's agent as a bot's. A project that removes Ahoy deletes
+  those two lines.
+- Its `rescue_from StandardError` answers 503 with the error class only,
+  since a database error's message can name the host.
+- More worker threads don't replace it: they only make a jam take longer to
+  arrive.
+
+First queries on a suspected jam, from a production console: claimed
+executions with their job class and `created_at`
+(`SolidQueue::ClaimedExecution.joins(:job).pluck("solid_queue_jobs.class_name", :created_at)`),
+and the oldest ready execution (`SolidQueue::ReadyExecution.minimum(:created_at)`).
+
+A second watcher is possible but not built: a Sentry cron monitor fed by a
+recurring job that checks in every 15 minutes. Missing check-ins are
+themselves the alarm, so it also works from outside the queue. Check Sentry
+Crons' free allowance on Sentry's pricing page before adding it.
+
 ### Adding a step to an existing import
 
 An import that skips a download it has already seen (by ETag, `Last-Modified`
@@ -107,6 +201,28 @@ that look like a bug in the new code.
 If anything reads what the new step stores, ship a one-off backfill with it
 that replays the step over the archived downloads (or the current source), and
 say in the change which environments need it run.
+
+## `config.x`: an unset setting is an empty, truthy object
+
+`config.x.<name>` for a name nothing set returns an empty
+`ActiveSupport::OrderedOptions`, not nil, so that nested settings
+(`config.x.a.b = 1`) work. It is truthy, and `.to_f` / `.to_i` on it return
+nil. So `config.x.foo || default` never falls back, and
+`sleep(config.x.pause.to_f)` sleeps forever, which is how the eight-day stall
+above began: the setting was set only in `test.rb`.
+
+- A number or string with a fallback: `config.x.foo.presence || default`. An
+  empty `OrderedOptions` is blank, so it falls back; a set `0` is not blank, so
+  it stays `0`.
+- A boolean flag: compare explicitly, `config.x.enable_thing == true`. Not
+  `.presence`: `false.presence` is nil, so a set `false` would fall back.
+- **Specs:** exercise the unset case with what Rails really returns,
+  `allow(Rails.application.config.x).to receive(:foo).and_return(ActiveSupport::OrderedOptions.new)`,
+  or run the code in an environment that leaves it unset. Stubbing `nil` tests
+  a value Rails never produces. This matters most when only `test.rb` sets the
+  value: the suite then never sees the unset path that production runs.
+
+Checked against Rails 8.1.4 (2026-11-22).
 
 ## `config/database.yml` and `DATABASE_URL`
 
@@ -183,13 +299,38 @@ Flexible makes Cloudflare talk plain HTTP to the origin, which combined with
 `assume_ssl` above means the app believes every request is secure when it
 isn't.
 
+**The real client IP comes from `CloudflareRealIp`**
+(`app/middleware/cloudflare_real_ip.rb`, inserted before
+`ActionDispatch::RemoteIp` in `config/application.rb`). The template copy and
+its spec are `references/cloudflare_real_ip.rb` and
+`references/cloudflare_real_ip_spec.rb` in this skill. A request reaches Puma
+through four hops — browser, Cloudflare edge, kamal-proxy, Thruster — and each
+proxy appends to X-Forwarded-For, so without the middleware Rails sees the
+Cloudflare edge as the client, and rack-attack throttles and bans everyone who
+shares that edge. The middleware:
+
+- copies `CF-Connecting-IP` into both `REMOTE_ADDR` and X-Forwarded-For, but
+  only when the last X-Forwarded-For entry, after skipping the one private
+  address Thruster adds, is in a Cloudflare range;
+- always deletes the client-supplied `Forwarded` and `Client-Ip` headers.
+  `ActionDispatch::RemoteIp` reads both, and on Rails 8.1.4.1 a value that
+  disagrees with X-Forwarded-For raises `IpSpoofAttackError` (checked in
+  actionpack 8.1.4.1, `RemoteIp#check_ip`, 2026-11-22).
+
+The chain Rails sees depends on every proxy in front of Puma, and no spec can
+see the real one. After deploying a change to the proxies or the middleware,
+check that the client addresses in the logs are visitors' addresses, not
+Cloudflare ranges.
+
 **The Hetzner firewall rule limiting 443 to Cloudflare's IP ranges is
-load-bearing security, not tidiness.** The `CloudflareRealIp` middleware trusts
-the `CF-Connecting-IP` header unconditionally. If 443 is open to the world,
-anyone can set that header to whatever they like, and every rate limit keyed on
-`request.remote_ip` — including rack-attack's login throttles — collapses. The
-site keeps serving normally either way, which is why this needs checking rather
-than remembering:
+load-bearing security, not tidiness.** The middleware's Cloudflare check stops a
+client who connects to the origin directly, but it can't tell this site's
+Cloudflare traffic from any other request that leaves Cloudflare's network, so
+it is a second layer, not a replacement. If 443 is open to the world, anyone
+who can send from a Cloudflare address (a Cloudflare Worker, for one) may be
+able to set `CF-Connecting-IP` to whatever they like, and every rate limit keyed on `request.remote_ip` — including
+rack-attack's login throttles — collapses. The site keeps serving normally
+either way, which is why this needs checking rather than remembering:
 
 ```bash
 dotenv bin/check-origin-firewall

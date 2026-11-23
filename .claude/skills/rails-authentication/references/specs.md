@@ -4,7 +4,7 @@ For the CI gates (rspec / rubocop / brakeman, plus database_consistency), factor
 
 ## Auth-specific Brakeman finding
 
-**HTTP Verb Confusion** — Rails routes HEAD identically to GET, but `request.get?` returns false for HEAD. The narrower form is flagged. The Authentication concern also checks `request.head?` for `return_to_after_authenticating` because of this. Treat any Brakeman warning above informational as a failing build.
+**HTTP Verb Confusion** — Rails routes HEAD identically to GET, but `request.get?` returns false for HEAD. The narrower form is flagged. The Authentication concern's `page_load?` also checks `request.head?` because of this. Treat any Brakeman warning above informational as a failing build.
 
 ## `RecaptchaVerifier` in specs
 
@@ -142,6 +142,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 - 6 × `POST /session` from the same IP → 6th gets a 302 to `/rate_limited`
 - 4 × `POST /signup` from the same IP within an hour → 4th gets throttled
 - `AUTO_BAN[:maxretry]` throttled requests → an ordinary request gets 403 until `bantime` has passed
+- A throttled address loads `/rate_limited` more than `AUTO_BAN[:maxretry]` times → 429 each time, no redirect, and no ban afterwards
 
 ### Log filtering — non-negotiable
 
@@ -274,12 +275,14 @@ Why three layers:
 
 ### Cloudflare middleware
 
-- Rewrites `REMOTE_ADDR` from `HTTP_CF_CONNECTING_IP` when present
-- Leaves `REMOTE_ADDR` untouched when the header is absent
-- Ignores an empty `HTTP_CF_CONNECTING_IP` header
+- Adopts `HTTP_CF_CONNECTING_IP` into both `REMOTE_ADDR` and X-Forwarded-For when the last forwarded hop is a Cloudflare address, including behind Thruster's private hop (`"<edge>, 172.18.0.5"`)
+- Refuses the header when the connection didn't come from Cloudflare, including a chain forged to end in a Cloudflare range
+- Ignores an empty or non-IP `HTTP_CF_CONNECTING_IP` header
+- Drops client-supplied `Forwarded` and `Client-Ip` headers
+- Through a real `ActionDispatch::RemoteIp`, `remote_ip` is the `CF-Connecting-IP` address even with spoofed `Forwarded` and `Client-Ip` headers
 - Stack order assertion: `CloudflareRealIp` is before `ActionDispatch::RemoteIp` in the middleware list
 
-(Full code in `references/configuration.md` § Cloudflare.)
+Use documentation addresses (203.0.113.0/24, 198.51.100.0/24) for clients, never real ones. The full spec is `rails-stack` `references/cloudflare_real_ip_spec.rb`.
 
 ---
 

@@ -302,6 +302,28 @@ expect(page).to have_text("Saved: Monday")  # only the save's response renders t
 
 In one project the racing step was a click that opened a modal, and the save's Turbo Stream response, arriving just after, emptied the modal's frame again. With a JavaScript click the race fired in 2 runs of 5; a real click happened to wait long enough. The fix was the wait, not the kind of click. The same applies to waiting for something to *disappear*: prefer a positive sign of the new state (§ "`sign_in_as` helper").
 
+### When the right outcome is that nothing changes, wait for an event
+
+Sometimes there is no new state: the correct result is that the page stays as it was (a refused refresh leaves a pane alone). Every assertion is then either negative (`have_no_content("Content missing")`) or describes the old state (`have_css("#pane", text: "27,487")`), and all of them pass before the action has even started. If the action is asynchronous — a Stimulus controller queuing a frame reload on a promise chain, say — the spec finishes before the action runs and passes whether or not the code works.
+
+Have the page mark itself when the event that decides the outcome fires, and wait for the mark before the negative assertions:
+
+```ruby
+page.execute_script(<<~JS)
+  document.addEventListener("turbo:frame-missing",
+    () => document.body.dataset.frameMissing = "", { once: true })
+JS
+# ...trigger the refresh the way the page itself does...
+
+expect(page).to have_css("body[data-frame-missing]", visible: :all)  # the refresh has been answered
+expect(page).to have_no_content("Content missing")
+expect(page).to have_css("#pane", text: "27,487")
+```
+
+The listener goes on `document` because Turbo's events bubble. In the project this came from, the spec without the mark passed with the handler removed; with the mark it failed with "Content missing" when the handler was removed and passed with it present.
+
+**Trigger the action through the code under test.** That spec first called `frame.reload()` directly, which skipped the controller method that installs the handler, so it could not have failed either way.
+
 ### A frame that loads from `src`: wait for `complete`, not for its content
 
 When a `<turbo-frame src=...>` loads, Turbo puts the new content into the frame, waits for two repaints, and only then sets the frame's `complete` attribute and dispatches `turbo:frame-load`, both in the same step (Turbo 8.0.23, `#loadFrameResponse` and `FrameRenderer#render` in `turbo.js`, checked 2026-10-27). A spec that waits for an element inside the frame can find it in that gap and act on it. If a `turbo:frame-load` handler then re-renders a panel, resets a selection, or closes something, it undoes the action. Nothing raises; the next assertion fails as though the click had been ignored.

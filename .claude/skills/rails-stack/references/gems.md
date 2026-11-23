@@ -115,6 +115,14 @@ package at once.
 4. Merge it. Merging to `main` deploys, so the user merges, not Claude.
    Claude can check the diff and CI results and report back.
 
+**The "compatibility N%" badge on the PR is not about this repo.** It is the
+share of CI runs that passed in *other* public repositories that made the same
+version bump, and it often rests on a handful of runs (the badge doesn't say
+how many). Judge the PR by this repo's own CI and the gem's changelog. A low
+score is a reason to read the changelog, not a reason to hold a security
+update. (GitHub Docs, "About Dependabot security updates" § compatibility
+scores, checked 2026-11-13.)
+
 GitHub closes the PR by itself if the same update lands another way (for
 example a `bundle update --conservative <gem>` committed by hand).
 
@@ -146,66 +154,49 @@ triggers a PR). Nothing opens a PR for a routine new release, so bump the pins
 in `.github/workflows/` occasionally, and whenever GitHub announces it is
 retiring a version an action depends on.
 
-## json is pinned to 2.x
+## json 3
 
-The `Gemfile` carries `gem "json", "~> 2.3"`. Rails 8.1.3 needs json 2.x but does
-not say so in its own gemspec, so without the pin Bundler will resolve json 3
-and the app breaks on essentially every request.
+The `Gemfile` has no `json` line. activesupport depends on json, so the bundle
+carries json 3 (3.1.0 in the lockfile as of 2026-11-22), not Ruby 4.0's
+built-in 2.x. That works only because the `rails` requirement is `~> 8.1.4`.
 
-Two Rails call sites pass parse options in a shape json 3 rejects (it made
-options keyword-only and now raises on ones it doesn't recognize):
+Rails 8.1.3 and earlier break on json 3 on essentially every request, and do
+not say so in their gemspec. A project still on one of them needs
+`gem "json", "< 3"` in its `Gemfile`. Two Rails call sites pass parse options
+in a shape json 3 rejects (it made options keyword-only and raises on ones it
+doesn't recognize):
 
 | Call site | What it does | json 3 says |
 |---|---|---|
 | `ActiveSupport::JSON.decode` | `::JSON.parse(json, options)` — positional | `wrong number of arguments (given 2, expected 1)` |
 | `ActiveRecord::Coders::JSON#load` | passes `escape: false`, a *generate* option, into parsing | `unknown keyword: escape` |
 
-The first one is reached by every signed cookie and every `jsonb` column read,
-so it takes down authentication and most of the model layer at once. The second
-only shows up once the first is fixed, on `serialize`-backed and Active Record
-Encryption JSON attributes.
+The first is reached by every signed cookie and every `jsonb` column read. Both
+are fixed in **Rails 8.1.4**. If either error ever shows up, check the Rails
+version before anything else.
 
-Both are fixed on rails' `8-1-stable` branch and ship in **Rails 8.1.4**,
-unreleased as of 2026-09-13 (8.1.3.1, from 2026-07-29, is the newest release
-and still has both). Re-check against the rails `8-1-stable` CHANGELOGs.
-**Drop the pin once the `rails` pin is `>= 8.1.4`** — there is nothing to fix
-in app code, and a measured run of a real forked project's suite went from 236
-failures to zero on json 3.0.2 with only those two Rails methods backported.
+`rubocop` through 1.89 requires `json (~> 2.3)` on its own (1.90 relaxed it to
+`>= 2.3`), so an older rubocop holds json at 2.x even with no pin in the
+`Gemfile`. Don't read the version in the lockfile as proof the app runs json 3
+without checking rubocop's.
 
-Note that `rubocop` through 1.89 requires `json (~> 2.3)` independently (1.90
-relaxed it to `>= 2.3`), so a bundle holding an older rubocop is pinned whether
-or not this line is present. Don't read a green `bundle install` as evidence the
-pin is unnecessary.
+**json 3 refuses duplicate keys and comments when parsing.** `{"a":1,"a":2}`
+raises `JSON::ParserError` (json 2 returned `{"a" => 2}`, keeping the last
+value silently); so does a `//` comment. That matters only for JSON the app
+did not write — a third-party feed or webhook body (`grep -rln "JSON.parse"
+app/ lib/`). Anything that came out of `to_json` is fine. For an outside feed,
+raising is usually what you want, because the alternative is a wrong number
+with nothing in the logs. The check is whether that feed has ever repeated a
+key. Pass `allow_duplicate_key: true` only on purpose, at one call site, after
+deciding what a repeat should do there — for example, report it to Sentry and
+keep the last value so one odd row doesn't stop an import.
 
-### And when you do unpin: two things to look at
-
-Neither affects a stock rails-base fork. Both are worth a grep before removing
-the pin, because they fail in ways a test suite won't catch.
-
-**json 3 rejects duplicate keys and comments when parsing.** `{"a":1,"a":2}`
-used to return `{"a" => 2}` and now raises `JSON::ParserError`; so does a `//`
-comment. This only matters where the app parses JSON it did not write — a
-third-party feed or webhook body. Anything that came out of `to_json` is fine.
-For an outside feed, raising is usually the behavior you want: json 2 silently
-kept the last of the duplicated values, which produces a wrong number with
-nothing in the logs. So the move is to find out whether the feed has ever sent
-one, not to switch the check off with `allow_duplicate_key: true`. json 2.21.2,
-the version in the current lockfile, already supports both the strict setting
-and a deprecation warning, so a project can answer that before upgrading:
-
-```ruby
-Warning[:deprecated] = true   # the warning is gated on this
-JSON.parse('{"a":1,"a":2}')
-# warning: detected duplicate key "a" in JSON object. This will raise an error
-# in json 3.0 unless enabled via `allow_duplicate_key: true` at line 1 column 1
-```
-
-**`ActiveRecord::Coders::JSON.new` changes signature in 8.1.4**, from a
-positional options hash to `encode_options:` / `decode_options:` keywords. Rails
-constructs it for you when you declare a `jsonb` column or use Active Record
-Encryption, so this only bites a project that names the class itself, as in
-`serialize :payload, coder: ActiveRecord::Coders::JSON.new(...)`. Check with
-`grep -rn "Coders::JSON" app/ lib/` — a fresh fork has no hits.
+**`ActiveRecord::Coders::JSON.new` changed signature in 8.1.4**, from a
+positional options hash to `encode_options:` / `decode_options:` keywords.
+Rails constructs it for you when you declare a `jsonb` column or use Active
+Record Encryption, so this only bites a project that names the class itself,
+as in `serialize :payload, coder: ActiveRecord::Coders::JSON.new(...)`. Check
+with `grep -rn "Coders::JSON" app/ lib/` — a fresh fork has no hits.
 
 ## Gemfile.lock platforms hygiene
 
