@@ -41,21 +41,25 @@ play-page bugs in the vulcan and prawn games.
   `countIf(...)` and `GROUP BY toStartOfFiveMinutes(dt)`, then read the
   windows that matter row by row.
 
-## Two lines per request
+## One line per request
 
-Every web request appears twice, a few milliseconds apart:
+Each web request is logged once, by Rails through `rails_semantic_logger`:
+`"message":"Completed #<action>"` with `"name":"<Controller>"`. It carries the
+controller, action, **params** (including the POST body), status, database
+time, and the client address and user agent (`remote_addr`, `user_agent`,
+added by `ApplicationController#append_info_to_payload`).
 
-| Written by | Recognize by | Carries |
-|---|---|---|
-| Thruster, the proxy in front of Puma (`bin/thrust` in the Dockerfile) | `"msg":"Request"` | path, status, duration, client IP and user agent, query string (`"query":"input=expl+m"`); no request body |
-| Rails, through `rails_semantic_logger` | `"message":"Completed #<action>"` and `"name":"<Controller>"` | controller, action, **params** (including the POST body), status, database time |
-
-Filter on `"message":"Completed #` to get one row per request, with params.
-Use the Thruster line for anything Rails doesn't log. For example, a request
-refused by `rate_limit` shows in Rails only as `Filter chain halted …
-rate_limiting.rb`, while Thruster shows its status. Warn lines that
+A request refused by `rate_limit` logs `Filter chain halted …
+rate_limiting.rb` and then its Completed line with status 429. Warn lines that
 controllers write themselves (`[route-preview] …`, `[news-relations] …`) are
 separate rows with their own `message`.
+
+Thruster, the proxy in front of Puma, logs no requests
+(`THRUSTER_LOG_REQUESTS: false` in `config/deploy.yml`, set 2026-11-23): each
+log line counts against the BetterStack allowance, and Rails' line carries
+what Thruster's did. A request answered before any controller runs, such as a
+static file or one rack-attack throttles, has no Completed line; rack-attack
+writes its own line for a throttle.
 
 ## What each play-page request tells you
 
@@ -80,7 +84,7 @@ names its container (`extract(raw, '"container_name":"([^"]*)"')`):
 |---|---|
 | `playempire-game-<id>` | the game's Empire server (`emp_server`), as plain text in `"message"`: "Update schedule read", "Next update at …", each update's phases ("production update (60 ETUs)", "End update …"), "Missed the update!", deity logins from the gateway ("@172.19.0.4 logged in as country #0"), and `empire-backup ok …` before each update |
 | `playempire-game-containers-<sha>` | the service that runs game containers: one line per request, such as `PUT /games/6/config 204` when the admin page writes a schedule |
-| `playempire-web-<sha>` | Rails and Thruster (above) |
+| `playempire-web-<sha>` | Rails (above); Thruster only for its own warnings |
 
 The number in `playempire-game-<id>` is the game's id, not its name; the
 game's `container_name` (admin game page) gives the mapping. To check that

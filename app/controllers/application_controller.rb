@@ -48,10 +48,12 @@ class ApplicationController < ActionController::Base
   end
 
   # Adds fields the default process_action payload omits to the
-  # "Completed #action" log entry.
+  # "Completed #action" log entry. It is the only line logged per request:
+  # Thruster's own request lines are turned off in config/deploy.yml.
   def append_info_to_payload(payload)
     super
     payload[:remote_addr]         = request.remote_ip
+    payload[:user_agent]          = request.user_agent
     payload[:resp_content_type]   = response.content_type
     payload[:resp_content_length] = response.content_length
   end

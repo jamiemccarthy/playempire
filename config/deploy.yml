@@ -112,10 +112,12 @@ env:
     # config/puma.rb gates `plugin :solid_queue` on this, so jobs run in the
     # web container instead of needing a second one.
     SOLID_QUEUE_IN_PUMA: true
-    # Thruster logs every request at info. The BetterStack free tier is 1
-    # GB/month and this app is polled continuously, so keep it to warnings.
-    # The post-deploy hook filters kamal-proxy's port-80 noise separately.
-    THRUSTER_LOG_LEVEL: warn
+    # Thruster writes a line for every request. Rails' "Completed" line covers
+    # the same request with more (params, client address, user agent), and
+    # each log line counts against the BetterStack allowance, so Thruster's
+    # are off. The post-deploy hook filters kamal-proxy's port-80 noise
+    # separately.
+    THRUSTER_LOG_REQUESTS: false
     # Where Rails reaches the gateway. See the gateway role above for the
     # other direction.
     EMPIRE_GATEWAY_URL: http://playempire-gateway:8080
