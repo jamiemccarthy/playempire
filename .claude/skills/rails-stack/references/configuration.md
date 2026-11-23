@@ -626,3 +626,34 @@ The working shape is: build a new exception of the same class with the same
 message, `set_backtrace` on *that*, and assign it back to `log.exception`.
 `config/initializers/semantic_logger.rb` in this repo already does it that way
 — read the file rather than reconstructing it from this description.
+
+### Log volume
+
+Every line Vector ships counts against the BetterStack allowance, and Vector
+adds the container's Docker labels to each one (about 400 characters), so the
+number of lines matters as much as their length. Four settings
+keep an idle site quiet (measured 2026-11-23: 2,300 web-container lines an
+hour with two idle games, about half of them Solid Cable's trim job):
+
+| Setting | Where | What it stops |
+|---|---|---|
+| `THRUSTER_LOG_REQUESTS: false` | `config/deploy.yml` | Thruster's second line for every request. Rails' Completed line carries the same, user agent included (`ApplicationController#append_info_to_payload`) |
+| `autotrim: false`, with `SolidCable::TrimJob` every 10 minutes | `config/cable.yml`, `config/recurring.yml` | a Performing and a Performed line after every broadcast |
+| `skip_before_action :track_ahoy_visit` | `Internal::` controllers, `Health::JobsController` | `[ahoy] Visit excluded` for every gateway call |
+| `ScheduledJobLogging::JOBS_LOGGED_AT_DEBUG` | `config/initializers/scheduled_job_logging.rb` | Enqueued, Performing and Performed for the jobs `config/recurring.yml` runs at least hourly; failures keep their level |
+
+To see what is filling the log, count the web container's lines by message
+on the VM (`docker logs --since 1h <container>`), grouping job lines by class:
+BetterStack keeps only three days, and nothing at all once the month's
+allowance is spent.
+
+**rails_semantic_logger replaces Rails' log subscribers** for Action
+Controller, Active Job and the rest with its own (`swap_subscriber` in its
+`engine.rb`, run in `after_initialize`), except in development, where
+`config.rails_semantic_logger.semantic = false`. A patch to Rails' own
+subscriber, such as `ActionController::LogSubscriber`, therefore does nothing
+in production; patch `RailsSemanticLogger::<Framework>::LogSubscriber`
+instead. The swap only finds a subscriber whose file has loaded by then. With
+eager loading (production, CI) they all have. In a local spec run Rails' Active
+Job subscriber loads later and stays attached, which is why
+`scheduled_job_logging.rb` requires `active_job/log_subscriber` first.
