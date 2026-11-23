@@ -135,8 +135,11 @@ the jam it should report. And folding the check into `/up` would make Kamal's
 deploy health check fail, blocking the deploy that would fix it.
 
 So a web thread answers `GET /up/jobs` by reading Solid Queue's tables, and an
-uptime monitor polls it. It answers 200 `ok`, or 503 with one line per failed
-check:
+uptime monitor polls it. It answers 200 `ok`, or 503 `unhealthy`. Anyone can
+request it, so the body never says which check failed: each failed check is
+logged at error level as one line starting `/up/jobs:`. (Upstream's reference
+copy returns the failed checks in the body; this project's controller and
+spec don't, by decision on 2026-11-22.) The checks:
 
 | Check | Fails when | Catches |
 |---|---|---|
@@ -175,8 +178,8 @@ Rules for living with it:
   the spec sends a browser User-Agent to prove the skip, because Ahoy already
   ignores rack-test's agent as a bot's. A project that removes Ahoy deletes
   those two lines.
-- Its `rescue_from StandardError` answers 503 with the error class only,
-  since a database error's message can name the host.
+- Its `rescue_from StandardError` answers the same bare 503 and logs the
+  error's class and message as `/up/jobs: check raised …`.
 - More worker threads don't replace it: they only make a jam take longer to
   arrive.
 

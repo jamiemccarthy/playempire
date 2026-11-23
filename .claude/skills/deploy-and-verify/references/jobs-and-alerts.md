@@ -3,8 +3,9 @@
 How Sentry groups alerts, and how Solid Queue's recurring and retrying jobs
 behave outside a worker.
 
-**Jobs aren't running, or the uptime monitor on `/up/jobs` is failing?** Its
-503 body names the failed check. What each check means, and the first console
+**Jobs aren't running, or the uptime monitor on `/up/jobs` is failing?** The
+503 body says only `unhealthy`; the failed checks are in the production log as
+error lines starting `/up/jobs:`. What each check means, and the first console
 queries for a jam, are in the `rails-stack` skill's
 `references/configuration.md` § "Watching the queue from outside it".
 
