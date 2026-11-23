@@ -13,6 +13,12 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+  # Deletes Action Cable messages older than cable.yml's message_retention,
+  # up to its trim_batch_size per run: 6,000 an hour, against about 600
+  # broadcasts an hour with two idle games (2026-11-23).
+  trim_cable_messages:
+    class: SolidCable::TrimJob
+    schedule: every 10 minutes
   sweep_scrollbacks:
     class: ScrollbackSweepJob
     schedule: every 2 minutes

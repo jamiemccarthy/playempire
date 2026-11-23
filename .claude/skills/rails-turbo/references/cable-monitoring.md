@@ -234,9 +234,13 @@ and read by a separate listener thread, so the table fills at its normal rate
 while delivery is completely broken. Use it to see how much traffic there is,
 never to conclude that traffic is arriving.
 
-Trimming is cheap and won't show up as load: `SolidCable::TrimJob` is invoked
-inline on every broadcast, but it returns immediately except on about 2% of
-calls, where it deletes up to `trim_batch_size` expired rows.
+Trimming is cheap and won't show up as load. This project sets `autotrim:
+false` in `config/cable.yml`, so `SolidCable::TrimJob` runs from
+`config/recurring.yml` every 10 minutes and deletes up to `trim_batch_size`
+(1000) expired rows per run. Solid Cable's default instead runs it inline on
+every broadcast, where it returns immediately except on about 2% of calls; each
+of those calls still writes a Performing and a Performed log line, which at a
+few hundred broadcasts an hour was half of this app's log volume.
 
 ## Verification status
 

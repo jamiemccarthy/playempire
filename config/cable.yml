@@ -15,3 +15,9 @@ production:
       writing: primary
   polling_interval: 0.1.seconds
   message_retention: 1.day
+  # Left on, Solid Cable runs SolidCable::TrimJob inline after every
+  # broadcast, and each run writes two log lines whether or not it deletes
+  # anything. config/recurring.yml runs it on a schedule instead; with
+  # autotrim off, each run deletes up to trim_batch_size expired messages.
+  autotrim: false
+  trim_batch_size: 1000

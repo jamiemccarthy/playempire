@@ -42,6 +42,15 @@ RSpec.describe "Recurring job schedule" do
     expect(interval_minutes(task)).to be <= 60
   end
 
+  # cable.yml turns off Solid Cable's trimming after each broadcast, so nothing
+  # else deletes expired messages (spec/config/cable_spec.rb).
+  it "trims expired Action Cable messages at least hourly" do
+    task = task_for(SolidCable::TrimJob)
+
+    expect(task).not_to be_nil
+    expect(interval_minutes(task)).to be <= 60
+  end
+
   # R-125
   it "sends the admin summary once a week" do
     task = task_for(WeeklyAdminSummaryJob)
