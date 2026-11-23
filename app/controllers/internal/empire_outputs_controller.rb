@@ -9,6 +9,11 @@ module Internal
   class EmpireOutputsController < ActionController::API
     include GatewayAuthentication
 
+    # Ahoy adds these to every controller. The gateway's calls are not visits,
+    # and Ahoy would log each one as an excluded visit.
+    skip_before_action :track_ahoy_visit
+    skip_around_action :set_ahoy_request_store
+
     before_action :authenticate_gateway
 
     def create
