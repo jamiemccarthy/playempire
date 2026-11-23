@@ -156,4 +156,62 @@ RSpec.describe CloudflareRealIp do
       expect(env["REMOTE_ADDR"]).to eq("172.17.0.3")
     end
   end
+
+  describe "client-supplied Forwarded and Client-Ip headers" do
+    it "drops both, whether or not the request came through Cloudflare" do
+      [ cloudflare_edge, not_cloudflare ].each do |peer|
+        env = call_with(
+          "REMOTE_ADDR" => "172.17.0.3",
+          "HTTP_X_FORWARDED_FOR" => peer,
+          "HTTP_CF_CONNECTING_IP" => "203.0.113.9",
+          "HTTP_FORWARDED" => "for=198.51.100.7",
+          "HTTP_CLIENT_IP" => "198.51.100.8"
+        )
+
+        expect(env).not_to have_key("HTTP_FORWARDED")
+        expect(env).not_to have_key("HTTP_CLIENT_IP")
+      end
+    end
+  end
+end
+
+RSpec.describe "CloudflareRealIp in front of ActionDispatch::RemoteIp" do
+  # What request.remote_ip reports, with the real RemoteIp middleware and its
+  # spoofing check on, as production runs it.
+  def remote_ip_for(headers)
+    inner = ->(env) { [ 200, {}, [ ActionDispatch::Request.new(env).remote_ip.to_s ] ] }
+    remote_ip = ActionDispatch::RemoteIp.new(inner, true, ActionDispatch::RemoteIp::TRUSTED_PROXIES)
+    _, _, body = CloudflareRealIp.new(remote_ip).call(Rack::MockRequest.env_for("/", headers))
+    body.first
+  end
+
+  it "reports the CF-Connecting-IP address for production's proxy chain" do
+    expect(remote_ip_for(
+      "REMOTE_ADDR" => "127.0.0.1",
+      "HTTP_X_FORWARDED_FOR" => "162.158.1.1, 172.18.0.5",
+      "HTTP_CF_CONNECTING_IP" => "203.0.113.42"
+    )).to eq("203.0.113.42")
+  end
+
+  it "reports the CF-Connecting-IP address despite spoofed Forwarded and Client-Ip headers" do
+    expect(remote_ip_for(
+      "REMOTE_ADDR" => "127.0.0.1",
+      "HTTP_X_FORWARDED_FOR" => "198.51.100.1, 162.158.1.1, 172.18.0.5",
+      "HTTP_CF_CONNECTING_IP" => "203.0.113.42",
+      "HTTP_FORWARDED" => "for=198.51.100.7",
+      "HTTP_CLIENT_IP" => "198.51.100.8"
+    )).to eq("203.0.113.42")
+  end
+end
+
+RSpec.describe "Cloudflare real-IP middleware order" do
+  it "runs before ActionDispatch::RemoteIp" do
+    stack      = Rails.application.middleware.middlewares.map { |m| m.klass.to_s }
+    cf_idx     = stack.index("CloudflareRealIp")
+    remote_idx = stack.index("ActionDispatch::RemoteIp")
+
+    expect(cf_idx).not_to be_nil, "CloudflareRealIp middleware not in stack"
+    expect(remote_idx).not_to be_nil
+    expect(cf_idx).to be < remote_idx
+  end
 end

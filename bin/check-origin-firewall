@@ -3,12 +3,14 @@
 #
 #   bin/check-origin-firewall [--ip ORIGIN_IP] [--domain DOMAIN] [--quiet]
 #
-# The app trusts the CF-Connecting-IP header without verifying it
-# (app/middleware/cloudflare_real_ip.rb). That is only safe while the Hetzner
-# firewall drops traffic to ports 80 and 443 from anything outside Cloudflare's
-# published ranges. If the origin becomes directly reachable, anyone can set
-# that header to any value, and every rate limit keyed on request.remote_ip --
-# rack-attack's login and signup throttles included -- silently stops working.
+# The app trusts the CF-Connecting-IP header on any connection from a
+# Cloudflare address (app/middleware/cloudflare_real_ip.rb). That check can't
+# tell this site's traffic from anything else leaving Cloudflare's network, so
+# it is only safe while the Hetzner firewall drops traffic to ports 80 and 443
+# from anything outside Cloudflare's published ranges. If the origin becomes
+# directly reachable, that header can be forged, and every rate limit keyed
+# on request.remote_ip -- rack-attack's login and signup throttles included --
+# silently stops working.
 #
 # Nothing about that failure is visible from inside the app: the site keeps
 # serving, the throttles keep running, and they simply stop protecting

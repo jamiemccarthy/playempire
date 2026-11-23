@@ -1,8 +1,8 @@
 require "rails_helper"
 
+# spec/support/rack_attack.rb freezes the clock at the start of a day for every
+# example here, so no burst straddles a rate-limit window.
 RSpec.describe "Rate limiting", type: :request, rack_attack: true do
-  include ActiveSupport::Testing::TimeHelpers
-
   it "throttles POST /session after 5 attempts from the same IP" do
     6.times { post session_path, params: { email_address: "nobody@example.com", password: "x" } }
 
@@ -16,12 +16,6 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
   end
 
   describe "auto-ban" do
-    # The sign-in throttle counts per minute of the clock; pin the clock to the
-    # start of a minute so the requests below all land in one window.
-    around do |example|
-      travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
-    end
-
     it "blocks an address for AUTO_BAN[:bantime] once it has been throttled AUTO_BAN[:maxretry] times in a day" do
       limit = Rack::Attack::AUTO_BAN[:maxretry]
       # The first five sign-ins in a minute pass; every one after that is throttled.
@@ -45,10 +39,6 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
   end
 
   describe "the generic per-address throttle" do
-    around do |example|
-      travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
-    end
-
     it "leaves the /rate_limited page itself unthrottled and uncounted toward the auto-ban" do
       301.times { get "/up" }
       expect(response).to redirect_to("/rate_limited")
@@ -84,13 +74,6 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
 
     # One more request than the generic per-IP limit (300 per 5 minutes).
     let(:over_limit) { 301 }
-
-    # Rack::Attack counts per 5-minute window of the clock, so 301 requests
-    # that straddle a window boundary would be split across two counters.
-    # Pin the clock to the start of a window.
-    around do |example|
-      travel_to(Time.utc(2026, 10, 20, 12, 0, 0)) { example.run }
-    end
 
     before do
       allow(ENV).to receive(:[]).and_call_original

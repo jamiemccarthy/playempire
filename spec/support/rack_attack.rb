@@ -3,6 +3,8 @@
 Rack::Attack.enabled = false
 
 RSpec.configure do |config|
+  config.include ActiveSupport::Testing::TimeHelpers, :rack_attack
+
   config.before(:each, :rack_attack) do
     Rack::Attack.enabled = true
     # Rack::Attack.cache.store defaults to Rails.cache, which is
@@ -12,9 +14,14 @@ RSpec.configure do |config|
     # rack_attack.rb's own comments already document.
     @original_rack_attack_store = Rack::Attack.cache.store
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+    # Rack::Attack counts in fixed clock windows (a minute, an hour, a day). Start
+    # every one together, frozen, so a spec's requests can't fall either side of a
+    # boundary and be counted apart.
+    travel_to Time.current.utc.beginning_of_day
   end
 
   config.after(:each, :rack_attack) do
+    travel_back
     Rack::Attack.enabled = false
     Rack::Attack.cache.store = @original_rack_attack_store
   end

@@ -13,6 +13,13 @@ class CloudflareRealIp
   HEADER = "HTTP_CF_CONNECTING_IP".freeze
   FORWARDED_FOR = "HTTP_X_FORWARDED_FOR".freeze
 
+  # Headers a client can send that ActionDispatch::RemoteIp also reads. Nothing
+  # in our own proxy chain sets them. Left in place, a value that disagrees with
+  # X-Forwarded-For makes Rails raise IpSpoofAttackError (a 500 for that
+  # visitor) on 8.1.4.1, and on 8.1.0–8.1.4 let the visitor choose their own
+  # request.remote_ip.
+  CLIENT_SUPPLIED_IP_HEADERS = %w[HTTP_FORWARDED HTTP_CLIENT_IP].freeze
+
   # https://www.cloudflare.com/ips-v4/ and /ips-v6/ — fetched 2026-08-17.
   # Cloudflare changes these rarely; re-check if origin traffic starts
   # showing edge addresses as the client IP.
@@ -46,6 +53,8 @@ class CloudflareRealIp
   end
 
   def call(env)
+    CLIENT_SUPPLIED_IP_HEADERS.each { |name| env.delete(name) }
+
     if (real_ip = trusted_client_ip(env))
       env["REMOTE_ADDR"] = real_ip
       # Rewrite X-Forwarded-For too. ActionDispatch::RemoteIp walks the

@@ -1,4 +1,5 @@
 require "open3"
+require "shellwords"
 require "fileutils"
 
 # rspec:claude — run RSpec with full output logged for review.
@@ -6,6 +7,7 @@ require "fileutils"
 # Usage:
 #   bundle exec rake rspec:claude                                  # full suite
 #   bundle exec rake rspec:claude ARGS="spec/models/foo_spec.rb"  # specific file(s)
+#   bundle exec rake rspec:claude ARGS="spec/foo_spec.rb -e 'does a thing'"  # one example by name
 #   bundle exec rake rspec:claude ARGS="--seed 1234"              # specific seed
 #   bundle exec rake rspec:claude ARGS="--seed 1234 --bisect"     # bisect a failure
 #
@@ -19,6 +21,12 @@ require "fileutils"
 #   Files older than 30 days are purged automatically on each run.
 #   When a log file is deleted, any Capybara screenshot PNGs it references
 #   are also deleted (prevents orphaned screenshots from accumulating).
+#
+# CSS:
+#   System specs load app/assets/builds/*.css as it is on disk. Only bin/dev's
+#   watcher, dartsass:build, or test:prepare (which bare RSpec never runs)
+#   rebuild it, so the task runs dartsass:build first whenever a stylesheet is
+#   newer than the build, or there is no build yet.
 #
 # Coverage:
 #   If you use SimpleCov, gate it on `unless ENV["NO_COVERAGE"]` in
@@ -38,13 +46,16 @@ namespace :rspec do
       delete_log_and_screenshots(f)
     end
 
+    build_css_if_stale
+
     extra_args = ENV.fetch("ARGS", "")
     # Always pass --order random so RSpec prints "Randomized with seed N" in its
     # output, making the seed capturable for bisect/replay.  config.order = :random
     # in spec_helper randomises the run but doesn't print the seed; the CLI flag does.
     # Skip if the caller already specified --order (e.g. ARGS="--order defined").
     order_flag = extra_args.include?("--order") ? [] : [ "--order", "random" ]
-    cmd        = [ "bundle", "exec", "rspec", *order_flag, *extra_args.split ]
+    # Split the way a shell does, so a quoted argument such as -e 'some name' stays whole.
+    cmd        = [ "bundle", "exec", "rspec", *order_flag, *Shellwords.split(extra_args) ]
     started_at = Time.now
 
     # NO_COVERAGE=1 disables SimpleCov — faster runs, no coverage/ churn.
@@ -86,6 +97,26 @@ namespace :rspec do
 end
 
 private
+
+# Rebuild the CSS when any stylesheet is newer than the oldest built file, or
+# nothing has been built. Takes about a second; skipped when the build is
+# current.
+def build_css_if_stale
+  sources = Dir.glob(Rails.root.join("app/assets/stylesheets/**/*.{scss,sass,css}"))
+  return if sources.empty?
+
+  builds = Dir.glob(Rails.root.join("app/assets/builds/*.css"))
+  return if builds.any? && sources.map { File.mtime(it) }.max <= builds.map { File.mtime(it) }.min
+
+  output, status = Open3.capture2e("bin/rails", "dartsass:build", chdir: Rails.root.to_s)
+  if status.success?
+    puts "CSS    rebuilt: app/assets/builds/ was missing or older than a stylesheet"
+  else
+    puts "RED  dartsass:build failed, so specs were not run"
+    puts output
+    exit 1
+  end
+end
 
 # Delete a log file and any Capybara screenshot PNGs it references.
 # Screenshot paths appear on lines like:
