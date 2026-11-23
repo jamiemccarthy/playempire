@@ -55,6 +55,7 @@ C source (`~/Projects/empserver-docker`).
 ### D-75 Each use of the deity session logs in and out; none is kept open — *Decided*
 - **Alternatives:** one deity session per game, kept open for the game's life, with every caller taking turns on it.
 - **Why:** nothing has to notice a dead session and log in again after the gateway, the game's container or the connection restarts, and a fault there can't leave jobs quietly failing. Callers take turns under the D-9 lock either way, so a kept session would make nothing faster for players; it would save only the logins, about one a minute per running game for **refresh status**. Revisit if those logins show up as a measurable cost.
+- **Known gap (#107):** each login's output is posted to Rails like a player's, so it is saved to POGO's scrollback and broadcast to a stream no page reads, and each login and logout writes lines to the game server's log, which reaches BetterStack.
 
 ## Secrets
 
