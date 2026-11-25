@@ -122,7 +122,16 @@ name resolves from the job's environment. On the laptop `.kamal/secrets` holds
 real values, so nothing is read from the environment and `kamal console` works
 with no setup beyond `cd`.
 
-Two consequences that catch people:
+Three consequences that catch people:
+
+- **The laptop's `.kamal/secrets` feeds only `kamal` commands run from the
+  laptop.** A deploy from GitHub Actions ignores it. So a rotated key reaches
+  production in two steps: save it as the `production` environment secret,
+  then redeploy. The container keeps the old value until that deploy. If the
+  same name also exists as a repository secret, delete that copy rather than
+  updating it too (`references/github-secrets.md`). To see which key the
+  container now holds, without printing it, see `deploy-and-verify`'s
+  `references/secrets-in-production.md` § Which value the container holds.
 
 - **`config/deploy.yml` is the gate at the end.** A name present in the secrets
   files but absent from `env: secret:` never reaches the container. Going the

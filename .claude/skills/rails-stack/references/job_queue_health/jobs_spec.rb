@@ -26,10 +26,19 @@ RSpec.describe "GET /up/jobs", type: :request do
   end
 
   let!(:worker) { heartbeating("Worker") }
+  let(:logged_errors) { [] }
 
   before do
     heartbeating("Dispatcher")
     heartbeating("Scheduler")
+    allow(Rails.logger).to receive(:error) { |message| logged_errors << message }
+  end
+
+  # The response says only "unhealthy", since anyone can request it; the failed checks go to the log.
+  def expect_unhealthy(*problems)
+    expect(response).to have_http_status(:service_unavailable)
+    expect(response.body).to eq("unhealthy")
+    expect(logged_errors).to eq(problems.map { |problem| "/up/jobs: #{problem}" })
   end
 
   it "answers ok when every queue process is heartbeating and nothing is waiting or overdue" do
@@ -47,8 +56,7 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     get "/up/jobs"
 
-    expect(response).to have_http_status(:service_unavailable)
-    expect(response.body).to eq("Worker: no heartbeat in the last 5 minutes")
+    expect_unhealthy("Worker: no heartbeat in the last 5 minutes")
   end
 
   it "fails when the dispatcher or scheduler is missing" do
@@ -56,11 +64,8 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     get "/up/jobs"
 
-    expect(response).to have_http_status(:service_unavailable)
-    expect(response.body.lines.map(&:chomp)).to eq([
-      "Dispatcher: no heartbeat in the last 5 minutes",
-      "Scheduler: no heartbeat in the last 5 minutes"
-    ])
+    expect_unhealthy("Dispatcher: no heartbeat in the last 5 minutes",
+                     "Scheduler: no heartbeat in the last 5 minutes")
   end
 
   it "fails when a job due now has waited more than 30 minutes to start" do
@@ -68,8 +73,7 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     get "/up/jobs"
 
-    expect(response).to have_http_status(:service_unavailable)
-    expect(response.body).to eq("Queue stalled: a job has waited 31 minutes to start")
+    expect_unhealthy("Queue stalled: a job has waited 31 minutes to start")
   end
 
   it "ignores a job scheduled for later" do
@@ -86,8 +90,7 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     get "/up/jobs"
 
-    expect(response).to have_http_status(:service_unavailable)
-    expect(response.body).to eq("SomeJob: running for 61 minutes, limit 60")
+    expect_unhealthy("SomeJob: running for 61 minutes, limit 60")
   end
 
   it "uses a job class's own max_runtime" do
@@ -99,8 +102,7 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     SolidQueue::ClaimedExecution.update_all(created_at: 12.hours.ago - 1.minute)
     get "/up/jobs"
-    expect(response).to have_http_status(:service_unavailable)
-    expect(response.body).to eq("LongReportJob: running for 721 minutes, limit 720")
+    expect_unhealthy("LongReportJob: running for 721 minutes, limit 720")
   end
 
   it "uses the default limit for a job class that no longer exists" do
@@ -108,16 +110,17 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     get "/up/jobs"
 
-    expect(response.body).to eq("RemovedLongAgoJob: running for 61 minutes, limit 60")
+    expect_unhealthy("RemovedLongAgoJob: running for 61 minutes, limit 60")
   end
 
-  it "answers 503 naming only the error class when a check raises" do
+  it "answers a bare 503 when a check raises, and logs the error" do
     allow(JobQueueHealth).to receive(:problems).and_raise(ActiveRecord::ConnectionNotEstablished, "secret host")
 
     get "/up/jobs"
 
     expect(response).to have_http_status(:service_unavailable)
-    expect(response.body).to eq("Check failed: ActiveRecord::ConnectionNotEstablished")
+    expect(response.body).to eq("unhealthy")
+    expect(logged_errors).to eq([ "/up/jobs: check raised ActiveRecord::ConnectionNotEstablished: secret host" ])
   end
 
   # A browser user agent, since Ahoy already ignores the test client's as a bot's.

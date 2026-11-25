@@ -19,8 +19,9 @@ each page rendered.
    refuses a server that was started from a different directory, since signing
    in there would create the session here and send its cookie to the other
    app. If this app isn't running, and the user asked to see it, start
-   `bin/dev` in the background and stop it afterwards (see CLAUDE.md
-   § Database reset for stopping it). If another project holds the port, run
+   `bin/dev` in the background and stop it afterwards (the `rails-stack`
+   skill's `references/local-dev-troubleshooting.md` § "Dev server won't die"
+   covers stopping it). If another project holds the port, run
    this one on a free port (`bin/rails server -p <port>`) and pass
    `BASE_URL=http://localhost:<port>`. Don't open a desktop browser.
 2. **Ask which account to sign in as**, unless the user already said. Never

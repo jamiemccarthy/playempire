@@ -303,7 +303,7 @@ Symptom shape: the page renders, the WebSocket connects and `confirm_subscriptio
 
 Order to investigate, cheapest first:
 
-1. **Confirm broadcasts are being written to the DB.** Count the rows `solid_cable_messages` gained for the stream in the last minute (`channel` holds the stream name; see `cable-monitoring.md` for the query). If the expected broadcasts are there, writes are fine and the problem is downstream (delivery). If they aren't, the problem is upstream (callback didn't fire, wrong stream, etc.). With Solid Cable's default `autotrim`, each broadcast also logs a `Performing/Performed SolidCable::TrimJob` pair, but this project turns that off (`config/cable.yml`), so the logs show no per-broadcast line.
+1. **Confirm broadcasts are being written to the DB.** Count the rows `solid_cable_messages` gained for the stream in the last minute (`channel` holds the stream name; `cable-monitoring.md` § "Broadcast volume" has the query). If the expected broadcasts are there, writes are fine and the problem is downstream (delivery). If they aren't, the problem is upstream (callback didn't fire, wrong stream, etc.). The logs don't answer this: this project turns off (`config/cable.yml`) Solid Cable's `autotrim`, which is what logged a `SolidCable::TrimJob` pair per broadcast (`cable-monitoring.md` § "Trimming on a schedule").
 
 2. **Capture stderr in your log pipeline.** SolidCable's listener runs in a background Ruby thread with `Thread.current.report_on_exception = true`, which writes uncaught exceptions to `$stderr`. BetterStack's Vector setup captures stdout only by default, so a dying listener thread is **invisible** — you see successful writes and silent non-delivery. Merge stderr → stdout at the container entrypoint:
    ```bash

@@ -241,6 +241,33 @@ ps -eo pid,ppid,pgid,command | grep -E "foreman|puma|dartsass|solid-queue|dart-s
 # TERM anything still listed, by pid
 ```
 
+## Database reset
+
+```bash
+rails db:reset                                    # development: drop + create + migrate + seed
+rails db:reset RAILS_ENV=test                     # test
+rails db:drop db:create db:migrate RAILS_ENV=test # skip seeds
+```
+
+If `db:drop` fails with "database is being accessed by other users," stop the dev
+server first — § Dev server won't die, above.
+
+## A backgrounded `rails runner` job looks dead to `pgrep`
+
+`bin/rails runner path/to/script.rb` replaces its own command line with the **absolute path of the script and nothing else** — the words `ruby`, `bin/rails` and `runner` are gone. So checks like `pgrep -f ruby` report a running job as absent.
+
+Capture the PID at launch and ask the kernel instead:
+
+```bash
+bin/rails runner foo.rb > foo.log 2>&1 &
+echo $! > foo.pid
+
+kill -0 "$(cat foo.pid)" && echo alive   # exit 0 means the process exists
+ls -l foo.log                            # or: is the output still growing?
+```
+
+If all you have is a name, `pgrep -f <script-basename>` should match — but a zero result there means "didn't find it," not "it's gone."
+
 ## Your own Chrome won't open after a test run was interrupted
 
 **Symptom (macOS):** launching Chrome.app shows no window, and Quit from the

@@ -135,11 +135,12 @@ the jam it should report. And folding the check into `/up` would make Kamal's
 deploy health check fail, blocking the deploy that would fix it.
 
 So a web thread answers `GET /up/jobs` by reading Solid Queue's tables, and an
-uptime monitor polls it. It answers 200 `ok`, or 503 `unhealthy`. Anyone can
-request it, so the body never says which check failed: each failed check is
-logged at error level as one line starting `/up/jobs:`. (Upstream's reference
-copy returns the failed checks in the body; this project's controller and
-spec don't, by decision on 2026-11-22.) The checks:
+uptime monitor polls it. It answers 200 `ok`, or 503 `unhealthy`. The path is
+public, since an uptime monitor has to reach it, so the response doesn't say
+which check failed. Each failure goes to the log at error level as
+`/up/jobs: <problem>`, and in production that log is in Better Stack.
+`Rails::Rack::SilenceRequest` (`config.silence_healthcheck_path`, below) mutes
+only lines below error level, so these lines still get through. The checks:
 
 | Check | Fails when | Catches |
 |---|---|---|
@@ -180,6 +181,11 @@ Rules for living with it:
   those two lines.
 - Its `rescue_from StandardError` answers the same bare 503 and logs the
   error's class and message as `/up/jobs: check raised …`.
+- To have the alert itself say what failed, the alternative is a token the
+  monitor sends, compared with `ActiveSupport::SecurityUtils.secure_compare`
+  against an environment variable. That would let the 503 body list the
+  failed checks again, but it adds one more production secret. This project
+  chose the bare 503 on 2026-11-22.
 - More worker threads don't replace it: they only make a jam take longer to
   arrive.
 
@@ -446,6 +452,57 @@ Verified against kamal 2.12.0 on 2026-09-13:
 `Kamal::Utils.optionize({"ulimit" => "core=0"})` returns
 `["--ulimit", "\"core=0\""]`, which reaches `docker run` as written.
 
+## Two editors: Claude Code and opencode
+
+This repo is set up to be opened in either, and most configuration is shared
+rather than duplicated. CLAUDE.md § Two editors states the rules; this section
+is the detail behind them. Checked against opencode 1.18.32 on 2026-10-04, and
+the skills again on 2.0.30 on 2026-10-27. `opencode debug config` shows the
+config files it read, and
+`opencode api skill.list --param "location[directory]=$PWD"` the skills it found
+(in 1.x the second was `opencode debug skill`). They are the way to re-check
+after an opencode upgrade — what it reads out of `.claude/` is its choice, not
+something this repo controls.
+
+**Shared. Do not write a second copy.**
+
+- **CLAUDE.md.** opencode loads `AGENTS.md`, then `CLAUDE.md`, then
+  `CONTEXT.md`, so there is no `AGENTS.md` here and there should not be. The
+  `OPENCODE_DISABLE_CLAUDE_CODE` environment variable turns that off; leave it
+  unset.
+- **`.claude/skills/**/SKILL.md`.** opencode scans `.claude/skills` as well as
+  its own `.opencode/skills`, so every skill works in both.
+
+**Per-editor, and has to be kept in step by hand.**
+
+| | Claude Code | opencode |
+|---|---|---|
+| Secret command guard | `.claude/hooks/deny-secret-reads.py` | `.opencode/plugins/deny-secret-reads.ts` |
+| Secret path denials | `.claude/settings.json` | `.opencode/opencode.json` |
+| MCP servers | `.mcp.json` | `mcp` block in `.opencode/opencode.json` |
+
+The guard is the one that matters — see CLAUDE.md § Secrets for the two copies
+and the rule about changing them together. opencode reads neither `.claude/settings.json` nor `.mcp.json`,
+so a server added to `.mcp.json` is invisible there until it is also written
+into `.opencode/opencode.json` (the shape differs: `mcpServers` with
+`"type": "http"` becomes `mcp` with `"type": "remote"`).
+
+**Both editors ask before running a shell command.** `.claude/settings.json`
+carries only Read denials and no Bash allowlist, so Claude Code asks.
+`.opencode/opencode.json` sets `"bash": {"*": "ask"}` explicitly. With no
+`bash` key, `opencode debug config` lists no shell rule at all, so it can't
+show what opencode's built-in default would do; the explicit rule shows up
+there as `{"action": "shell", "resource": "*", "effect": "ask"}` (opencode
+2.2.5, 2026-11-24). Keep the two symmetric: a difference here means
+unattended command execution in one editor and not the other, which nobody
+notices until it matters. This setting governs destructive commands, not
+secret disclosure. The command guard runs from a before-execution hook
+(`tool.execute.before` in opencode 1.x, `execute.before` on the tool domain in
+2.x), which fires ahead of the tool body whatever the permission says.
+
+**Ruby language support in opencode depends on the `lsp` block in
+`.opencode/opencode.json`** — see the next section before changing it.
+
 ## opencode's Ruby language server
 
 `.opencode/opencode.json` carries an explicit `lsp` block, and Ruby language
@@ -642,10 +699,14 @@ hour with two idle games, about half of them Solid Cable's trim job):
 | `skip_before_action :track_ahoy_visit` | `Internal::` controllers, `Health::JobsController` | `[ahoy] Visit excluded` for every gateway call |
 | `ScheduledJobLogging::JOBS_LOGGED_AT_DEBUG` | `config/initializers/scheduled_job_logging.rb` | Enqueued, Performing and Performed for the jobs `config/recurring.yml` runs at least hourly; failures keep their level |
 
-To see what is filling the log, count the web container's lines by message
-on the VM (`docker logs --since 1h <container>`), grouping job lines by class:
-BetterStack keeps only three days, and nothing at all once the month's
-allowance is spent.
+To see what is filling the log, the `deploy-and-verify` skill's
+`references/log-volume.md` counts an hour of the web container's lines on the
+VM, grouped by logger and message: BetterStack keeps only three days, and
+nothing at all once the month's allowance is spent.
+
+Thruster 0.1.26 has no log-level setting. Its README lists `LOG_REQUESTS`, and
+any of its variables may carry a `THRUSTER_` prefix, so `THRUSTER_LOG_LEVEL`
+is ignored without a warning.
 
 **rails_semantic_logger replaces Rails' log subscribers** for Action
 Controller, Active Job and the rest with its own (`swap_subscriber` in its

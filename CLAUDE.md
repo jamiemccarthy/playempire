@@ -355,11 +355,17 @@ A secret printed to a terminal is in the session transcript permanently, and the
 
   **Keep the two in sync.** They are hand-ported to each other and share no source, so a change to the path pattern, the safe-verb list, the segment splitting, or the heredoc handling has to land in both, with the matching case added to both suites. Let them drift and the guard's behavior depends on which editor is open, with nothing announcing the difference. Run both suites after editing either — the allow cases matter as much as the block cases, since a guard that blocks ordinary setup work gets switched off and then protects nothing.
 
-  Two behaviors worth knowing, both shared by the copies. Each `;`-separated segment is judged on its own, so an `echo` label that spells one of those paths blocks the whole line even when the command it labels is allowed — run `bin/secrets` without a label in front. And the committed `.kamal/secrets-common` is exempt, because every line in it is `NAME=$NAME` and it holds nothing to disclose. In `opencode.json` that exemption is what the two narrow globs `*.kamal/secrets` and `*.kamal/secrets.*` are for; a single `*.kamal/secrets*` would block the committed file and break ordinary setup work.
+  Three behaviors worth knowing, all shared by the copies. A shell call whose command the guard can't read (missing, not a string, or input that isn't JSON) is refused, not allowed: if an editor update changes what it hands the guard, everything stops working that day, instead of the guard silently passing everything. Each `;`-separated segment is judged on its own, so an `echo` label that spells one of those paths blocks the whole line even when the command it labels is allowed — run `bin/secrets` without a label in front. And the committed `.kamal/secrets-common` is exempt, because every line in it is `NAME=$NAME` and it holds nothing to disclose. In `opencode.json` that exemption is what the two narrow globs `*.kamal/secrets` and `*.kamal/secrets.*` are for; a single `*.kamal/secrets*` would block the committed file and break ordinary setup work.
 
   One check exists only in the opencode copy. opencode's `grep` permission matches the search regex rather than a path, and a grep with an `include` glob searches gitignored files too (even `include: "*"` reaches `.env`), so the plugin rejects a grep whose `path` or `include` reaches a secret file (checked against opencode 1.18.32 and its ripgrep flags on 2026-10-04). Claude Code needs no equivalent, because it applies the Read denials in `.claude/settings.json` to its own Grep tool.
 
-  An opencode plugin that fails to load produces only a `WARN` line in opencode's log, and the guard is then simply absent. After changing the plugin or upgrading opencode, run `opencode reload` and check the log (`opencode debug paths` shows where it is) for `failed to load plugin` next to `deny-secret-reads.ts`. Checked on opencode 2.0.30, 2026-10-27, where the log is `~/.local/share/opencode/log/opencode.log`.
+  An opencode plugin that fails to load produces only a `WARN` line in opencode's log, and the guard is then simply absent. After changing the plugin or upgrading opencode, load it and read what opencode says:
+
+  ```bash
+  opencode debug agents --standalone --print-logs --log-level info 2>&1 >/dev/null | grep -i plugin
+  ```
+
+  A `loading plugin` line naming `deny-secret-reads.ts` with no `failed to load plugin` after it means it loaded. Checked on opencode 2.2.5, 2026-11-23. On that version `opencode reload` loads nothing unless an opencode server is already running, so it is not a check on its own.
 - `bin/secrets` is the safe outlet:
 
   ```bash
@@ -430,51 +436,24 @@ When the answer is "yes, we need one," load the `rails-stack` skill — `referen
 
 ## Two editors: Claude Code and opencode
 
-This repo is set up to be opened in either, and most configuration is shared
-rather than duplicated. Checked against opencode 1.18.32 on 2026-10-04, and the
-skills again on 2.0.30 on 2026-10-27. `opencode debug config` shows the config
-files it read, and `opencode api skill.list --param "location[directory]=$PWD"`
-the skills it found (in 1.x the second was `opencode debug skill`). They are the
-way to re-check after an opencode upgrade — what it reads out of `.claude/` is
-its choice, not something this repo controls.
+This repo can be opened in either. Most configuration is shared; some has to be
+kept in step by hand.
 
-**Shared. Do not write a second copy.**
+- **Shared — do not write a second copy.** opencode reads this file (so there
+  is no `AGENTS.md`, and there should not be) and the skills under
+  `.claude/skills/`.
+- **Per-editor, kept in step by hand:** the secret command guard and its path
+  denials (§ Secrets), and MCP servers (`.mcp.json` for Claude Code, the `mcp`
+  block in `.opencode/opencode.json` for opencode — a server added to one is
+  invisible to the other).
+- **Both editors ask before running a shell command.** Keep it that way in
+  both: no Bash allowlist in `.claude/settings.json`, and `"bash": {"*":
+  "ask"}` in `.opencode/opencode.json`, written out rather than left to
+  opencode's default.
 
-- **This file.** opencode loads `AGENTS.md`, then `CLAUDE.md`, then
-  `CONTEXT.md`, so there is no `AGENTS.md` here and there should not be. The
-  `OPENCODE_DISABLE_CLAUDE_CODE` environment variable turns that off; leave it
-  unset.
-- **`.claude/skills/**/SKILL.md`.** opencode scans `.claude/skills` as well as
-  its own `.opencode/skills`, so every skill in the table below works in both.
-
-**Per-editor, and has to be kept in step by hand.**
-
-| | Claude Code | opencode |
-|---|---|---|
-| Secret command guard | `.claude/hooks/deny-secret-reads.py` | `.opencode/plugins/deny-secret-reads.ts` |
-| Secret path denials | `.claude/settings.json` | `.opencode/opencode.json` |
-| MCP servers | `.mcp.json` | `mcp` block in `.opencode/opencode.json` |
-
-The guard is the one that matters — see § Secrets above for the two copies and
-the rule about changing them together. opencode reads neither
-`.claude/settings.json` nor `.mcp.json`, so a server added to `.mcp.json` is
-invisible there until it is also written into `.opencode/opencode.json` (the
-shape differs: `mcpServers` with `"type": "http"` becomes `mcp` with
-`"type": "remote"`).
-
-**The two editors ask before running commands differently, on purpose.**
-`.opencode/opencode.json` has `"bash": {"*": "allow"}`, so opencode runs any
-command without asking; `.claude/settings.json` carries only Read denials and
-no Bash allowlist, so Claude Code asks. That setting governs destructive
-commands, not secret disclosure: the opencode guard runs from a
-before-execution hook (`tool.execute.before` in opencode 1.x, `execute.before`
-on the tool domain in 2.x), which fires ahead of the tool body whatever the
-permission says, so the allow-all does not weaken the secret protection.
-
-**Ruby language support in opencode depends on the `lsp` block in
-`.opencode/opencode.json`** — see the `rails-stack` skill's
-`references/configuration.md` § "opencode's Ruby language server" before
-changing it.
+Before changing any of this, or after an opencode upgrade, read the
+`rails-stack` skill's `references/configuration.md` § Two editors (and
+§ "opencode's Ruby language server" before touching the `lsp` block).
 
 ## Gotchas — where to look
 
@@ -522,41 +501,4 @@ The few items that don't fit any of the above:
 - Every CI gate runs in `RAILS_ENV=test`. A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "Every gate runs in `RAILS_ENV=test`".
 - The app trusts `CF-Connecting-IP` on any connection from a Cloudflare address (`app/middleware/cloudflare_real_ip.rb`). That check can't tell this site's traffic from anything else leaving Cloudflare's network, so it is only safe while the Hetzner firewall keeps ports 80 and 443 closed to everything but Cloudflare. `dotenv bin/check-origin-firewall` checks that, exiting 1 if the origin is directly reachable and 2 if it could not tell — 2 is not a pass. Run it after touching DNS, the firewall, or Cloudflare's proxy settings; the failure is invisible from inside the app, because every rate limit keyed on `request.remote_ip` simply stops protecting anything.
 - `bin/check-game-containers` checks, over SSH, that every running game container on the production host is locked down (D-20): unprivileged, no shell, and able to reach only the gateway and other games. It exits 1 on a failed check and 2 when it couldn't check, which includes there being no running game. Run it after changing `ContainerManager`, the game image, the network, or the hook that sets them up.
-
-### Supervising a backgrounded `rails runner` job
-
-`bin/rails runner path/to/script.rb` replaces its own command line with the **absolute path of the script and nothing else** — the words `ruby`, `bin/rails` and `runner` are gone. So checks like `pgrep -f ruby` report a running job as absent.
-
-Capture the PID at launch and ask the kernel instead:
-
-```bash
-bin/rails runner foo.rb > foo.log 2>&1 &
-echo $! > foo.pid
-
-kill -0 "$(cat foo.pid)" && echo alive   # exit 0 means the process exists
-ls -l foo.log                            # or: is the output still growing?
-```
-
-If all you have is a name, `pgrep -f <script-basename>` should match — but a zero result there means "didn't find it," not "it's gone."
-
-### Database reset
-
-```bash
-rails db:reset                                    # development: drop + create + migrate + seed
-rails db:reset RAILS_ENV=test                     # test
-rails db:drop db:create db:migrate RAILS_ENV=test # skip seeds
-```
-
-If `db:drop` fails with "database is being accessed by other users," stop the dev
-server first. `bin/dev` execs its real command, so its own name never appears in a
-live process and `pkill -f "bin/dev"` matches nothing. Find it by port and signal the
-whole process group, which catches the css watcher and Solid Queue worker too:
-
-```bash
-PGID=$(ps -o pgid= -p "$(lsof -ti :3000 -sTCP:LISTEN)" | tr -d ' ')
-kill -TERM -"$PGID"
-```
-
-See the `rails-stack` skill's `references/local-dev-troubleshooting.md` § "Dev server
-won't die" for the fallback when nothing holds the port, and for orphaned processes,
-which no longer belong to a group you can reach this way.
+- `pgrep -f ruby` reports a running `bin/rails runner` job as absent, and `pkill -f "bin/dev"` matches nothing: both programs replace their own command line. Resetting a database, stopping the dev server, and checking on a backgrounded runner job are in the `rails-stack` skill's `references/local-dev-troubleshooting.md`.

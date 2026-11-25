@@ -234,13 +234,45 @@ and read by a separate listener thread, so the table fills at its normal rate
 while delivery is completely broken. Use it to see how much traffic there is,
 never to conclude that traffic is arriving.
 
-Trimming is cheap and won't show up as load. This project sets `autotrim:
-false` in `config/cable.yml`, so `SolidCable::TrimJob` runs from
-`config/recurring.yml` every 10 minutes and deletes up to `trim_batch_size`
-(1000) expired rows per run. Solid Cable's default instead runs it inline on
-every broadcast, where it returns immediately except on about 2% of calls; each
-of those calls still writes a Performing and a Performed log line, which at a
-few hundred broadcasts an hour was half of this app's log volume.
+## Trimming on a schedule: `autotrim: false`
+
+Solid Cable deletes messages older than `message_retention` with
+`SolidCable::TrimJob`. By default it runs that job inline after every
+broadcast. The job returns at once on about 98% of those calls, but Active Job
+logs a `Performing` and a `Performed` line for every one, so an app that
+broadcasts a few hundred times an hour writes twice that many log lines doing
+nothing. In this app that was half its production log (2026-11-23).
+
+This project turns it off and runs the job on a schedule instead. In the
+`production:` section of `config/cable.yml`:
+
+```yaml
+  autotrim: false
+  trim_batch_size: 1000
+```
+
+and in the `production:` section of `config/recurring.yml`:
+
+```yaml
+  trim_cable_messages:
+    class: SolidCable::TrimJob
+    schedule: every 10 minutes
+```
+
+With `autotrim: false`, every run trims, deleting up to `trim_batch_size`
+expired rows: 6,000 an hour at these numbers. If the app broadcasts more than
+that, raise `trim_batch_size` or run the job more often, or the table grows
+without limit. The
+broadcast-rate query above, multiplied by 60, is the hourly figure to compare.
+(solid_cable 4.0.2, `lib/solid_cable.rb` and `app/jobs/solid_cable/trim_job.rb`.)
+
+`spec/config/cable_spec.rb` checks all three settings (`references/cable_trim_spec.rb`
+is the template copy). It has to replace `SolidCable`'s config with
+the production section minus `connects_to`: the test environment never loads
+that section, and `connects_to` names a database the test environment doesn't
+have.
+
+Trimming won't show up as load either way.
 
 ## Verification status
 

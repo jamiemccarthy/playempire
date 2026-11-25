@@ -53,9 +53,10 @@ before acting on a strongly worded statement here:
 | Logged client IPs are Cloudflare addresses, rack-attack banned a real visitor, or an `IpSpoofAttackError` | `references/configuration.md` § Cloudflare and the firewall (the middleware is `references/cloudflare_real_ip.rb`) |
 | Jobs stopped running, `/up/jobs` answers 503, or adding a job that legitimately runs over an hour | `references/configuration.md` § Watching the queue from outside it |
 | Reading a `config.x` setting with a fallback, or a `config.x` value that is never nil | `references/configuration.md` § `config.x` |
+| Scheduled jobs filling the log, Thruster's request line, or a patch to a Rails log subscriber that has no effect | `references/configuration.md` § Log volume (installed here as `config/initializers/scheduled_job_logging.rb`; the template copy is `references/scheduled_job_logging/`) |
 | Copying production tables into the development database | `references/production-data-in-development.md` |
 | Adding a step to a scheduled import that skips unchanged downloads | `references/configuration.md` § Adding a step to an existing import |
-| Local dev is broken — Postgres, dartsass, `bin/dev`, devcontainers, spec environment mismatch, your own Chrome won't open after a test run | `references/local-dev-troubleshooting.md` |
+| Local dev is broken — Postgres, dartsass, `bin/dev`, devcontainers, spec environment mismatch, your own Chrome won't open after a test run; resetting a database; checking on a backgrounded `rails runner` job | `references/local-dev-troubleshooting.md` |
 | A stack choice just changed (service dropped, provider switched, Postgres major bumped) and the docs may still describe the old one | `references/changing-a-stack-choice.md` |
 | Generating or transforming images — what fonts the production image has, ruby-vips metadata, joining many frames without exhausting memory | `references/image-processing.md` |
 
@@ -73,7 +74,8 @@ file for a gem or service lands in the right reference.
 - **`configuration.md`** — Active Storage and R2, assets in the Docker build,
   background jobs, `database.yml` vs `DATABASE_URL`, `force_ssl` / `config.hosts`
   / `/up`, Cloudflare and the origin firewall, Cloudflare Email Routing and SPF,
-  core dumps, opencode's Ruby language server, secrets tiers, logging.
+  core dumps, the two editors (Claude Code and opencode) and what each reads,
+  opencode's Ruby language server, secrets tiers, logging.
 - **`gem-shortlist.md`** — what Rails 8 does without a gem; discard, pg_search,
   scenic, store_attribute / store_model, groupdate, postgresql_cursor,
   data_migrate, action_policy, pay, retriable, nanoid, view_component,
@@ -82,7 +84,8 @@ file for a gem or service lands in the right reference.
 - **`local-dev-troubleshooting.md`** — Docker Postgres, dartsass, devcontainers,
   the production image on Apple Silicon, `EnvironmentMismatchError`,
   `AEAD authentication tag verification failed`, port 5000 / AirPlay, a dev
-  server that won't die, a leftover test Chrome that stops your own Chrome
+  server that won't die, database reset, a backgrounded `rails runner` job
+  that `pgrep` can't see, a leftover test Chrome that stops your own Chrome
   from opening, `kamal setup` failures, missing libvips, `benchmark`.
 - **`image-processing.md`** — production fonts, metadata via `mutate`, joining
   many frames without exhausting memory.

@@ -17,7 +17,7 @@ This skill is a router. The depth lives in `references/`, organised by what you'
 | Server-to-browser DOM mutation: `turbo_stream.*`, `broadcast_*_to`, model callbacks that broadcast, debugging "broadcast not arriving in browser" | `references/broadcasts-and-streams.md` |
 | Client-side JS: Stimulus controller scope, popovers inside `<dialog>`, focus management around close, View Transition / FLIP morph animations, listening for Turbo frame events (`turbo:before-fetch-request`, `turbo:frame-load`), browsing pages inside a modal's frame with its own Back button | `references/stimulus-and-popovers.md` |
 | Writing or debugging a system spec: the Chrome driver setup, clicks or typing silently ignored, real input for awkward controls (hidden radios, backdrops, sliders), `accept_confirm` with Turbo confirms, sign-in flakes, sync points, broadcast assertions, checking a broadcast actually changes an open page (two-browser specs, `Capybara.using_session`), `<dialog>` Escape | `references/system-specs.md` |
-| Watching Action Cable in production: are broadcasts still being delivered, how late, how many clients connected | `references/cable-monitoring.md` |
+| Watching Action Cable in production: are broadcasts still being delivered, how late, how many clients connected; `SolidCable::TrimJob` lines filling the log, or `autotrim` | `references/cable-monitoring.md` |
 
 ## Wiring (only when starting fresh)
 

@@ -58,7 +58,7 @@
       "*config/credentials/*.key*": "deny"
     },
     "bash": {
-      "*": "allow"
+      "*": "ask"
     }
   }
 }

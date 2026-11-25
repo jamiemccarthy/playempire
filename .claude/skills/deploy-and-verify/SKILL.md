@@ -226,9 +226,10 @@ Load only the file that matches the problem.
 
 | Symptom or task | Read |
 |---|---|
-| Adding a new production env var or secret; a value that's empty in the container; which registry credential the VM holds | `references/secrets-in-production.md` |
+| Adding a new production env var or secret; a value that's empty in the container; which key the container holds, without printing it; `Net::SMTPAuthenticationError` / `535` on mail sends; which registry credential the VM holds | `references/secrets-in-production.md` |
 | `kamal app exec` with an inline `VAR=value`, the `-e` flag, or a new Kamal alias | `references/kamal-exec.md` |
 | Moving the live app to a new domain name: DNSSEC timing, the new Cloudflare zone, mail, R2, reCAPTCHA, the old domain's redirect, a one-commit cutover | `references/changing-domain.md` |
 | `ConcurrentMigrationError` during deploy; a task that dies with nothing in Sentry or BetterStack (out of memory); a bulk import on the small VM; firewall ports; CSS wrong in production | `references/troubleshooting.md` |
+| The log service's monthly allowance running out; what fills the production log; measuring log volume on the VM | `references/log-volume.md` |
 | Querying production logs; following what one player typed, sent and saw, request by request; which log line carries the request params | `references/reading-production-logs.md` |
 | Sentry making a new issue for every value of an alert; Solid Queue recurring schedules and computing the next run; `retry_on` hiding failures under `perform_now`; jobs not running or `/up/jobs` failing | `references/jobs-and-alerts.md` |

@@ -778,7 +778,11 @@ password for `smtp-relay.brevo.com` (`smtp_settings[:password]`, held as
 `BREVO_SMTP_KEY`); the API key is for Brevo's REST API and dashboard tooling.
 Confirming one works is no evidence about the other. A `535` from
 `Net::SMTP` means regenerate the **SMTP key** specifically — SMTP & API
-settings, SMTP tab — not an API key.
+settings, SMTP tab — not an API key. Brevo also deactivates an SMTP key after
+three months unused (as of 2026-11-23), so a 535 can appear with nothing
+changed. The `deploy-and-verify` skill's `references/secrets-in-production.md`
+§ "A provider rejects the credential" covers checking which key production
+holds and putting a new one in place.
 
 **If the project sends no transactional email at all**:
 
@@ -870,6 +874,21 @@ a 500.
   browser string —
   `get path, env: { "HTTP_USER_AGENT" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15" }` —
   and assert the exact list (`eq(["203.0.113.0"])`), not `all(...)`.
+
+  Ahoy adds `track_ahoy_visit` and `set_ahoy_request_store` to every
+  controller, `ActionController::API` included. A controller that only
+  another program calls, such as an internal API, a webhook receiver or an
+  uptime check, then logs `[ahoy] Visit excluded` at info on every call,
+  because the caller has a bot's user agent or none. Skip both callbacks on
+  any controller a browser never calls:
+
+  ```ruby
+  skip_before_action :track_ahoy_visit
+  skip_around_action :set_ahoy_request_store
+  ```
+
+  Here the `/up/jobs` controller (`app/controllers/health/jobs_controller.rb`)
+  and the `Internal::` controllers the gateway calls already do. ahoy_matey 5.5.0, checked 2026-11-23.
 - **pghero** — mount in routes behind auth.
 - **rails-pg-extras** — `rails pg_extras:cache_hit` etc.
 - **refrigerator** — `Refrigerator.freeze_core` at boot.
