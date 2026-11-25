@@ -163,12 +163,29 @@ type ToolArgs = { command?: unknown, path?: unknown, include?: unknown }
 
 const SHELL_TOOLS = ["shell", "bash"]
 
-function blockedMessage(tool: string, args: ToolArgs | undefined): string | undefined {
+const UNREADABLE_MESSAGE = `Blocked: the secret guard could not read this tool call's arguments.
+
+The plugin (.opencode/plugins/deny-secret-reads.ts) expects a shell call's
+command as a string, and a grep call's arguments as an object. If opencode has
+changed what it passes to plugins, update the plugin and its tests rather than
+removing it.`
+
+// A shell or grep call whose arguments can't be read is refused rather than
+// allowed: if opencode ever changes the shape it passes, a guard that quietly
+// allows everything protects nothing, while one that refuses everything gets
+// noticed the same day. (The shape matched @opencode/plugin 2.4.0's
+// `execute.before` on 2026-11-23.)
+export function blockedMessage(tool: string, args: unknown): string | undefined {
+  const fields = typeof args === "object" && args !== null ? args as ToolArgs : undefined
   if (SHELL_TOOLS.includes(tool)) {
-    const command = args?.command
-    if (typeof command === "string" && disclosesSecret(command)) return MESSAGE
+    const command = fields?.command
+    if (typeof command !== "string") return UNREADABLE_MESSAGE
+    if (disclosesSecret(command)) return MESSAGE
   }
-  if (tool === "grep" && grepReadsSecret(args ?? {})) return GREP_MESSAGE
+  if (tool === "grep") {
+    if (fields === undefined) return UNREADABLE_MESSAGE
+    if (grepReadsSecret(fields)) return GREP_MESSAGE
+  }
   return undefined
 }
 
@@ -178,7 +195,7 @@ const denySecretReads: Plugin.Plugin & PluginModuleV1 = {
   // the model makes through Code Mode's `execute`.
   async setup(ctx) {
     await ctx.tool.hook("execute.before", (event) => {
-      const message = blockedMessage(event.tool, event.input as ToolArgs | undefined)
+      const message = blockedMessage(event.tool, event.input)
       if (message !== undefined) throw new Error(message)
     })
   },
@@ -186,7 +203,7 @@ const denySecretReads: Plugin.Plugin & PluginModuleV1 = {
   async server() {
     return {
       "tool.execute.before": async (input, output) => {
-        const message = blockedMessage(input.tool, output.args as ToolArgs | undefined)
+        const message = blockedMessage(input.tool, output.args)
         if (message !== undefined) throw new Error(message)
       },
     }

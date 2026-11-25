@@ -8,7 +8,7 @@
 //
 // `.claude/hooks/test_deny_secret_reads.py` holds the same cases for the
 // Claude Code copy. A case added here needs adding there too.
-import { disclosesSecret, grepReadsSecret } from "../plugins/deny-secret-reads"
+import denySecretReads, { blockedMessage, disclosesSecret, grepReadsSecret } from "../plugins/deny-secret-reads"
 
 const MUST_BLOCK: string[] = [
   `grep -n "REGISTRY" .kamal/secrets`,
@@ -99,7 +99,58 @@ const GREP_MUST_ALLOW: GrepArgs[] = [
   { pattern: "cat .env", path: "docs" },
 ]
 
+// What the plugin does when it can't read a call's arguments: refuse. The
+// Python suite has the same four shapes for the shell tool; the grep ones have
+// no counterpart there.
+const UNREADABLE_CALLS: { tool: string, args: unknown }[] = [
+  { tool: "shell", args: {} },
+  { tool: "shell", args: { command: 5 } },
+  { tool: "shell", args: undefined },
+  { tool: "bash", args: null },
+  { tool: "grep", args: undefined },
+  { tool: "grep", args: null },
+]
+
 const failures: string[] = []
+for (const { tool, args } of UNREADABLE_CALLS) {
+  const message = blockedMessage(tool, args)
+  if (message === undefined || !message.includes("could not read")) {
+    failures.push(`should refuse unreadable call: ${tool} ${JSON.stringify(args)}`)
+  }
+}
+
+// Each export driven the way its editor drives it, so the plumbing between the
+// editor and blockedMessage is checked too, not just the decision.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const plugin = denySecretReads as any
+let v2Hook: ((event: unknown) => unknown) | undefined
+await plugin.setup({ tool: { hook: async (_name: string, callback: (event: unknown) => unknown) => { v2Hook = callback } } })
+const v1Hooks = await plugin.server()
+const throws = async (call: () => unknown) => {
+  try { await call(); return false } catch { return true }
+}
+const PLUMBING_CASES: { tool: string, args: unknown, block: boolean }[] = [
+  { tool: "shell", args: { command: "cat .env" }, block: true },
+  { tool: "shell", args: { command: "ls" }, block: false },
+  { tool: "shell", args: {}, block: true },
+  { tool: "grep", args: { pattern: "KEY", path: ".env" }, block: true },
+  { tool: "grep", args: { pattern: "KEY", path: "app" }, block: false },
+  { tool: "read", args: { filePath: "app/models/user.rb" }, block: false },
+]
+for (const { tool, args, block } of PLUMBING_CASES) {
+  if (v2Hook === undefined) {
+    failures.push("v2 setup registered no execute.before hook")
+    break
+  }
+  if (await throws(() => v2Hook!({ tool, input: args, codemode: false })) !== block) {
+    failures.push(`v2 should ${block ? "block" : "allow"}: ${tool} ${JSON.stringify(args)}`)
+  }
+  const v1Tool = tool === "shell" ? "bash" : tool
+  if (await throws(() => v1Hooks["tool.execute.before"]({ tool: v1Tool }, { args })) !== block) {
+    failures.push(`v1 should ${block ? "block" : "allow"}: ${v1Tool} ${JSON.stringify(args)}`)
+  }
+}
+
 for (const args of GREP_MUST_BLOCK) {
   if (!grepReadsSecret(args)) {
     failures.push(`grep should block: ${JSON.stringify(args)}`)
@@ -131,4 +182,5 @@ if (failures.length > 0) {
 }
 
 const total = MUST_BLOCK.length + MUST_ALLOW.length + GREP_MUST_BLOCK.length + GREP_MUST_ALLOW.length
+  + UNREADABLE_CALLS.length + PLUMBING_CASES.length * 2
 console.log(`all ${total} cases pass`)

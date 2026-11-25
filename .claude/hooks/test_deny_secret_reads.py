@@ -88,8 +88,43 @@ MUST_ALLOW = [
 ]
 
 
+# What the hook does when it can't find the command: refuse. The opencode suite
+# has the same four shapes for its shell tool.
+UNREADABLE_PAYLOADS = [
+    {"tool_name": "Bash", "tool_input": {}},
+    {"tool_name": "Bash", "tool_input": {"command": 5}},
+    {"tool_name": "Bash"},
+    {"tool_name": "Bash", "tool_input": None},
+]
+
+
+def run_hook(stdin_text):
+    """Exit code of the hook run as Claude Code runs it, fed stdin_text."""
+    import subprocess
+
+    result = subprocess.run(
+        [sys.executable, str(pathlib.Path(__file__).with_name("deny-secret-reads.py"))],
+        input=stdin_text, capture_output=True, text=True,
+    )
+    return result.returncode
+
+
 def main():
     failures = []
+    for payload in UNREADABLE_PAYLOADS:
+        if hook.blocked_message(payload) != hook.UNREADABLE_MESSAGE:
+            failures.append(f"should refuse unreadable payload: {payload!r}")
+    # End to end through stdin and the exit code, the only part Claude Code sees.
+    exit_cases = [
+        ('{"tool_name": "Bash", "tool_input": {"command": "cat .env"}}', 2),
+        ('{"tool_name": "Bash", "tool_input": {"command": "ls"}}', 0),
+        ('{"tool_name": "Bash", "tool_input": {}}', 2),
+        ("not json", 2),
+    ]
+    for stdin_text, expected in exit_cases:
+        actual = run_hook(stdin_text)
+        if actual != expected:
+            failures.append(f"exit {actual}, expected {expected}: {stdin_text!r}")
     for command in MUST_BLOCK:
         if not hook.discloses_secret(command):
             failures.append(f"should block: {command!r}")
@@ -102,7 +137,8 @@ def main():
     if failures:
         print(f"{len(failures)} failing case(s)")
         sys.exit(1)
-    print(f"all {len(MUST_BLOCK) + len(MUST_ALLOW)} cases pass")
+    total = len(MUST_BLOCK) + len(MUST_ALLOW) + len(UNREADABLE_PAYLOADS) + len(exit_cases)
+    print(f"all {total} cases pass")
 
 
 if __name__ == "__main__":

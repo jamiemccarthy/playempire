@@ -89,6 +89,13 @@ If a value must actually be used, pass it as "$NAME" without echoing it.
 Real secrets are the user's to paste into the file -- ask, don't fetch.
 """
 
+UNREADABLE_MESSAGE = """Blocked: the secret guard could not read this shell call's command.
+
+The hook (.claude/hooks/deny-secret-reads.py) expects the command as a string
+at tool_input.command. If Claude Code has changed what it sends, update the
+hook and its tests rather than removing it.
+"""
+
 
 def first_words(text, count=2):
     return " ".join(text.split()[:count])
@@ -130,11 +137,32 @@ def discloses_secret(command):
     return False
 
 
-def main():
-    payload = json.load(sys.stdin)
-    command = payload.get("tool_input", {}).get("command", "")
+def blocked_message(payload):
+    """The reason to refuse this call, or None to let it run.
+
+    A call whose command can't be found is refused rather than allowed: if
+    Claude Code ever changes the shape of what it sends, a guard that quietly
+    allows everything protects nothing, while one that refuses everything gets
+    noticed the same day.
+    """
+    tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return UNREADABLE_MESSAGE
     if discloses_secret(command):
-        sys.stderr.write(MESSAGE)
+        return MESSAGE
+    return None
+
+
+def main():
+    # Any other exit code lets the call run, so a crash here must not escape.
+    try:
+        payload = json.load(sys.stdin)
+    except ValueError:
+        payload = None
+    message = blocked_message(payload)
+    if message is not None:
+        sys.stderr.write(message)
         sys.exit(2)
 
 
