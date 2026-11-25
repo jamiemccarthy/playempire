@@ -377,6 +377,13 @@ patch -p1 --no-backup-if-mismatch --batch < "$SCRATCH/x.patch"
 find .claude bin config -name '*.rej'
 ```
 
+**Read the patch's file list before applying it:** `grep '^+++ b/' "$SCRATCH/x.patch"`.
+If `<paths>` comes out empty, `git diff` returns the whole range and `patch`
+applies it to every file, including ones already handled. Two ways it goes
+empty without an error: zsh doesn't split an unquoted `$FILES` into words, and
+macOS's bash 3.2 has no `mapfile`. Write the paths out in the command, or in a
+bash array, and check that list.
+
 When part of it is already in, apply that file's commits one at a time instead,
 skipping the ones already here:
 

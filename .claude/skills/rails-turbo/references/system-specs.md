@@ -34,6 +34,22 @@ Capybara.register_driver :headless_chrome do |app|
   Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
 end
 
+# Capybara 3.40.0 ends each spec's reset by clearing storage with
+# Storage.clearDataForOrigin(origin: "*"), which Chrome 158 rejects ("* is not
+# a valid URL"), failing every spec that opened a browser. This clears all
+# cookies, then the test server's own origin. Remove it once a Capybara release
+# stops sending "*" — see the rails-turbo skill, references/system-specs.md.
+module ChromeResetWithoutWildcardOrigin
+  def execute_cdp(cmd, params = {})
+    return super unless cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+
+    super("Network.clearBrowserCookies")
+    server = Capybara.current_session.server
+    super(cmd, params.merge(origin: server.base_url)) if server
+  end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetWithoutWildcardOrigin)
+
 Capybara.javascript_driver = :headless_chrome
 Capybara.default_driver = :rack_test
 Capybara.default_max_wait_time = 5
@@ -54,6 +70,8 @@ driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ] do |op
   options.add_preference("profile.password_manager_leak_detection", false)
 end
 ```
+
+**`invalid argument: * is not a valid URL` on every browser spec.** Between specs, Capybara resets the browser, and Capybara 3.40.0 (the newest release as of 2026-11-25) clears its storage by sending Chrome's `Storage.clearDataForOrigin` with the origin `"*"`. Chrome 158 refuses that origin. The error is a `Selenium::WebDriver::Error::InvalidArgumentError` raised at teardown, reported against the `example.run` line, and it hits only specs that opened a page. A spec that never touches `page` passes, which makes it look like an ordering problem when it isn't one. The `ChromeResetWithoutWildcardOrigin` module above catches that one call and clears all cookies plus the test server's own origin instead. That covers what the specs use, because they only ever load pages from the test server. A project that picks its driver with `driven_by :selenium` needs the same module: it patches Capybara's Chrome driver class, so it applies whichever way the driver was registered. Check whether it is still needed whenever Capybara is upgraded. Search Capybara's changelog and `lib/capybara/selenium/driver_specializations/chrome_driver.rb` for `clearDataForOrigin`, and delete the module once the `"*"` is gone.
 
 When trying out different options, give each variant its own driver name (`driven_by ..., options: { name: :variant_a }`). Capybara otherwise reuses the Chrome it already started and silently ignores the new options.
 

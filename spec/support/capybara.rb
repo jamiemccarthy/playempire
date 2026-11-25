@@ -19,6 +19,22 @@ Capybara.register_driver :headless_chrome do |app|
   Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
 end
 
+# Capybara 3.40.0 ends each spec's reset by clearing storage with
+# Storage.clearDataForOrigin(origin: "*"), which Chrome 158 rejects ("* is not
+# a valid URL"), failing every spec that opened a browser. This clears all
+# cookies, then the test server's own origin. Remove it once a Capybara release
+# stops sending "*" — see the rails-turbo skill, references/system-specs.md.
+module ChromeResetWithoutWildcardOrigin
+  def execute_cdp(cmd, params = {})
+    return super unless cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+
+    super("Network.clearBrowserCookies")
+    server = Capybara.current_session.server
+    super(cmd, params.merge(origin: server.base_url)) if server
+  end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetWithoutWildcardOrigin)
+
 Capybara.javascript_driver = :headless_chrome
 Capybara.default_driver = :rack_test
 Capybara.default_max_wait_time = 5
