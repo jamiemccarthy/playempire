@@ -202,7 +202,8 @@ class Game < ApplicationRecord
   end
 
   # Record that this game has finished, capturing when, why, and the standings
-  # at that moment, and queue stopping its container (D-30). The caller is
+  # at that moment, queue stopping its container (D-30), and queue the
+  # finished mail to each player (D-82). The caller is
   # responsible for deciding that the ending rule's condition has been met;
   # this method writes the result.
   def finish!(reason:, standings: nil, by: nil)
@@ -216,6 +217,9 @@ class Game < ApplicationRecord
       finished_by: by
     )
     GameContainerStopJob.perform_later(self) if container_name
+    countries.where.not(user_id: nil).find_each do |country|
+      GameMailer.with(country: country).game_finished.deliver_later
+    end
   end
 
   private

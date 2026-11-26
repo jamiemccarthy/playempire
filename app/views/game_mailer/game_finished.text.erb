@@ -1,0 +1,15 @@
+The game <%= @game.name %> has ended<% if @game.turn %> on turn <%= @game.turn %><% end %>.
+
+<%= @game.ending_reason %>
+
+<% if @standings.any? -%>
+<% if @rank %>Your country, <%= @country.name %>, finished <%= ordinal_place(@rank) %>.<% end %>
+
+Final standings:
+
+<%= finished_text_table(finished_headings, finished_rows(@standings, @players)) %>
+<% else -%>
+The final stats could not be read.
+<% end -%>
+
+See the final map and the game's history: <%= game_url(@game) %>

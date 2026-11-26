@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-11-25 — Players are mailed the final standings when a game finishes
+A finished game's `standings` recorded each country's sector count only, and
+only when the world could be read at the finish. They now record every
+country's final-turn stats (sectors, civilians, military, money, tech,
+research, education, happiness, ships, planes, land units, nukes) through
+`FinalStandings`, from the latest saved snapshot when the live read fails.
+`Game#finish!` queues `GameMailer#game_finished` for each claimed country:
+the reason, the player's place, and the whole table. The last-country-standing
+reason names the country instead of its number (D-82, R-31, R-32, R-135).
+
 ### 2026-11-12 — An explore click routes into land not owned yet
 A click on an `explore` destination more than one step away put in the bare
 coordinate when the sector wasn't owned, and Empire refused it, because it

@@ -739,7 +739,19 @@ sort by sectors, most first, then by number     # the ranking the finished page 
 refuse if already finished; write `status = finished`, `finished_at`,
 `ending_reason`, `standings` and `finished_by` together, then queue
 `GameContainerStopJob`, which stops the container and is retried while Docker
-refuses (D-30). The volumes stay.
+refuses (D-30). The volumes stay. It also queues **mail the finish** for each
+country a player claimed.
+
+**mail the finish** — *Serves: G-7.* `GameMailer#game_finished`, one per
+claimed country, queued after the finish commits (D-82):
+```
+to: the country's player; subject "<game> has ended"
+the reason and the final turn
+"Your country, <name>, finished <Nth>"          # its place in the standings
+every country in the standings: rank, name, player display name (D-69), each final-standings stat
+no standings → "The final stats could not be read."
+a link to the finished game's page; never an email address
+```
 
 **admin declares finished** — *Serves: G-7, G-8.* `Admin::GamesController#finish`
 → `GameEnder#declare`, from the admin game page, for a running game under any
@@ -1644,7 +1656,7 @@ through the player's own session instead.
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
 | `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at`; the game clock; queues `StarvationReadJob` when the turn advances |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
-| `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity | `ending_checked_turn`, finish |
+| `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity; the latest snapshot when that read fails | `ending_checked_turn`, finish, finished mail to each player |
 | `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry, container restarts |
 | `WeeklyAdminSummaryJob` | Mondays 13:00 UTC | container restarts, games, the dashboard's findings | mail to each admin |
 | `BackupUploadJob` | every 10 minutes | backup volume | R2 |

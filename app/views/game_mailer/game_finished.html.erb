@@ -1,0 +1,34 @@
+<p>The game <strong><%= @game.name %></strong> has ended<% if @game.turn %> on turn <%= @game.turn %><% end %>.</p>
+
+<p><%= @game.ending_reason %></p>
+
+<% if @standings.any? %>
+  <% if @rank %>
+    <p>Your country, <strong><%= @country.name %></strong>, finished <%= ordinal_place(@rank) %>.</p>
+  <% end %>
+
+  <p>Final standings:</p>
+
+  <table cellpadding="4" cellspacing="0" border="1" style="border-collapse: collapse;">
+    <thead>
+      <tr>
+        <% finished_headings.each_with_index do |heading, col| %>
+          <th style="text-align: <%= col < 3 ? "left" : "right" %>;"><%= heading %></th>
+        <% end %>
+      </tr>
+    </thead>
+    <tbody>
+      <% finished_rows(@standings, @players).each do |row| %>
+        <tr>
+          <% row.each_with_index do |cell, col| %>
+            <td style="text-align: <%= col < 3 ? "left" : "right" %>;"><%= cell %></td>
+          <% end %>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>The final stats could not be read.</p>
+<% end %>
+
+<p><%= link_to "See the final map and the game's history", game_url(@game) %></p>

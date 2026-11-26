@@ -164,6 +164,26 @@ RSpec.describe Game, type: :model do
       }.to have_enqueued_job(GameContainerStopJob).with(game)
     end
 
+    it "queues one finished mail for each country a player claimed" do
+      game = FactoryBot.create(:game, status: "running")
+      FactoryBot.create(:country, game: game, number: 1)
+      FactoryBot.create(:country, game: game, number: 2)
+      FactoryBot.create(:country, game: game, number: 3, user: nil)
+
+      expect {
+        game.finish!(reason: "Over")
+      }.to have_enqueued_mail(GameMailer, :game_finished).exactly(2).times
+    end
+
+    it "queues no mail when it refuses an already-finished game" do
+      game = FactoryBot.create(:game, status: "finished", finished_at: Time.current)
+      FactoryBot.create(:country, game: game, number: 1)
+
+      expect {
+        expect { game.finish!(reason: "again") }.to raise_error(ArgumentError)
+      }.not_to have_enqueued_mail(GameMailer, :game_finished)
+    end
+
     it "queues nothing for a game that never got a container" do
       game = FactoryBot.create(:game, status: "running", container_name: nil)
 
