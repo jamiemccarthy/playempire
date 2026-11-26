@@ -79,7 +79,8 @@ class GameEnder
     return false if game.turn.nil? || game.ending_checked_turn == game.turn
 
     tables = read_world
-    return false if tables.nil?
+    # A read missing either table would look like a world nobody holds.
+    return false if tables.nil? || tables["sect"].nil? || tables["nat"].nil?
 
     game.update!(ending_checked_turn: game.turn)
 

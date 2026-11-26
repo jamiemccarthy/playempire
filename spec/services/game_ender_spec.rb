@@ -137,6 +137,14 @@ RSpec.describe GameEnder, type: :service do
       expect(game.ending_reason).to include("No countries hold")
     end
 
+    it "does not finish on a read that lacks the sector or nation table" do
+      stub_world(world([ 1, 2 ]).except("sect"))
+
+      expect(GameEnder.new(game).call).to be(false)
+      expect(game.reload).to be_running
+      expect(game.ending_checked_turn).to be_nil
+    end
+
     it "does not finish when the world can't be read" do
       stub_unreadable_world
 
