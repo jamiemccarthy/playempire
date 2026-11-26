@@ -93,7 +93,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `reminder_offset_minutes` | integer ≥ 0 | how long before `starts_at` the reminder mail goes out |
 | `ending_rule` | string, nullable | one of `Game::ENDING_RULES`: `scheduled`, `last_standing`, `admin_declared` |
 | `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
-| `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule |
+| `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule; `standings` is the **final standings**, nil when neither the world nor a snapshot could be read |
 | `finished_by_id` | FK to users, nullable | the admin who declared the game finished; nil for an evaluator's ending |
 | `deity_locked_until`, `deity_lock_token` | datetime, string, nullable | the per-game deity session lock (**one deity-session user at a time**); both nil when free |
 | `turn`, `next_update_at` | integer, datetime, nullable | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
@@ -717,11 +717,23 @@ admin_declared: nothing here
 ```
 `GameEvaluationJob` runs it every minute for each running game with an ending
 rule, so it keeps up with any update interval while reading each world once
-per turn (`R-72`). Both rules read the decoded `sect` and `nat` tables
-through the gateway's `/world` read. The standings they record are each
-country in play with its sector count, most first, the same ranking the
-finished page uses (D-33). `scheduled` finishes on time even when the world
-can't be read, with no standings.
+per turn (`R-72`). Both rules read the decoded world tables through the
+gateway's `/world` read. The standings they record are **final standings**.
+`scheduled` finishes on time even when the world can't be read, taking its
+standings from the latest saved snapshot, and with none only when there is
+no snapshot either. `last_standing` decides only from a live read.
+
+**final standings** — *Serves: G-7.* `FinalStandings.from_tables(tables)`,
+from a live `/world` read, or from `WorldSnapshot.reconstruct` at the latest
+captured turn when that read fails (D-82):
+```
+for each nat row whose stat is not unused or deity:
+  number, name, sectors (sect rows owned), civilians (sum of sect civil),
+  military (sum of milit over sect, ship and land),
+  money, tech, research, education, happiness (from nat; floats to 2 places),
+  ships, planes, land_units, nukes (rows owned in each table)
+sort by sectors, most first, then by number     # the ranking the finished page uses (D-33)
+```
 
 **finish game** — *Serves: G-7.* `Game#finish!(reason:, standings:, by:)`:
 refuse if already finished; write `status = finished`, `finished_at`,
@@ -734,8 +746,7 @@ refuses (D-30). The volumes stay.
 ending rule.
 ```
 refuse a blank reason; refuse unless running
-tables = gateway /world on a deity session (nil if it can't be read)
-finish game(reason, standings from tables, by: the admin)   # same ranking as the evaluator
+finish game(reason, final standings, by: the admin)   # same read and snapshot fallback as the evaluator
 ```
 
 

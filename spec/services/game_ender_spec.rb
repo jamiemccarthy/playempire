@@ -63,9 +63,13 @@ RSpec.describe GameEnder, type: :service do
 
       expect(game.reload).to be_finished
       expect(game.ending_reason).to include("Scheduled end")
-      expect(game.standings).to eq([
-        { "number" => 1, "name" => "Freedonia", "sectors" => 3 },
-        { "number" => 2, "name" => "Sylvania", "sectors" => 1 }
+      expect(game.standings).to match([
+        include("number" => 1, "name" => "Freedonia", "sectors" => 3),
+        include("number" => 2, "name" => "Sylvania", "sectors" => 1)
+      ])
+      expect(game.standings.first.keys).to match_array(%w[
+        number name sectors civilians military money tech research education happiness
+        ships planes land_units nukes
       ])
     end
 
@@ -78,7 +82,18 @@ RSpec.describe GameEnder, type: :service do
       expect(EmpireGateway).not_to have_received(:capture_world)
     end
 
-    it "still finishes on time when the world can't be read, without standings" do
+    it "records standings from the latest saved snapshot when the world can't be read" do
+      game.update!(ending_rule: "scheduled", ends_at: 1.hour.ago)
+      WorldSnapshot.capture!(game: game, turn: 6, tables: world([ 1, 1, 2 ]))
+      WorldSnapshot.capture!(game: game, turn: 7, tables: world([ 1, 2, 2 ]))
+      stub_unreadable_world
+
+      expect(GameEnder.new(game).call).to be(true)
+      expect(game.reload).to be_finished
+      expect(game.standings.first).to include("number" => 2, "name" => "Sylvania", "sectors" => 2)
+    end
+
+    it "still finishes on time, without standings, when neither the world nor a snapshot can be read" do
       game.update!(ending_rule: "scheduled", ends_at: 1.hour.ago)
       stub_unreadable_world
 
@@ -103,8 +118,8 @@ RSpec.describe GameEnder, type: :service do
 
       expect(game.reload).to be_finished
       expect(game.ending_reason).to include("Last country standing")
-      expect(game.ending_reason).to include("country 1")
-      expect(game.standings.first).to eq({ "number" => 1, "name" => "Freedonia", "sectors" => 3 })
+      expect(game.ending_reason).to eq("Last country standing: Freedonia is the only one holding sectors")
+      expect(game.standings.first).to include("number" => 1, "name" => "Freedonia", "sectors" => 3)
     end
 
     it "does not finish when more than one country holds sectors" do
@@ -233,7 +248,17 @@ RSpec.describe GameEnder, type: :service do
       expect(game.standings.first).to include("number" => 1, "sectors" => 2)
     end
 
-    it "still finishes, without standings, when the world can't be read" do
+    it "records standings from the latest saved snapshot when the world can't be read" do
+      WorldSnapshot.capture!(game: game, turn: 3, tables: world([ 2, 2, 1 ]))
+      stub_unreadable_world
+
+      GameEnder.new(game).declare(reason: "Server is gone", by: admin)
+
+      expect(game.reload).to be_finished
+      expect(game.standings.first).to include("number" => 2, "sectors" => 2)
+    end
+
+    it "still finishes, without standings, when neither the world nor a snapshot can be read" do
       stub_unreadable_world
 
       GameEnder.new(game).declare(reason: "Server is gone", by: admin)

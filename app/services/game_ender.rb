@@ -15,13 +15,11 @@
 # game's update pace (D-31). It reads the world through the
 # same decoded deity read snapshot capture uses (EmpireGateway.capture_world),
 # so the passwd field is stripped in the gateway and never reaches Rails
-# (D-13). Game#finish! queues stopping the container (D-30); its volumes are
-# kept until an admin destroys the game.
+# (D-13). The standings it records are FinalStandings, built from that read,
+# or from the latest saved world snapshot when the read fails (D-82).
+# Game#finish! queues stopping the container (D-30); its volumes are kept
+# until an admin destroys the game.
 class GameEnder
-  # Nation-table statuses that are not a country in play: empty slots and the
-  # deity.
-  NOT_PLAYING = %w[unused deity].freeze
-
   attr_reader :game, :log
 
   def initialize(game)
@@ -46,13 +44,12 @@ class GameEnder
   end
 
   # An admin's ending (D-30): the reason they gave, standings read the same
-  # way as the evaluator's (nil when the world can't be read, as for a
-  # scheduled end), and which admin it was. Works whatever the ending rule.
+  # way as the evaluator's, and which admin it was. Works whatever the ending
+  # rule.
   def declare(reason:, by:)
     raise ArgumentError, "#{game.name} is not running" unless game.running?
 
-    tables = read_world
-    game.finish!(reason: reason, standings: tables && standings(tables), by: by)
+    game.finish!(reason: reason, standings: final_standings, by: by)
     note "declared finished by user #{by.id}: #{reason}"
     true
   end
@@ -60,15 +57,13 @@ class GameEnder
   private
 
   # The schedule's `until T` is stored as ends_at when the game is created
-  # (GameOptions). Once it has passed the game finishes, even if the world
-  # can't be read for standings; the finished page falls back to the final
-  # snapshot then.
+  # (GameOptions). Once it has passed the game finishes, even if neither the
+  # world nor a snapshot can be read for standings.
   def check_scheduled
     ends_at = game.ends_at
     return false if ends_at.nil? || Time.current < ends_at
 
-    tables = read_world
-    finish("Scheduled end reached at #{ends_at.iso8601}", tables && standings(tables))
+    finish("Scheduled end reached at #{ends_at.iso8601}", final_standings)
   end
 
   # A country is out once it holds no sectors. Never fires on a game that
@@ -78,6 +73,7 @@ class GameEnder
   # Sectors change hands only between updates, so the world is read once per
   # turn: ending_checked_turn records the turn last read, and is written only
   # after a successful read, so a failed read is retried on the next call.
+  # Only a live read can end the game; a snapshot may be a turn behind.
   def check_last_standing
     return false if game.countries.count <= 1
     return false if game.turn.nil? || game.ending_checked_turn == game.turn
@@ -87,15 +83,16 @@ class GameEnder
 
     game.update!(ending_checked_turn: game.turn)
 
-    holders = sector_counts(tables).keys
+    standings = FinalStandings.from_tables(tables)
+    holders = standings.select { |entry| entry[:sectors].positive? }
     return false if holders.size > 1
 
     reason = if holders.any?
-      "Last country standing: country #{holders.first} is the only one holding sectors"
+      "Last country standing: #{holders.first[:name].presence || "country #{holders.first[:number]}"} is the only one holding sectors"
     else
       "No countries hold any sectors"
     end
-    finish(reason, standings(tables))
+    finish(reason, standings)
   end
 
   def finish(reason, standings)
@@ -104,23 +101,19 @@ class GameEnder
     true
   end
 
-  # Each country in play with its sector count, most sectors first: the same
-  # shape GamesHelper#ranked_standings builds from the final snapshot (D-33).
-  def standings(tables)
-    counts = sector_counts(tables)
-    tables.fetch("nat")
-      .reject { |nat| NOT_PLAYING.include?(nat["stat"]) }
-      .map { |nat| { number: nat["cnum"], name: nat["cname"], sectors: counts[nat["cnum"]] } }
-      .sort_by { |entry| [ -entry[:sectors], entry[:number] ] }
+  # The standings to record at the finish: from a live read of the world, or
+  # from the latest saved snapshot when that fails; nil when neither exists.
+  def final_standings
+    tables = read_world || last_snapshot
+    tables && FinalStandings.from_tables(tables)
   end
 
-  # Sectors held, keyed by owning country number. Unowned sectors (owner 0)
-  # are left out, so the keys are exactly the countries still holding land.
-  def sector_counts(tables)
-    tables.fetch("sect").each_with_object(Hash.new(0)) do |sect, counts|
-      owner = sect["owner"].to_i
-      counts[owner] += 1 if owner.positive?
-    end
+  def last_snapshot
+    turn = WorldSnapshot.last_turn(game)
+    return nil if turn.nil?
+
+    note "standings from the snapshot of turn #{turn}"
+    WorldSnapshot.reconstruct(game: game, turn: turn)
   end
 
   # The decoded world tables, or nil when the deity session can't be opened
