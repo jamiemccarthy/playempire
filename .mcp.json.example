@@ -7,7 +7,7 @@
     },
     "cloudflare-docs": {
       "type": "http",
-      "url": "https://docs.mcp.cloudflare.com/sse"
+      "url": "https://docs.mcp.cloudflare.com/mcp"
     }
   }
 }
