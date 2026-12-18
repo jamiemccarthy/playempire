@@ -258,11 +258,10 @@ ArgumentError: Missing host to link to! Please provide the :host parameter,
 Rails.application.routes.default_url_options[:host] = "www.example.com"
 ```
 
-**In production/development**, if a model callback or job needs full URLs, set the host in the appropriate environment file:
+**In production/development**, if a model callback or job needs full URLs, set the host in the appropriate environment file. This project sets only the mailer's host, so a `_url` helper called outside a request or a mailer raises until this is added to `config/environments/production.rb`:
 
 ```ruby
-# config/environments/production.rb
-Rails.application.routes.default_url_options = { host: "example.com", protocol: "https" }
+Rails.application.routes.default_url_options = { host: "playempire.net", protocol: "https" }
 ```
 
 This is separate from `config.action_mailer.default_url_options` — the routes helper and the mailer helper draw from different option stores. If you only set the mailer one, model/job `_url` calls will still raise.

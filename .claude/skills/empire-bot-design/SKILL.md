@@ -105,8 +105,8 @@ covered in full in `references/safety-and-fairness.md`:
   world, "the bot cheats a little for convenience" is exactly the shortcut
   that stops being harmless the day a human is on the other side of it.
 - **The bot's "eyes" are parsed command output, not raw game state.** The same
-  `census`, `map`, and selector-filtered queries (`references/syntax-advanced.md`
-  in `how-to-play-empire`) that a human or a script would use are what feeds
+  `census`, `map`, and selector-filtered queries (the `how-to-play-empire`
+  skill's `references/syntax-advanced.md`) that a human or a script would use are what feeds
   the bot's model of the world.
 
 ## State representation and context budgeting

@@ -2,7 +2,7 @@
 
 What the production image can and cannot render, and the two ruby-vips
 shapes that are easy to get wrong. Every claim here was measured against
-rails-base's own image, not inferred from documentation — the date and
+the template's own image, not inferred from documentation — the date and
 method are stated with each one.
 
 The gem-versus-OS-library split (`ruby-vips` is only the binding; the

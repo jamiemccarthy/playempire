@@ -1,6 +1,6 @@
 ---
 name: rails-testing
-description: Run, write, and debug the four CI gates in this Rails 8 + FactoryBot + Capybara/Selenium app — RSpec (`rake rspec:claude`), RuboCop (`bin/rubocop`), Brakeman (`bin/brakeman`), and database_consistency (schema vs. models). Load when running any of those, writing model/request/system specs, debugging ordering-dependent failures, checking that a passing spec could actually have failed, using factories, hitting RSpec gotchas (`skip:` vs `skip`, `pending` for known-broken specs, a `let` named `post`, `dom_id` in specs, transactional fixtures, `update_column` for test setup), hitting brakeman's `--ensure-latest` / "not the latest version" error, or when CI's `schema_consistency` job fails. For Turbo/Capybara-specific patterns (the Chrome driver setup, clicks or typing silently ignored, broadcast assertions, popover geometry), see also the `rails-turbo` skill.
+description: Run, write, and debug the four CI gates in this Rails 8 + FactoryBot + Capybara/Selenium app — RSpec (`rake rspec:claude`), RuboCop (`bin/rubocop`), Brakeman (`bin/brakeman`), and database_consistency (schema vs. models). Load when running any of those, writing model/request/system specs, debugging ordering-dependent failures, checking that a passing spec could actually have failed, a slow suite, deleting or trimming specs, using factories, hitting RSpec gotchas (`skip:` vs `skip`, `pending` for known-broken specs, a `let` named `post`, `dom_id` in specs, transactional fixtures, `update_column` for test setup), hitting brakeman's `--ensure-latest` / "not the latest version" error, or when CI's `schema_consistency` job fails. For Turbo/Capybara-specific patterns (the Chrome driver setup, clicks or typing silently ignored, broadcast assertions, popover geometry), see also the `rails-turbo` skill.
 ---
 
 # Rails testing
@@ -55,7 +55,11 @@ rather than defect-finding; a real finding you aren't fixing today goes in
 for new code. The `rails-stack` skill's `references/gems.md` covers which
 mechanism to use when.
 
-### Every gate runs in `RAILS_ENV=test`, and that is not negotiable
+### CI runs its checks in `RAILS_ENV=test`
+
+The one exception is the `lint` job's `zeitwerk:check`, which runs in
+development. It only loads every class to check file and constant names, so the
+differences below don't affect it. Don't move any other check there.
 
 When a check fails in test and passes in development, moving the CI job to
 development looks like the tidy fix. It is not: it trades a visible failure for
@@ -103,7 +107,8 @@ bundle exec rake rspec:claude ARGS="spec/models/foo.rb -e 'does a thing'"  # exa
 - Always passes `--order random` so RSpec prints `Randomized with seed N` (config.order = :random alone doesn't print it)
 - Sets `NO_COVERAGE=1` to skip SimpleCov (if you've configured it to honor that env var)
 - Writes full output — backtraces, failure messages, everything — to `tmp/rspec_claude_runs/TIMESTAMP_seedN.txt`
-- Emits one line on success: `GREEN  N examples, 0 failures  seed=XXXXX`
+- Emits one line on success: `GREEN  N examples, 0 failures  in 1 minute 21 seconds  seed=XXXXX`, and a `SLOWER` line when a full run took much longer than the last one
+- Passes `--profile 10`, so every log lists its slowest examples
 - On failure: summary + `rspec ./path:line` re-run lines + log path
 - Purges log files older than 30 days; also deletes any Capybara screenshot PNGs referenced by deleted logs
 - Runs `bin/rails dartsass:build` first when a stylesheet is newer than `app/assets/builds/` (or nothing is built yet), printing one `CSS    rebuilt` line. System specs load the built CSS as it is on disk, and bare RSpec never rebuilds it (dartsass-rails hooks the build onto `test:prepare`, which RSpec doesn't run). So a bare `rspec` run without `bin/dev`'s watcher can fail a layout spec, or pass one, against CSS that no longer matches the SCSS.
@@ -112,7 +117,7 @@ The seed in the log filename makes it trivial to re-run: `ARGS="--seed XXXXX"`.
 
 The task lives at `lib/tasks/rspec_claude.rake`. The flock guard lives at the top of `spec/spec_helper.rb`. For bisecting and the brakeman cooldown gotcha, see `references/troubleshooting.md`.
 
-If you use SimpleCov, gate it on `unless ENV["NO_COVERAGE"]` so the rake task can skip it:
+SimpleCov starts only `unless ENV["NO_COVERAGE"]`, so the rake task can skip it:
 
 ```ruby
 # spec/rails_helper.rb (top)
@@ -125,6 +130,18 @@ project code of its own, so any non-zero value fails the suite on day one —
 but 0 also means the check is doing nothing, and it will go on doing nothing
 for as long as nobody revisits it. Raise it to 40 once there are a handful of
 models and controllers, and to 80–90 once the app is real.
+
+While the threshold is 0, CI's two RSpec steps set `NO_COVERAGE: "1"`, because
+nothing reads the measurement: it cost 72 seconds against 64 for one suite
+(2026-12-10). Remove that when raising the threshold.
+
+## Use the smallest input that can make the assertion fail
+
+For a threshold of 10, create 12 rows, not 99. For a file loader, use the header
+and a few real rows. Specs that take the real constant or the real data file,
+because it was the easiest thing to reach for, are what make a suite slow. When
+the suite is slow already, or before deleting a spec as redundant, read
+`references/keeping-specs-fast.md`.
 
 ## A spec that has only ever passed has proved nothing yet
 
@@ -154,6 +171,9 @@ cp app/models/thing.rb tmp/thing.rb.bak
 # break it, run the spec, then:
 cp tmp/thing.rb.bak app/models/thing.rb
 ```
+
+Don't undo the break with `git checkout -- <file>`: it also throws away any
+uncommitted work in that file.
 
 Two shapes that pass while testing nothing:
 
@@ -219,6 +239,7 @@ starts up.
 | Testing code that calls an external API — VCR setup, deterministic ordering for `ORDER BY RANDOM()`, when to stub vs cassette | `references/external-apis.md` |
 | Testing code that calls `EmpireGateway` (this project only): replies recorded from a real game with `EmpireReplies` | `empire-server` skill, `references/testing-with-recorded-replies.md` |
 | Anything Capybara/Selenium/Turbo-related (the Chrome driver setup, clicks or typing silently ignored, broadcast assertions, geometry, dialog Escape) | `rails-turbo` skill, especially `references/system-specs.md` |
+| The suite is slow, or you're deleting or trimming specs | `references/keeping-specs-fast.md` |
 | Brakeman "not the latest version" error, wanting to bisect through `rake rspec:claude`, or a failing system spec's screenshot | `references/troubleshooting.md` |
 
 ## Quick-reference: when something doesn't work
@@ -240,6 +261,7 @@ starts up.
 | `ArgumentError: wrong number of arguments (given 2, expected 0)` on a `post` / `get` line in a request spec | A `let` of the same name replaces the request helper | `rspec-patterns.md` § HTTP verb |
 | `Unable to find visible css "h4" with text "Foo"`, but the element is plainly in `page.html` | CSS `text-transform`; Capybara matches rendered text. Use `text: /foo/i` | `rails-turbo/system-specs.md` |
 | A system spec failed and the log names a `[Screenshot Image]` PNG | Read it only as an image-capable Anthropic model; otherwise dump `page.html` | `troubleshooting.md` |
+| `wrong number of arguments` from `expect(x).to match(...)`, `include(...)` or `eq(...)` | A helper method in the spec has the matcher's name | `rspec-patterns.md` § matcher |
 | Can't `update!(state: :archived)` because state machine blocks it | Use `update_column` to bypass validations for test setup | `rspec-patterns.md` |
 | Cross-state validator blocks a record you need in a specific state | `record.save!(validate: false)` | `rspec-patterns.md` |
 | `email_address` factory collides when one example creates two users | Static value instead of `sequence(:email_address)` | `factories.md` |

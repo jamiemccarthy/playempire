@@ -32,8 +32,10 @@ bundle exec kamal app exec --reuse -- sh -c 'printenv <VAR_NAME> | wc -c'
 ## Which value the container holds
 
 A length shows that a value arrived, not which value. When a provider rejects a
-credential that is plainly set, compare its last characters with the key you
-expect, printing only a length and a match/no-match:
+credential that is plainly set, compare the end of the container's value with
+the key you expect, printing only a length and a match/no-match. The command
+carries a few characters of the real key, so the user runs it in their own
+terminal, not in an agent session (and not through `!`):
 
 ```bash
 bundle exec kamal app exec --reuse "sh -c 'k=\"\$BREVO_SMTP_KEY\"; echo length=\${#k}; case \"\$k\" in *wxyz12) echo ends=expected;; *) echo ends=other;; esac'"
@@ -42,9 +44,7 @@ bundle exec kamal app exec --reuse "sh -c 'k=\"\$BREVO_SMTP_KEY\"; echo length=\
 Put the variable's name in place of `BREVO_SMTP_KEY`, and the last six
 characters of the key you expect in place of `wxyz12`, taken from the
 provider's key page (Brevo's SMTP keys page showed them as of 2026-11-23).
-Those six characters do land in the transcript. The page shows them to anyone
-signed in, and the rest of a long key is still unguessable, so this is the one
-exception to never printing part of a secret. Use no more than six.
+The user reports back only the two output lines.
 
 - `length=0`: missing or empty.
 - `ends=other` at a plausible length: production holds a different key from the
@@ -54,7 +54,7 @@ exception to never printing part of a secret. Use no more than six.
 
 GitHub never shows an environment secret's value once it is saved, so the
 container is the only place to see what production is using. The command only
-reads, but it does run in production: say so before running it.
+reads, but it does run in production: say so before asking for it.
 
 ## A provider rejects the credential: SMTP `535`
 

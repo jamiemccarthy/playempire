@@ -7,6 +7,7 @@ comes from.
 
 - Migrations run automatically in `docker-entrypoint` via `db:prepare`, using `DATABASE_URL_NEON_UNPOOLED` (the direct, non-pooled Neon connection). This is intentional: Neon's default `DATABASE_URL` goes through PgBouncer in transaction mode, which doesn't guarantee session continuity — Postgres advisory locks are session-scoped, so `pg_advisory_unlock` can fail on a different backend connection, causing `ActiveRecord::ConcurrentMigrationError: Failed to release advisory lock`. The unpooled URL bypasses PgBouncer entirely. If you see this error in Sentry, check that `DATABASE_URL_NEON_UNPOOLED` is set in the container (`references/secrets-in-production.md` has the length check).
 - Make sure pending migrations are safe to run under traffic — strong_migrations will catch unsafe ones at deploy time.
+- **`target failed to become healthy within configured timeout (30s)` right after a `== ... migrating` log line** means the migration outlasted the deploy timeout. It may still have finished, so read the database before retrying: the `strong-migrations-pg18` skill § "Keep large data backfills out of migrations".
 
 ## VM out-of-memory: silent SIGKILL, no Sentry/BetterStack trace
 
@@ -15,7 +16,7 @@ Symptom: a `kamal app exec` task (or in-Puma job) dies with **nothing in Sentry/
 Two surprises:
 
 - **Kamal containers are uncapped by default.** `docker inspect <container> | grep -iA1 '"Memory"'` shows `"Memory": 0` = no cgroup limit, so the container can use *all* host RAM. "Raise the container's memory limit" is a non-lever (already unlimited); the levers are host RAM and swap.
-- **The default Hetzner box is small with no swap** (e.g. 2 GB / 0 swap), so a full RAM has no cushion and OOM is immediate.
+- **A new Hetzner box has no swap** (e.g. 2 GB / 0 swap), so a full RAM has no cushion and OOM is immediate. `swapon --show` on the host says whether this box has one; if it prints nothing, add the swap file under "Fixes" below. A rebuilt box needs it again.
 
 Diagnostic recipe (host shell):
 ```bash
@@ -27,11 +28,18 @@ The dmesg line gives the exact peak, e.g. `Killed process … (ruby) … anon-rs
 
 Fixes, in order:
 1. Reduce the task's peak memory (see § Memory-bounded bulk imports below).
-2. Add swap as a cushion — cheap, reversible, fine for a one-time heavy job:
-   `fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` (+ `echo '/swapfile none swap sw 0 0' >> /etc/fstab` to persist).
+2. Add swap as a cushion — cheap, reversible, and fine to keep permanently:
+   - Check `df -T /` says `ext4` first; a swap file on btrfs needs extra steps.
+   - `fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` (+ `echo '/swapfile none swap sw 0 0' >> /etc/fstab` to persist).
+   - Keep `vm.swappiness` low (`echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf && sysctl --system`), so the kernel moves idle memory out (the mostly idle Solid Queue processes) rather than the running job's.
+   - With swap on, running short shows as slow responses on the uptime check while a heavy job runs, before anything is killed; `free -m` shows swap in use.
 3. Temporarily resize the VM to a bigger plan for the one-time job, then scale back down (RAM/CPU resizes are reversible as long as the disk wasn't grown).
 
 Note: with Solid Queue running **in Puma** (`SOLID_QUEUE_IN_PUMA`), moving heavy work to a background job gives **no** memory isolation — same process/container. Reduce memory or add RAM/swap.
+
+What a background job can do is give memory back between steps. Ruby rarely returns freed memory to the system, so a long job doing many heavy steps in one process keeps growing. Split it into one job per step, and have each job run its step as a new process it starts and waits for: `Process.spawn(env, "bin/rails", "some:task")`, then `Process.wait2`, raising on a non-zero exit status or a signal. The step's memory goes back when it exits, and if the box does run out, the kernel kills the process using the most memory, which should be the step's rather than a Solid Queue worker. Solid Queue sees an ordinary job. Start a new process rather than `fork`: the worker runs other threads, and a forked copy of a process that runs threads can hang.
+
+Solid Queue has no setting that restarts a worker after it grows (rails/solid_queue#262, open as of 2026-11-26). A worker can send itself `TERM` from `around_perform`, but that stops in-flight work within `shutdown_timeout`, so it is only safe for a worker with `threads: 1` serving a queue nothing else uses.
 
 ## Memory-bounded bulk imports / rake tasks
 

@@ -1,6 +1,6 @@
 ---
 name: strong-migrations-pg18
-description: Writing or fixing a Rails migration in this Postgres 18 + `strong_migrations` codebase. Load whenever creating a migration (`rails g migration`, hand-writing one under `db/migrate/`), debugging a `StrongMigrations::UnsafeMigration` error, adding an index or a NOT NULL column, batch-changing schema with `change_table`, recovering from a migration that failed partway and now hits `PG::DuplicateColumn` on re-run, or troubleshooting `assets:precompile` failures during `docker build`. Use for blocked migrations or when strong_migrations complains.
+description: Writing or fixing a Rails migration in this Postgres 18 + `strong_migrations` codebase. Load whenever creating a migration (`rails g migration`, hand-writing one under `db/migrate/`), debugging a `StrongMigrations::UnsafeMigration` error, adding an index or a NOT NULL column, batch-changing schema with `change_table`, backfilling data, a deploy that failed its health check while migrating, recovering from a migration that failed partway and now hits `PG::DuplicateColumn` on re-run, or troubleshooting `assets:precompile` failures during `docker build`. Use for blocked migrations or when strong_migrations complains.
 ---
 
 # strong_migrations on Postgres 18
@@ -263,17 +263,17 @@ When the column is new too, write it as `add_column` plus `add_foreign_key`, not
 
 ```ruby
 # migration 1
-add_column :games, :finished_by_id, :bigint
-add_foreign_key :games, :users, column: :finished_by_id, on_delete: :nullify, validate: false
+add_column :posts, :archived_by_id, :bigint
+add_foreign_key :posts, :users, column: :archived_by_id, on_delete: :nullify, validate: false
 # migration 2 (separate, with disable_ddl_transaction!)
-add_index :games, :finished_by_id, algorithm: :concurrently
+add_index :posts, :archived_by_id, algorithm: :concurrently
 # migration 3 (separate)
-validate_foreign_key :games, :users, column: :finished_by_id
+validate_foreign_key :posts, :users, column: :archived_by_id
 ```
 
 The `add_reference` form applies cleanly but can't be rolled back once the key
 has been validated. Its rollback looks for a foreign key that still has
-`validate: false`, finds none, and stops with `ArgumentError: Table 'games' has
+`validate: false`, finds none, and stops with `ArgumentError: Table 'posts' has
 no foreign key for users`. Rolling back `validate_foreign_key` first doesn't
 help, because it leaves the key validated. The `add_column` + `add_foreign_key`
 form rolls back either way. `add_reference ..., foreign_key: true`, with no
@@ -290,21 +290,21 @@ migrations:
 
 ```ruby
 # migration 1 — new rows are checked at once; existing rows aren't scanned
-add_column :games, :status_before_stop, :string
-add_check_constraint :games, "status_before_stop IN ('pending', 'running')",
-                     name: "games_status_before_stop_values", validate: false
+add_column :imports, :status_before_pause, :string
+add_check_constraint :imports, "status_before_pause IN ('pending', 'running')",
+                     name: "imports_status_before_pause_values", validate: false
 
 # migration 2 (separate) — checks existing rows without blocking writes
-validate_check_constraint :games, name: "games_status_before_stop_values"
+validate_check_constraint :imports, name: "imports_status_before_pause_values"
 ```
 
 On a new table, declare it inside `create_table`, which `strong_migrations`
 accepts as is (the same reasoning as the inline foreign key in Rejection #5):
 
 ```ruby
-create_table :planned_capitals do |t|
-  t.integer :number, null: false
-  t.check_constraint "number > 0", name: "planned_capitals_number_positive"
+create_table :order_lines do |t|
+  t.integer :quantity, null: false
+  t.check_constraint "quantity > 0", name: "order_lines_quantity_positive"
 end
 ```
 
@@ -387,6 +387,31 @@ Reach for `safety_assured { execute "DELETE FROM ..." }` or `connection.truncate
 same applies to *any* model method call in a migration — scopes, callbacks,
 validations all evolve independently of the migration and can't be trusted.
 
+## Keep large data backfills out of migrations
+
+`bin/docker-entrypoint` runs `db:prepare` before Puma starts, and Kamal's
+deploy timeout (30 seconds by default) is already counting. A migration that
+runs longer than about 25 seconds fails the deploy with `target failed to become
+healthy within configured timeout (30s)`, and the old container keeps serving.
+On one site, filling one column on 111,000 rows from a `jsonb` column took 24
+seconds on Neon (2026-11-29).
+
+- **Backfilling more than a few tens of thousands of rows goes in a rake task**,
+  batched by id, run after the deploy:
+  `bundle exec kamal app exec --reuse 'bin/rails some:task'`. The migration only
+  adds the column.
+- **Code that reads the new column has to accept null** until the task has run,
+  or the feature that needs it waits for the next deploy.
+- **After a deploy fails this way, read the database before retrying.** The
+  migration may have finished anyway: the entrypoint is a bash script that
+  doesn't pass on `docker stop`'s SIGTERM, so the migration runs on until Docker
+  kills the container, 10 seconds later by default. Check `schema_migrations`,
+  the columns, and `pg_index.indisvalid` for a concurrent index. If it did
+  finish, running the deploy again finds nothing to migrate and starts normally.
+- Raising `deploy_timeout` in `config/deploy.yml` (a top-level key, Kamal 2.12)
+  also works, but then a container that really can't start takes that much longer
+  to be reported.
+
 ## Ordered deploys: gate on deploy confirmation, not just commit
 
 Some changes need two sequential production deploys because migration B depends
@@ -425,7 +450,8 @@ deployed and the model file exists in the deployed codebase.
 | Drop an index | `remove_index :table, name: "..."` (cheap; no special form) |
 | Drop a column on a running app | Two deploys: add `ignored_columns` first, drop the column second |
 | Delete/truncate rows in a migration | `safety_assured { execute "DELETE FROM table" }` with a comment on why it is safe — never `Model.delete_all` |
-| Backfill rows with raw SQL | `safety_assured { execute "UPDATE ..." }` with a comment on why it is safe (table size, lock) |
+| Backfill a small table with raw SQL | `safety_assured { execute "UPDATE ..." }` with a comment on why it is safe (table size, lock) |
+| Backfill more than a few tens of thousands of rows | A batched rake task run after the deploy, not a migration |
 | Drop a model + its table | Two deploys: remove code refs first, drop table second; confirm deploy 1 is live before writing deploy 2 |
 
 ## Verifying the migration before committing
@@ -433,11 +459,11 @@ deployed and the model file exists in the deployed codebase.
 1. Run `bin/rails db:migrate` locally and confirm it applies cleanly.
 2. Run `bin/rails db:rollback` and confirm `down` works (or that `change` is reversible).
 3. Re-apply with `bundle exec rails db:migrate`.
-4. **Migrate the test env too**: `bundle exec rails db:migrate RAILS_ENV=test`. Skipping this leaves the test DB on the old schema; specs blow up with missing columns or run against stale validators. The `rspec:claude` rake task does NOT auto-migrate. **Discipline: migrate both envs whenever migration work pauses, regardless of whether you're about to run specs.**
+4. **Migrate the test env too**: `bundle exec rails db:migrate RAILS_ENV=test`. Skipping this leaves the test DB on the old schema; specs blow up with missing columns or run against stale validators. The `rspec:claude` rake task does NOT auto-migrate. **Discipline: migrate both envs whenever migration work pauses, regardless of whether you're about to run specs.** Then run `bin/rails db:schema:dump`. Migrating the test database rewrites `db/schema.rb` from it, and that database was loaded from `schema.rb` rather than built by migrations, so Postgres can spell the same check constraint differently (`ARRAY[('x'::character varying)::text, ...]` against `(ARRAY['x'::character varying, ...])::text[]`) and an unrelated line lands in the diff. Dumping from development last avoids that (Rails 8.1.4.1, Postgres 18, checked 2026-12-16).
 5. **Refresh the schema cache**: `bundle exec rails db:schema:cache:dump`. Writes `db/schema_cache.yml`, which Rails consults at boot to skip per-class introspection queries; commit it with the migration. If you skip this, Rails notices the cache's schema version doesn't match the database's and ignores the whole file, printing "Ignoring db/schema_cache.yml because it has expired" on every boot (Rails 8.1.3, checked 2026-10-31). Nothing errors, so a forgotten dump goes unnoticed, and the cache saves nothing — in production, the boot-time table queries it exists to skip. `spec/config/schema_cache_spec.rb` fails when the cache's version differs from `db/schema.rb`'s, so CI catches it. The dump's diff renumbers YAML anchors throughout the file (`&1` becoming `&3`) and flips some defaults between quoted and unquoted; that's expected, so commit it as is rather than looking for what changed.
 6. Run the spec suite — schema changes can break factories, fixtures, and serializers in non-obvious ways.
 
-**`db/schema.rb` can show hundreds of reordered column lines that the migration didn't cause.** Rails 8.1.0–8.1.3 wrote each table's columns in alphabetical order; 8.1.4 went back to writing them in the order the database holds them (its Active Record CHANGELOG: alphabetical order "creates improper production tables when using `db:prepare`"). A database built by running migrations holds columns in the order they were added, so the first dump from one after upgrading reorders every table that a sort had changed. A database loaded from an alphabetical `schema.rb` holds them alphabetically and dumps unchanged — rails-base's own test database does (checked 2026-11-22 on Rails 8.1.4.1). The reorder is expected: commit the dump as it comes, after checking it with
+**`db/schema.rb` can show hundreds of reordered column lines that the migration didn't cause.** Rails 8.1.0–8.1.3 wrote each table's columns in alphabetical order; 8.1.4 went back to writing them in the order the database holds them (its Active Record CHANGELOG: alphabetical order "creates improper production tables when using `db:prepare`"). A database built by running migrations holds columns in the order they were added, so the first dump from one after upgrading reorders every table that a sort had changed. A database loaded from an alphabetical `schema.rb` holds them alphabetically and dumps unchanged — the template's own test database does (checked 2026-11-22 on Rails 8.1.4.1). The reorder is expected: commit the dump as it comes, after checking it with
 
 ```bash
 diff <(git show HEAD:db/schema.rb | sort) <(sort db/schema.rb)

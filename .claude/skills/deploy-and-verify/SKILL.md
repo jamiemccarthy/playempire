@@ -232,4 +232,4 @@ Load only the file that matches the problem.
 | `ConcurrentMigrationError` during deploy; a task that dies with nothing in Sentry or BetterStack (out of memory); a bulk import on the small VM; firewall ports; CSS wrong in production | `references/troubleshooting.md` |
 | The log service's monthly allowance running out; what fills the production log; measuring log volume on the VM | `references/log-volume.md` |
 | Querying production logs; following what one player typed, sent and saw, request by request; which log line carries the request params | `references/reading-production-logs.md` |
-| Sentry making a new issue for every value of an alert; Solid Queue recurring schedules and computing the next run; `retry_on` hiding failures under `perform_now`; jobs not running or `/up/jobs` failing | `references/jobs-and-alerts.md` |
+| Sentry making a new issue for every value of an alert; Solid Queue recurring schedules, computing the next run, and weekly or daily slots across a clock change; `retry_on` hiding failures under `perform_now`; jobs not running or `/up/jobs` failing | `references/jobs-and-alerts.md` |

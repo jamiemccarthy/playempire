@@ -182,6 +182,21 @@ end
 
 This applies **only outside `turbo-frame` scope** — a form inside a `<turbo-frame>` is not constructed with `mustRedirect: true` and can render in place safely (that's the whole point of the frame section below). The `rails-authentication` skill's signup and password-reset `create` actions follow this redirect-to-`sent` pattern for exactly this reason.
 
+## A form re-rendered after an error gets only what that action set
+
+`create` runs `render :new` after a validation error, but the code in `new` doesn't
+run. An instance variable set only in `new` is nil on the page that comes back.
+Nothing raises if the template tolerates nil (`if @site_key.present?`,
+`@site_key.to_s`), so the first try works and the retry is broken.
+
+- **The same value on every request** (a public key, a flag): make it a
+  `helper_method` and call that from the view, so no action can forget it.
+- **Data loaded for the form** (options for a select): load it in a
+  `before_action` that covers both actions. For `edit`, that means `update`.
+
+In the request spec for the failed submit, check for something the form needs,
+as well as the 422 and the error message.
+
 ## Turbo Frame + form: scoping 422s without breaking success redirects
 
 **The problem:** a form that submits to a controller which either re-renders on 422 or redirects on success. Without a frame, a 422 does a full-body replacement. Turbo's `FormSubmission` state machine doesn't fully clean up across that body swap — the next submit on the re-rendered form fires into a dead-zone and is silently dropped. The user can type and click; nothing posts.
@@ -385,16 +400,16 @@ Two related details:
 
 ## `form_with url:` needs `scope:` when the controller uses `params.expect`
 
-`form_with url: some_path` with no `model:` names its fields at the top level — `country_name`, not `reservation[country_name]`. A controller written the Rails 8 way, `params.expect(reservation: [:country_name])`, then raises `ActionController::ParameterMissing`, which Rails answers with **400 Bad Request**. In the browser that can look like a form that did nothing, or like a success if a flash or a Turbo response covers it.
+`form_with url: some_path` with no `model:` names its fields at the top level — `email`, not `invite[email]`. A controller written the Rails 8 way, `params.expect(invite: [:email])`, then raises `ActionController::ParameterMissing`, which Rails answers with **400 Bad Request**. In the browser that can look like a form that did nothing, or like a success if a flash or a Turbo response covers it.
 
 Give the form the scope the controller reads:
 
 ```erb
-<%= form_with url: game_reservation_path(game), method: :post, scope: :reservation do |f| %>
-  <%= f.text_field :country_name %>   <%# name="reservation[country_name]" %>
+<%= form_with url: widget_invites_path(widget), method: :post, scope: :invite do |f| %>
+  <%= f.email_field :email %>   <%# name="invite[email]" %>
 <% end %>
 ```
 
-`form_with model: @reservation` takes its scope from the model; `url:` alone gets none (checked on Rails 8.1.3, 2026-10-27).
+`form_with model: @invite` takes its scope from the model; `url:` alone gets none (checked on Rails 8.1.3, 2026-10-27).
 
-A request spec that builds its params by hand (`post path, params: { reservation: { country_name: "x" } }`) sends what the controller expects, not what the page sends, so it passes either way. The `rails-testing` skill's `references/rspec-patterns.md` § "Post what the rendered form sends" has a spec that catches it.
+A request spec that builds its params by hand (`post path, params: { invite: { email: "x" } }`) sends what the controller expects, not what the page sends, so it passes either way. The `rails-testing` skill's `references/rspec-patterns.md` § "Post what the rendered form sends" has a spec that catches it.

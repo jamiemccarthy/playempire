@@ -101,10 +101,9 @@ body = Zlib.gunzip(body) if body.start_with?("\x1f\x8b".b)
 
 ## Referencing static R2 assets in views
 
-Build URLs from `config.active_storage.asset_host` — the environment-aware host `config/environments/development.rb` and `production.rb` set (dev: the bucket's `pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev` URL; prod: `assets.playempire.net`). Reading the config rather than hardcoding a host makes dev and prod just work:
+Build URLs from `config.active_storage.asset_host` — the environment-aware host `config/environments/development.rb` and `production.rb` set (dev: the bucket's `pub-69910bfb3d0a4f9d8e8a0a9294129c72.r2.dev` URL; prod: `assets.playempire.net`). Reading the config rather than hardcoding a host makes dev and prod just work. No view links to a static R2 file yet; the first one that does needs a helper like this in `app/helpers/application_helper.rb`:
 
 ```ruby
-# app/helpers/application_helper.rb
 def r2_asset_url(path) # e.g. r2_asset_url("images/avatars/face.png")
   "#{Rails.application.config.active_storage.asset_host}/#{path}"
 end

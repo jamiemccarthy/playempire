@@ -64,7 +64,7 @@ of it looks stale:
   `.kamal/secrets-common` holds one `NAME=$NAME` indirection per secret, and
   the gitignored `.kamal/secrets` holds real values on the laptop and wins over
   it. The deploy job in `ci.yml` guards each name against being empty.
-- **Mail is Brevo over SMTP**, not Resend — `BREVO_SMTP_LOGIN` and
+- **Mail is Brevo over SMTP** — `BREVO_SMTP_LOGIN` and
   `BREVO_SMTP_KEY`.
 - **No LLM credential of any kind.** The project ships no AI client gem.
 

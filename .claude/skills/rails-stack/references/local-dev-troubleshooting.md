@@ -8,7 +8,7 @@ when the symptom appears.
 
 The dev Postgres container is named after the project —
 `<myapp>-postgres-dev`, not a bare `postgres-dev` — so that several
-rails-base forks on one Docker host don't share a data volume. Get the
+projects built from forty-dollar-rails on one Docker host don't share a data volume. Get the
 name first; the commands below assume it's in `$PG`.
 
 ```bash
@@ -31,6 +31,23 @@ line is recorded in CLAUDE.md § Project environment.
 If the user's Docker provider (Docker Desktop / Rancher Desktop /
 Colima) isn't running, the user may need to launch it first — `docker
 ps` will time out or return an error.
+
+### Running specs when this checkout has no Postgres of its own
+
+The template itself has no container, and another project's may hold the port.
+Don't start or reuse that one. Run a temporary container, which is deleted when
+it stops:
+
+```bash
+docker run -d --rm --name specs-tmp -e POSTGRES_PASSWORD=postgres \
+  -p 127.0.0.1:5432:5432 pgvector/pgvector:pg18
+until docker exec specs-tmp pg_isready -h localhost -q; do sleep 1; done
+RAILS_ENV=test bin/rails db:create db:schema:load
+bundle exec rake rspec:claude
+docker stop specs-tmp
+```
+
+The first port has to be the one in `config/database.yml`.
 
 ## CSS not compiling
 
@@ -217,7 +234,7 @@ matching on the command line:
 pkill -TERM -f "foreman: main"   # this project: bin/dev runs foreman with Procfile.dev
 ```
 
-**This matches every rails-base fork on the machine**, not just this project's.
+**This matches every project built from forty-dollar-rails on the machine**, not just this project's.
 Prefer the port-and-group form when more than one is running.
 
 ### Why orphans happen, and checking for them
@@ -244,10 +261,19 @@ ps -eo pid,ppid,pgid,command | grep -E "foreman|puma|dartsass|solid-queue|dart-s
 ## Database reset
 
 ```bash
-rails db:reset                                    # development: drop + create + migrate + seed
-rails db:reset RAILS_ENV=test                     # test
-rails db:drop db:create db:migrate RAILS_ENV=test # skip seeds
+rails db:reset                         # development: drop + create + load db/schema.rb + seed; runs no migrations
+rails db:reset RAILS_ENV=test          # test
+rails db:migrate:reset RAILS_ENV=test  # drop + create + run every migration, no seeds
 ```
+
+`db:reset` builds from `db/schema.rb`, so a migration newer than it stays
+pending; run `db:migrate` afterwards. To check that the migrations and
+`schema.rb` agree, rebuild with `db:migrate:reset`: it rewrites
+`db/schema.rb`, and `git diff db/schema.rb` should then show nothing.
+(Checked against Rails 8.1.4's `databases.rake`, 2026-11-26.)
+
+The development database holds working data, so ask before resetting or
+dropping it. The test database holds nothing worth keeping.
 
 If `db:drop` fails with "database is being accessed by other users," stop the dev
 server first — § Dev server won't die, above.
@@ -372,7 +398,7 @@ Then restart `bin/dev`. No bundle reinstall needed.
 
 Why this regressed: `image_processing` 2.x demoted `ruby-vips` from a
 hard transitive dep to a soft one. A gem update can therefore
-remove `ruby-vips` from the lockfile silently. rails-base pins
+remove `ruby-vips` from the lockfile silently. forty-dollar-rails pins
 `gem "ruby-vips"` explicitly to prevent this, but the OS-level
 `libvips` is a separate axis — it must be installed at the OS,
 independent of bundle state.

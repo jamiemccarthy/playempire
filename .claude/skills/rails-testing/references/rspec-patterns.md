@@ -34,10 +34,10 @@ end
 So `skip` is for a test that is out indefinitely, and `pending` is for "broken until X is fixed; tell me when it is."
 
 ```ruby
-it "shows the map" do
-  pending "the map region needs the game server, which CI doesn't run"
-  visit game_play_path(game)
-  expect(page).to have_css(".map")
+it "shows the chart" do
+  pending "the chart needs the image server, which CI doesn't run"
+  visit widget_path(widget)
+  expect(page).to have_css(".chart")
 end
 ```
 
@@ -186,16 +186,16 @@ This bites hardest in request specs: the symptom isn't "stub didn't work" — th
 
 ## Sentry alerts: static message for grouping, variable detail in `extra`
 
-Sentry groups issues by the **message string**, so interpolating variable detail into the message (`"X stale: feed=ed_visits age=25d"`) makes every distinct value its own issue — one spreading problem fragments into dozens of alerts. Production code should use a static message plus `extra:` (see the `deploy-and-verify` skill's `references/jobs-and-alerts.md`). In specs, that means asserting on `extra`, **not** a message regex — `hash_including` nests cleanly:
+Sentry groups issues by the **message string**, so interpolating variable detail into the message (`"X stale: feed=nightly_prices age=25d"`) makes every distinct value its own issue — one spreading problem fragments into dozens of alerts. Production code should use a static message plus `extra:` (see the `deploy-and-verify` skill's `references/jobs-and-alerts.md`). In specs, that means asserting on `extra`, **not** a message regex — `hash_including` nests cleanly:
 
 ```ruby
 expect(Sentry).to have_received(:capture_message).with(
-  "Contagion source-data stale",
+  "Source-data stale",
   hash_including(level: :error, extra: hash_including(
-    stale: array_including(hash_including(feed: "hospital_admissions")))))
+    stale: array_including(hash_including(feed: "nightly_prices")))))
 ```
 
-A message-regex assertion (`.with(/hospital_admissions/, ...)`) silently mismatches once the detail moves to `extra`, and "received with unexpected arguments" won't point at the grouping decision — leave a one-line spec comment noting *why* the message is static.
+A message-regex assertion (`.with(/nightly_prices/, ...)`) silently mismatches once the detail moves to `extra`, and "received with unexpected arguments" won't point at the grouping decision — leave a one-line spec comment noting *why* the message is static.
 
 ## `let` vs `let!` ordering
 
@@ -224,9 +224,16 @@ ArgumentError:
 
 The error points at the `post` line and says nothing about the `let`. The request never runs. `get`, `put`, `patch`, `delete` and `head` can be replaced the same way. It comes up most with a model named `Post`. Rename the record (`opening_post`, `existing_post`).
 
+## Don't name a helper method after a matcher
+
+A method called `match`, `include`, `eq` or `be` in an example group replaces
+RSpec's matcher of that name there. `expect(x).to match([...])` then calls the
+helper, and fails with "wrong number of arguments" or something stranger. Name
+the helper after what it does: `run_match`.
+
 ## Post what the rendered form sends
 
-A request spec that writes its own params (`post path, params: { reservation: { country_name: "x" } }`) checks the controller against what the spec author expects, not against what the page sends. When the two disagree — a `form_with url:` with no `scope:` sends `country_name` where the controller expects `reservation[country_name]` — the spec passes and the real form gets a 400.
+A request spec that writes its own params (`post path, params: { invite: { email: "x" } }`) checks the controller against what the spec author expects, not against what the page sends. When the two disagree — a `form_with url:` with no `scope:` sends `email` where the controller expects `invite[email]` — the spec passes and the real form gets a 400.
 
 For a form whose field names matter, take the names from the rendered page. Nokogiri is already a Rails dependency:
 
@@ -243,7 +250,7 @@ def submit_rendered_form(page_path, form_css, values)
   post form["action"], params: params
 end
 
-submit_rendered_form(game_path(game), "form.reservation", "[country_name]" => "Ruritania")
+submit_rendered_form(widget_path(widget), "form.invite", "[email]" => "friend@example.com")
 ```
 
 Check it can fail: remove `scope:` from the form and the spec should go red.
@@ -321,3 +328,13 @@ RuntimeError: Calling `travel_to` with a block, when we have previously already 
 ```
 
 `travel_to(Time.utc(2026, 11, 2, 12))` or `travel 1.week`, without a block, works, and is undone with the outer one at the end of the example. (Both checked on Rails 8.1.3, 2026-10-27.)
+
+### Step the clock coarsely
+
+A spec that follows a scheduled job over weeks doesn't need to run the scheduler
+for every hour of them. One such spec file took 15.7 seconds that way, and 4.7
+when it visited only the six hours of the day that mattered.
+
+Call `SemanticLogger.flush` before each `travel_to`. Otherwise the jump makes the
+log writer look hours behind, and the run log fills with "Appender thread has
+fallen behind".

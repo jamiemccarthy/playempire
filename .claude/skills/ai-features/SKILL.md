@@ -142,11 +142,11 @@ current docs. Useful queries:
 | Symptom | Likely cause | See |
 |---|---|---|
 | 401 with URL `api.anthropic.com` | Custom base URL not applied — some clients ignore a constructor argument and need module-level config | `references/troubleshooting.md` |
-| 400/404 with URL `…/anthropicv1/messages` | Missing trailing slash on the base URL | § "URL has anthropicv1 smashed together" |
-| 401, body says `x-api-key header is required` | Cloudflare didn't substitute the BYOK key — wrong gateway token, missing `cf-aig-authorization`, or gateway not authenticated | § "Anthropic says x-api-key required" |
-| 401, body says `invalid x-api-key` | The client's own auth header reached the provider; it must be suppressed | § "Anthropic says invalid x-api-key" |
-| Cloudflare shows "No logs exist for this gateway" | The request never reached Cloudflare — the client is going direct | § "No CF logs after request" |
-| Client is `nil` in the console | An env var is missing under `bundle exec rails c` | § "Gateway config absent in console" |
+| 400/404 with URL `…/anthropicv1/messages` | Missing trailing slash on the base URL | `references/troubleshooting.md` § "URL has anthropicv1 smashed together" |
+| 401, body says `x-api-key header is required` | Cloudflare didn't substitute the BYOK key — wrong gateway token, missing `cf-aig-authorization`, or gateway not authenticated | `references/troubleshooting.md` § "Anthropic says x-api-key required" |
+| 401, body says `invalid x-api-key` | The client's own auth header reached the provider; it must be suppressed | `references/troubleshooting.md` § "Anthropic says invalid x-api-key" |
+| Cloudflare shows "No logs exist for this gateway" | The request never reached Cloudflare — the client is going direct | `references/troubleshooting.md` § "No CF logs after request" |
+| Client is `nil` in the console | An env var is missing under `bundle exec rails c` | `references/troubleshooting.md` § "Gateway config absent in console" |
 
 ## Rate-limit handling in background jobs
 

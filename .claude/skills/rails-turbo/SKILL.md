@@ -49,7 +49,7 @@ import "controllers"
 | `sign_in_as` stays on the sign-in page with the breached-password preference already set; form not waiting, password still filled, no flash | The sign-in redirected to a JSON URL that an earlier signed-out fetch saved as the return address; Turbo renders nothing for it | `system-specs.md` § A sign-in that ends on the same page |
 | `find_by!` / `reload` / `count` fails right after a click in CI | DB queried before request finished | `system-specs.md` |
 | `have_current_path` passes but assertion sees stale data | Redirect to same URL; page not re-rendered yet | `system-specs.md` |
-| Sign-in form re-renders empty in test | Recaptcha leaked into test (truthy vs `== true`) | `system-specs.md` |
+| Every `sign_in_as` in a run fails with `expected to find link "Sign out"`, and passes on a rerun; the screenshot shows the form filled in but not submitted, with a reCAPTCHA badge saying localhost isn't supported | The reCAPTCHA site key reached the test page; gate it on `enable_recaptcha == true` | `system-specs.md` § Recaptcha |
 | Turbo confirm dialog text is literal `Delete "#{name}"?` | Single-quoted Ruby string in the ERB | `views-and-forms.md` |
 | After Delete on show page, URL stays on show page | `turbo_stream.remove` finds no matching DOM element | `views-and-forms.md` |
 | `<dialog>` visible in normal flow before `showModal()` | `display: flex` overrides implicit `display: none` | `views-and-forms.md` |
@@ -70,9 +70,10 @@ import "controllers"
 | Want to know delivery is still working *before* a user reports it | Nothing watches the cable after the handshake | `cable-monitoring.md` |
 | Fixed popover hangs in space or closes on its own list scroll | Single "close on any scroll" instead of three-way split | `stimulus-and-popovers.md` |
 | A time typed into a `datetime-local` field is saved hours off | Rails reads the bare wall-clock value in `Time.zone`; send the browser's zone and parse with `Time.find_zone` | `views-and-forms.md` |
+| A form works the first time but not after a validation error | An instance variable set only in `new`; `create` renders `:new` without it | `views-and-forms.md` |
 | A form gets 400 Bad Request, though a request spec of the same action passes | `form_with url:` with no `scope:` posts top-level fields; `params.expect(model: [...])` raises `ParameterMissing` | `views-and-forms.md` |
 | Enter on focused card highlights text instead of opening modal | Focus on `<div>`/`<article>`, not `<button>` | `views-and-forms.md` |
 
 ## Helper code
 
-System specs use Capybara's own `click_button`, `click_link` and `fill_in`. rails-base ships the driver as `spec/support/capybara.rb`; `sign_in_as` goes in `spec/support/system_authentication_helpers.rb` once the project has sign-in. `references/system-specs.md` shows both.
+System specs use Capybara's own `click_button`, `click_link` and `fill_in`. forty-dollar-rails ships the driver as `spec/support/capybara.rb`; `sign_in_as` goes in `spec/support/system_authentication_helpers.rb` once the project has sign-in. `references/system-specs.md` shows both.

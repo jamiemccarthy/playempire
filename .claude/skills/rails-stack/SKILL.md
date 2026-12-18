@@ -11,7 +11,7 @@ stands and as it grows, rather than how it was first built.
 
 ## Reading this skill in a forked project
 
-This skill describes rails-base's arrangement, and it states several of those
+This skill describes the template's arrangement, and it states several of those
 choices flatly, because they were unqualifiedly true the day it was written. A
 project that has grown may have inverted any of them — and the flat version is
 the one a later session will follow without re-deriving it. Four to check
@@ -33,8 +33,8 @@ before acting on a strongly worded statement here:
 - **File storage is R2.** `grep -n 'service:' config/storage.yml`. `region:
   auto` and `force_path_style: true` exist for R2 and are wrong against real
   S3.
-- **Image processing is vips.** `grep -n 'vips\|mini_magick' Gemfile`.
-  Switching to mini_magick takes coordinated edits across the Gemfile,
+- **Image processing is vips.** `grep -n vips Gemfile`.
+  Switching to another processor takes coordinated edits across the Gemfile,
   `config/application.rb`, the Dockerfile, and *both* `Install packages` steps
   in `.github/workflows/ci.yml`.
 
@@ -49,12 +49,15 @@ before acting on a strongly worded statement here:
 | A Solid Queue update logs "Solid Queue has pending database migrations" | `references/gems.md` § Upgrading Solid Queue in an existing fork |
 | A Dependabot security PR, alert, or malware alert arrived | `references/gems.md` § Security updates from Dependabot |
 | Bumping `json`, a `JSON::ParserError` on a duplicate key, or an `ArgumentError: wrong number of arguments (given 2, expected 1)` from a signed cookie or a `jsonb` column | `references/gems.md` § json 3 |
+| Removing a gem | `references/gems.md` § After removing a gem |
 | Bumping Ruby, or CI fails with `Unavailable version ... for ruby on ubuntu-26.04` | `references/configuration.md` § The Ruby version: pinned locally, a series in CI |
 | Logged client IPs are Cloudflare addresses, rack-attack banned a real visitor, or an `IpSpoofAttackError` | `references/configuration.md` § Cloudflare and the firewall (the middleware is `references/cloudflare_real_ip.rb`) |
 | Jobs stopped running, `/up/jobs` answers 503, or adding a job that legitimately runs over an hour | `references/configuration.md` § Watching the queue from outside it |
 | Reading a `config.x` setting with a fallback, or a `config.x` value that is never nil | `references/configuration.md` § `config.x` |
 | Scheduled jobs filling the log, Thruster's request line, or a patch to a Rails log subscriber that has no effect | `references/configuration.md` § Log volume (installed here as `config/initializers/scheduled_job_logging.rb`; the template copy is `references/scheduled_job_logging/`) |
 | Copying production tables into the development database | `references/production-data-in-development.md` |
+| Writing or splitting a skill, trimming what a session loads, choosing MCP servers, or counting what Claude keeps getting wrong | `references/claude-sessions.md` |
+| Running a read-only SQL query against production through Neon's MCP server | `references/querying-production.md` |
 | Adding a step to a scheduled import that skips unchanged downloads | `references/configuration.md` § Adding a step to an existing import |
 | Local dev is broken — Postgres, dartsass, `bin/dev`, devcontainers, spec environment mismatch, your own Chrome won't open after a test run; resetting a database; checking on a backgrounded `rails runner` job | `references/local-dev-troubleshooting.md` |
 | A stack choice just changed (service dropped, provider switched, Postgres major bumped) and the docs may still describe the old one | `references/changing-a-stack-choice.md` |
@@ -67,7 +70,7 @@ file for a gem or service lands in the right reference.
 
 - **`gems.md`** — pagy, flipper, mission_control-jobs, strong_migrations,
   sentry-rails, rails_semantic_logger, rack-attack, simplecov / webmock /
-  email_spec, database_consistency, foreman, Resend / Brevo / letter_opener,
+  email_spec, database_consistency, foreman, Brevo / letter_opener,
   aws-sdk-s3, bullet and `strict_loading`, brakeman, rubocop, dotenv-rails;
   opt-in: ahoy_matey, pghero, rails-pg-extras, refrigerator, seed_dump, rotp.
   Also the publish cooldown and `Gemfile.lock` platforms.

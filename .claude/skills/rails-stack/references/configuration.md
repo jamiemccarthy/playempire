@@ -134,8 +134,8 @@ must not run in the queue:** a recurring "is the queue OK" job is silenced by
 the jam it should report. And folding the check into `/up` would make Kamal's
 deploy health check fail, blocking the deploy that would fix it.
 
-So a web thread answers `GET /up/jobs` by reading Solid Queue's tables, and an
-uptime monitor polls it. It answers 200 `ok`, or 503 `unhealthy`. The path is
+So a web thread answers `GET /up/jobs` by reading Solid Queue's tables, for an
+uptime monitor to poll. It answers 200 `ok`, or 503 `unhealthy`. The path is
 public, since an uptime monitor has to reach it, so the response doesn't say
 which check failed. Each failure goes to the log at error level as
 `/up/jobs: <problem>`, and in production that log is in Better Stack.
@@ -164,9 +164,12 @@ plus three one-line edits:
 - `config/environments/production.rb`: `config.silence_healthcheck_path = %r{\A/up(/jobs)?\z}` in place of `= "/up"`. `Rails::Rack::SilenceRequest` matches with `===`, so a Regexp works.
 
 The spec needs the Solid Queue tables in the test database; here they are in
-`db/schema.rb`, since Solid Queue shares the primary database. An uptime
-monitor has to poll `https://playempire.net/up/jobs` for any of this to reach a
-person.
+`db/schema.rb`, since Solid Queue shares the primary database.
+
+BetterStack polls `https://playempire.net/up/jobs` every 30 minutes, in a
+monitor separate from the one on `/up` (checked 2026-12-18; BetterStack's
+monitor list is authoritative). Without that monitor a stalled queue would go
+unreported: installing the endpoint doesn't create one.
 
 Rules for living with it:
 
@@ -479,10 +482,11 @@ something this repo controls.
 |---|---|---|
 | Secret command guard | `.claude/hooks/deny-secret-reads.py` | `.opencode/plugins/deny-secret-reads.ts` |
 | Secret path denials | `.claude/settings.json` | `.opencode/opencode.json` |
-| MCP servers | `.mcp.json` | `mcp` block in `.opencode/opencode.json` |
+| MCP servers | `.mcp.json` | none set up; they go in an `mcp` block in `.opencode/opencode.json` |
 
-The guard is the one that matters — see CLAUDE.md § Secrets for the two copies
-and the rule about changing them together. opencode reads neither `.claude/settings.json` nor `.mcp.json`,
+The guard is the one that matters — see the `rails-secrets` skill's
+`references/command-guard.md` for the two copies and the rule about changing them
+together. opencode reads neither `.claude/settings.json` nor `.mcp.json`,
 so a server added to `.mcp.json` is invisible there until it is also written
 into `.opencode/opencode.json` (the shape differs: `mcpServers` with
 `"type": "http"` becomes `mcp` with `"type": "remote"`).
@@ -540,7 +544,8 @@ without printing it. A blank value satisfies `kamal setup` and then fails at
 runtime, so "name present" and "value present" are different questions.
 Printing the file puts live credentials in the session transcript; the command
 guard blocks that, whichever editor is open — `.claude/hooks/` under Claude
-Code, `.opencode/plugins/` under opencode. See CLAUDE.md § Secrets.
+Code, `.opencode/plugins/` under opencode. See the `rails-secrets` skill's
+`references/command-guard.md`.
 
 **The GitHub Actions deploy job needs `environment: production`** as a
 top-level key on the job. Without it, environment-scoped secrets are invisible
@@ -635,7 +640,7 @@ needed.
 
 Then have the user commit the key, which is the whole point of the exercise.
 `credentials:edit` appends `/config/credentials/*.key` to `.gitignore` without
-noticing that rails-base already carries that rule further up the file, so grep
+noticing that forty-dollar-rails already carries that rule further up the file, so grep
 for every copy rather than assuming there are two:
 
 ```bash
@@ -666,7 +671,7 @@ Leave `RAILS_MASTER_KEY` commented out in the `test` and `system-test` jobs in
 key file and breaks decryption — there is nothing to uncomment and no
 repository secret to create.
 
-Checked on Rails 8.1.3.1 in rails-base: with `config/credentials/test.key`
+Checked on Rails 8.1.3.1 in the template: with `config/credentials/test.key`
 present and `config/master.key` moved out of the tree entirely, a
 `RAILS_ENV=test` boot read `test.yml.enc` and the suite passed, while a
 `RAILS_ENV=production` boot in the same state still resolved to

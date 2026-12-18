@@ -1,12 +1,12 @@
 # Gem configuration
 
-rails-base ships a Gemfile with most of these already in `bundle install`.
+forty-dollar-rails ships a Gemfile with most of these already in `bundle install`.
 This file documents what each gem needs in terms of *configuration* —
 generators to run, initializers to write, integration points to wire up.
 
 ## Supply-chain cooldown (Bundler ≥ 4.0.14)
 
-rails-base's `Gemfile` opens with:
+The template's `Gemfile` opens with:
 
 ```ruby
 source "https://rubygems.org", cooldown: 3
@@ -46,6 +46,25 @@ PR, or a hand edit of `Gemfile.lock`.
   cookies, and query params. Replace the initializer with the 7.x shape in
   § sentry-rails before committing.
 
+## After removing a gem
+
+Removing a gem can also remove a library the app uses without declaring.
+Several libraries that used to come with Ruby itself are now separate gems,
+among them `csv`, `base64`, `bigdecimal`, `logger` and `ostruct`. An app that
+calls `require "csv"` with no `gem "csv"` line works only while some other gem
+depends on `csv`. `bundle install` succeeds without it, and the `require` then
+fails at runtime, possibly only on the one code path that needs it.
+
+1. Read what left along with the gem: `git diff Gemfile.lock`.
+2. Check those names against Ruby's own list, which gives the version each
+   library moved out in:
+   ```bash
+   ruby -e 'puts Gem::BUNDLED_GEMS::SINCE.map { |name, version| "#{name} #{version}" }'
+   ```
+3. For each name on both lists, search the app for its `require` and its
+   constant (`grep -rnE 'require "csv"|\bCSV\b' app lib config db spec`). Give
+   any that the app uses its own line in the `Gemfile`.
+
 ## Upgrading Solid Queue in an existing fork
 
 A Solid Queue update can add tables or columns. A fork that ran
@@ -76,7 +95,7 @@ The suggested command doesn't fit a fork as printed, for two reasons:
    § "Safe form: concurrent index in a transaction-less migration" has the
    second migration's shape.
 
-Then follow that skill's § "Verifying the migration before committing":
+Then follow the `strong-migrations-pg18` skill's § "Verifying the migration before committing":
 migrate development and test, and refresh the schema cache with
 `bin/rails db:schema:cache:dump`. Deploys apply the migrations through
 `db:prepare`.
@@ -157,7 +176,7 @@ retiring a version an action depends on.
 ## json 3
 
 The `Gemfile` has no `json` line. activesupport depends on json, so the bundle
-carries json 3 (3.1.0 in the lockfile as of 2026-11-22), not Ruby 4.0's
+carries json 3 (3.1.0 in the lockfile as of 2026-12-16), not Ruby 4.0's
 built-in 2.x. That works only because the `rails` requirement is `~> 8.1.4`.
 
 Rails 8.1.3 and earlier break on json 3 on essentially every request, and do
@@ -200,7 +219,7 @@ with `grep -rn "Coders::JSON" app/ lib/` — a fresh fork has no hits.
 
 ## Gemfile.lock platforms hygiene
 
-rails-base's `Gemfile.lock` is pinned to two `PLATFORMS`: `arm64-darwin-*`
+The template's `Gemfile.lock` is pinned to two `PLATFORMS`: `arm64-darwin-*`
 (Apple Silicon dev) and `x86_64-linux` (the Hetzner VM and GHA runners).
 That covers every realistic build target for this stack.
 
@@ -281,43 +300,31 @@ Web UI to inspect, retry, and discard Solid Queue jobs. No generator and
 no migration — it reads the `solid_queue_*` tables directly, so Phase 1's
 `solid_queue:install` and the collapsed migration must have landed first.
 
-Mount in `config/routes.rb` later, behind auth (defer to the
-rails-authentication skill):
-
-```ruby
-mount MissionControl::Jobs::Engine, at: "/jobs"
-```
-
-The engine's controllers inherit from
-`MissionControl::Jobs.base_controller_class`, default
-`"::ApplicationController"`. Point it at whichever controller carries the
-admin auth filter, and turn off the engine's own guard:
-
-```ruby
-# config/initializers/mission_control_jobs.rb
-MissionControl::Jobs.base_controller_class = "Admin::BaseController"
-MissionControl::Jobs.http_basic_auth_enabled = false
-```
+Mounted at `/admin/jobs` in `config/routes.rb`.
+`config/initializers/mission_control_jobs.rb` sets the engine's base controller
+to `Admin::BaseController`, so it needs a signed-in admin, and turns off the
+engine's own guard (`http_basic_auth_enabled = false`).
 
 **Both lines are needed.** The engine includes an HTTP basic auth concern
 unconditionally, and it runs on top of the base class's filters. While
-it's enabled with no credentials set, it 401s every request, so `/jobs`
-should stay locked out even behind working app auth. Make sure the mount
+it's enabled with no credentials set, it 401s every request, so `/admin/jobs`
+stays locked out even behind working app auth. Make sure the mount
 fails closed and does not expose the endpoint to the public.
 
-**Set the dev queue adapter too, or the UI shows nothing locally.**
-`MissionControl::Jobs.adapters` derives from
-`config.active_job.queue_adapter || :async`, and `solid_queue:install`
-only rewrites that line in `config/environments/production.rb`. For a
-useful `/jobs` in development, add to
-`config/environments/development.rb`:
+The UI reads the queue named by `config.active_job.queue_adapter`, which is
+`:solid_queue` in both `config/environments/development.rb` and `production.rb`.
+In the test environment it falls back to `:async` and lists nothing, though
+`/admin/jobs` still answers 200 for an admin (`spec/requests/admin_spec.rb`,
+checked 2026-12-18 on mission_control-jobs 1.3.1). A spec that needs it to list
+real jobs has to set `config.mission_control.jobs.adapters = [ :solid_queue ]` in
+`config/application.rb`; the engine reads that setting before
+`config/initializers/` runs.
 
-```ruby
-config.active_job.queue_adapter = :solid_queue
-```
-
-Confirm with `rails runner 'p MissionControl::Jobs.adapters.to_a'` →
-`[:solid_queue]`, not `[:async]`.
+Paths under the mount (mission_control-jobs 1.3.1, 2026-11-26): the root is
+the queue list, and the failed jobs are at `/admin/jobs/failed/jobs`
+(`mission_control_jobs.jobs_path(status: :failed)` from a host app view).
+`mission_control_jobs.root_path` renders with a trailing slash (`/admin/jobs/`).
+A signed-out request gets the base controller's own redirect to sign-in.
 
 ### strong_migrations
 
@@ -615,7 +622,7 @@ captured predicate. A gem that randomizes ordering by adding
 `ORDER BY RANDOM()` to unordered relations is the case to watch for. The
 symptom is distinctive and worth recognizing: the `schema_consistency` job
 fails in CI while passing locally, naming models whose index demonstrably
-exists. rails-base ships no such gem; this is a caveat for a fork that adds
+exists. forty-dollar-rails ships no such gem; this is a caveat for a fork that adds
 one.
 
 A `.database_consistency.todo1.yml` turning up in `git status` is the sign that
@@ -676,7 +683,7 @@ skill).
 
 ### foreman
 
-Already in rails-base's Gemfile under the `:development` group.
+Already in the template's Gemfile under the `:development` group.
 
 Create `Procfile.dev`:
 
@@ -687,8 +694,7 @@ worker: bin/jobs
 ```
 
 The `worker: bin/jobs` line runs Solid Queue in dev. `bin/jobs` is
-generated by `bin/rails solid_queue:install` (see SKILL.md Phase 1 §
-"Solid stack install" — must run before this Procfile is used).
+generated by `bin/rails solid_queue:install`.
 Without the worker line, jobs queue silently and never execute,
 which the user typically notices only when an email or other async
 side effect doesn't arrive.
@@ -707,7 +713,7 @@ fallback in `config/puma.rb`, so the two must agree; and without it
 foreman defaults to port 5000, which macOS's AirPlay Receiver holds, so
 `bin/dev` fails with EADDRINUSE on Apple hardware.
 
-### Transactional email — Resend or Brevo + letter_opener
+### Transactional email — Brevo + letter_opener
 
 This is the sending half only. For an address people can write *to* — forwarded
 to an existing inbox, no gem and no mailbox to run — see `configuration.md`
@@ -715,33 +721,17 @@ to an existing inbox, no gem and no mailbox to run — see `configuration.md`
 record the two halves share.
 
 This project uses Brevo over SMTP — recorded in CLAUDE.md § Third-Party Services
-and § Authentication. Dev always uses letter_opener
-regardless of provider:
+and § Authentication. Dev uses letter_opener:
 
 ```ruby
 # config/environments/development.rb
 config.action_mailer.delivery_method = :letter_opener
 ```
 
-Production mailer config (whichever provider) goes in `production.rb`, which
-is the lasting copy.
+Production's mailer config is in `production.rb`, which is the lasting copy.
 
-**If the provider is Resend** (rails-base default):
-
-Keep `gem "resend"` in the Gemfile and create
-`config/initializers/resend.rb`:
-
-```ruby
-Resend.api_key = ENV["RESEND_API_KEY"]
-```
-
-**If the provider is Brevo**:
-
-- Remove `gem "resend"` from the Gemfile (`bundle remove resend` or
-  hand-edit, then `bundle install` to drop it from the lockfile).
-- Delete `config/initializers/resend.rb` if present.
-- No replacement gem needed — Action Mailer talks SMTP natively
-  through the `mail` gem, which is already a Rails dependency.
+Action Mailer talks SMTP to Brevo natively through the `mail` gem, which Rails
+already depends on, so no mail gem is in the Gemfile.
 
 **On Brevo, a From address needs its domain authenticated, and nothing per
 address.** Domain authentication — SPF / DKIM / DMARC, once per sending
@@ -784,14 +774,6 @@ changed. The `deploy-and-verify` skill's `references/secrets-in-production.md`
 § "A provider rejects the credential" covers checking which key production
 holds and putting a new one in place.
 
-**If the project sends no transactional email at all**:
-
-Same removal steps as the Brevo branch (drop the gem and initializer).
-Don't configure a delivery method in `production.rb`; Action Mailer's
-default in production is `:smtp` pointed at localhost:25, which will
-silently fail — that's the intended no-op behavior for a project that
-opted out of email.
-
 ### aws-sdk-s3
 
 In Gemfile:
@@ -805,7 +787,7 @@ slows boot for nothing.
 
 ### Rails-default-but-worth-mentioning
 
-These ship pre-configured by `rails new` and rails-base; no setup needed
+These ship pre-configured by `rails new` and forty-dollar-rails; no setup needed
 beyond confirming they're present:
 
 - **brakeman** — `bin/brakeman` runs in CI.

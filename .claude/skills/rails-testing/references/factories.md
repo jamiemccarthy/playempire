@@ -9,11 +9,9 @@ The shorthand (`build(:user)` without the prefix) requires either including `Fac
 ```ruby
 # spec/factories/users.rb
 FactoryBot.define do
-  # Random strings, so no email/password pair is in a breach list.
-  sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
-
   factory :user do
-    email_address { generate(:email_address) }
+    # Random strings, so no email/password pair is in a breach list.
+    sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
     password { "passwordnjR5ywKTD9IX" }
   end
 end

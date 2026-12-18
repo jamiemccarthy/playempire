@@ -1,7 +1,7 @@
 # Moving a deployed app to a new domain
 
 For an app already running on the default stack — Cloudflare in front, Kamal
-on a Hetzner VM whose firewall admits only Cloudflare, Brevo or Resend for
+on a Hetzner VM whose firewall admits only Cloudflare, Brevo for
 mail, R2 for files, reCAPTCHA on signup — moving it from `old.tld` to
 `new.tld`. The old domain stays registered and becomes a redirect.
 
@@ -15,7 +15,7 @@ CLAUDE.md § Third-Party Services says to keep the `.org` zone.
 
 ## What has to change
 
-Start with `git grep -n 'old\.tld'`. In a stock rails-base app, the repo side
+Start with `git grep -n 'old\.tld'`. In a stock forty-dollar-rails app, the repo side
 is:
 
 | File | What |
@@ -42,7 +42,8 @@ cutover itself to one commit:
   forgotten. reCAPTCHA v3 rejects tokens from an unlisted domain, and
   `RecaptchaVerifier` fails closed, so signup and sign-in refuse everyone on
   the new domain while nothing else looks wrong.
-- **Monitoring:** the BetterStack uptime monitor, which checks the old URL.
+- **Monitoring:** the BetterStack uptime monitors on `/up` and `/up/jobs`, which
+  check the old URL.
 
 Unaffected:
 
@@ -276,11 +277,12 @@ Kamal 2's `proxy.hosts:` (a list) lets kamal-proxy serve both names: list both
 there and in `config.hosts`, deploy, switch the redirect on, then deploy again
 with only the new name.
 
-Once CI is green, replace the uptime monitor too: in BetterStack's monitor list
+Once CI is green, replace both uptime monitors too, the one on `/up` and the one
+on `/up/jobs`: in BetterStack's monitor list
 (`https://incidents.betterstack.com/team/<team-id>/monitors` as of 2026-10-03),
-delete the monitor for the old URL and create one for the new URL. Left alone,
-it keeps checking a name that only redirects, which says nothing about whether
-the app is up.
+delete each one for the old URL and create it for the new URL. Left alone, they
+keep checking a name that only redirects, which says nothing about whether the
+app is up.
 
 What the cutover does on its own:
 

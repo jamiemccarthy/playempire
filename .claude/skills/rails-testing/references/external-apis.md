@@ -67,10 +67,9 @@ Prefer the boundary stub — `rescue Exception` in app code is a smell you're on
 
 ## VCR setup for LLM / external API specs
 
-A working VCR config that's been load-tested against Anthropic via Cloudflare AI Gateway:
+VCR isn't in this project's Gemfile, because the app calls no LLM. If it ever does, this config has been load-tested against Anthropic via Cloudflare AI Gateway; put it in its own file under `spec/support/`:
 
 ```ruby
-# spec/spec_helper.rb or spec/support/vcr.rb
 require "vcr"
 
 VCR.configure do |c|

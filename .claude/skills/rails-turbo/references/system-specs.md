@@ -217,61 +217,10 @@ If it times out with `Capybara::ModalNotFound: Unable to find modal dialog`, eit
 
 ## `sign_in_as` helper
 
-```ruby
-# spec/support/system_authentication_helpers.rb
-module SystemAuthenticationHelpers
-  def sign_in_as(user, password: "passwordnjR5ywKTD9IX")
-    allow(RecaptchaVerifier).to receive(:verify).and_return(true)
-    visit new_session_path
-    fill_in "Email address", with: user.email_address
-    fill_in "Password", with: password
-    record_sign_in_events
-    click_button "Sign in"
-    # The click returns before the redirect lands. Wait for something only a
-    # signed-in page shows (use whatever your layout has), so a `visit` straight
-    # after this can't race the response that sets the session cookie.
-    return if page.has_button?("Sign out", wait: Capybara.default_max_wait_time)
-
-    RSpec::Expectations.fail_with(
-      "sign_in_as: no Sign out button at #{page.current_url} after " \
-      "#{Capybara.default_max_wait_time}s; #{sign_in_diagnosis(user)}"
-    )
-  end
-
-  private
-
-  # Records, in the page, how far the sign-in got: whether the click and the
-  # form's submit event reached the page, and whether Turbo started and
-  # finished a request for it. Turbo Drive keeps `window` when it swaps pages,
-  # so the record survives a successful sign-in.
-  def record_sign_in_events
-    page.execute_script(<<~JS)
-      window.signInEvents = [];
-      for (const name of ["click", "submit", "turbo:submit-start", "turbo:submit-end", "turbo:fetch-request-error"]) {
-        document.addEventListener(name, (event) => {
-          const where = name === "click" ? ` on ${(event.target.value || event.target.textContent || event.target.tagName).trim().slice(0, 20)}` : ""
-          const failed = event.detail && event.detail.success === false ? " (failed)" : ""
-          window.signInEvents.push(name + where + failed)
-        }, true)
-      }
-    JS
-  end
-
-  # The session check works because system specs share one database
-  # connection between the test and the app server, so the test sees the
-  # server's writes.
-  def sign_in_diagnosis(user)
-    events = page.evaluate_script("window.signInEvents")
-    turbo = page.evaluate_script("Boolean(window.Turbo && Turbo.session.started)")
-    "browser events: #{events.nil? ? 'not recorded (the page was replaced)' : events.join(', ').presence || 'none'}; " \
-      "Turbo started: #{turbo}; server created a session: #{user.sessions.exists?}"
-  end
-end
-
-RSpec.configure do |config|
-  config.include SystemAuthenticationHelpers, type: :system
-end
-```
+`spec/support/system_authentication_helpers.rb` is the lasting copy. It waits for
+the Sign out button, and when that never appears its failure message says whether
+the password field was emptied, whether the form was still waiting for the server,
+and what flash the page showed.
 
 Load it from `spec/rails_helper.rb` with `require_relative "support/system_authentication_helpers"`, next to the line that loads `support/capybara`.
 
@@ -281,18 +230,16 @@ This is the step that types credentials into a real browser, so it depends on th
 
 ### Reading a `sign_in_as` failure
 
-This project's `spec/support/system_authentication_helpers.rb` does not record browser events yet. Its failure message reports the password field's state and any flash instead, which tells "the server answered with the form again" apart from "the submit never left the page" but not the finer cases below. Port the helper above into it when that distinction is needed.
-
-With the helper above, the message says how far the sign-in got. A normal sign-in records `click on Sign in, submit, turbo:submit-start, turbo:submit-end; Turbo started: true; server created a session: true`. When it fails, the last event recorded is the last point that saw the sign-in:
+The message tells "the server answered with the form again" apart from "the submit never left the page". For the finer cases below, record browser events too: before the click, use `page.execute_script` to add capturing listeners on `document` for `click`, `submit`, `turbo:submit-start`, `turbo:submit-end` and `turbo:fetch-request-error` that append to an array on `window`, and read the array back when the sign-in fails. Turbo Drive keeps `window` when it swaps pages, so the record survives. (The template's copy of the helper does this: `git show forty-dollar-rails/main:.claude/skills/rails-turbo/references/system-specs.md`.) The last event recorded is the last point that saw the sign-in:
 
 | Recorded | Meaning |
 |---|---|
 | `none` | The click never reached the page. Something outside the page took it, such as Chrome's breached-password dialog (§ "Clicks and keystrokes silently ignored"). |
 | `click on ...` naming something other than the button | The click landed on another element, for example because the layout moved between Selenium finding the button and pressing it. |
 | `click on Sign in` only | The button got the click but the form never sent a `submit` event. |
-| `submit` but no `turbo:submit-start` | Turbo did not take the form, so the browser submitted it natively. Check `Turbo started`. |
+| `submit` but no `turbo:submit-start` | Turbo did not take the form, so the browser submitted it natively. Check that `window.Turbo` exists. |
 | `turbo:submit-start` with no end | The request is still waiting for an answer. Look at the server side. |
-| `turbo:submit-end (failed)` or `turbo:fetch-request-error` | The request failed or was answered with an error. If `server created a session` is `true`, the server signed the user in and the browser didn't follow. |
+| `turbo:submit-end (failed)` or `turbo:fetch-request-error` | The request failed or was answered with an error. If the user has a new `Session` row, the server signed them in and the browser didn't follow. |
 
 The failure screenshot can confirm some of this, depending on the app's CSS. Turbo disables the form's submit button while its request is in flight, so a button drawn in its enabled style means no Turbo request was pending when the screenshot was taken. A button drawn in its `:hover` style means Selenium's pointer is resting on it, which it does after a click.
 
@@ -349,16 +296,16 @@ When a `<turbo-frame src=...>` loads, Turbo puts the new content into the frame,
 Wait for the attribute before acting on anything inside the frame, or on anything a handler of that frame's `turbo:frame-load` touches:
 
 ```ruby
-visit game_play_path(game)
+visit widget_path(widget)
 expect(page).to have_css("td[data-x='0'][data-y='0']")                  # the content has arrived
-expect(page).to have_css("turbo-frame#map-pane[complete]", visible: :all) # and frame-load has run
+expect(page).to have_css("turbo-frame#grid-pane[complete]", visible: :all) # and frame-load has run
 ```
 
 - `visible: :all` is needed because a `<turbo-frame>` is an inline element that can have no box of its own, and Capybara would otherwise count it as invisible.
 - Turbo removes `complete` when the frame's `src` changes or the frame is reloaded, and sets it again once the new content has loaded. So the same wait works after a step that reloads the frame.
 - A frame rendered with its content inline, with no `src`, never gets the attribute. Don't wait for it there.
 
-In one project, a spec clicked a map cell, then a button that opens a row of choices, as soon as the map's cells appeared. The map's Stimulus controller handled `turbo:frame-load` on the map frame by re-applying the selection, which re-rendered the side panel and closed the row. Recording the events of every run showed the outcome turned entirely on where `frame-load` landed. It never failed when `frame-load` came before the button click, and every failure (11 of 11) had it after. Some runs with it after still passed, because the spec had already finished its checks on the row. So how often the spec failed depended on machine speed in ways that looked erratic: 4 of 6 full-suite runs in one session in a one-CPU Linux container, 1 of 4 in a later, quieter session, occasionally when run alone. With the `complete` wait it never failed: 0 failures in 17 full-suite runs, and in 9 runs with Chrome's repaints deliberately slowed to widen the gap (checked 2026-10-27, Turbo 8.0.23, Chromium 156).
+In one project, a spec clicked a cell in a grid, then a button that opens a row of choices, as soon as the grid's cells appeared. The grid's Stimulus controller handled `turbo:frame-load` on the grid's frame by re-applying the selection, which re-rendered the side panel and closed the row. Recording the events of every run showed the outcome turned entirely on where `frame-load` landed. It never failed when `frame-load` came before the button click, and every failure (11 of 11) had it after. Some runs with it after still passed, because the spec had already finished its checks on the row. So how often the spec failed depended on machine speed in ways that looked erratic: 4 of 6 full-suite runs in one session in a one-CPU Linux container, 1 of 4 in a later, quieter session, occasionally when run alone. With the `complete` wait it never failed: 0 failures in 17 full-suite runs, and in 9 runs with Chrome's repaints deliberately slowed to widen the gap (checked 2026-10-27, Turbo 8.0.23, Chromium 156).
 
 A user can hit the same gap, though rarely, because two repaints are short at human speed. If the handler's work is meant to happen when the content arrives, move it to `turbo:before-frame-render` (`stimulus-and-popovers.md` § "`turbo:frame-load` fires after the new content is already visible"). The spec still needs the wait whenever a `frame-load` handler does anything the spec's next step depends on.
 
@@ -653,31 +600,29 @@ end
 ### Recaptcha: gate on `== true`, not truthiness
 
 ```ruby
-# Wrong — config.x.enable_recaptcha is an OrderedOptions instance when not set,
-# which is TRUTHY (not nil). Recaptcha leaks into dev/test.
-@recaptcha_site_key = creds.dig(:recaptcha, :site_key) if Rails.application.config.x.enable_recaptcha
+# Wrong: no gate, or a truthiness gate. An unset config.x.enable_recaptcha is an
+# OrderedOptions instance, which is truthy, so reCAPTCHA leaks into dev/test.
+return "" unless Rails.application.config.x.enable_recaptcha
 
-# Right — must compare to true literally.
-@recaptcha_site_key = creds.dig(:recaptcha, :site_key) if Rails.application.config.x.enable_recaptcha == true
+# Right: compare to true literally, in ApplicationController#recaptcha_site_key.
+return "" unless Rails.application.config.x.enable_recaptcha == true
 ```
 
 `recaptcha_verifier.rb` already does `== true`. The view-side gate must match. If it doesn't, in test the recaptcha `<script>` tag is rendered, Selenium's Chrome actually fetches Google's recaptcha API (WebMock can't intercept browser fetches), `grecaptcha` becomes globally defined, and the recaptcha Stimulus controller intercepts form submits with stuck `grecaptcha.execute()` promises — manifesting as a sign-in form that never submits.
 
+What it looks like: `sign_in_as` fails with `expected to find link "Sign out"`,
+and the failure screenshot shows the form filled in and not submitted, with a
+reCAPTCHA badge in the corner saying localhost is not a supported domain. It
+comes and goes in batches (all 22 sign-ins in one full run, none on the rerun,
+seen 2026-12-07), because the controller holds the submit only once Google's
+script has loaded, so it depends on how fast Google answers. The request spec in
+`rails-authentication`'s `references/specs.md` § "`RecaptchaVerifier` in specs"
+checks that no page loads the script while the flag is off.
+
 ### FactoryBot: sequences on every unique field
 
-```ruby
-# spec/factories/users.rb
-FactoryBot.define do
-  # Random strings, so no email/password pair is in a breach list
-  # (see "Clicks and keystrokes silently ignored").
-  sequence(:email_address) { |n| "userajqvxmcroxvu#{n}@example.com" }
-
-  factory :user do
-    email_address { generate(:email_address) }
-    password { "passwordnjR5ywKTD9IX" }
-  end
-end
-```
+`spec/factories/users.rb` builds each address and password from random strings, so
+no pair is in a breach list (§ "Clicks and keystrokes silently ignored").
 
 Static `email_address { "user@example.com" }` collides whenever a single example creates more than one user. Use one shared sequence for any field referenced by multiple factories.
 

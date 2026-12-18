@@ -96,8 +96,9 @@ class CableMonitorJob < ApplicationJob
 end
 ```
 
+Under the `production:` block of `config/recurring.yml`:
+
 ```yaml
-# config/recurring.yml, under the production: block
   cable_monitor:
     class: CableMonitorJob
     schedule: every minute
