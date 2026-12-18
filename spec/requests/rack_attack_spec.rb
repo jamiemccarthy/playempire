@@ -38,6 +38,16 @@ RSpec.describe "Rate limiting", type: :request, rack_attack: true do
     end
   end
 
+  it "logs a throttled request's path without its query string, which can hold a live token" do
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |message| logged << message }
+
+    301.times { get signup_verify_path, params: { secret_token: "raw-token-QX7" } }
+
+    expect(logged.grep(/rack-attack/)).to contain_exactly(end_with("GET /signup/verify"))
+    expect(logged.join).not_to include("raw-token-QX7")
+  end
+
   describe "the generic per-address throttle" do
     it "leaves the /rate_limited page itself unthrottled and uncounted toward the auto-ban" do
       301.times { get "/up" }

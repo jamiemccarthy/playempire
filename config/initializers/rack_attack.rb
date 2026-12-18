@@ -87,6 +87,8 @@ end
 
 ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |_n, _s, _f, _id, payload|
   req = payload[:request]
-  Rails.logger.warn("[rack-attack] throttled #{req.ip} #{req.request_method} #{req.fullpath}")
+  # The path only: the query string can hold a live secret_token, and
+  # filter_parameters doesn't apply here.
+  Rails.logger.warn("[rack-attack] throttled #{req.ip} #{req.request_method} #{req.path}")
   Rack::Attack.count_toward_auto_ban(req.ip)
 end
