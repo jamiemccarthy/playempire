@@ -93,7 +93,8 @@ class SignupSession < ApplicationRecord
     self.expires_at   ||= EXPIRY.from_now
   end
 
-  scope :active, -> { where(consumed_at: nil).where("expires_at > ?", Time.current) }
+  scope :active,  -> { where("expires_at > ?", Time.current) }
+  scope :expired, -> { where("expires_at <= ?", Time.current) }
 
   def self.digest(token) = Digest::SHA256.hexdigest(token)
 
@@ -101,16 +102,29 @@ class SignupSession < ApplicationRecord
     return nil if token.blank?
     active.find_by(token_digest: digest(token))
   end
-
-  def consume!
-    update!(consumed_at: Time.current)
-  end
 end
 ```
 
 `has_secure_password validations: false` is intentional. The SignupSession holds a digest **temporarily** — we copy it to `User` where the *real* validations apply on creation. The min-length check happens at the controller level before we ever call `password=` on the SignupSession.
 
 `@raw_token` is set in the `before_validation` callback and exposed via `attr_reader` so the controller can pass it to the mailer (the raw token never lands in the database).
+
+### Removing signup sessions
+
+`SignupSession` holds the candidate address in plain text until the account
+exists. Two deletions bound how long it stays:
+
+<!-- forty-dollar-claim: app/jobs/purge_expired_signup_sessions_job.rb exists when db/schema.rb has /create_table "signup_sessions"(?:(?!create_table).)*?t\.string "email_address"/m -->
+
+- **When the account is created**, `Signup::PasswordsController#create`
+  deletes every `SignupSession` for that address, inside the same transaction
+  as `User.create!` (`references/controllers.md`). Deleting them all, not just
+  the one used, also clears any parallel attempts for the same address.
+- **When it expires unused**, `PurgeExpiredSignupSessionsJob` deletes it. It is
+  scheduled hourly in `config/recurring.yml`.
+
+With a 24-hour expiry and an hourly sweep, an abandoned address is gone within
+about 25 hours.
 
 ## `PasswordReset`
 
@@ -170,6 +184,7 @@ See `references/specs.md` § Models. The non-obvious specs to write:
 - `EmailAddress.for` creates one row per canonicalized address and returns the same row on a second call (case/whitespace-insensitive); `EmailAddress.lookup` finds it without creating and returns `nil` for an unknown address
 - `user.email_address = "X@Y.com "` round-trips to `"x@y.com"` through the delegate, and two Users can't point at the same `EmailAddress` (custom uniqueness validation)
 - `SignupSession#raw_token` is exposed once (on create) and not retrievable later (no DB column for it)
-- `find_active_by_token` returns nil for an expired or consumed row, even with the right digest
-- `consume!` flips `consumed_at`, after which the row no longer matches `active`
+- `find_active_by_token` returns nil for an expired row, even with the right digest
+- `PurgeExpiredSignupSessionsJob` deletes expired rows and leaves active ones
+- `PasswordReset#consume!` flips `consumed_at`, after which the row no longer matches `active`
 - `password=` on SignupSession sets `password_digest` (proves the `has_secure_password validations: false` integration)

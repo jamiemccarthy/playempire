@@ -24,6 +24,10 @@ end
 
 If a project deliberately enables captcha in test (e.g. an integration test that exercises the actual captcha plumbing), that test should stub the underlying `Recaptcha.verify_via_api_call` rather than the wrapper, so the gate-on path actually runs. Most projects don't need this.
 
+`spec/requests/recaptcha_script_spec.rb` covers the pages, with the flag off and on, and the form as `create` re-renders it.
+
+Its re-rendered-form example fails if the site key is set only in the `new` action.
+
 The wrapper's own unit specs should cover both states of the flag explicitly:
 
 - Flag off → returns `true` regardless of token (no network call). In the spec, use an `around` block that sets the flag to `false` explicitly — don't rely on the unset default, because Rails 8's `config.x` auto-vivifies unset keys as truthy `OrderedOptions` objects. The `ensure` should reset to `nil`.
@@ -58,13 +62,12 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 - `before_validation` populates `raw_token`, `token_digest`, `expires_at`
 - `find_active_by_token(token)` returns the row for a valid token
 - expired token → not returned
-- consumed token → not returned
-- `consume!` flips `consumed_at` and the row stops matching `active`
+- `PurgeExpiredSignupSessionsJob` deletes expired rows and leaves active ones
 - `password=` (from `has_secure_password validations: false`) sets `password_digest` (proves the integration works without the validations firing)
 - `email_address` is normalized
 
 **PasswordReset**
-- Same shape as SignupSession (token roundtrip, active scope, consume!, expiry exclusion)
+- Token roundtrip, active scope, expiry exclusion as for SignupSession, plus `consume!` flips `consumed_at` and the row stops matching `active` (a PasswordReset is marked used, not deleted)
 
 ### Request specs — `Signup::SignupController`
 
@@ -77,10 +80,10 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 - `POST /signup` with a **disabled** `EmailAddress` → no SignupSession created, no email enqueued, same `redirect_to(signup_sent_path)` (gate no-ops via `EmailAddress.lookup(...).disabled?`)
 - `POST /signup` with an unknown email does **not** create an `EmailAddress` row (the gate uses `.lookup`, not `.for`) — assert `EmailAddress.count` is unchanged
 - `GET /signup/sent` → renders the "check your email" page (this is where the body-content assertion lives now that `create` redirects)
-- `GET /signup/verify` with valid token → cookie set, redirects to `/signup/password`, **SignupSession not yet consumed** (assert)
+- `GET /signup/verify` with valid token → cookie set, redirects to `/signup/password`, **SignupSession still exists** (assert)
 - `GET /signup/verify` with expired token → renders error
-- `GET /signup/verify` with consumed token → renders error
-- `GET /signup/verify` is replay-safe pre-step-3: a second click before consumption works fine
+- `GET /signup/verify` after the account was created (row deleted) → renders error
+- `GET /signup/verify` is replay-safe pre-step-3: a second click before the account exists works fine
 - **Auth-forbidden behavior**: when already signed in, GET `/signup/new`, POST `/signup`, GET `/signup/verify`, GET/POST `/signup/password` all return 302 → root
 
 ### Request specs — `Signup::PasswordsController`
@@ -89,7 +92,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 - `GET /signup/password` with stale/expired cookie → redirects to `/session/new`
 - `POST /signup/password` with mismatched passwords → re-renders with error, no User created, no Session created
 - `POST /signup/password` with < 8-char password → re-renders with error, no User created
-- `POST /signup/password` with valid password → User created, SignupSession consumed, session cookie set, signup_session_id cookie cleared, redirect
+- `POST /signup/password` with valid password → User created, **no `SignupSession` left for that address** (create a second, parallel one for the same address first and assert both are gone; another address's row survives), session cookie set, signup_session_id cookie cleared, redirect
 - `POST /signup/password` while a User with the same email was created concurrently → `ActiveRecord::RecordNotUnique` → friendly redirect to `/session/new`. **Implementation note:** you cannot trigger the real DB constraint in a synchronous test — `validates :email_address, uniqueness: true` queries the DB first and raises `ActiveRecord::RecordInvalid` (not caught by the rescue) before the DB index ever fires. Stub `User.create!` to raise `ActiveRecord::RecordNotUnique` directly and explain in the comment why the stub is necessary.
 - **Crucial integrity check**: after successful signup, `EmailAddress.lookup(email).users.first.authenticate(submitted_pw)` returns the user (proves the digest copy didn't double-bcrypt, and that the `User` was wired to the `EmailAddress`)
 - **Cookie-scope check**: a request to any non-`Signup::PasswordsController` URL with only the `signup_session_id` cookie set (no `session_id`) still redirects to `/session/new`. The mid-signup cookie must never grant access to the rest of the app. One spec covers the principle; doesn't need to be repeated per controller.
@@ -150,110 +153,9 @@ The whole point of the `secret_token` naming convention is that `filter_paramete
 
 The spec assumes `rails_semantic_logger` is in use (per `references/configuration.md` § Logging). If you've adopted a different logger backend, the third describe block — the integration test — needs adjusting to attach a StringIO sink to whatever your logger uses; the first two blocks are backend-independent. **Either way, the secret_token assertion is mandatory** — without an end-to-end check, a logger reconfiguration can silently start leaking bearer tokens.
 
-Three layers, cheap-to-expensive:
+It has three layers, cheap to expensive.
 
-```ruby
-# spec/requests/log_filtering_spec.rb
-require "rails_helper"
-
-RSpec.describe "Log parameter filtering" do
-  # ──────────────────────────────────────────────────────────────────────────
-  # Layer 1: filter_parameters config inclusion.
-  # Cheap, runs in microseconds. Catches a typo or accidental deletion in the
-  # filter_parameter_logging initializer before any of the heavier checks fire.
-  # ──────────────────────────────────────────────────────────────────────────
-  describe "Rails.application.config.filter_parameters" do
-    # Rails compiles the symbol array into a combined Regexp after the first
-    # logged request and writes the compiled form back into the config. Specs
-    # that hard-code `expect(fp).to include(:secret_token)` pass when the
-    # compile hasn't happened yet and fail after — depending on test order.
-    # Normalize both forms so these assertions are order-independent.
-    def covered_tokens
-      Rails.application.config.filter_parameters.flat_map do |f|
-        case f
-        when Symbol then [ f ]
-        when Regexp then f.source.scan(/\(\?i:([^)]+)\)/).flatten.map(&:to_sym)
-        end
-      end
-    end
-
-    it "includes :secret_token" do
-      expect(covered_tokens).to include(:secret_token)
-    end
-
-    it "includes :password" do
-      expect(covered_tokens).to include(:password)
-    end
-
-    it "includes :password_confirmation" do
-      expect(covered_tokens).to include(:password_confirmation)
-    end
-  end
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # Layer 2: ActiveSupport::ParameterFilter behavior.
-  # Pure-Ruby unit test, no HTTP, no logger. Verifies the filter actually
-  # redacts what we expect AND doesn't redact unrelated keys (regression guard
-  # against an over-broad filter — e.g. someone adding :token would otherwise
-  # silently scrub :session_token, :api_token, etc).
-  # ──────────────────────────────────────────────────────────────────────────
-  describe "ActionDispatch parameter filter behavior" do
-    let(:filter) { ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters) }
-
-    it "redacts secret_token" do
-      expect(filter.filter("secret_token" => "abc123"))
-        .to eq("secret_token" => "[FILTERED]")
-    end
-
-    it "redacts password" do
-      expect(filter.filter("password" => "hunter2"))
-        .to eq("password" => "[FILTERED]")
-    end
-
-    it "redacts password_confirmation" do
-      expect(filter.filter("password_confirmation" => "hunter2"))
-        .to eq("password_confirmation" => "[FILTERED]")
-    end
-
-    it "does not redact unrelated params" do
-      expect(filter.filter("display_name" => "Jane"))
-        .to eq("display_name" => "Jane")
-    end
-  end
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # Layer 3: end-to-end log capture under SemanticLogger.
-  # Attaches an additional appender (does NOT replace the global logger —
-  # Rails::Rack::Logger middleware holds a stale reference if you swap
-  # Rails.logger mid-test, and SemanticLogger writes through a background
-  # thread that wouldn't see the swap anyway). flush() drains the async queue
-  # before reading the StringIO.
-  # ──────────────────────────────────────────────────────────────────────────
-  describe "secret_token is scrubbed from request log lines", type: :request do
-    let(:log_output) { StringIO.new }
-    let(:appender)   { SemanticLogger.add_appender(io: log_output, formatter: :json) }
-
-    before { appender }
-    after  { SemanticLogger.remove_appender(appender) }
-
-    it "filters secret_token from GET /signup/verify log" do
-      get "/signup/verify", params: { secret_token: "PLAINTEXT-VERIFY-TOKEN" }
-      SemanticLogger.flush
-      logged = log_output.string
-      expect(logged).to include("[FILTERED]")
-      expect(logged).not_to include("PLAINTEXT-VERIFY-TOKEN")
-    end
-
-    it "filters secret_token from GET /password_reset/edit log" do
-      get "/password_reset/edit", params: { secret_token: "PLAINTEXT-RESET-TOKEN" }
-      SemanticLogger.flush
-      logged = log_output.string
-      expect(logged).to include("[FILTERED]")
-      expect(logged).not_to include("PLAINTEXT-RESET-TOKEN")
-    end
-  end
-end
-```
+`spec/requests/log_filtering_spec.rb` is the lasting copy: the configured names, what `ParameterFilter` does with them, and the log lines two real requests write.
 
 Why three layers:
 
@@ -270,7 +172,7 @@ Why three layers:
 - `verify_email`: from / to / subject correct; HTML body contains the URL with the raw `secret_token` query param
 - `reset_password`: same shape
 - Subjects don't leak account state (no "Welcome back" vs "Welcome" branching)
-- On Resend: ApplicationMailer rescues `Resend::Error::InvalidRequestError` (logs warn, doesn't re-raise). On Brevo: it rescues a `Net::SMTPFatalError` naming 5.1.1 or 5.1.3 and re-raises 5.1.8, 5.7.8 and `Net::SMTPSyntaxError` — see `references/mailer_and_views.md` § "On Brevo: rescue only a rejected recipient"
+- `ApplicationMailer` rescues a `Net::SMTPFatalError` naming 5.1.1 or 5.1.3, logging the recipient's HMAC and not the address, and re-raises 5.1.8, any other fatal reply, `Net::SMTPAuthenticationError` and `Net::SMTPSyntaxError` — see `references/mailer_and_views.md` § "Rescue only a rejected recipient"
 - ApplicationMailer does NOT rescue other StandardErrors (so real failures still reach Sentry)
 
 ### Cloudflare middleware
@@ -290,7 +192,7 @@ Use documentation addresses (203.0.113.0/24, 198.51.100.0/24) for clients, never
 
 Once auth exists, system specs type credentials into real forms in headless Chrome. Chrome checks each submitted pair against Google's breach list, and common test pairs (`user2@example.com` / `password`) are on it. After one is submitted, Chrome opens an invisible "Change your password" dialog that makes the tab ignore all input, in that example or, if it ends quickly, the next one. Two settings keep this away, and a project should have both:
 
-- The driver turns off the check. rails-base ships this in `spec/support/capybara.rb`:
+- The driver turns off the check. `spec/support/capybara.rb` sets:
 
   ```ruby
   options.add_preference("profile.password_manager_leak_detection", false)

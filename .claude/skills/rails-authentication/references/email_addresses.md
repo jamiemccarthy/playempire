@@ -1,6 +1,6 @@
 # Centralized `EmailAddress` identity table
 
-The skill's default: a user's email lives in its own `email_addresses` table, not in a plaintext `users.email_address` column. `User` points at an `EmailAddress` row and exposes `email_address` as a delegated getter/setter, so every controller/view/mailer/factory that reads `user.email_address` keeps working unchanged.
+A user's email lives in its own `email_addresses` table, not in a plaintext `users.email_address` column. `User` points at an `EmailAddress` row and exposes `email_address` as a delegated getter/setter, so every controller/view/mailer/factory that reads `user.email_address` keeps working unchanged.
 
 Why centralize instead of a plain column:
 
@@ -49,18 +49,12 @@ encrypts.
 
 Generate the three with `bin/rails db:encryption:init`. It only generates keys
 — no database, no running app, no production access — and prints the YAML to
-paste in. Run it once per environment; development, test and production each
+copy from. Run it once per environment; development, test and production each
 get their own values, and one environment's keys must never be reused in
 another.
 
-**Put them in credentials, not an initializer.** `ActiveRecord::Railtie` reads
-`credentials.active_record_encryption.*` on its own
-(`active_record/railtie.rb:361-367`), so on the credentials route — Pattern B
-in `references/configuration.md`, and what rails-base assumes — there is
-nothing to wire up beyond adding the keys.
-
-If you supply them from environment variables instead, the assignment has to
-go in `config/application.rb`. A `config/initializers/*.rb` file is too late:
+**`config/application.rb` sets them from `ENV`, and the assignment has to
+stay there.** A `config/initializers/*.rb` file is too late:
 the value lands in `config.active_record.encryption` but never reaches
 `ActiveRecord::Encryption.config`, and nothing reports a problem until the
 first encrypted read. This is the same constraint as `solid_queue.connects_to`
@@ -85,17 +79,16 @@ module EmailIdentity
   def canonicalize(email) = email.to_s.strip.downcase
 
   def hmac(email)
-    OpenSSL::HMAC.hexdigest("SHA256", Rails.application.credentials.fetch(:email_hmac_key),
-                            canonicalize(email))
+    OpenSSL::HMAC.hexdigest("SHA256", ENV.fetch("EMAIL_HMAC_KEY"), canonicalize(email))
   end
 end
 ```
 
-`email_hmac_key` is a credential (`SecureRandom.hex(32)`, stored via `bin/rails credentials:edit`). Add it to the boot-time check in `references/configuration.md`.
+`config/initializers/auth_env.rb` checks at boot that production has `EMAIL_HMAC_KEY`.
 
 ## The three design decisions worth internalizing
 
-**HMAC-keyed lookup, not a plain digest.** A plain `SHA256(canonicalized_email)` lookup key is a rainbow-table target: anyone who reads the `hmac` column (a DB leak, a support tool, a careless log) can test candidate addresses offline against it. Keying the digest with a credential makes that infeasible without the key.
+**HMAC-keyed lookup, not a plain digest.** A plain `SHA256(canonicalized_email)` lookup key is a rainbow-table target: anyone who reads the `hmac` column (a DB leak, a support tool, a careless log) can test candidate addresses offline against it. Keying the digest with a secret makes that infeasible without the key.
 
 **HMAC lookup independent of the encryption.** Rails' `encrypts :address, deterministic: true` would also give an equality-searchable encrypted column, but then lookup is coupled to the encryption scheme — a future key rotation or library change breaks lookups too. Keeping the HMAC and the encryption independent lets you rotate either one without touching the other.
 
@@ -129,7 +122,7 @@ The delegate is the whole seam. Because `user.email_address` and `user.email_add
 
 `User` is the identity holder: `users.email_address_id` is `NOT NULL` and points at an `EmailAddress` from the first migration. The `EmailAddress` row is created exactly when the `User` is — via the setter's `.for` call inside `User.create!` at signup step 3.
 
-`SignupSession` deliberately keeps its own plain `email_address` **string** column (the transient candidate email) rather than an FK. Reasoning: a `SignupSession` is ephemeral (24 h) pre-account state, and routing it through `.for` would litter the identity table with rows for abandoned or spammed signup attempts. The identity is materialized only when a real account is created. The signup gate still checks disable/existing-account state through `EmailAddress.lookup` (find-only) — see `references/controllers.md`. If a project later needs verify/disable state on pre-account records, add the FK then; it's a pure addition.
+`SignupSession` deliberately keeps its own plain `email_address` **string** column (the transient candidate email) rather than an FK. Reasoning: a `SignupSession` is ephemeral (24 h) pre-account state, and routing it through `.for` would litter the identity table with rows for abandoned or spammed signup attempts. The identity is materialized only when a real account is created, and at that moment every `SignupSession` for the address is deleted, so the plain-text copy lasts only as long as the attempt does; abandoned ones are deleted within about 25 hours (`references/models.md` § "Removing signup sessions"). The signup gate still checks disable/existing-account state through `EmailAddress.lookup` (find-only) — see `references/controllers.md`. If a project later needs verify/disable state on pre-account records, add the FK then; it's a pure addition.
 
 ## Greenfield build order (the default)
 
@@ -144,7 +137,7 @@ One migration, one deploy, no rollout risk. This is the whole reason to build it
 
 Only relevant if you're adding this to an app that already shipped a plaintext column. Three deploys, each independently deployable and rollback-safe through the second. This is the error-prone path — get the deploy boundaries wrong and you get a brief outage.
 
-**0a — expand (additive, no behavior change).** Ship the `email_addresses` table/model, the `email_hmac_key` credential, and a **nullable** `users.email_address_id` FK + unique index (`add_foreign_key ..., validate: false` then a separate `validate_foreign_key` migration — see `strong-migrations-pg18` for why the split is required on a populated table). Dual-write: every write to `user.email_address=` also creates/looks-up the `EmailAddress` and sets the FK, but reads and auth still come from the plaintext column. Backfill existing rows in a batched, idempotent rake task run *after* the deploy (`find_each(batch_size: 500)`, re-querying the nil-FK scope per batch), never inside the migration.
+**0a — expand (additive, no behavior change).** Ship the `email_addresses` table/model, `EMAIL_HMAC_KEY`, and a **nullable** `users.email_address_id` FK + unique index (`add_foreign_key ..., validate: false` then a separate `validate_foreign_key` migration — see `strong-migrations-pg18` for why the split is required on a populated table). Dual-write: every write to `user.email_address=` also creates/looks-up the `EmailAddress` and sets the FK, but reads and auth still come from the plaintext column. Backfill existing rows in a batched, idempotent rake task run *after* the deploy (`find_each(batch_size: 500)`, re-querying the nil-FK scope per batch), never inside the migration.
 
 **0b — switch (behavior change, still rollback-safe).** Flip signin/password-reset/signup to read via `EmailAddress.lookup` (HMAC lookup, disabled-address rejection, anti-enumeration uniformity). Keep dual-writing the plaintext column so a rollback to 0a's code is still valid. Watch this deploy closely — it's the one that changes auth behavior.
 

@@ -10,7 +10,7 @@ Email lives in its own encrypted, HMAC-keyed table — see `references/email_add
 class CreateEmailAddresses < ActiveRecord::Migration[8.1]
   def change
     create_table :email_addresses do |t|
-      t.string   :hmac,            null: false   # HMAC-SHA256 lookup key (keyed by email_hmac_key credential)
+      t.string   :hmac,            null: false   # HMAC-SHA256 lookup key (keyed by EMAIL_HMAC_KEY)
       t.text     :address,         null: false   # Rails `encrypts :address` — ciphertext at rest
       t.datetime :verified_at
       t.datetime :disabled_at
@@ -70,7 +70,6 @@ class CreateSignupSessions < ActiveRecord::Migration[8.1]
       t.string   :token_digest,    null: false
       t.string   :password_digest                # set at signup step 3, then copied to User
       t.datetime :expires_at,      null: false
-      t.datetime :consumed_at                    # set when User is created
       t.string   :ip_address
       t.timestamps
     end
@@ -79,6 +78,12 @@ class CreateSignupSessions < ActiveRecord::Migration[8.1]
   end
 end
 ```
+
+Nothing marks a row as used: it is deleted when its account is created, and
+expired rows are deleted by an hourly job (`references/models.md` § "Removing
+signup sessions"). `email_address` is plain text, and that deletion is what
+limits how long it stays: at most about 25 hours. (The table still has an unused
+`consumed_at` column, which `SignupSession` ignores until a migration drops it.)
 
 Why a digest of the token, not the raw token? If the database leaks, the raw token shouldn't be reusable for the 24-hour window the link is valid. The digest is `Digest::SHA256.hexdigest(token)`. bcrypt is overkill here — the token is already high-entropy (`SecureRandom.urlsafe_base64(32)`), so SHA-256 is the right hash.
 

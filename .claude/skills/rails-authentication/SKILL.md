@@ -16,17 +16,16 @@ If any of these don't match the project, stop and confirm before proceeding:
 - Rails 8.x, PostgreSQL, Hotwire (Turbo + Stimulus), RSpec + FactoryBot, WebMock
 - Solid Queue (jobs) and Solid Cache (cache + rack-attack store), single-DB setup
 - `rails_semantic_logger` for logging — JSON to stdout in production (BetterStack, Datadog, and most log aggregators ingest JSON natively), color to stdout in development
-- Resend or Brevo for transactional email (this project uses Brevo over SMTP — see CLAUDE.md § Authentication), on a separate `mail.<root-domain>` subdomain. Where the two differ, the reference files give both
+- Brevo for transactional email, over SMTP, sent from `mail.playempire.net` (CLAUDE.md § Authentication)
 - letter_opener for development email
 - Cloudflare in front of the app (proxy ON for the app subdomain, OFF for `mail.*`)
 - Sentry for error tracking (optional — the skill works without it)
 - Deployed via GitHub Actions → Kamal
 - `rack-attack` and `recaptcha` will be added as gems; `bcrypt` is already on by Rails 8 default
 
-## Reading this skill in a forked project
+## Checking the assumptions
 
-The list above is what rails-base ships, not necessarily what your project has
-now. Three of those assumptions are load-bearing — if one has changed, the
+Three of those assumptions are load-bearing — if one has changed, the
 build below is wrong rather than merely styled differently — and each can be
 checked in one command:
 
@@ -47,12 +46,6 @@ checked in one command:
   `ls app/views/layouts/application.html.erb`. An API-only project has no
   forms and no Turbo, so the entire view layer of the signup, signin and reset
   flows below does not apply.
-
-The email provider is the one assumption above that is *not* load-bearing: the
-flows do not care who sends the mail. Only the mailer in
-`references/mailer_and_views.md` names a provider, and
-`grep -n delivery_method config/environments/production.rb` says which one to
-write it for.
 
 ## In scope
 
@@ -80,18 +73,19 @@ Several design points are easy to get wrong on autopilot. Read these before scaf
 - **`User` is always fully valid.** No NULL `password_digest`, no `validations: false` on `has_secure_password`. Mid-signup state lives on a separate `SignupSession` model. The `User` row is created only when the password is set, by **copying** the bcrypted digest across — never call `password=` on `User` in the signup flow (would double-bcrypt).
 - **Email lives in a centralized `EmailAddress` table**, not a plaintext `users.email_address` column. `User` holds `email_address_id` (association named `email_address_record` — an association named `email_address` would silently shadow the accessor) and exposes `email_address` as a delegated string getter/setter, so all existing `user.email_address` reads/writes keep working. The address is encrypted at rest; lookup is by a keyed HMAC. Canonicalization (strip + downcase) happens in `EmailAddress.for`. See `references/email_addresses.md`.
 - **`EmailAddress.lookup` for gate checks, `EmailAddress.for` for real use.** The load-bearing anti-enumeration rule: any check of "does this address exist / is signin allowed" uses `.lookup` (find-only), so probing the signup/signin/reset forms never creates identity rows. Only committing to a real account (creating a `User`) uses `.for` (find-or-create). The two methods look interchangeable — they aren't.
+- **A log line about a recipient names it through `ApplicationMailer#recipients_for_log`**, never by interpolating an address or a vendor's error message (Brevo's quotes the address). It gives the lookup HMAC. See `references/mailer_and_views.md` § `recipients_for_log`.
 - **Anti-enumeration is uniform.** The signup "sent" page, the forgot-password "sent" page, and the signin "incorrect" message all leak nothing. Don't add helpful "did you mean to sign in?" branches.
 - **GET `/password_reset/edit` is side-effect-free.** Email security scanners (Outlook ATP, Mimecast, Proofpoint, Gmail) prefetch links. Side effects (consume token, destroy sessions) happen on PATCH only, otherwise any stranger can DOS a user just by submitting their email to `/password_reset`.
 - **All sessions destroyed on password reset PATCH**, atomically with the password change. Standard correct behavior — if a user is resetting because of compromise, the attacker's session must die.
 - **Bearer tokens are named `secret_token` everywhere** (URL param, controller param, mailer arg, `filter_parameters`). Use a query-string param, not a path segment — Rails 7.1+ filters query strings out of the "Started GET ..." log line, but path segments are NOT filtered.
 - **Mid-signup gate is a separate cookie** (`signup_session_id`), only consumed by `Signup::PasswordsController`. No other controller honours it.
-- **reCAPTCHA on/off is an explicit flag**, not a "is the secret blank?" inference. `config.x.enable_recaptcha = true` in `config/environments/production.rb`; unset everywhere else. Wrapper returns `true` instantly when the flag is off (no network, no error path); fails closed when it's on (invalid secret → Google returns `success: false`; network error → caught, returns `false`). The boot-time `auth_env.rb` initializer enforces both that the flag is on in production AND that the secret is present, so misconfiguration crashes the deploy, not the first user request.
+- **reCAPTCHA on/off is an explicit flag**, not a "is the secret blank?" inference. `config.x.enable_recaptcha = true` in `config/environments/production.rb`; unset everywhere else. The pages load Google's script only when it is on, through `ApplicationController#recaptcha_site_key`. Wrapper returns `true` instantly when the flag is off (no network, no error path); fails closed when it's on (invalid secret → Google returns `success: false`; network error → caught, returns `false`). The boot-time `auth_env.rb` initializer enforces both that the flag is on in production AND that the secret is present, so misconfiguration crashes the deploy, not the first user request.
 - **Rate-limit ban persistence requires Solid Cache** (Postgres-backed). `:memory_store` evaporates bans on restart.
 - **Cloudflare real-IP fix MUST be at the middleware layer**, not a controller `before_action`. rack-attack runs as Rack middleware before the controller stack, so anything done in a `before_action` is too late.
 
 ## Configuration model
 
-Rails encrypted credentials are fine for app-runtime secrets. **However**, anything needed at GitHub Actions or Kamal deploy/build time (Docker build, asset precompile, registry login, Kamal proxy config) MUST be in GitHub Actions secrets and surfaced to Kamal via `.kamal/secrets-common` — credentials aren't readable in those contexts. The skill is otherwise agnostic on credentials vs. env vars; pick one accessor pattern per project and stay consistent. See `references/configuration.md`.
+Every secret is an environment variable, read with `ENV[...]`; none is in Rails' encrypted credentials. See `references/configuration.md`.
 
 ## Reference files — where to find what
 
@@ -99,13 +93,13 @@ Read these on demand. SKILL.md gives the shape and the build order; references h
 
 | File | Covers |
 |---|---|
-| `references/configuration.md` | Env vars vs. credentials, `.env`, GitHub Actions secrets, reCAPTCHA registration, the mail provider (Resend or Brevo) + DNS (SPF/DKIM/DMARC) on `mail.<domain>`, Cloudflare DNS + firewall, the Cloudflare real-IP middleware, log filter initializer, Sentry recommendations |
+| `references/configuration.md` | The values the auth stack needs and where they live, the boot-time check, CI dummies, reCAPTCHA registration, Brevo + DNS on `mail.playempire.net`, Cloudflare DNS + firewall, the Cloudflare real-IP middleware, log filtering, Sentry recommendations |
 | `references/migrations.md` | Generator output adjustments + the new migrations (`email_addresses`, `signup_sessions`, `password_resets`) |
 | `references/email_addresses.md` | Centralized encrypted `EmailAddress` identity table: `EmailIdentity` HMAC module, `.for` vs `.lookup` anti-enumeration rule, association-shadowing gotcha, greenfield vs retrofit build order |
 | `references/models.md` | `EmailAddress`, `User`, `Session`, `SignupSession`, `PasswordReset`, `Current` — full code |
 | `references/controllers.md` | Routes, Authentication concern, the auth-required/optional/forbidden matrix, every controller's full code, reCAPTCHA wrapper service, optional debug endpoint |
 | `references/rate_limiting.md` | Full `config/initializers/rack_attack.rb`, Solid Cache wiring, Cloudflare interaction, auto-ban tuning |
-| `references/mailer_and_views.md` | `ApplicationMailer` (with the Resend rescue, and Brevo's narrower one), `UserMailer`, view templates list, Stimulus controllers (reCAPTCHA + email validator with validator.js), client-side email gate on the signup form |
+| `references/mailer_and_views.md` | `ApplicationMailer` (rescuing only a rejected recipient), `recipients_for_log`, `UserMailer`, view templates list, Stimulus controllers (reCAPTCHA + email validator with validator.js), client-side email gate on the signup form |
 | `references/specs.md` | Spec inventory by area, the shared `RecaptchaVerifier` stub footgun, log-filter spec recipe, what each critical spec must assert |
 | `references/webhooks.md` | Optional follow-up: *receiving* server-to-server webhooks (authenticating the caller — header token vs. signature verification, unguessable path segment, per-key throttling, defensive consumer jobs), with a Brevo appendix |
 
@@ -115,24 +109,24 @@ Execute in this order. Run the pre-commit gates between phases — see `rails-te
 
 ### Phase A — Generators and infra
 
-1. Add gems to `Gemfile`: `recaptcha`, `resend` (or `resend-rails`) if the mail provider is Resend — Brevo needs no gem, since Action Mailer sends over SMTP itself — `dotenv-rails` (for `:development, :test`), `rack-attack`. `bcrypt` is already enabled by Rails 8 default.
-2. Set up `.env` (or per-environment credentials) from a committed `.env.example`. Populate dev values; reCAPTCHA credentials can be left blank — the verifier is gated on `config.x.enable_recaptcha`, not on credential presence.
+1. Add gems to `Gemfile`: `recaptcha`, `dotenv-rails` (for `:development, :test`), `rack-attack`. `bcrypt` is already enabled by Rails 8 default.
+2. Set up the dotenv file from the committed example. reCAPTCHA values can be left blank in development — the verifier goes by `config.x.enable_recaptcha`, not by whether a key is present.
 3. Add GitHub Actions secrets per `references/configuration.md` § GitHub Actions secrets.
 4. Set `config.x.enable_recaptcha = true` in `config/environments/production.rb`. Leave it unset in dev and test; the wrapper short-circuits to `true` and never hits Google.
-5. Create `config/initializers/auth_env.rb` — boot-time check that required values exist in production AND that `config.x.enable_recaptcha` is on. Wrap any credential read with `ENV["SECRET_KEY_BASE_DUMMY"].blank?` so Docker `assets:precompile` doesn't crash. This is the only initializer that enforces production prerequisites; there's no separate `recaptcha.rb` initializer.
-6. Create `config/initializers/filter_parameter_logging.rb` (or extend the existing one) to add `:secret_token`, `:password`, `:password_confirmation`. **Do this BEFORE adding controllers** — easy to forget once auth is working and bearer tokens are already in the logs.
-7. Add the `email_hmac_key` credential (`SecureRandom.hex(32)` via `bin/rails credentials:edit`) — the key for `EmailIdentity.hmac`. Add it to the `auth_env.rb` boot-time check alongside the other required values.
+5. Create `config/initializers/auth_env.rb` — boot-time check that required values exist in production AND that `config.x.enable_recaptcha` is on. It returns early while `SECRET_KEY_BASE_DUMMY` is set, so Docker's `assets:precompile` doesn't crash. This is the only initializer that enforces production prerequisites; there's no separate `recaptcha.rb` initializer.
+6. Create `config/initializers/filter_parameter_logging.rb` (or extend the existing one) to add `:secret_token`, `:password`, `:password_confirmation`, and keep `:email`. **Do this BEFORE adding controllers** — easy to forget once auth is working and bearer tokens are already in the logs.
+7. Generate `EMAIL_HMAC_KEY` (`SecureRandom.hex(32)`), the key for `EmailIdentity.hmac`, and the three Active Record encryption keys (`bin/rails db:encryption:init`). Add them to the `auth_env.rb` boot-time check.
 8. Run `rails generate authentication`. This produces `User`, `Session`, `SessionsController`, `PasswordsController`, and the `Authentication` concern. You will replace some of these.
 9. Adjust generated migrations and add new ones per `references/migrations.md` — including the `email_addresses` table, and swapping the generated `users.email_address` string column for a `null: false`, **unique** `email_address_id` FK.
 10. `rails db:migrate`.
 
 ### Phase B — Models
 
-Implement `EmailAddress` + the `EmailIdentity` module (`references/email_addresses.md`), then `User`, `Session`, `SignupSession`, `PasswordReset`, and `Current` per `references/models.md`. `User` names its association `email_address_record` and delegates a public `email_address` string accessor — read `references/email_addresses.md` first, the association-shadowing gotcha and the `.for`/`.lookup` split are easy to get wrong. Write model specs alongside (factory-driven, covering token roundtrip, active scopes, consume!, expiry, password-digest copy semantics, and `EmailAddress.for`/`.lookup` create-vs-find behavior).
+Implement `EmailAddress` + the `EmailIdentity` module (`references/email_addresses.md`), then `User`, `Session`, `SignupSession`, `PasswordReset`, and `Current` per `references/models.md`. `User` names its association `email_address_record` and delegates a public `email_address` string accessor — read `references/email_addresses.md` first, the association-shadowing gotcha and the `.for`/`.lookup` split are easy to get wrong. Write model specs alongside (factory-driven, covering token roundtrip, active scopes, `PasswordReset#consume!`, expiry, the expired-signup purge job, password-digest copy semantics, and `EmailAddress.for`/`.lookup` create-vs-find behavior).
 
 ### Phase C — Authentication concern + ApplicationController
 
-Replace the generator's `Authentication` concern per `references/controllers.md` § Authentication concern. Includes `redirect_if_authenticated` (the symmetric counterpart to `allow_unauthenticated_access`), throttled `last_used_at` updates, `return_to_after_authenticating` saved only for a GET or HEAD page load (not a JSON fetch or a Turbo frame load), and the 1-month signed cookie. Confirm the mailer host options for dev/prod/test per `references/configuration.md` § Mail provider + DNS.
+Replace the generator's `Authentication` concern per `references/controllers.md` § Authentication concern. Includes `redirect_if_authenticated` (the symmetric counterpart to `allow_unauthenticated_access`), throttled `last_used_at` updates, `return_to_after_authenticating` saved only for a GET or HEAD page load (not a JSON fetch or a Turbo frame load), and the 1-month signed cookie. Confirm the mailer host options for dev/prod/test per `references/configuration.md` § Action Mailer config.
 
 ### Phase D — Signup
 
@@ -171,7 +165,7 @@ Add `Debug::SessionsController` per `references/controllers.md` § Debug endpoin
 - Complete the full signup flow, observe emails in letter_opener.
 - Forgot/reset, then load the app in a second browser; the original session should be redirected to signin.
 - Trigger rate limit by spamming `POST /session`; confirm the friendly 429 page.
-- Click a verify-email link, then click it again within 24 h after the password is set — second click errors (consumed).
+- Click a verify-email link, then click it again within 24 h after the password is set — second click errors (the `SignupSession` was deleted when the account was created).
 - Tail server output during a real signup; confirm `secret_token=[FILTERED]` in both "Started GET" and "Parameters:".
 
 ### Phase K — Production readiness
@@ -199,8 +193,8 @@ grouping, because the three groups need three different actions:
 | Kind | Values | What the human does |
 |---|---|---|
 | They pick it | `SIGNUP_SHARED_SECRET` | Choose a word memorable to them, paste it in. |
-| A vendor issues it | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, the mail provider's key (`RESEND_API_KEY` or `BREVO_SMTP_KEY`) | Register and copy — see § "reCAPTCHA v3 setup" and § "Mail provider + DNS setup". |
-| It is generated | `email_hmac_key`, the three `active_record_encryption` keys | Run `bin/rails db:encryption:init`, and `SecureRandom.hex(32)` for the HMAC key. |
+| A vendor issues it | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, `BREVO_SMTP_KEY` | Register and copy — see `references/configuration.md` § "reCAPTCHA v3 setup" and § "Mail: Brevo, and DNS". |
+| It is generated | `EMAIL_HMAC_KEY`, the three `ACTIVE_RECORD_ENCRYPTION_*` keys | Run `bin/rails db:encryption:init`, and `SecureRandom.hex(32)` for the HMAC key. |
 
 Say explicitly that generating takes seconds, needs no database and no
 production access — otherwise it reads like a task that has to wait for the
@@ -209,7 +203,7 @@ because your output is a permanent record and a key that appears in it has to
 be treated as disclosed. See `rails-secrets`'s `references/threat-model.md`
 § "Generate keys locally".
 
-Flag `email_hmac_key` separately: changing it later orphans every existing
+Flag `EMAIL_HMAC_KEY` separately: changing it later orphans every existing
 lookup row, so it is the one value in the list that cannot be rotated casually.
 
 **2. Where each one goes, and how they can check it arrived.** Production
@@ -261,8 +255,12 @@ Every item below is a decision the skill makes deliberately. Read once before sc
 - **`User` always fully valid** → a `User` pointing at an `EmailAddress` truthfully means "real account." Existence checks go through `EmailAddress.lookup(email)&.users&.exists?`, not a column query.
 - **Email is centralized in `EmailAddress`** (encrypted address, keyed-HMAC lookup, verify/disable state in one place). `User` delegates a string `email_address` accessor over the association so callers are unchanged. `.lookup` (find-only) for gates, `.for` (find-or-create) only when creating a real account. See `references/email_addresses.md`.
 - **Race on duplicate signups** is handled by the unique index on `email_addresses.hmac` plus a rescue of `ActiveRecord::RecordNotUnique` in `Signup::PasswordsController#create`. Friendly redirect to `/signin`.
-- **Single-use tokens** for both verify and reset. SignupSession is consumed at step 3 (not step 2) so a user can re-click their email link if they lose the `signup_session_id` cookie.
+- **Single-use tokens** for both verify and reset. The SignupSession is deleted at step 3 (not step 2) so a user can re-click their email link if they lose the `signup_session_id` cookie.
+- **A signup address is plain text until the account exists, then deleted.** `SignupSession` has an unencrypted `email_address` column, so signup attempts never create identity rows. Creating the account deletes every `SignupSession` for that address; `PurgeExpiredSignupSessionsJob` deletes abandoned ones hourly, so none outlives about 25 hours. See `references/models.md` § "Removing signup sessions".
+- **No log line carries an address.** Request params are filtered by `:email`, and mailer errors log the HMAC. A webhook job, if one is added, must not log its arguments.
 - **`secret_token` in query string + `filter_parameters`.** Anyone with read access to logs (Sentry breadcrumbs, kamal-proxy access logs, your log aggregator) could otherwise replay verify or reset URLs within 24 h.
+- **Mail jobs don't log their arguments.** The verify and reset mails are queued with the raw token as an argument, and Active Job logs arguments at info level; `filter_parameters` doesn't reach them. `ActionMailer::MailDeliveryJob.log_arguments = false` keeps the token out (`references/configuration.md` § "Mail jobs carry the raw token").
+  <!-- forty-dollar-claim: config/**/*.rb has /MailDeliveryJob\.log_arguments\s*=\s*false/ when app/mailers/user_mailer.rb exists -->
 - **Click-tracking is a separate control surface from your logs.** The query-string + `filter_parameters` treatment protects the token in systems *you* control. It does not stop a transactional-email provider that rewrites outbound links for click-tracking from independently capturing the full URL — token included — in its own redirect infrastructure. Before wiring up a provider, check whether click-tracking has a per-account or per-template opt-out and note it either way (Brevo has **no** opt-out for SMTP-relay transactional email). With the skill's single-use, short-lived tokens (~1 h verify / 24 h reset) the exploit window is narrow, so this is "know your threat model now includes a sub-processor," not a launch blocker — but don't treat the query-string + filter_parameters handling as a complete mitigation.
 - **reCAPTCHA gate is an explicit flag** (`config.x.enable_recaptcha`), not an inference from credential presence. On in production, off everywhere else. Fails closed when on (invalid secret → Google says no; network error → caught, returns false). Misconfiguration is caught at boot by `auth_env.rb`, not at first verify.
 - **GET `/password_reset/edit` is side-effect-free.** Email scanners prefetch. Side effects only on PATCH.

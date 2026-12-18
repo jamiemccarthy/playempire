@@ -18,44 +18,7 @@
 
 ## Routes
 
-```ruby
-# config/routes.rb
-Rails.application.routes.draw do
-  get "up" => "rails/health#show", as: :rails_health_check
-
-  root "homepage#show"   # or whatever the project's homepage is
-
-  # Signup (3 stages)
-  scope "/signup", as: :signup do
-    get  "new",      to: "signup/signup#new",       as: :new
-    post "/",        to: "signup/signup#create",    as: :create
-    get  "sent",     to: "signup/signup#sent",      as: :sent
-    get  "verify",   to: "signup/signup#verify",    as: :verify
-    get  "password", to: "signup/passwords#new",    as: :new_password
-    post "password", to: "signup/passwords#create", as: :password
-  end
-
-  # Sign in / out
-  resource :session, only: [:new, :create, :destroy]
-  get "logout", to: "sessions#destroyed", as: :logout
-
-  # Forgot / reset password
-  resource :password_reset, only: [:new, :create, :edit, :update] do
-    get :sent, on: :collection
-  end
-
-  # Lets a password manager find the reset flow directly (see § "/.well-known/change-password" below)
-  get "/.well-known/change-password", to: redirect("/password_reset/new", status: 302)
-
-  # Friendly 429
-  get "rate_limited", to: "errors#rate_limited", as: :rate_limited
-
-  # Optional dev / admin debug endpoint
-  namespace :debug do
-    resource :session, only: :show
-  end
-end
-```
+From `config/routes.rb`:
 
 | URL | Verb | Controller#action |
 |---|---|---|
@@ -196,8 +159,25 @@ Every controller falls into one of three buckets. Be explicit per controller —
 ```ruby
 class ApplicationController < ActionController::Base
   include Authentication
+  helper_method :recaptcha_site_key
+
+  private
+    # The site key the sign-in, sign-up and password-reset pages load Google's
+    # reCAPTCHA with, or "" to load nothing. Same flag as RecaptchaVerifier.
+    def recaptcha_site_key
+      return "" unless Rails.application.config.x.enable_recaptcha == true
+
+      ENV["RECAPTCHA_SITE_KEY"].to_s
+    end
 end
 ```
+
+The three reCAPTCHA pages call `recaptcha_site_key` from the view, never through an instance variable set in `new`. That gives two things:
+
+<!-- forty-dollar-claim: app/controllers/**/*.rb lacks "@recaptcha_site_key =" and app/views/**/*.erb lacks "@recaptcha_site_key" when app/controllers/sessions_controller.rb exists -->
+
+- **The gate is in one place.** A development `.env` file is loaded in test as well. Without the gate, system specs load Google's script, which refuses `localhost` and holds the form submit (`rails-turbo`'s `references/system-specs.md` § Recaptcha).
+- **A re-rendered form still has the key.** `create` renders `:new` again after a wrong password. With the key set only in the `new` action, that page has no Google script and an empty site key, so the form sends no token, and in production every retry fails with "reCAPTCHA failed" until the page is reloaded. (The missing script and key were seen in a request spec in a project built from this template, 2026-12-17. The blank token and the failed retry follow from the Stimulus controller's `connect()` and `RecaptchaVerifier.verify`, read but not run, and nobody has tried it by hand in production.)
 
 `include Authentication` should be the first include after the class declaration so its `before_action`s run before anything else.
 
@@ -220,7 +200,6 @@ class Signup::SignupController < ApplicationController
   before_action :redirect_if_authenticated   # applies to ALL actions including verify
 
   def new
-    @recaptcha_site_key = recaptcha_site_key
   end
 
   def create
@@ -261,7 +240,7 @@ class Signup::SignupController < ApplicationController
     end
 
     def valid_shared_secret?(submitted)
-      expected = Rails.application.credentials.dig(:signup, :shared_secret).to_s
+      expected = ENV["SIGNUP_SHARED_SECRET"].to_s
       ActiveSupport::SecurityUtils.secure_compare(submitted.to_s.strip.downcase, expected.downcase)
     end
 
@@ -277,10 +256,6 @@ class Signup::SignupController < ApplicationController
                           end
       render :new, status: :unprocessable_content
     end
-
-    def recaptcha_site_key
-      Rails.application.credentials.dig(:recaptcha, :site_key)
-    end
 end
 ```
 
@@ -288,7 +263,7 @@ The `sent` page is reached identically whether the email was new, already a regi
 
 **`create` redirects to a dedicated `GET sent` action — it does not `render :sent`.** This is not stylistic. `/signup/new` is a top-level (non-`turbo-frame`) form, and Turbo requires a top-level form POST to respond with a redirect: a 2xx render throws `Form responses must redirect to another location` client-side (no server error, no Sentry entry — the button just animates and the page never advances). Redirecting to a shared `GET sent` page keeps the anti-enumeration property (every branch lands on the same URL) while satisfying Turbo. The `sent.html.erb` view needs no instance variables, so it works unchanged from a `GET`. See the `rails-turbo` skill (`references/views-and-forms.md`) for the general rule.
 
-`verify` does NOT consume the SignupSession — consumption happens in step 3. This is deliberate: a user who closes the tab can re-click the link within 24 h and still finish signup.
+`verify` leaves the SignupSession in place — it is deleted in step 3, when the account is created. This is deliberate: a user who closes the tab can re-click the link within 24 h and still finish signup. After step 3 the link finds no row and gets "Link expired or invalid."
 
 `secure_compare` for the shared secret is a low-cost reflex against timing attacks even though the secret isn't high-stakes.
 
@@ -316,7 +291,9 @@ class Signup::PasswordsController < ApplicationController
       @signup_session.save!
       u = User.create!(email_address:   @signup_session.email_address,
                        password_digest: @signup_session.password_digest)
-      @signup_session.consume!
+      # The plain-text candidate address goes as soon as the account exists —
+      # this row and any parallel attempts. See models.md § Removing signup sessions.
+      SignupSession.where(email_address: @signup_session.email_address).delete_all
       u
     end
 
@@ -359,7 +336,6 @@ class SessionsController < ApplicationController
   before_action :redirect_if_authenticated, only: [:new, :create]
 
   def new
-    @recaptcha_site_key = Rails.application.credentials.dig(:recaptcha, :site_key)
   end
 
   def create
@@ -403,7 +379,6 @@ class PasswordResetsController < ApplicationController
   allow_unauthenticated_access
 
   def new
-    @recaptcha_site_key = Rails.application.credentials.dig(:recaptcha, :site_key)
   end
 
   def create
@@ -549,7 +524,7 @@ flag to create first.
 
 To actually use it, enable it for one person rather than globally —
 `Flipper.enable(:debug_session)` with no actor opens it to every signed-in
-user. Because this design keeps the address out of a plain column,
+user. The address is not in a plain column, so
 `User.find_by(email_address:)` will not find anyone; the lookup goes through
 `EmailAddress`:
 
@@ -576,7 +551,7 @@ class RecaptchaVerifier
 
     Recaptcha.verify_via_api_call(
       token,
-      secret_key:    Rails.application.credentials.dig(:recaptcha, :secret_key),
+      secret_key:    ENV["RECAPTCHA_SECRET_KEY"],
       action:        action,
       minimum_score: MIN_SCORE,
       remote_ip:     request.remote_ip

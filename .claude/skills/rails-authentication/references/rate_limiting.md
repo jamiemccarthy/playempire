@@ -25,78 +25,12 @@ Use the `console` alias, not a bare `kamal app exec`. The alias passes
 the production host, leaving that registry token in `/root/.docker/config.json`
 until someone removes it.
 
-## The full file
+## The initializer
 
-**Count throttled requests in the `throttle.rack_attack` subscriber, not in the blocklist.** Rack::Attack checks safelists, then blocklists, then throttles, so a blocklist that asks whether the current request was throttled never sees a match and never bans anyone (rack-attack 6.8.0, checked 2026-10-20). The blocklist below only reads the ban.
+**Count throttled requests in the `throttle.rack_attack` subscriber, not in the blocklist.** Rack::Attack checks safelists, then blocklists, then throttles, so a blocklist that asks whether the current request was throttled never sees a match and never bans anyone (rack-attack 6.8.0, checked 2026-10-20). The `auto-ban` blocklist only reads the ban.
 
-```ruby
-# config/initializers/rack_attack.rb
-class Rack::Attack
-  # Generic IP throttle (catches scanners). Skip /assets so static files aren't
-  # counted, and /rate_limited, where throttled_responder sends a throttled
-  # browser: throttling that page too redirects the browser to itself in a
-  # loop, and every round counts toward the auto-ban.
-  throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    next if req.path.start_with?("/assets") || req.path == "/rate_limited"
-
-    req.ip
-  end
-
-  # Sign-in: 5/min and 20/hour, by IP and by email.
-  # Two axes because either alone is gameable: rotating IPs against one email,
-  # or one IP guessing many emails.
-  throttle("signin/ip/min",     limit: 5,  period: 1.minute) { |r| r.ip if signin_post?(r) }
-  throttle("signin/ip/hour",    limit: 20, period: 1.hour)   { |r| r.ip if signin_post?(r) }
-  throttle("signin/email/min",  limit: 5,  period: 1.minute) { |r| email_param(r) if signin_post?(r) }
-  throttle("signin/email/hour", limit: 20, period: 1.hour)   { |r| email_param(r) if signin_post?(r) }
-
-  # Signup email send: 3/hour and 12/day per IP and per email.
-  # Tighter than signin because each successful signup costs us an outbound email.
-  throttle("signup/ip/hour",    limit: 3,  period: 1.hour) { |r| r.ip if signup_post?(r) }
-  throttle("signup/ip/day",     limit: 12, period: 1.day)  { |r| r.ip if signup_post?(r) }
-  throttle("signup/email/hour", limit: 3,  period: 1.hour) { |r| email_param(r) if signup_post?(r) }
-  throttle("signup/email/day",  limit: 12, period: 1.day)  { |r| email_param(r) if signup_post?(r) }
-
-  # Forgot password: per-IP only — per-email 3-day cooldown is enforced in the
-  # controller, which is what protects against rotating-IP email-bombing of a
-  # single user.
-  throttle("password_reset/ip/hour", limit: 10, period: 1.hour) { |r| r.ip if password_reset_post?(r) }
-
-  # Auto-ban IPs that keep getting throttled; the counting is in the subscriber
-  # at the bottom. Solid Cache (Postgres-backed) keeps the count and the ban
-  # across app restarts.
-  AUTO_BAN = { maxretry: 100, findtime: 1.day, bantime: 2.weeks }.freeze
-
-  blocklist("auto-ban") { |req| Allow2Ban.banned?("throttled:#{req.ip}") }
-
-  def self.count_toward_auto_ban(ip) = Allow2Ban.filter("throttled:#{ip}", AUTO_BAN) { true }
-
-  # Block obvious malware probing. Most bots try /wp-admin and *.php within the
-  # first few requests; this catches them quickly without burning generic-throttle slots.
-  blocklist("scan-for-php-and-wp") do |req|
-    Allow2Ban.filter("scan:#{req.ip}", maxretry: 5, findtime: 1.minute, bantime: 1.hour) do
-      req.path.include?(".php") || req.path.include?("wp-admin")
-    end
-  end
-
-  # Friendly 429 page — redirect rather than 429 inline so the user sees a
-  # styled page that matches the rest of the app.
-  self.throttled_responder = ->(_req) {
-    [ 302, { "Location" => "/rate_limited", "Content-Type" => "text/html" }, [] ]
-  }
-
-  def self.signin_post?(r)         = r.path == "/session" && r.post?
-  def self.signup_post?(r)         = r.path == "/signup"  && r.post?
-  def self.password_reset_post?(r) = r.path == "/password_reset" && r.post?
-  def self.email_param(r)          = r.params["email_address"].to_s.downcase.presence
-end
-
-ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |_n, _s, _f, _id, payload|
-  req = payload[:request]
-  Rails.logger.warn("[rack-attack] throttled #{req.ip} #{req.request_method} #{req.fullpath}")
-  Rack::Attack.count_toward_auto_ban(req.ip)
-end
-```
+`config/initializers/rack_attack.rb` is the lasting copy, with a comment on each
+throttle and ban.
 
 ## Cloudflare interaction (load-bearing)
 
@@ -138,33 +72,9 @@ See `references/specs.md` § Rate limiting. The four essential request specs:
 - After `AUTO_BAN[:maxretry]` throttled requests, an ordinary request gets 403, and stops getting it once `bantime` has passed. This is the spec that fails if the auto-ban stops counting.
 - A throttled address can still load `/rate_limited` any number of times without being banned. This is the spec that fails if `/rate_limited` goes back under `req/ip`, which loops a throttled browser through its own redirect until the auto-ban fires.
 
-Rack::Attack is **on by default, in the test environment too** (the gem's default). It counts in `Rails.cache`, which is `:null_store` in test, so nothing ever counts and no spec trips a throttle by accident — and no throttle spec can pass without its own store. The helper turns rack-attack off for untagged specs and gives tagged ones a fresh memory store:
+Rack::Attack is **on by default, in the test environment too** (the gem's default). It counts in `Rails.cache`, which is `:null_store` in test, so nothing ever counts and no spec trips a throttle by accident — and no throttle spec can pass without its own store. The helper turns rack-attack off for untagged specs and gives tagged ones a fresh memory store.
 
-```ruby
-# spec/support/rack_attack.rb
-# Off for every spec not tagged :rack_attack, so whether it is on never depends on
-# which spec ran first.
-Rack::Attack.enabled = false
-
-RSpec.configure do |config|
-  config.include ActiveSupport::Testing::TimeHelpers, :rack_attack
-
-  config.before(:each, :rack_attack) do
-    Rack::Attack.enabled = true
-    # Rails.cache is :null_store in test, which never counts anything.
-    Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
-    # Rack::Attack counts in fixed clock windows (a minute, an hour, a day). Start
-    # every one together, frozen, so a spec's requests can't fall either side of a
-    # boundary and be counted apart.
-    travel_to Time.current.utc.beginning_of_day
-  end
-  config.after(:each, :rack_attack) do
-    travel_back
-    Rack::Attack.enabled = false
-    Rack::Attack.cache.store = Rails.cache
-  end
-end
-```
+`spec/support/rack_attack.rb` is the lasting copy.
 
 `spec/rails_helper.rb` requires support files one at a time rather than globbing `spec/support/`, and `require_relative "support/rack_attack"` is among them. Without it the hook never loads, rack-attack stays at its default for every spec, and the throttle specs fail as though nothing were counted.
 

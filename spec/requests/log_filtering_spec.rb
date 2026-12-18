@@ -26,6 +26,10 @@ RSpec.describe "Log parameter filtering" do
     it "includes :passw (this project's catch-all for password and password_confirmation)" do
       expect(covered_tokens).to include(:passw)
     end
+
+    it "includes :email" do
+      expect(covered_tokens).to include(:email)
+    end
   end
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -47,6 +51,11 @@ RSpec.describe "Log parameter filtering" do
     it "redacts password_confirmation" do
       expect(filter.filter("password_confirmation" => "hunter2"))
         .to eq("password_confirmation" => "[FILTERED]")
+    end
+
+    it "redacts email_address" do
+      expect(filter.filter("email_address" => "someone@example.com"))
+        .to eq("email_address" => "[FILTERED]")
     end
 
     it "does not redact unrelated params" do

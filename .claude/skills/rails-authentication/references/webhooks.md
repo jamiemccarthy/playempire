@@ -2,7 +2,7 @@
 
 Optional follow-up, not part of the default build. If the project needs to *receive* webhooks from a vendor — a mail provider posting bounce/complaint events, a payment provider posting charge events, a CI service posting build results — these are the patterns to use. This is the inverse of issuing API tokens to your own clients (which stays out of scope): here you're **verifying that an inbound request really came from the vendor**, and both ends are machines, which changes the right approach versus the user-facing email links the rest of the skill covers.
 
-Rules 2–4 (path hardening, throttling, defensive consumer jobs) are provider-agnostic — they hold for any inbound webhook. Rule 1 (how you *authenticate* the call) is the part that varies by provider, so read it as "pick the mechanism the vendor offers," not "always use a header token." Brevo is the worked example here because its webhook API has the sharp edges worth writing down, not because the project necessarily sends through it — sending can be through Resend or Brevo (the rest of this skill covers both), and which provider sends is independent of which one's webhook you receive. Everything Brevo-specific is kept to the appendix.
+Rules 2–4 (path hardening, throttling, defensive consumer jobs) are provider-agnostic — they hold for any inbound webhook. Rule 1 (how you *authenticate* the call) is the part that varies by provider, so read it as "pick the mechanism the vendor offers," not "always use a header token." Brevo is the worked example here: this project sends through it, and its webhook API has sharp edges worth writing down. Everything Brevo-specific is kept to the appendix.
 
 The controller does no business logic: it authenticates, enqueues a job with the raw permitted params, and returns immediately. All the real work happens in a defensively-written job (Rule 4).
 
@@ -14,7 +14,7 @@ Whatever the mechanism, it must be constant-time (`ActiveSupport::SecurityUtils.
 
 ```ruby
 def authenticate_header_token!
-  expected = Rails.application.credentials.vendor_webhook_token
+  expected = ENV["VENDOR_WEBHOOK_TOKEN"]
   provided = request.headers["X-Vendor-Webhook-Token"].to_s
   head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare(provided, expected)
 end
@@ -26,7 +26,7 @@ Headers never appear in the `Started POST ...` log line, so this needs zero `fil
 
 ```ruby
 def authenticate_signature!
-  secret   = Rails.application.credentials.vendor_signing_secret
+  secret   = ENV["VENDOR_SIGNING_SECRET"]
   expected = OpenSSL::HMAC.hexdigest("SHA256", secret, request.raw_post)
   provided = request.headers["X-Vendor-Signature"].to_s
   head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare(provided, expected)
@@ -62,9 +62,10 @@ The real risk from a flood is generic worker/thread/connection exhaustion (Rule 
 
 The controller authenticates, enqueues with the raw permitted params, and returns `head :no_content`. The **job** wraps its entire body in `rescue => e; Sentry.capture_exception(e); end` rather than letting a malformed or unexpected-shape payload raise and retry-loop through Active Job's retry policy. Vendors change payload shapes with little notice; treat every field as untrusted and optional even when the docs call it required.
 
-Two supporting patterns:
+Supporting patterns:
 
-- **Escalate by counting a trailing window, not a counter column.** `count = EmailEvent.where(email_address: addr).where("occurred_at > ?", 24.hours.ago).count` is self-expiring (no reset logic) and correct under concurrent deliveries, unlike an incrementing column that needs its own decay/reset.
+- **Escalate by counting a trailing window, not a counter column.** `count = EmailEvent.where(email_address: addr).where("occurred_at > ?", 24.hours.ago).count` is self-expiring (no reset logic) and correct under concurrent deliveries, unlike an incrementing column that needs its own decay/reset. Store and query `email_hmac: EmailIdentity.hmac(addr)` instead of the address, so the event table doesn't hold a plain-text copy of what `email_addresses` encrypts. The HMAC exists even for an address with no `EmailAddress` row yet.
+- **Set `self.log_arguments = false` on the consumer job.** Its argument is the vendor payload, which carries the recipient address, and Active Job logs a job's arguments at info level on enqueue and on perform. Log what the job decided, naming the recipient by HMAC, as `ApplicationMailer#recipients_for_log` does.
 - **Make terminal actions idempotent.** Whatever the job's disable/lock/side-effect is, make it a no-op on a second call (`return if already_done?`). Vendors redeliver on their own retry logic, so the job runs more than once for the "same" event during normal operation, not just on failure.
 
 ## Appendix — Brevo specifics
