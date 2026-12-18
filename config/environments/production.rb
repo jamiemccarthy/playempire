@@ -75,12 +75,15 @@ Rails.application.configure do
   # Mail must be sent From an address at mail.playempire.net — that subdomain
   # is what carries the DKIM records Brevo signs with, and the apex has no
   # authentication of its own. See ApplicationMailer's default from:.
+  #
+  # enable_starttls: :always refuses to log in to a server that doesn't offer
+  # TLS, so the key is never sent in plain text.
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.smtp_settings = {
     address:              "smtp-relay.brevo.com",
     port:                 587,
     authentication:       :login,
-    enable_starttls_auto: true,
+    enable_starttls:      :always,
     user_name:            ENV["BREVO_SMTP_LOGIN"],
     password:             ENV["BREVO_SMTP_KEY"]
   }
