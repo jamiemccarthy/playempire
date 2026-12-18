@@ -3,7 +3,6 @@ class Signup::SignupController < ApplicationController
   before_action :redirect_if_authenticated   # applies to ALL actions including verify
 
   def new
-    @recaptcha_site_key = ENV["RECAPTCHA_SITE_KEY"]
   end
 
   def create

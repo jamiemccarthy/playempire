@@ -1,7 +1,7 @@
 <% content_for :title, "Sign up — Playempire" %>
 
-<% if @recaptcha_site_key.present? %>
-  <%= javascript_include_tag "https://www.google.com/recaptcha/api.js?render=#{@recaptcha_site_key}" %>
+<% if recaptcha_site_key.present? %>
+  <%= javascript_include_tag "https://www.google.com/recaptcha/api.js?render=#{recaptcha_site_key}" %>
 <% end %>
 <%= javascript_include_tag "https://cdn.jsdelivr.net/npm/validator@13.15.35/validator.min.js",
                             integrity: "sha384-dUjfkOCG8TNacPHjaawKEgwGLoWtrhveL/0z44LJqhdcPZvcxuRhMKs/veurtgIT",
@@ -18,7 +18,7 @@
     <%= form_with url: signup_create_path, method: :post,
                   data: {
                     controller: "recaptcha email-validator",
-                    recaptcha_site_key_value: @recaptcha_site_key.to_s,
+                    recaptcha_site_key_value: recaptcha_site_key,
                     recaptcha_action_value: "signup"
                   } do |f| %>
       <div>

@@ -3,7 +3,6 @@ class SessionsController < ApplicationController
   before_action :redirect_if_authenticated, only: [ :new, :create ]
 
   def new
-    @recaptcha_site_key = ENV["RECAPTCHA_SITE_KEY"]
   end
 
   def create

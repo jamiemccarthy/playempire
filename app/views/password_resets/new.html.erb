@@ -1,7 +1,7 @@
 <% content_for :title, "Forgot your password? — Playempire" %>
 
-<% if @recaptcha_site_key.present? %>
-  <%= javascript_include_tag "https://www.google.com/recaptcha/api.js?render=#{@recaptcha_site_key}" %>
+<% if recaptcha_site_key.present? %>
+  <%= javascript_include_tag "https://www.google.com/recaptcha/api.js?render=#{recaptcha_site_key}" %>
 <% end %>
 
 <div class="pe-chart-ground" aria-hidden="true"></div>
@@ -15,7 +15,7 @@
     <%= form_with url: password_reset_path, method: :post,
                   data: {
                     controller: "recaptcha",
-                    recaptcha_site_key_value: @recaptcha_site_key.to_s,
+                    recaptcha_site_key_value: recaptcha_site_key,
                     recaptcha_action_value: "password_reset"
                   } do |f| %>
       <div>

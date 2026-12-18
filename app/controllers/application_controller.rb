@@ -14,9 +14,19 @@ class ApplicationController < ActionController::Base
 
   # Expose the launch state to views: the homepage shows sign-in/sign-up
   # only once the site is launched.
-  helper_method :launched?
+  helper_method :launched?, :recaptcha_site_key
 
   private
+
+  # The site key the sign-in, sign-up and password-reset pages load Google's
+  # reCAPTCHA with, or "" to load nothing. The views call this rather than an
+  # instance variable, so a form re-rendered by `create` has the key too. Same
+  # flag as RecaptchaVerifier.
+  def recaptcha_site_key
+    return "" unless Rails.application.config.x.enable_recaptcha == true
+
+    ENV["RECAPTCHA_SITE_KEY"].to_s
+  end
 
   # A player with no country in this game is sent to its page, which shows
   # where they stand: a reservation form while it's pending, a join form while

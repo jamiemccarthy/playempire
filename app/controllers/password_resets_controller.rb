@@ -2,7 +2,6 @@ class PasswordResetsController < ApplicationController
   allow_unauthenticated_access
 
   def new
-    @recaptcha_site_key = ENV["RECAPTCHA_SITE_KEY"]
   end
 
   def create
