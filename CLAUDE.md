@@ -31,7 +31,7 @@ before changing documented behavior or filing an issue.
 
 - Ruby 4.0.10 via rbenv; development host is macOS on arm64
 - Development Postgres: Docker container `playempire-postgres-dev`
-  (`pgvector/pgvector:pg18`) on **host port 5435**, volume `playempire-pgdata`.
+  (`pgvector/pgvector:pg18`) on **host port 5436**, volume `playempire-pgdata`.
   Connects over TCP — there is no Unix socket at `/tmp`. If the container is
   gone entirely, this is the line that made it (the volume survives the
   container, so an existing `playempire-pgdata` is reattached with its data):
@@ -39,7 +39,7 @@ before changing documented behavior or filing an issue.
   ```bash
   docker run -d --name playempire-postgres-dev \
     -e POSTGRES_PASSWORD=postgres \
-    -p 5435:5432 \
+    -p 5436:5432 \
     -v playempire-pgdata:/var/lib/postgresql \
     pgvector/pgvector:pg18
   ```
