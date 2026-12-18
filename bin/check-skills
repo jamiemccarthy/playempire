@@ -1,0 +1,693 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Check CLAUDE.md and the skills under .claude/skills for mistakes a reader
+# would not notice, and for text that no longer matches this project's code.
+#
+#   bin/check-skills                   every check below
+#   bin/check-skills --new-since REV   also list names in text added since REV
+#                                      that this project's code doesn't contain
+#   bin/check-skills --listings        compare code listings with the files they
+#                                      name even in the template (on by default
+#                                      in a project: .forty-dollar-rails.json
+#                                      exists, or the rails-setup skill is gone)
+#   bin/check-skills --root DIR        check another checkout
+#   bin/check-skills --detect-options  print the options (docs/upgrading/options.yml)
+#                                      the code shows, as JSON for "options" in
+#                                      .forty-dollar-rails.json
+#
+# Errors (exit 1):
+#   - a code fence that is never closed
+#   - table rows with no header row above them
+#   - two headings with the same number at the same level in one file
+#   - a § "Heading" pointer to a heading that doesn't exist
+#   - a references/*.md file that doesn't exist
+#   - a skill directory CLAUDE.md never names
+#   - a <!-- forty-dollar-claim: ... --> that is false in this checkout
+#
+# Warnings (exit 0, but each one needs an answer):
+#   - lines in a shell code block that read like prose
+#   - a `name` skill that isn't in .claude/skills
+#   - a code listing whose lines are not in the file it names
+#   - text about an option this project did not take (.forty-dollar-rails.json
+#     "options", against docs/upgrading/options.yml)
+#   - a recorded option the code contradicts, or one the code shows but the
+#     record leaves out
+#   - with --new-since, names in added text that the code doesn't contain
+#
+# The claim syntax, and the check language it shares with bin/upgrade-notes,
+# are in docs/upgrading/README.md § "The check language".
+
+require "json"
+require "open3"
+require "optparse"
+require "set"
+require "yaml"
+
+module FortyDollarChecks
+  SECRET_PATH = %r{
+    (\A|/)\.env(\.(?!example\z|sample\z)[^/]*)?\z |
+    (\A|/)\.kamal/secrets(\.[^/]*)?\z |
+    (\A|/)config/master\.key\z |
+    (\A|/)config/credentials/[^/]*\.key\z
+  }x
+
+  class SyntaxError < StandardError; end
+
+  # One condition of the check language, e.g. `app/models/user.rb has "def foo"`.
+  Condition = Struct.new(:kind, :subject, :verb, :pattern, :text) do
+    def to_s = text
+  end
+
+  # Parses and evaluates the check language. Results are :true, :false, or
+  # :unknown (an option test with no .forty-dollar-rails.json to read).
+  class Evaluator
+    PATH_VERBS = %w[exists missing has lacks].freeze
+
+    def initialize(root, options: nil)
+      @root = root
+      @options = options
+    end
+
+    attr_reader :options
+
+    # "a and b and c" -> [Condition, ...]
+    def parse_conjunction(text)
+      tokens = tokenize(text)
+      raise SyntaxError, "empty condition" if tokens.empty?
+
+      tokens.slice_when { |a, _| a == "and" }
+        .map { |group| group.last == "and" ? group[0...-1] : group }
+        .map { |group| parse_condition(group, text) }
+    end
+
+    def evaluate_all(conditions)
+      results = conditions.map { |c| [ c, evaluate(c) ] }
+      return [ :false, results.find { |_, r| r == :false }[0] ] if results.any? { |_, r| r == :false }
+      return [ :unknown, results.find { |_, r| r == :unknown }[0] ] if results.any? { |_, r| r == :unknown }
+
+      [ :true, nil ]
+    end
+
+    def evaluate(condition)
+      if condition.kind == :option
+        return :unknown if @options.nil?
+
+        actual = @options[condition.subject]
+        return :unknown if actual.nil?
+
+        equal = actual.to_s == condition.pattern
+        return (condition.verb == "is") == equal ? :true : :false
+      end
+
+      files = expand(condition.subject)
+      result =
+        case condition.verb
+        when "exists" then files.any?
+        when "missing" then files.empty?
+        when "has" then files.any? { |f| matches?(f, condition.pattern) }
+        when "lacks" then files.none? { |f| matches?(f, condition.pattern) }
+        end
+      result ? :true : :false
+    end
+
+    private
+
+    def parse_condition(tokens, text)
+      raise SyntaxError, "a condition is missing in: #{text}" if tokens.empty?
+
+      if tokens[0] == "option"
+        unless tokens.size == 4 && %w[is is-not].include?(tokens[2])
+          raise SyntaxError, "expected `option NAME is VALUE` or `option NAME is-not VALUE`, got: #{tokens.join(' ')}"
+        end
+
+        return Condition.new(:option, tokens[1], tokens[2], tokens[3], tokens.join(" "))
+      end
+
+      path, verb, pattern, *rest = tokens
+      unless PATH_VERBS.include?(verb)
+        raise SyntaxError, "expected PATH exists|missing|has|lacks, got: #{tokens.join(' ')}"
+      end
+      raise SyntaxError, "#{path} names a secrets file, which checks may not read" if path.match?(SECRET_PATH)
+
+      if %w[has lacks].include?(verb)
+        raise SyntaxError, "`#{verb}` needs a \"string\" or /regex/" unless pattern.is_a?(Regexp) || pattern.is_a?(Literal)
+      elsif pattern
+        raise SyntaxError, "`#{verb}` takes no pattern: #{text}"
+      end
+      raise SyntaxError, "unexpected words after the condition: #{rest.join(' ')}" unless rest.empty?
+
+      shown = tokens.map { |t| t.is_a?(Regexp) ? t.inspect : (t.is_a?(Literal) ? t.inspect : t) }.join(" ")
+      Condition.new(:path, path, verb, pattern, shown)
+    end
+
+    # A quoted string in a condition: matched literally.
+    class Literal < String
+      def inspect = "\"#{self}\""
+    end
+
+    def tokenize(text)
+      tokens = []
+      s = text.strip
+      until s.empty?
+        if s.start_with?('"')
+          m = s.match(/\A"((?:[^"\\]|\\.)*)"/) or raise SyntaxError, "unclosed quote in: #{text}"
+          tokens << Literal.new(m[1].gsub(/\\(.)/, '\1'))
+        elsif s.start_with?("/")
+          m = s.match(%r{\A/((?:[^/\\]|\\.)*)/([imx]*)}) or raise SyntaxError, "unclosed /regex/ in: #{text}"
+          flags = 0
+          flags |= Regexp::IGNORECASE if m[2].include?("i")
+          flags |= Regexp::MULTILINE if m[2].include?("m")
+          flags |= Regexp::EXTENDED if m[2].include?("x")
+          begin
+            tokens << Regexp.new(m[1], flags)
+          rescue RegexpError => e
+            raise SyntaxError, "bad regex /#{m[1]}/: #{e.message}"
+          end
+        else
+          m = s.match(/\A\S+/)
+          tokens << m[0]
+        end
+        s = s[m[0].length..].lstrip
+      end
+      tokens
+    end
+
+    def expand(pattern)
+      Dir.glob(pattern, File::FNM_DOTMATCH, base: @root)
+        .reject { |f| f.match?(SECRET_PATH) || f.split("/").any? { |part| %w[. ..].include?(part) } }
+        .select { |f| File.file?(File.join(@root, f)) }
+    end
+
+    def matches?(file, pattern)
+      text = File.read(File.join(@root, file), encoding: "UTF-8", invalid: :replace)
+      pattern.is_a?(Regexp) ? text.match?(pattern) : text.include?(pattern)
+    end
+  end
+
+  def self.read_options(root)
+    path = File.join(root, ".forty-dollar-rails.json")
+    return nil unless File.exist?(path)
+
+    JSON.parse(File.read(path))["options"] || {}
+  end
+
+  def self.project?(root) = File.exist?(File.join(root, ".forty-dollar-rails.json"))
+end
+
+class SkillChecker
+  include FortyDollarChecks
+
+  Finding = Struct.new(:level, :file, :line, :message) do
+    def to_s = "#{file}:#{line}: #{level}: #{message}"
+  end
+
+  FENCE = /\A\s*(`{3,}|~{3,})(.*)\z/
+  SHELL_LANGS = %w[bash sh zsh shell console].freeze
+  # Files where mentioning every option, deleted skills included, is the point.
+  ABOUT_UPSTREAM = %r{\A(\.claude/skills/(forty-dollar-upgrade|rails-setup)/|docs/upgrading/)}
+
+  def initialize(root:, new_since: nil, listings: nil)
+    @root = root
+    @new_since = new_since
+    @project = FortyDollarChecks.project?(root)
+    # Off in the template itself, where listings are recipes for files not built yet.
+    @listings = listings.nil? ? (@project || !File.exist?(File.join(root, ".claude/skills/rails-setup"))) : listings
+    @options = FortyDollarChecks.read_options(root)
+    @evaluator = Evaluator.new(root, options: @options)
+    @findings = []
+    @headings = {}
+  end
+
+  def run
+    files.each { |f| check_file(f) }
+    check_claude_md_names_every_skill
+    check_recorded_options if @project
+    check_option_mentions if @options && !@options.empty?
+    check_new_names if @new_since
+    @findings
+  end
+
+  private
+
+  def files
+    @files ||= ([ "CLAUDE.md" ] + Dir.glob(".claude/skills/**/*.md", base: @root).sort)
+      .select { |f| File.file?(File.join(@root, f)) }
+  end
+
+  def skills
+    @skills ||= Dir.glob(".claude/skills/*/SKILL.md", base: @root).map { |f| f.split("/")[2] }.sort
+  end
+
+  def lines_of(file) = File.read(File.join(@root, file), encoding: "UTF-8", invalid: :replace).split("\n", -1)
+
+  def error(file, line, message) = @findings << Finding.new("error", file, line, message)
+  def warning(file, line, message) = @findings << Finding.new("warning", file, line, message)
+
+  # Each line with whether it is inside a code fence, plus the fences found.
+  def scan(file)
+    out = []
+    fences = []
+    open = nil
+    lines_of(file).each_with_index do |text, i|
+      m = text.match(FENCE)
+      if open.nil? && m
+        open = { line: i + 1, marker: m[1], lang: m[2].strip.split(/\s/).first.to_s.downcase, body: [] }
+        out << [ text, i + 1, :fence ]
+      elsif open && m && m[1][0] == open[:marker][0] && m[1].length >= open[:marker].length && m[2].strip.empty?
+        fences << open
+        open = nil
+        out << [ text, i + 1, :fence ]
+      elsif open
+        open[:body] << [ text, i + 1 ]
+        out << [ text, i + 1, :code ]
+      else
+        out << [ text, i + 1, :prose ]
+      end
+    end
+    error(file, open[:line], "code fence opened here is never closed") if open
+    [ out, fences ]
+  end
+
+  def check_file(file)
+    lines, fences = scan(file)
+    check_tables(file, lines)
+    check_numbered_headings(file, lines)
+    check_shell_prose(file, fences)
+    check_pointers(file, lines)
+    check_claims(file)
+    check_listings(file, fences) if @listings
+  end
+
+  def check_tables(file, lines)
+    lines.chunk_while { |a, b| a[2] == :prose && b[2] == :prose && a[0].lstrip.start_with?("|") && b[0].lstrip.start_with?("|") }
+      .each do |block|
+        next unless block[0][2] == :prose && block[0][0].lstrip.start_with?("|")
+        next if block.size >= 2 && block[1][0].strip.match?(/\A\|?\s*:?-{3,}/)
+
+        error(file, block[0][1], "table row with no header row above it (a row left behind outside its table?)")
+      end
+  end
+
+  def check_numbered_headings(file, lines)
+    seen = {}
+    lines.each do |text, n, kind|
+      next unless kind == :prose && (m = text.match(/\A(#+)\s+(\d+)\.\s/))
+
+      key = [ m[1].length, m[2] ]
+      if seen[key]
+        error(file, n, "heading number #{m[2]} is used twice at this level (also line #{seen[key]})")
+      else
+        seen[key] = n
+      end
+    end
+  end
+
+  def check_shell_prose(file, fences)
+    fences.each do |fence|
+      next unless SHELL_LANGS.include?(fence[:lang])
+
+      fence[:body].each do |text, n|
+        t = text.strip
+        prose = t.start_with?("`") || t.match?(/\A(The|This|If|When|Run|To|A|An|It|Then|Use|Don't|Do not)\s+[a-z`].*[a-z`)][.:]\z/)
+        warning(file, n, "reads like prose inside a #{fence[:lang]} code block (did a closing fence move?)") if prose
+      end
+    end
+  end
+
+  # --- pointers -------------------------------------------------------------
+
+  SECTION_POINTER = /§\s*(?:"([^"]+)"|`([^`]+)`)/
+  REF = /
+    `(?<named>[a-z0-9][a-z0-9-]*)`(?<suffix>\s+skill(?:'s)?|'s)? |
+    (?:(?:\.claude\/skills\/)?(?<pathskill>[a-z0-9-]+)\/)?(?<refs>references\/[\w.\/-]+\.md) |
+    (?<claude>CLAUDE\.md) |
+    (?<skillmd>SKILL\.md) |
+    (?<doc>docs\/[\w.\/-]+\.md) |
+    `(?<bare>[\w-]+\.md)`
+  /x
+
+  # Each reference to a file or skill in TEXT, in order, as [kind, value, skill]:
+  # kind is :skill, :file (a path from the root) or nil when it can't be placed.
+  def refs_in(file, text)
+    out = []
+    text.to_enum(:scan, REF).each do
+      m = Regexp.last_match
+      named = out.reverse.find { |kind, _, _| kind == :skill }&.at(1)
+      if m[:named]
+        next unless skills.include?(m[:named]) || m[:suffix]&.include?("skill")
+
+        out << [ :skill, m[:named], m.begin(0) ]
+      elsif m[:refs]
+        skill = (m[:pathskill] if skills.include?(m[:pathskill])) || named || current_skill(file)
+        out << [ :file, skill && ".claude/skills/#{skill}/#{m[:refs]}", m.begin(0) ]
+      elsif m[:claude] then out << [ :file, "CLAUDE.md", m.begin(0) ]
+      elsif m[:skillmd]
+        skill = named || current_skill(file)
+        out << [ :file, skill && ".claude/skills/#{skill}/SKILL.md", m.begin(0) ]
+      elsif m[:doc] then out << [ :file, m[:doc], m.begin(0) ]
+      elsif m[:bare]
+        skill = named || current_skill(file)
+        out << [ :file, skill && bare_file(skill, m[:bare]), m.begin(0) ]
+      end
+    end
+    out
+  end
+
+  # `foo.md` with no directory: a reference file of the skill, or the skill's own file.
+  def bare_file(skill, name)
+    [ ".claude/skills/#{skill}/references/#{name}", ".claude/skills/#{skill}/#{name}" ]
+      .find { |path| File.exist?(File.join(@root, path)) } || ".claude/skills/#{skill}/references/#{name}"
+  end
+
+  def check_pointers(file, lines)
+    paragraph = []
+    lines.each_with_index do |(text, n, kind), i|
+      table_row = text.lstrip.start_with?("|")
+      if kind != :prose || text.strip.empty? || table_row
+        paragraph = []
+        next if kind != :prose || text.strip.empty?
+      end
+
+      text.to_enum(:scan, REF).each do
+        m = Regexp.last_match
+        check_skill_name(file, n, m[:named]) if m[:named] && m[:suffix]&.include?("skill")
+        next unless m[:refs]
+
+        before = paragraph.join(" ") + " " + text[0...m.begin(0)]
+        named = refs_in(file, before).select { |k, _, _| k == :skill }.map { |_, v, _| v }
+        skill = (m[:pathskill] if skills.include?(m[:pathskill])) || named.last || current_skill(file)
+        check_reference_file(file, n, [ skill, *named.reverse, current_skill(file) ].compact.uniq, m[:refs])
+      end
+
+      text.to_enum(:scan, SECTION_POINTER).each do
+        m = Regexp.last_match
+        before = paragraph.join(" ") + " " + text[0...m.begin(0)]
+        following = lines[i + 1]
+        after = text[m.end(0)..]
+        after += " " + following[0].strip if following && following[2] == :prose && !table_row
+        check_section_pointer(file, n, m[1] || m[2], before, after)
+      end
+      paragraph << text unless table_row
+    end
+  end
+
+  def current_skill(file) = file[%r{\A\.claude/skills/([^/]+)/}, 1]
+
+  def check_skill_name(file, n, name)
+    return if skills.include?(name)
+    return if file.match?(ABOUT_UPSTREAM)
+
+    warning(file, n, "names the `#{name}` skill, which isn't in .claude/skills (deleted, or a personal or plugin skill?)")
+  end
+
+  # CANDIDATES: the skill the sentence points at, then others named earlier in the paragraph.
+  def check_reference_file(file, n, candidates, ref)
+    return if file.match?(ABOUT_UPSTREAM)
+    return unless skills.include?(candidates.first) # a deleted skill: its name is reported instead
+
+    candidates = candidates.select { |s| skills.include?(s) }
+    return if candidates.empty?
+    return if candidates.any? { |s| File.exist?(File.join(@root, ".claude/skills/#{s}/#{ref}")) }
+
+    error(file, n, ".claude/skills/#{candidates.first}/#{ref} doesn't exist")
+  end
+
+  def check_section_pointer(file, n, heading, before, after)
+    target = resolve_target(file, before, after)
+    return if target.nil?
+    return if target != file && target.match?(ABOUT_UPSTREAM) && !file.match?(ABOUT_UPSTREAM)
+
+    # § `configuration.md` names a whole file rather than a heading in one.
+    if heading.end_with?(".md")
+      skill = target[%r{\A\.claude/skills/([^/]+)/}, 1]
+      path = skill ? bare_file(skill, heading.sub(%r{\Areferences/}, "")) : heading
+      error(file, n, "§ `#{heading}`: #{path} doesn't exist") unless File.exist?(File.join(@root, path))
+      return
+    end
+    unless File.exist?(File.join(@root, target))
+      return error(file, n, "§ \"#{heading}\" points into #{target}, which doesn't exist")
+    end
+
+    wanted = normalize(heading).delete_suffix(".")
+    return if headings_of(target).any? { |h| h.include?(wanted) }
+
+    where = target == file ? "this file" : target
+    elsewhere = nearby_files(file, before).find { |f| f != target && headings_of(f).any? { |h| h.include?(wanted) } }
+    if elsewhere
+      warning(file, n, "§ \"#{heading}\" is not a heading in #{where} but is in #{elsewhere}: name that file next to the §")
+    else
+      error(file, n, "§ \"#{heading}\": no heading in #{where}, or in the files near it, contains that")
+    end
+  end
+
+  # Files a reader of this line could mean: those named earlier in the paragraph,
+  # then every file of the skills involved, then CLAUDE.md.
+  def nearby_files(file, before)
+    refs = refs_in(file, before)
+    named = refs.filter_map { |k, v, _| v if k == :file }.reverse
+    skill_names = [ current_skill(file), *refs.filter_map { |k, v, _| v if k == :skill } ].compact.uniq
+    skill_files = skill_names.flat_map { |s| Dir.glob(".claude/skills/#{s}/**/*.md", base: @root).sort }
+    (named + skill_files + [ "CLAUDE.md" ]).uniq.select { |f| File.exist?(File.join(@root, f)) }
+  end
+
+  # The file a § pointer refers to: one named right after it ("in CLAUDE.md"),
+  # else the last one named earlier in the same sentence, else this file.
+  def resolve_target(file, before, after)
+    if (m = after.match(/\A\s+(?:in|of)\s+(?:the\s+)?(`?(?:CLAUDE\.md|SKILL\.md|references\/[\w.\/-]+\.md|docs\/[\w.\/-]+\.md)`?)/))
+      ref = refs_in(file, before + " " + m[1]).last
+      return ref[0] == :file ? ref[1] : file if ref
+    end
+
+    sentence = before.split(/[.!?]\s+(?=[A-Z(`*])/).last.to_s
+    kind, value, = refs_in(file, sentence).last
+    case kind
+    when :file then value
+    when :skill then ".claude/skills/#{value}/SKILL.md"
+    else file
+    end
+  end
+
+  def headings_of(target)
+    @headings[target] ||= begin
+      lines, = scan_quietly(target)
+      # A heading, or a bold phrase leading a paragraph or bullet, which this repo also points at.
+      lines.filter_map do |text, _, kind|
+        kind == :prose && (text[/\A#+\s+(.+?)\s*#*\s*\z/, 1] || text[/\A\s*(?:[-*]\s+|\d+\.\s+)?\*\*(.+?)\*\*/, 1])
+      end.map { |h| normalize(h) }
+    end
+  end
+
+  def scan_quietly(target)
+    saved = @findings.dup
+    result = scan(target)
+    @findings = saved
+    result
+  end
+
+  def normalize(text) = text.gsub(/[`"*]/, "").gsub(/\s+/, " ").strip.downcase
+
+  def check_claude_md_names_every_skill
+    return unless File.exist?(File.join(@root, "CLAUDE.md"))
+
+    text = File.read(File.join(@root, "CLAUDE.md"))
+    skills.each do |name|
+      next if text.include?("`#{name}`")
+
+      error("CLAUDE.md", 1, "never names the `#{name}` skill, so sessions will rarely load it (add it to § \"Gotchas — where to look\")")
+    end
+  end
+
+  # --- claims ---------------------------------------------------------------
+
+  # A claim stands on its own line(s), outside code blocks, so one quoted in
+  # prose or shown in an example isn't checked.
+  CLAIM = /^[ \t]*<!--\s*forty-dollar-claim:(.*?)-->/m
+
+  def check_claims(file)
+    text = File.read(File.join(@root, file))
+    lines, = scan_quietly(file)
+    text.to_enum(:scan, CLAIM).each do
+      m = Regexp.last_match
+      n = text[0...m.begin(0)].count("\n") + 1
+      next unless lines[n - 1]&.at(2) == :prose
+      body, guard = m[1].split(/\s+when\s+/, 2)
+      begin
+        claim = @evaluator.parse_conjunction(body.strip)
+        guard_conditions = guard ? @evaluator.parse_conjunction(guard.strip) : []
+      rescue FortyDollarChecks::SyntaxError => e
+        error(file, n, "claim can't be read: #{e.message}")
+        next
+      end
+
+      guard_result, = @evaluator.evaluate_all(guard_conditions)
+      next unless guard_result == :true
+
+      result, failed = @evaluator.evaluate_all(claim)
+      error(file, n, "claim is false here: #{failed}. Change the code or the text, not the claim.") if result == :false
+    end
+  end
+
+  # --- listings -------------------------------------------------------------
+
+  LISTING_PATH = %r{\A\s*(?:#|//|<%#|--)\s*((?:app|config|lib|db|spec|bin|test)/[\w/.\-]+\.\w+)}
+  UNCHECKED_LINE = /\A(#|\/\/|<%#|--|end\z|[}\])]+[,;]?\z|\.\.\.|…)/
+
+  def check_listings(file, fences)
+    fences.each do |fence|
+      first = fence[:body].first or next
+      path = first[0][LISTING_PATH, 1] or next
+      full = File.join(@root, path)
+      next unless File.file?(full)
+
+      have = File.read(full).split("\n").map { |l| l.strip.gsub(/\s+/, " ") }.to_set
+      wanted = fence[:body].drop(1).map { |t, _| t.strip.gsub(/\s+/, " ") }.reject { |t| t.empty? || t.match?(UNCHECKED_LINE) }
+      missing = wanted.reject { |t| have.include?(t) }
+      next if missing.empty?
+
+      warning(file, first[1], "listing of #{path}: #{missing.size} of #{wanted.size} lines are not in that file, " \
+                              "first: #{missing.first[0, 90].inspect}. Make the code match, or point at the file instead of copying it.")
+    end
+  end
+
+  # --- options --------------------------------------------------------------
+
+  def catalog
+    path = File.join(@root, "docs/upgrading/options.yml")
+    @catalog ||= File.exist?(path) ? YAML.safe_load(File.read(path)) : {}
+  end
+
+  # {option => [values whose detect condition holds in this checkout]}
+  def detected_options
+    catalog.to_h do |name, spec|
+      found = (spec["values"] || {}).select do |_, value|
+        next false unless value.is_a?(Hash) && value["detect"]
+
+        @evaluator.evaluate_all(@evaluator.parse_conjunction(value["detect"])).first == :true
+      end
+      [ name, found.keys ]
+    end
+  end
+
+  public def detect_options = detected_options.transform_values { |v| v.size == 1 ? v.first : v }
+
+  def check_recorded_options
+    recorded = @options || {}
+    detected_options.each do |name, found|
+      next if found.size != 1
+
+      if !recorded.key?(name)
+        warning(".forty-dollar-rails.json", 1, "\"options\" doesn't record #{name}; the code shows #{found.first}")
+      elsif recorded[name].to_s != found.first
+        warning(".forty-dollar-rails.json", 1, "\"options\" says #{name} is #{recorded[name]}, but the code shows #{found.first}")
+      end
+    end
+  rescue FortyDollarChecks::SyntaxError => e
+    error("docs/upgrading/options.yml", 1, "a detect condition can't be read: #{e.message}")
+  end
+
+  def check_option_mentions
+    return if catalog.empty?
+
+    unwanted = {}
+    @options.each do |name, chosen|
+      values = catalog.dig(name, "values") or next
+      values.each do |value, spec|
+        next if value.to_s == chosen.to_s
+
+        Array(spec["terms"]).each { |term| unwanted[term] = "#{name} is #{chosen}, not #{value}" }
+      end
+    end
+    return if unwanted.empty?
+
+    files.reject { |f| f.match?(ABOUT_UPSTREAM) }.each do |file|
+      lines, = scan_quietly(file)
+      lines.each do |text, n, _|
+        unwanted.each do |term, why|
+          next unless text.match?(/(?<![\w-])#{Regexp.escape(term)}(?![\w-])/)
+          next if text.match?(/<!--\s*forty-dollar-allow:\s*#{Regexp.escape(term)}\s*-->/)
+
+          warning(file, n, "mentions #{term}, but #{why} (.forty-dollar-rails.json): describe only the option taken, or add <!-- forty-dollar-allow: #{term} --> to the line")
+        end
+      end
+    end
+  end
+
+  # --- names in new text ----------------------------------------------------
+
+  FRAMEWORK = /\A(ActiveRecord|ActiveSupport|ActiveJob|ActiveModel|ActiveStorage|ActionController|ActionDispatch|ActionMailer|
+                ActionView|ActionCable|Rails|Rack|Net|URI|JSON|YAML|Time|Date|DateTime|Hash|Array|String|Integer|Float|
+                Struct|Set|Digest|SecureRandom|OpenSSL|Kernel|Object|Class|Module|Comparable|Enumerable|IO|File|Dir|
+                Process|Thread|Mutex|Zeitwerk|SolidQueue|SolidCache|SolidCable|Turbo|Stimulus|Capybara|RSpec|FactoryBot|
+                Sentry|SemanticLogger|Flipper|Pagy|Ahoy|StrongMigrations|PG|Bundler|Gem|Mail|Aws|Faraday|Kamal|Thruster|
+                Puma|Rubocop|RuboCop|Brakeman|Selenium|Ferrum|Cuprite|Psych|Ruby|Prism)(::|\z)/x
+
+  def check_new_names
+    out, status = Open3.capture2("git", "-C", @root, "diff", "--unified=0", @new_since, "--", "CLAUDE.md", ".claude/skills")
+    unless status.success?
+      return error("(git)", 0, "git diff #{@new_since} failed; is it a commit this checkout has?")
+    end
+
+    file = nil
+    n = 0
+    seen = Set.new
+    out.each_line do |line|
+      if line.start_with?("+++ ")
+        file = line[%r{\A\+\+\+ b/(.+)}, 1]
+      elsif (m = line.match(/\A@@ -\S+ \+(\d+)/))
+        n = m[1].to_i
+      elsif line.start_with?("+") && file
+        line.scan(/`([^`\n]+)`/).flatten.each do |span|
+          names_in(span).each do |name|
+            next if seen.include?(name) || in_code?(name)
+
+            seen << name
+            warning(file, n, "new text names `#{name}`, which this project's code doesn't contain: a framework name, or a claim to check against the code")
+          end
+        end
+        n += 1
+      end
+    end
+  end
+
+  def names_in(span)
+    return [] if span.include?(" ") || span.include?("/")
+
+    span.split(/[#.]/).select do |part|
+      next false if part.match?(FRAMEWORK)
+
+      part.match?(/\A[A-Z][a-z0-9]+([A-Z][a-z0-9]*)+(::[A-Z]\w*)*\z/) || # EmailAddress, Foo::BarJob
+        part.match?(/\A[A-Z]\w*::[A-Z]\w*/) ||
+        part.match?(/\A[a-z][a-z0-9]*(_[a-z0-9]+)+[?!]?\z/) # recipients_for_log
+    end
+  end
+
+  def in_code?(name)
+    _, status = Open3.capture2("git", "-C", @root, "grep", "--untracked", "-q", "-w", "-F", name, "--",
+                               "app", "config", "lib", "db", "spec", "bin", "Gemfile")
+    status.success?
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = { root: nil, new_since: nil, listings: nil, detect: false }
+  OptionParser.new do |o|
+    o.banner = "usage: bin/check-skills [--new-since REV] [--listings] [--root DIR]"
+    o.on("--new-since REV") { |v| options[:new_since] = v }
+    o.on("--listings") { options[:listings] = true }
+    o.on("--root DIR") { |v| options[:root] = v }
+    o.on("--detect-options") { options[:detect] = true }
+  end.parse!
+
+  root = options[:root] || File.expand_path("..", __dir__)
+  if options[:detect]
+    puts JSON.pretty_generate(SkillChecker.new(root: root).detect_options)
+    exit 0
+  end
+  findings = SkillChecker.new(root: root, new_since: options[:new_since], listings: options[:listings]).run
+  findings.sort_by { |f| [ f.level == "error" ? 0 : 1, f.file, f.line ] }.each { |f| puts f }
+  errors = findings.count { |f| f.level == "error" }
+  warnings = findings.size - errors
+  puts "check-skills: #{errors} errors, #{warnings} warnings"
+  exit(errors.zero? ? 0 : 1)
+end

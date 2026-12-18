@@ -1,0 +1,151 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Check this project against the upgrade notes forty-dollar-rails wrote for the
+# changes it is about to take. Each note says what changed upstream and, in its
+# ```upgrade block, how to tell whether this project needs to act.
+#
+#   bin/upgrade-notes FROM TO     notes added upstream between two commits, e.g.
+#                                 bin/upgrade-notes <sync point> forty-dollar-rails/main
+#   bin/upgrade-notes FILE...     notes from files
+#   bin/upgrade-notes --lint      check every note in docs/upgrading/ (CI runs this)
+#
+# Each note comes out as one of:
+#   TO DO     it applies here and its `done` conditions don't all hold yet
+#   DONE      it applies and every `done` condition holds
+#   N/A       an `applies` condition doesn't hold here
+#   DECLINED  .forty-dollar-rails.json records a decision naming this note
+#   UNKNOWN   a condition needs "options" in .forty-dollar-rails.json
+#   READ      the note has no `done` conditions: read it and decide
+#
+# Bugs come first, then tooling, then docs. Exits 1 while anything is TO DO or
+# UNKNOWN. The format is docs/upgrading/README.md.
+
+require "json"
+require "open3"
+load File.expand_path("check-skills", __dir__)
+
+class UpgradeNotes
+  KINDS = %w[bug tooling docs].freeze
+  NOTE_NAME = /\A\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md\z/
+
+  Note = Struct.new(:id, :title, :kind, :applies, :done, :errors, keyword_init: true)
+
+  def initialize(root)
+    @root = root
+    @evaluator = FortyDollarChecks::Evaluator.new(root, options: FortyDollarChecks.read_options(root))
+  end
+
+  def parse(id, text)
+    errors = []
+    title = text[/\A#\s+(.+)$/, 1]
+    errors << "the first line must be `# <the change, in one line>`" unless title
+    blocks = text.scan(/^```upgrade[ \t]*\n(.*?)^```[ \t]*$/m).flatten
+    errors << "more than one ```upgrade block" if blocks.size > 1
+    kind = nil
+    applies = []
+    done = []
+    (blocks.first || "").each_line.with_index(1) do |line, n|
+      line = line.strip
+      next if line.empty? || line.start_with?("#")
+
+      verb, rest = line.split(/\s+/, 2)
+      case verb
+      when "kind"
+        kind = rest
+        errors << "line #{n}: kind is one of #{KINDS.join(', ')}, not #{rest}" unless KINDS.include?(rest)
+      when "applies", "done"
+        conditions = rest.to_s.sub(/\Awhen\s+/, "")
+        errors << "line #{n}: write `#{verb} when <condition>`" unless rest.to_s.start_with?("when ")
+        begin
+          (verb == "applies" ? applies : done).concat(@evaluator.parse_conjunction(conditions))
+        rescue FortyDollarChecks::SyntaxError => e
+          errors << "line #{n}: #{e.message}"
+        end
+      else
+        errors << "line #{n}: unknown line `#{verb}`; the block holds `kind`, `applies when` and `done when` lines"
+      end
+    end
+    errors << "no ```upgrade block, or no `kind` line in it" if kind.nil?
+    %w[What\ changed\ upstream Who\ it\ affects What\ to\ do].each do |section|
+      errors << "missing the section `## #{section}`" unless text.match?(/^## #{section}\b/)
+    end
+    Note.new(id: id, title: title, kind: kind, applies: applies, done: done, errors: errors)
+  end
+
+  def status(note)
+    declined = declined_notes[note.id]
+    return [ "DECLINED", declined ] if declined
+
+    result, failed = @evaluator.evaluate_all(note.applies)
+    return [ "N/A", "#{failed} doesn't hold" ] if result == :false
+    return [ "UNKNOWN", "needs \"options\" in .forty-dollar-rails.json: #{failed}" ] if result == :unknown
+    return [ "READ", "no checks: read it and decide" ] if note.done.empty?
+
+    unmet = note.done.reject { |c| @evaluator.evaluate(c) == :true }
+    return [ "DONE", nil ] if unmet.empty?
+    return [ "UNKNOWN", "needs \"options\" in .forty-dollar-rails.json: #{unmet.first}" ] if unmet.all? { |c| @evaluator.evaluate(c) == :unknown }
+
+    [ "TO DO", "not yet: #{unmet.join('; ')}" ]
+  end
+
+  def declined_notes
+    @declined_notes ||= begin
+      path = File.join(@root, ".forty-dollar-rails.json")
+      decisions = File.exist?(path) ? Array(JSON.parse(File.read(path))["decisions"]) : []
+      decisions.select { |d| d.is_a?(Hash) && d["note"] }.to_h { |d| [ d["note"], d["decision"].to_s ] }
+    end
+  end
+
+  def notes_in_range(from, to)
+    out, status = Open3.capture2("git", "-C", @root, "diff", "--name-only", "--diff-filter=A", from, to, "--", "docs/upgrading/")
+    abort "git diff #{from} #{to} failed: are both commits fetched?" unless status.success?
+
+    out.split("\n").select { |path| File.basename(path).match?(NOTE_NAME) }.map do |path|
+      text, ok = Open3.capture2("git", "-C", @root, "show", "#{to}:#{path}")
+      abort "git show #{to}:#{path} failed" unless ok.success?
+      parse(File.basename(path, ".md"), text)
+    end
+  end
+
+  def report(notes)
+    rows = notes.sort_by { |n| [ KINDS.index(n.kind) || KINDS.size, n.id ] }.map { |n| [ n, *status(n) ] }
+    rows.each do |note, state, detail|
+      puts format("%-9s %-8s %s  %s", state, note.kind, note.id, note.title)
+      puts "          #{detail}" if detail
+    end
+    puts "upgrade-notes: #{rows.size} notes, #{rows.count { |_, s, _| s == 'TO DO' }} to do"
+    rows.any? { |_, s, _| [ "TO DO", "UNKNOWN" ].include?(s) } ? 1 : 0
+  end
+
+  def lint(dir)
+    paths = Dir.glob(File.join(dir, "*.md")).reject { |p| File.basename(p) == "README.md" }.sort
+    problems = paths.flat_map do |path|
+      name = File.basename(path)
+      found = []
+      found << "#{path}: the name must be YYYY-MM-DD-<words>.md" unless name.match?(NOTE_NAME)
+      found + parse(File.basename(name, ".md"), File.read(path)).errors.map { |e| "#{path}: #{e}" }
+    end
+    problems.each { |p| puts p }
+    puts "upgrade-notes: #{paths.size} notes, #{problems.size} problems"
+    problems.empty? ? 0 : 1
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  root = File.expand_path("..", __dir__)
+  notes = UpgradeNotes.new(root)
+  args = ARGV.dup
+  if args.empty? || args.include?("-h") || args.include?("--help")
+    puts File.read(__FILE__)[/^# Check.*?(?=^require)/m].gsub(/^# ?/, "")
+    exit(args.empty? ? 64 : 0)
+  elsif args.first == "--lint"
+    exit notes.lint(args[1] || File.join(root, "docs/upgrading"))
+  elsif args.all? { |a| File.file?(a) }
+    exit notes.report(args.map { |a| notes.parse(File.basename(a, ".md"), File.read(a)) })
+  elsif args.size == 2
+    exit notes.report(notes.notes_in_range(*args))
+  else
+    abort "usage: bin/upgrade-notes FROM TO | FILE... | --lint"
+  end
+end

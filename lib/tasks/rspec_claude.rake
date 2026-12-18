@@ -12,8 +12,11 @@ require "fileutils"
 #   bundle exec rake rspec:claude ARGS="--seed 1234 --bisect"     # bisect a failure
 #
 # Output:
-#   Happy path — one line: GREEN  N examples, 0 failures  seed=XXXXX
+#   Happy path — one line: GREEN  N examples, 0 failures  in 1 minute 21 seconds  seed=XXXXX
 #   Failures   — summary + failed-example list + log path
+#   Slower     — a SLOWER line when a green full run took much longer than the
+#                last one in the logs. It never fails the run.
+#   The log ends with the 10 slowest examples (RSpec's --profile).
 #
 # Logs:
 #   Full output (including backtraces) written to tmp/rspec_claude_runs/
@@ -55,7 +58,8 @@ namespace :rspec do
     # Skip if the caller already specified --order (e.g. ARGS="--order defined").
     order_flag = extra_args.include?("--order") ? [] : [ "--order", "random" ]
     # Split the way a shell does, so a quoted argument such as -e 'some name' stays whole.
-    cmd        = [ "bundle", "exec", "rspec", *order_flag, *Shellwords.split(extra_args) ]
+    profile_flag = extra_args.include?("--profile") ? [] : [ "--profile", "10" ]
+    cmd        = [ "bundle", "exec", "rspec", *order_flag, *profile_flag, *Shellwords.split(extra_args) ]
     started_at = Time.now
 
     # NO_COVERAGE=1 disables SimpleCov — faster runs, no coverage/ churn.
@@ -66,7 +70,12 @@ namespace :rspec do
     # Parse the seed RSpec chose (or was given)
     seed    = output[/Randomized with seed (\d+)/, 1] || "unknown"
     # Last summary line — e.g. "1173 examples, 0 failures, 1 pending"
-    summary = output.lines.grep(/\d+ example/).last&.strip || "(no summary)"
+    summary = output.lines.grep(/^\d+ examples?, /).last&.strip || "(no summary)"
+    # RSpec's own run time, absent if it never got as far as running the specs.
+    elapsed  = output[RSPEC_FINISHED_RE, 1]
+    summary += "  in #{round_run_time(elapsed)}" if elapsed
+
+    previous = last_green_full_run(log_dir) if exit_code == 0 && extra_args.strip.empty?
 
     timestamp = started_at.strftime("%Y%m%d_%H%M%S")
     log_file  = log_dir.join("#{timestamp}_seed#{seed}.txt")
@@ -81,6 +90,9 @@ namespace :rspec do
 
     if exit_code == 0
       puts "GREEN  #{summary}  seed=#{seed}"
+      if previous && elapsed && much_slower?(rspec_seconds(elapsed), rspec_seconds(previous))
+        puts "SLOWER  the last full run took #{round_run_time(previous)}; the log lists the slowest examples"
+      end
     else
       # Emit the "rspec ./path:line" re-run lines so failures are actionable at a glance
       failed_lines = output.scan(/^rspec .+/).join("\n")
@@ -97,6 +109,36 @@ namespace :rspec do
 end
 
 private
+
+RSPEC_FINISHED_RE = /^Finished in (.+?) \(/
+
+# The run time RSpec printed in the newest log of a green run of the whole
+# suite, or nil.
+def last_green_full_run(log_dir)
+  Dir.glob("#{log_dir}/*.txt").sort.reverse_each do |path|
+    log = File.read(path)
+    next unless log[/^# Command : (.+)$/, 1] == "bundle exec rspec --order random --profile 10"
+    next unless log.match?(/^\d+ examples?, 0 failures(?!.*error)/)
+    return log[RSPEC_FINISHED_RE, 1]
+  end
+  nil
+end
+
+# Fractions of a second matter only in a run shorter than a minute.
+def round_run_time(text)
+  text.include?("minute") ? text.sub(/\.\d+/, "") : text
+end
+
+# "4 minutes 28.5 seconds" → 268.5
+def rspec_seconds(text)
+  text[/(\d+) minute/, 1].to_i * 60 + text[/([\d.]+) second/, 1].to_f
+end
+
+# Identical runs vary by 10 seconds or more on a suite of a few minutes, so a
+# difference counts only when it is large both in seconds and in proportion.
+def much_slower?(now, before)
+  now - before > 15 && now > before * 1.25
+end
 
 # Rebuild the CSS when any stylesheet is newer than the oldest built file, or
 # nothing has been built. Takes about a second; skipped when the build is

@@ -70,6 +70,7 @@ bundle exec rake rspec:claude ARGS="spec/path.rb"    # Run one file
 bundle exec rake rspec:claude ARGS="--seed 1234"     # Replay a specific seed
 bin/rubocop                                          # Lint
 bin/rubocop -a                                       # Lint with autocorrect
+bin/check-skills                                     # Check skills and CLAUDE.md: broken pointers, layout, claims about the code
 bin/brakeman                                         # Security scan
 bin/ci                                               # Run the CI steps locally (config/ci.rb) — skips system specs
 ```
@@ -80,12 +81,12 @@ For the full testing workflow (ordering-dependent failure methodology, factories
 
 When you discover a gotcha, fix, or non-obvious pattern worth remembering, the first instinct is **update a skill file**, not write a memory. Skills live in git, persist across sessions, and travel with the project. Memories are personal to one Claude install.
 
-Then ask: is this knowledge project-specific, or would any Rails 8 project forked from `rails-base` benefit?
+Then ask: is this knowledge project-specific, or would any project built from the forty-dollar-rails template benefit? (This project was made from it; `rails-base` in older commits is its former name.)
 
 - **Project-specific** (this app's domain models, business logic, one-off ops choices) → update the relevant skill in this repo and commit.
-- **Generic / stack-level** (Rails 8 behavior, gem interactions, Postgres, Kamal, Cloudflare, the testing harness, anything in the default rails-base stack) → the skill update belongs upstream in `rails-base`, not here. Do NOT edit `rails-base` directly — the user controls when and how upstream changes land. Instead, write a notes file to `working/rails-base-<topic>.md` describing exactly which skill file to change, what to add or remove, and why. Mention the file's existence to the user at the next pause point so they can hand it to a `rails-base` Claude session.
+- **Generic / stack-level** (Rails 8 behavior, gem interactions, Postgres, Kamal, Cloudflare, the testing harness, anything in the template's default stack) → fix it here if it is hurting this project, then offer to report it upstream as a GitHub issue on `jamiemccarthy/forty-dollar-rails`. Raise it at the next pause point rather than interrupting. The issue is public, so the `forty-dollar-upgrade` skill § "Report what belongs upstream as an issue" has the steps: draft it, strip everything that belongs to this project, and file it only once the user approves the exact text.
 
-`working/` is gitignored. The notes file is a handoff, not a permanent artifact — be specific enough that the upstream Claude can act on it without re-doing the diagnosis.
+To find what is worth documenting, count the tool calls that failed in past sessions. How to do that, and how to keep what each session loads small, is in the `rails-stack` skill's `references/claude-sessions.md`; read it before writing or splitting a skill.
 
 ## Philosophy
 
@@ -377,32 +378,18 @@ container: every line is `NAME=$NAME`, which Kamal resolves from the deploy
 job's environment. On the laptop the gitignored `.kamal/secrets` holds the real
 values and wins over it, so `kamal console` works with nothing else set up.
 
-The authoritative list of what the running app receives is
-`config/deploy.yml` itself, under `env: clear:` and `env: secret:` — that
-file is in the repo and stays current, so read it rather than any prose
-list. To add one, see the `deploy-and-verify` skill's
-`references/secrets-in-production.md`, which covers all five places a new var has to be wired
-through. For why the environment tier rather than the repository tier, and
-how CI avoids holding the production master key at all, see the
-`rails-stack` skill's `references/configuration.md` § Secrets.
+`config/deploy.yml`, under `env: clear:` and `env: secret:`, is the authoritative
+list of what the running app receives.
 
-Environment variables are not the whole story here, because the app encrypts
-data itself: `EmailAddress#address` uses Active Record encryption, whose three
-keys are read at boot in **every** environment, so the CI spec jobs need values
-too (they set throwaway ones inline — see `.github/workflows/ci.yml`). The
-`rails-secrets` skill maps where each credential lives and who can read it.
-
-`DATABASE_URL_NEON_UNPOOLED` is easy to miss, because it is not in the
-rails-base default list. `KAMAL_REGISTRY_PASSWORD` is deliberately **absent**
-from CI — the workflow pushes with the built-in `GITHUB_TOKEN`.
-
-When adding a secret, check that it **has a value**, not just that the name
-exists. Kamal only requires the name to be present, so an empty value passes
-every structural check and then fails silently at runtime. Check without
-printing it — compare its length, or test `[ -n "$VAR" ]`. Never `cat`, `grep`,
-or otherwise echo `.kamal/secrets`, `.env`, or `config/master.key`; a value
-printed into a terminal is a value in scrollback, in a transcript, and
-plausibly in a log.
+- **To add one**, see the `deploy-and-verify` skill's
+  `references/secrets-in-production.md`. It has to be wired through five places,
+  and missing one leaves it empty in production.
+- **`DATABASE_URL_NEON_UNPOOLED`** is easy to miss, because the template doesn't
+  have it. `KAMAL_REGISTRY_PASSWORD` is deliberately **absent** from CI: the
+  workflow pushes with the built-in `GITHUB_TOKEN`.
+- **The Active Record encryption keys are read at boot in every environment**, so
+  CI's spec jobs set throwaway values inline, never production's. The
+  `rails-secrets` skill maps where each credential lives and who can read it.
 
 ## When to Add New Gems
 
@@ -423,9 +410,9 @@ kept in step by hand.
   is no `AGENTS.md`, and there should not be) and the skills under
   `.claude/skills/`.
 - **Per-editor, kept in step by hand:** the secret command guard and its path
-  denials (§ Secrets), and MCP servers (`.mcp.json` for Claude Code, the `mcp`
-  block in `.opencode/opencode.json` for opencode — a server added to one is
-  invisible to the other).
+  denials (§ Secrets), and MCP servers. Claude Code's are in `.mcp.json`.
+  opencode has none set up, and needs an `mcp` block in
+  `.opencode/opencode.json` to get any.
 - **Both editors ask before running a shell command.** Keep it that way in
   both: no Bash allowlist in `.claude/settings.json`, and `"bash": {"*":
   "ask"}` in `.opencode/opencode.json`, written out rather than left to
@@ -442,7 +429,7 @@ when the relevant work is happening), rather than living here.
 
 | When you're doing... | Load |
 |---|---|
-| Catching up this project to changes in rails-base | `rails-base-catchup` skill |
+| Pulling in changes from the forty-dollar-rails template, or reporting a learning upstream | `forty-dollar-upgrade` skill |
 | Anything in `config/`, the Dockerfile, or Kamal/deploy infra | `rails-stack` skill § `configuration.md` |
 | Adding, choosing, or configuring a gem; local dev broken (Postgres, dartsass, `bin/dev`) | `rails-stack` skill |
 | Writing or fixing a migration | `strong-migrations-pg18` skill |
@@ -450,6 +437,7 @@ when the relevant work is happening), rather than living here.
 | Running or debugging specs | `rails-testing` skill |
 | Anything Cloudflare AI Gateway / Anthropic / pgvector / RAG | `ai-features` skill |
 | Keying a hash, grouping rows, reconciling data from another system, or a script that writes a file other code reads | `ruby-lookups-and-grouping` skill |
+| A SQL query against the production database | `rails-stack` skill § `querying-production.md` |
 | Copying production tables into the development database | `rails-stack` skill § `production-data-in-development.md` |
 | R2 uploads | `r2-upload` skill |
 | Anything in `gateway/`, an Empire command, the line protocol, or empserver C source | `empire-server` skill |
@@ -478,7 +466,7 @@ The few items that don't fit any of the above:
 - `.env` file required: `cp .env.example .env` (gitignored; see `.env.example` for vars).
 - `.mcp.json` is project-scoped and gitignored. Copy `.mcp.json.example` if MCP servers aren't configured.
 - Never edit a file in place with `ruby -i` (or `ruby -pi`, `-0pi`, and so on). Ruby empties the file before the script runs, so if the script raises, the file is left empty or cut short, and only a git commit or a backup can bring the contents back. Use the Edit tool. For a scripted edit, read the file, build the new text, check it, and only then write it back (`File.write`, or Python's `open(f, "w")`). Checked 2026-10-04 on Ruby 4.0.5: `perl -i` and macOS `sed -i ''` left the original intact when the script failed.
-- Every CI gate runs in `RAILS_ENV=test`. A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "Every gate runs in `RAILS_ENV=test`".
+- CI runs its checks in `RAILS_ENV=test`, apart from the `lint` job's class-loading check (development). A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "CI runs its checks in `RAILS_ENV=test`".
 - The app trusts `CF-Connecting-IP` on any connection from a Cloudflare address (`app/middleware/cloudflare_real_ip.rb`). That check can't tell this site's traffic from anything else leaving Cloudflare's network, so it is only safe while the Hetzner firewall keeps ports 80 and 443 closed to everything but Cloudflare. `dotenv bin/check-origin-firewall` checks that, exiting 1 if the origin is directly reachable and 2 if it could not tell — 2 is not a pass. Run it after touching DNS, the firewall, or Cloudflare's proxy settings; the failure is invisible from inside the app, because every rate limit keyed on `request.remote_ip` simply stops protecting anything.
 - `bin/check-game-containers` checks, over SSH, that every running game container on the production host is locked down (D-20): unprivileged, no shell, and able to reach only the gateway and other games. It exits 1 on a failed check and 2 when it couldn't check, which includes there being no running game. Run it after changing `ContainerManager`, the game image, the network, or the hook that sets them up.
 - `pgrep -f ruby` reports a running `bin/rails runner` job as absent, and `pkill -f "bin/dev"` matches nothing: both programs replace their own command line. Resetting a database, stopping the dev server, and checking on a backgrounded runner job are in the `rails-stack` skill's `references/local-dev-troubleshooting.md`.

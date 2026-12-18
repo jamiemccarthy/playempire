@@ -4,7 +4,7 @@
 # loaded during boot. Starts at 0 because a fresh fork has almost no project
 # code; raise it as real models and controllers accumulate.
 require "simplecov"
-SimpleCov.start("rails") { minimum_coverage 0 }
+SimpleCov.start("rails") { minimum_coverage 0 } unless ENV["NO_COVERAGE"]
 
 require 'spec_helper'
 ENV['RAILS_ENV'] ||= 'test'

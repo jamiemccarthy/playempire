@@ -1,0 +1,65 @@
+{
+  "upstream": "https://github.com/jamiemccarthy/forty-dollar-rails",
+  "synced_to": {
+    "commit": "0256031311da9558c2566b69d3062bdcf7376445",
+    "date": "2026-12-18"
+  },
+  "options": {
+    "app": "full-stack",
+    "mail": "brevo",
+    "email_storage": "encrypted-table",
+    "pgvector": "with",
+    "ai": "not-used",
+    "image_processor": "vips",
+    "storage": "r2",
+    "sentry": "used"
+  },
+  "adaptations": {
+    "Postgres 18 with pgvector": "Same as upstream. Production is Neon, Frankfurt.",
+    "Mail via Resend": "Brevo over SMTP, no gem. ApplicationMailer drops only a rejected recipient (5.1.1 / 5.1.3).",
+    "Solid Queue / Solid Cache / Solid Cable on the primary DB": "Same as upstream, with SOLID_QUEUE_IN_PUMA=true. Development also uses :solid_queue, so mission_control-jobs needs no adapters setting.",
+    "Storage is Cloudflare R2, image processor is vips": "Same as upstream, in every environment, development included. Bucket names end in -2. No R2 jurisdiction, so CLOUDFLARE_R2_JURISDICTION is not wired in.",
+    "Sentry and BetterStack are optional": "Both in use. BetterStack takes logs and uptime monitors only, no OpenTelemetry.",
+    "Secrets in Rails encrypted credentials or env vars": "Env vars. No app code reads Rails.application.credentials.",
+    "The app encrypts nothing itself": "Active Record encryption backs EmailAddress#address; its keys are set in config/application.rb.",
+    "users.email_address column": "None. EmailAddress table, found by HMAC with EmailAddress.lookup.",
+    "signup_sessions has no consumed_at": "The column still exists, unused and ignored by the model, until a migration drops it.",
+    "An LLM client gem may be added": "None, deliberately. The ai-features skill stays because empire-bot-design refers to it.",
+    "rails-setup is present": "Deleted at launch. Skip every change to it.",
+    "servers.web: is a bare host list": "Roles web, gateway and game-containers, in hash form.",
+    "Dev web port picked at random": "3000, fixed in bin/dev and config/puma.rb.",
+    "/up/jobs lists the failed checks": "Answers a bare 503 and logs the problem at error level.",
+    "CLAUDE.md, README.md and docs/PROJECT_ADR.md are the template's": "Rewritten for this project. Read upstream's changes, take only what is true here."
+  },
+  "decisions": [
+    {
+      "date": "2026-10-04",
+      "decision": "Delete .github/dependabot.yml: security alerts stay on, weekly version-bump pull requests stop."
+    },
+    {
+      "date": "2026-10-04",
+      "decision": "Adopt view-dev-app, with its user lookup going through EmailAddress."
+    },
+    {
+      "date": "2026-10-05",
+      "decision": "The secret guard matches file names case-insensitively, as upstream does."
+    },
+    {
+      "date": "2026-11-22",
+      "decision": "/up/jobs answers a bare 503, so the public can't read which check failed."
+    },
+    {
+      "date": "2026-12-18",
+      "decision": "Learnings for the template become GitHub issues there, filed only after the user approves the text, instead of notes in working/. working/ itself stays, gitignored."
+    },
+    {
+      "date": "2026-12-18",
+      "decision": "Ignore docs/superpowers/ for now: leave it untracked and out of upgrade commits."
+    },
+    {
+      "date": "2026-12-18",
+      "decision": "Don't copy upstream's upgrade notes, its specs for its own scripts (spec/bin/), its placeholder spec/system/smoke_spec.rb, README or LICENSE."
+    }
+  ],
+  "notes": "forty-dollar-rails was called rails-base until December 2026 and was republished as a single commit. 0256031 has the same tree as rails-base 9d05de5417dbc9434e26268fc61682ddcf0804ba, so older history is there. The sync point before this one was rails-base ab9d830e8a7b4b4ef54bd4a8dfaffee6e8c12770."
+}

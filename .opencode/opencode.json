@@ -16,9 +16,9 @@
     }
   },
   "references": {
-    "rails-base": {
-      "path": "../rails-base",
-      "description": "The upstream Rails 8 template this project was forked from. Use for comparing skill files, bin/ scripts, config defaults, and CLAUDE.md conventions when catching up upstream changes."
+    "forty-dollar-rails": {
+      "path": "../forty-dollar-rails",
+      "description": "The upstream Rails 8 template this project was made from. Use for comparing skill files, bin/ scripts, config defaults, and CLAUDE.md conventions when catching up upstream changes."
     }
   },
   "lsp": {

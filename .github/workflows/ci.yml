@@ -47,6 +47,9 @@ jobs:
       - name: Lint code for consistent style
         run: bin/rubocop -f github
 
+      - name: Check skills and CLAUDE.md
+        run: bin/check-skills
+
       # Eager loading builds every configured Active Storage service, and CI
       # has no .env, so the S3 service would try the EC2 instance-metadata
       # endpoint and fail. Any CI step that boots the app needs these dummies
@@ -78,7 +81,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="pg_isready -h localhost" --health-interval=2s --health-timeout=5s --health-retries=15
 
       # redis:
       #   image: valkey/valkey:8
@@ -111,6 +114,9 @@ jobs:
       - name: Run tests
         env:
           RAILS_ENV: test
+          # minimum_coverage is 0 (spec/rails_helper.rb), so nothing reads the
+          # measurement. Remove this when raising it.
+          NO_COVERAGE: "1"
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
@@ -136,7 +142,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="pg_isready -h localhost" --health-interval=2s --health-timeout=5s --health-retries=15
 
     steps:
       - name: Install packages
@@ -174,7 +180,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="pg_isready -h localhost" --health-interval=2s --health-timeout=5s --health-retries=15
 
       # redis:
       #   image: valkey/valkey:8
@@ -202,6 +208,9 @@ jobs:
       - name: Run System Tests
         env:
           RAILS_ENV: test
+          # minimum_coverage is 0 (spec/rails_helper.rb), so nothing reads the
+          # measurement. Remove this when raising it.
+          NO_COVERAGE: "1"
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
@@ -226,13 +235,13 @@ jobs:
     needs: [scan_ruby, lint, test, system-test, schema_consistency]
     runs-on: ubuntu-latest
     environment: production   # load-bearing — without this, environment-scoped secrets are invisible
-    # rails-base itself is a template with no server to deploy to, so the job
+    # forty-dollar-rails itself is a template with no server to deploy to, so the job
     # is skipped there (GitHub counts a skipped job as passing). Every fork has
     # its own repository name, so in a fork this runs as written.
     if: >-
       github.ref == 'refs/heads/main' &&
       github.event_name == 'push' &&
-      github.repository != 'jamiemccarthy/rails-base'
+      github.repository != 'jamiemccarthy/forty-dollar-rails'
 
     # `packages: write` lets this job push the built image to ghcr.io using
     # the built-in GITHUB_TOKEN — no PAT needed. `contents: read` is the

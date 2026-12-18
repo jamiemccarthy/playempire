@@ -1,0 +1,90 @@
+# The choices a project makes when it is set up, where the template's skills
+# describe more than one way. A project records the value it took for each in
+# .forty-dollar-rails.json under "options", e.g. {"mail": "brevo"}.
+#
+# For each value:
+#   terms   words that mark text about that value. bin/check-skills warns when a
+#           project's skills or CLAUDE.md use the terms of a value it did not
+#           take, since a project's docs describe only what it does.
+#   detect  a condition in the check language (docs/upgrading/README.md) that
+#           holds when the code shows this value. bin/check-skills warns when the
+#           recorded value disagrees with the code, and
+#           `bin/check-skills --detect-options` prints what the code shows.
+#
+# Add an option here when a skill starts describing a second way to do
+# something, in the same commit.
+
+app:
+  about: Full-stack Rails, or API-only (rails-setup D0.5)
+  values:
+    full-stack:
+      detect: 'config/application.rb lacks /config\.api_only\s*=\s*true/'
+    api-only:
+      detect: 'config/application.rb has /config\.api_only\s*=\s*true/'
+
+mail:
+  about: Transactional email provider (rails-setup D2.1 and D2.2)
+  values:
+    resend:
+      terms: ["Resend", "RESEND_API_KEY"]
+      detect: 'Gemfile has /^\s*gem\s+["'']resend["'']/'
+    brevo:
+      terms: ["Brevo", "BREVO_SMTP_KEY", "BREVO_SMTP_LOGIN"]
+      detect: 'config/environments/production.rb has "smtp-relay.brevo.com"'
+    none: {}
+
+email_storage:
+  about: Where email addresses live (rails-authentication § "Where email addresses live")
+  values:
+    encrypted-table:
+      detect: 'app/models/email_address.rb exists'
+    plain-column:
+      terms: ["plain_email_column.md"]
+      detect: 'app/models/user.rb exists and app/models/email_address.rb missing'
+    not-built:
+      detect: 'app/models/user.rb missing'
+
+pgvector:
+  about: The pgvector extension in Postgres (rails-setup D1.5)
+  values:
+    with:
+      terms: ["pgvector"]
+      detect: '.github/workflows/ci.yml has "pgvector/pgvector"'
+    without:
+      detect: '.github/workflows/ci.yml lacks "pgvector"'
+
+ai:
+  about: Calls to an LLM through Cloudflare AI Gateway (the ai-features skill)
+  values:
+    used:
+      terms: ["AI Gateway", "ruby_llm"]
+      detect: 'Gemfile has /^\s*gem\s+["''](ruby_llm|anthropic|openai)["'']/'
+    not-used:
+      detect: 'Gemfile lacks /^\s*gem\s+["''](ruby_llm|anthropic|openai)["'']/'
+
+image_processor:
+  about: Active Storage variant processor (rails-setup D1.7)
+  values:
+    vips:
+      detect: 'Gemfile has /^\s*gem\s+["'']ruby-vips["'']/'
+    mini_magick:
+      terms: ["mini_magick"]
+      detect: 'Gemfile has /^\s*gem\s+["'']mini_magick["'']/'
+
+storage:
+  about: Where Active Storage keeps files (rails-setup D2.1)
+  values:
+    r2:
+      terms: ["R2"]
+      detect: 'config/storage.yml has "r2.cloudflarestorage.com"'
+    local-disk:
+      detect: 'config/storage.yml lacks "r2.cloudflarestorage.com"'
+
+sentry:
+  about: Error tracking with Sentry (rails-setup D2.1)
+  values:
+    used:
+      terms: ["Sentry"]
+      detect: 'config/initializers/sentry.rb has "Sentry.init"'
+    not-used:
+      detect: 'config/initializers/sentry.rb lacks "Sentry.init"'
