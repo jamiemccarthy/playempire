@@ -15,7 +15,8 @@ class Signup::PasswordsController < ApplicationController
       @signup_session.save!
       u = User.create!(email_address:   @signup_session.email_address,
                        password_digest: @signup_session.password_digest)
-      @signup_session.consume!
+      # Every sign-up for this address, not just this one: each holds it in plain text.
+      SignupSession.where(email_address: @signup_session.email_address).delete_all
       u
     end
 

@@ -44,15 +44,17 @@ RSpec.describe "Signup::Passwords", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it "with a valid password creates the User, consumes the SignupSession, and signs in" do
+    it "with a valid password creates the User, deletes that address's SignupSessions, and signs in" do
       ss = FactoryBot.create(:signup_session, email_address: "new@example.com")
+      FactoryBot.create(:signup_session, email_address: "new@example.com")
+      someone_else = FactoryBot.create(:signup_session, email_address: "other@example.com")
       cookie_for(ss)
 
       expect {
         post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
       }.to change(User, :count).by(1)
 
-      expect(ss.reload.consumed_at).to be_present
+      expect(SignupSession.all).to contain_exactly(someone_else)
       expect(response).to redirect_to(root_path)
       expect(cookies[:session_id]).to be_present
       expect(cookies[:signup_session_id]).to be_blank

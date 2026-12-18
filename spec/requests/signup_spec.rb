@@ -85,13 +85,13 @@ RSpec.describe "Signup", type: :request do
   end
 
   describe "GET /signup/verify" do
-    it "with a valid token sets the cookie, redirects to password, and does not consume the session" do
+    it "with a valid token sets the cookie, redirects to password, and keeps the session" do
       ss = FactoryBot.create(:signup_session)
 
       get signup_verify_path, params: { secret_token: ss.raw_token }
 
       expect(response).to redirect_to(signup_new_password_path)
-      expect(ss.reload.consumed_at).to be_nil
+      expect(SignupSession.exists?(ss.id)).to be(true)
     end
 
     it "with an expired token renders an error" do
@@ -103,16 +103,16 @@ RSpec.describe "Signup", type: :request do
       expect(response).to redirect_to(signup_new_path)
     end
 
-    it "with a consumed token renders an error" do
+    it "renders an error once the account has been created, which deletes the session" do
       ss = FactoryBot.create(:signup_session)
-      ss.consume!
+      ss.destroy!
 
       get signup_verify_path, params: { secret_token: ss.raw_token }
 
       expect(response).to redirect_to(signup_new_path)
     end
 
-    it "is replay-safe before step 3: a second click before consumption still works" do
+    it "is replay-safe before step 3: a second click before the account exists still works" do
       ss = FactoryBot.create(:signup_session)
 
       get signup_verify_path, params: { secret_token: ss.raw_token }

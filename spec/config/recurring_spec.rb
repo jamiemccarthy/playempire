@@ -51,6 +51,15 @@ RSpec.describe "Recurring job schedule" do
     expect(interval_minutes(task)).to be <= 60
   end
 
+  # Sign-up addresses are plain text until the account exists; this is what
+  # limits how long an abandoned one stays.
+  it "deletes expired sign-up sessions hourly" do
+    task = task_for(PurgeExpiredSignupSessionsJob)
+
+    expect(task).not_to be_nil
+    expect(interval_minutes(task)).to be <= 60
+  end
+
   # R-125
   it "sends the admin summary once a week" do
     task = task_for(WeeklyAdminSummaryJob)

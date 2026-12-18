@@ -29,24 +29,9 @@ RSpec.describe SignupSession, type: :model do
       expect(SignupSession.find_active_by_token(ss.raw_token)).to be_nil
     end
 
-    it "returns nil for a consumed token" do
-      ss = FactoryBot.create(:signup_session)
-      ss.consume!
-
-      expect(SignupSession.find_active_by_token(ss.raw_token)).to be_nil
-    end
-
     it "returns nil for a blank token" do
       expect(SignupSession.find_active_by_token(nil)).to be_nil
       expect(SignupSession.find_active_by_token("")).to be_nil
-    end
-  end
-
-  describe "#consume!" do
-    it "sets consumed_at and drops out of the active scope" do
-      ss = FactoryBot.create(:signup_session)
-      expect { ss.consume! }.to change(ss, :consumed_at).from(nil)
-      expect(SignupSession.active).not_to include(ss)
     end
   end
 

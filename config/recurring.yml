@@ -42,6 +42,11 @@ production:
   reconcile_game_containers:
     class: GameReconciliationJob
     schedule: every 10 minutes
+  # A sign-up nobody finished holds an email address in plain text. Its link
+  # works for 24 hours, so the address is gone within about 25.
+  purge_expired_signup_sessions:
+    class: PurgeExpiredSignupSessionsJob
+    schedule: every hour at minute 42
   # Monday morning on the US east coast (D-73).
   weekly_admin_summary:
     class: WeeklyAdminSummaryJob

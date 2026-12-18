@@ -29,6 +29,7 @@ module ScheduledJobLogging
     GameEvaluationJob
     GameReconciliationJob
     GameStatusRefreshJob
+    PurgeExpiredSignupSessionsJob
     ScrollbackSweepJob
     SolidCable::TrimJob
     SolidQueue::RecurringJob
