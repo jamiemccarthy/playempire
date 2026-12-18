@@ -12,11 +12,12 @@ class ApplicationMailer < ActionMailer::Base
   # validation — and does not need a Sentry alert, so log it and drop it.
   #
   # A Net::SMTPFatalError whose reply does not name the recipient is re-raised,
-  # and that is the point of the check. The same class carries the
-  # misconfigurations that stop mail reaching anyone: 5.1.7 / 5.1.8 (a From
-  # address Brevo has not authenticated) and 5.7.8 (a wrong SMTP key). Rescue
-  # those too and "no signup or password-reset mail is being delivered at all"
-  # becomes a warn line nobody reads.
+  # and that is the point of the check. The same class carries a
+  # misconfiguration that stops mail reaching anyone: 5.1.7 / 5.1.8 (a From
+  # address Brevo has not authenticated). Rescue that too and "no signup or
+  # password-reset mail is being delivered at all" becomes a warn line nobody
+  # reads. A wrong SMTP key raises Net::SMTPAuthenticationError, a different
+  # class, which is never rescued here.
   #
   # The rule keys on the RFC code, not on Brevo's wording, because the vendor
   # text for a rejected recipient has not been observed. That choice fails
@@ -25,8 +26,17 @@ class ApplicationMailer < ActionMailer::Base
   RECIPIENT_REJECTED = /\b5\.1\.[13]\b/
 
   rescue_from Net::SMTPFatalError do |error|
-    raise error unless error.message.match?(RECIPIENT_REJECTED)
+    code = error.message[RECIPIENT_REJECTED]
+    raise error unless code
 
-    Rails.logger.warn("[mailer] Brevo rejected the recipient address: #{error.message}")
+    # Not error.message: Brevo's reply quotes the address.
+    Rails.logger.warn("[mailer] Brevo rejected the recipient address (#{code}): #{recipients_for_log}")
   end
+
+  private
+
+  # Addresses are stored encrypted, so logs carry the lookup HMAC instead. To
+  # find whose it is: EmailAddress.find_by(hmac: "...") for an account, or
+  # compare EmailIdentity.hmac("suspect@example.com").
+  def recipients_for_log = Array(message.to).map { |address| "hmac:#{EmailIdentity.hmac(address)}" }.join(", ")
 end

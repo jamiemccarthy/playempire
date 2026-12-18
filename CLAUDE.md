@@ -278,14 +278,13 @@ conventions rather than the skill's:
   own initializer configures `ActiveRecord::Encryption` from
   `config.active_record.encryption.*` before `config/initializers/*.rb` loads,
   so setting the keys from an initializer silently configures with `nil` keys.
-- **Mail is Brevo/SMTP, not Resend** — where `ApplicationMailer` on Resend
-  would rescue `Resend::Error::InvalidRequestError`, this app re-raises every
+- **Mail is Brevo over SMTP** — `ApplicationMailer` re-raises every
   `Net::SMTPFatalError` except one whose reply carries the RFC 3463 recipient
   code `5.1.1` / `5.1.3`, which it logs and drops. Rescuing the whole class
-  would also swallow a rejected From address (`5.1.7` / `5.1.8`) and a wrong
-  SMTP key (`5.7.8`), turning "no signup mail is reaching anyone" into a warn
-  line nobody reads; the spec pins both a dropped recipient rejection and a
-  raised sender rejection.
+  would also swallow a rejected From address (`5.1.7` / `5.1.8`), turning "no
+  signup mail is reaching anyone" into a warn line nobody reads. A wrong SMTP
+  key (`535`) raises `Net::SMTPAuthenticationError`, a different class that is
+  never rescued. The log line names the recipient by HMAC, never by address.
 
 Deliberately out of scope (per the skill): account deletion, profile pages,
 change-email, change-password-while-signed-in, a Security tab listing
