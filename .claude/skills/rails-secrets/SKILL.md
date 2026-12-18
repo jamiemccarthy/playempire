@@ -23,14 +23,14 @@ see § Related material at the bottom. This skill is the map they all assume.
    CLAUDE.md § Secrets.
 2. **A production credential belongs in the `production` environment tier and
    nowhere else.** The repository tier is readable by every job on every
-   pushed branch. rails-base is arranged so that nothing *needs* to live
+   pushed branch. forty-dollar-rails is arranged so that nothing *needs* to live
    there; whether that still holds in a given project is one command, in
    `references/github-secrets.md`.
 
 ## Reading this skill in a forked project
 
-rails-base is a template, so every project built from it diverges the day
-someone starts work. Statements here describe **what rails-base ships** — the
+forty-dollar-rails is a template, so every project built from it diverges the day
+someone starts work. Statements here describe **what forty-dollar-rails ships** — the
 starting state and the intent behind it — not what is true of your repository
 now. Anywhere the difference matters, there is a command to check.
 
@@ -41,8 +41,9 @@ because their answers change the moment a project grows:
 - **Whether the app has started using Rails encrypted credentials** —
   `references/secret-map.md` has the two commands.
 - **Who can push, who can read, and whether workflows run on pull requests
-  from outside that group.** rails-base starts private, with a small trusted
-  group and no outside contributions, and a fork need not stay that way. This
+  from outside that group.** A project made from forty-dollar-rails is
+  expected to start private, with a small trusted group and no outside
+  contributions, and it need not stay that way. This
   one changes which threats are real rather than just which files exist, so
   `references/threat-model.md` § Which shape is this project in leads with it.
 
@@ -149,6 +150,7 @@ Three consequences that catch people:
 | Deciding where a new credential belongs, or auditing what is where | `references/secret-map.md` |
 | Anything involving GitHub secrets — the two tiers, branch policy, checking them from the laptop, log masking | `references/github-secrets.md` |
 | Assessing an exposure, deciding whether to rotate, or reasoning about supply-chain risk in CI | `references/threat-model.md` |
+| Changing the command guard, upgrading opencode, or working out why a command was refused | `references/command-guard.md` |
 | Auditing a whole project — what is stored where, what git history still holds, what GitHub and the VM are configured to allow | `references/audit.md` |
 
 ## Dummy values, and why they are not secrets
@@ -175,9 +177,9 @@ reconsider the design — not to protect the dummy.
 
 This skill is the map. The procedures live where the work happens:
 
-- **CLAUDE.md § Secrets** — `bin/secrets`, the two copies of the command
-  guard and why they must stay in sync, the rule about never printing a value.
-  The enforcement layer.
+- **CLAUDE.md § Secrets** — `bin/secrets`, and the rule about never printing a
+  value. How the command guard works, and why its two copies must stay in sync,
+  is in `references/command-guard.md`.
 - **`rails-stack/references/configuration.md` § Secrets** — the standing
   reference for the two GitHub tiers and per-environment credentials.
 - **`deploy-and-verify/references/secrets-in-production.md` § Adding a new prod env var or secret** — the

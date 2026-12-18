@@ -2,9 +2,9 @@
 
 Which threats are real for a project turns on three questions: **who can push a
 branch**, **who can read the repository**, and **whether workflows run on code
-from anyone outside that first group**. rails-base ships assuming a small trusted group, no pull requests from outside
+from anyone outside that first group**. A project made from forty-dollar-rails starts out assuming a private repository, a small trusted group, no pull requests from outside
 it, GitHub-hosted runners, and one Hetzner VM. That is a starting point, not a
-property of the template — a fork can be public, can take outside
+property of the template — a project can be public, can take outside
 contributions, or can grow hosts. Settle which shape a project is in before
 using the rest of this file, because two of the sections below apply only to
 some of them.
@@ -139,7 +139,7 @@ the work:
   whoever owns it, and the next deploy would hand root to whatever it then
   points at.
 
-  In rails-base as shipped, `webfactory/ssh-agent` is the one that receives the
+  In forty-dollar-rails as shipped, `webfactory/ssh-agent` is the one that receives the
   SSH key, and it is referenced by tag. Check what a project has now:
 
   ```bash
@@ -166,7 +166,7 @@ people who can push.
 gh api repos/{owner}/{repo}/collaborators --jq '.[] | "\(.login) \(.role_name)"'
 ```
 
-This is the entire reason rails-base ships with keyless test jobs: no
+This is the entire reason forty-dollar-rails ships with keyless test jobs: no
 `RAILS_MASTER_KEY`, nothing encrypted, nothing for a compromised gem to take.
 The moment something goes into credentials and a test job needs a key, that
 property is gone unless the key is a per-environment one that decrypts only
@@ -186,7 +186,7 @@ no editing it out afterwards — the only remedy is rotating the secret.
 This is why the project has a command guard blocking anything that would print
 `.env`, `.kamal/secrets`, `config/master.key`, or a credentials key — in two
 copies, one for Claude Code and one for opencode, which have to be kept in sync
-— and why `bin/secrets` reports lengths rather than values. CLAUDE.md § Secrets
+— and why `bin/secrets` reports lengths rather than values. `command-guard.md`
 has the details.
 
 Two habits that follow:

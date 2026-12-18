@@ -37,7 +37,7 @@ job cannot read the environment's secrets until a reviewer approves. This is
 independent of the branch policy below and useful wherever more people can push
 than should be able to release.
 
-**Which tier a rails-base project should be using.** Everything production is
+**Which tier a project built from forty-dollar-rails should be using.** Everything production is
 environment-scoped, and the repository tier is meant to stay empty: a fresh fork
 encrypts nothing, so no test job needs a key.
 
@@ -166,7 +166,7 @@ permissions:
   packages: write   # lets the deploy job push the image to ghcr.io
 ```
 
-That is why rails-base ships with **no registry personal access token** in its
+That is why forty-dollar-rails ships with **no registry personal access token** in its
 secrets — the built-in token pushes the image, and it is dead by the time the
 job finishes. A long-lived personal token would be strictly worse: broader
 scope, no expiry, and it would end up on the VM (see `threat-model.md`). If one
@@ -208,7 +208,7 @@ confirm it arrived — are in `deploy-and-verify/references/secrets-in-productio
 env var or secret". The placement question is the one this file answers: if the
 deploy job consumes it, it goes in the `production` environment. The repository
 tier is only for something CI itself needs — and before putting anything there,
-check whether it genuinely does, because a fresh rails-base fork needs
+check whether it genuinely does, because a fresh project built from forty-dollar-rails needs
 nothing.
 
 ## Further reading

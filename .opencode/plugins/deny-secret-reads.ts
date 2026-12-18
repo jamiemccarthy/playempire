@@ -50,14 +50,20 @@ const SAFE_VERBS = [
   "bin/secrets", "./bin/secrets",
 ]
 
-// Verbs that run a heredoc body as commands, so its body still has to be read.
-// Any word on the heredoc's line counts, so `cd app && bash <<EOF` and
-// `cat <<EOF | bash` are caught too.
-const EXECUTING_VERBS = [
-  "ssh", "sh", "bash", "zsh", "eval", "xargs", "docker", "podman",
-  "kamal", "kubectl",
-  "python", "python3", "ruby", "node", "perl", "bin/rails",
+// Commands that take a heredoc body as text to write or send, never as commands
+// to run. Every other heredoc body is read as part of the command: bash, ssh,
+// python3.12, `. /dev/stdin` and many more run their body, and no list of
+// interpreters is ever complete, so the list kept here is of writers instead.
+const HEREDOC_WRITERS = [
+  "cat", "tee", "git commit", "git tag", "gh pr", "gh issue", "gh release",
 ]
+
+// The writers that can put the body in a file, which a later command can run.
+const FILE_WRITERS = ["cat", "tee"]
+
+// A command following the heredoc on its own line: `&&`, `;` or `&`, but not the
+// `&` in a redirection such as `2>&1` or `&>log`.
+const NEXT_COMMAND = /;|(?<![<>])&(?!>)/
 
 // `<<<` is a here-string, not a heredoc, so it starts no body to skip.
 const HEREDOC_START = /(?<!<)<<(?!<)-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/
@@ -84,22 +90,126 @@ function firstWords(text: string, count = 2): string {
   return splitWords(text).slice(0, count).join(" ")
 }
 
+function startsWithWriter(text: string): boolean {
+  const command = text.trim().replace(/^\(+/, "")
+  return HEREDOC_WRITERS.some(w => command === w || command.startsWith(w + " "))
+}
+
+// What follows the last `;`, `|` or `&` that is outside quotes.
+function lastUnquotedSegment(text: string): string {
+  let quote: string | undefined
+  let start = 0
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]
+    if (quote !== undefined) {
+      if (char === quote) quote = undefined
+    } else if (char === "'" || char === '"') {
+      quote = char
+    } else if (";|&".includes(char)) {
+      start = index + 1
+    }
+  }
+  return text.slice(start)
+}
+
+// The command at each level of `$(` still open at the end of `before`. For
+// `git commit -m "$(bash -c "$(cat`, the three start with `git commit`,
+// `bash -c` and `cat`. `before` can span several lines. Quotes are tracked
+// separately inside each `$(`, as the shell does.
+function enclosingCommands(before: string): string[] {
+  const levels: { start: number; quote?: string; command: boolean }[] = [{ start: 0, command: true }]
+  for (let index = 0; index < before.length; index++) {
+    const char = before[index]
+    const level = levels[levels.length - 1]
+    if (level.quote === "'") {
+      if (char === "'") level.quote = undefined
+    } else if (char === "\\") {
+      index++
+    } else if (before.startsWith("$(", index)) {
+      index++
+      levels.push({ start: index + 1, command: true })
+    } else if (level.quote !== undefined) {
+      if (char === '"') level.quote = undefined
+    } else if (char === "'" || char === '"') {
+      level.quote = char
+    } else if (char === "(") {
+      levels.push({ start: index + 1, command: false })
+    } else if (char === ")") {
+      if (levels.length > 1) levels.pop()
+    } else if (char === "#" && (index === 0 || /\s/.test(before[index - 1]))) {
+      while (index + 1 < before.length && before[index + 1] !== "\n") index++
+    } else if (";|&\n".includes(char)) {
+      level.start = index + 1
+    }
+  }
+  return levels.filter(level => level.command).map(level => before.slice(level.start))
+}
+
+// Whether the heredoc `match` found on `line` is text for a writer.
+//
+// The command that takes the heredoc is the innermost before the `<<`: `cat`
+// in `git commit -m "$(cat <<EOF`. The one that receives the result is the
+// start of the shell segment: `git commit` there, `cat` in
+// `cd app && cat > notes.md <<EOF`, and `bash` in `bash -c "$(cat <<EOF`. Both
+// have to be writers, and so does every command nested between them, including
+// one whose `$(` was opened in `earlier`, the lines before this one.
+//
+// The body is read whenever the text could go on to something that runs it, or
+// the line hides where it goes: a pipe after the `<<` (`cat <<EOF | bash`),
+// process substitution (`tee >(bash) <<EOF`), or a line continued with `\`.
+// A backslash or backtick before the `<<` is read the same way, because the
+// quote tracking here doesn't model escapes or backtick substitution. So is a
+// body that `cat` or `tee` writes when another command follows on the line, as
+// in `cat <<EOF > x.sh && bash x.sh`.
+function heredocFeedsWriter(line: string, match: RegExpExecArray, earlier: string): boolean {
+  const before = line.slice(0, match.index)
+  const after = line.slice(match.index + match[0].length)
+  if (after.includes("|") || line.includes(">(") || line.includes("<(") || line.trimEnd().endsWith("\\")) {
+    return false
+  }
+  if (before.includes("\\") || before.includes("`")) return false
+  const inner = before.split(/[;|&`]|\$\(/).pop()!
+  const receiver = lastUnquotedSegment(before)
+  // The line is also checked alone, so a quote misread in `earlier` can't hide a
+  // command on it.
+  const commands = [inner, receiver, ...enclosingCommands(before), ...enclosingCommands(earlier + before)]
+  const writesFile = commands.some(part => FILE_WRITERS.includes(firstWords(part.trim().replace(/^\(+/, ""), 1)))
+  if (writesFile && NEXT_COMMAND.test(after)) return false
+  return commands.every(startsWithWriter)
+}
+
+// With an unquoted delimiter (`<<EOF`), the shell runs these inside the body.
+const SUBSTITUTION = /`|\$\(/
+
+// Drops the heredoc bodies that are text being written, not commands. Only a
+// body fed to one of HEREDOC_WRITERS is dropped, and only if the shell runs
+// nothing inside it. Any other body is kept and judged line by line like the
+// rest of the command, because it may run and print a file.
 function stripHeredocBodies(command: string): string {
   const lines = command.split("\n")
   const kept: string[] = []
+  const commands: string[] = []
   let index = 0
   while (index < lines.length) {
     const line = lines[index]
     kept.push(line)
+    const earlier = commands.map(previous => previous + "\n").join("")
+    commands.push(line)
     index++
     const match = HEREDOC_START.exec(line)
-    if (!match) continue
-    if (splitWords(line).some(token => EXECUTING_VERBS.includes(token.replace(/^\(+/, "")))) continue
-    const delimiter = match[2]
-    while (index < lines.length && lines[index].trim() !== delimiter) {
-      index++
+    if (!match || !heredocFeedsWriter(line, match, earlier)) continue
+    const [, quote, delimiter] = match
+    let end = index
+    while (end < lines.length && lines[end].trim() !== delimiter) {
+      end++
     }
-    index++
+    const body = lines.slice(index, end)
+    // Marked as text and kept in one segment, so wording such as "test" or "cp"
+    // isn't taken for a command in SAFE_VERBS.
+    if (!quote && SUBSTITUTION.test(body.join("\n"))) {
+      kept.push(...body.map(line => "heredoc text: " + line.replace(/[;|&]/g, " ")))
+    }
+    index = end + 1
   }
   return kept.join("\n")
 }

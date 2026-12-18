@@ -19,7 +19,7 @@ Active Record encryption keys, the Empire gateway settings, and `HCLOUD_TOKEN`
 for `bin/check-origin-firewall`.
 
 Two deliberate choices in that file worth knowing before you "fix" them, both of
-which rails-base ships and explains in comments:
+which forty-dollar-rails ships and explains in comments:
 
 - **No `DATABASE_URL`.** Setting one would clobber `RAILS_ENV=test`, so
   `config/database.yml` handles development and test instead.
@@ -28,7 +28,7 @@ which rails-base ships and explains in comments:
   endpoint — an unset `AWS_REGION` raises `MissingRegionError` at boot rather
   than falling back. It builds the endpoint from `CLOUDFLARE_ACCOUNT_ID`. (This
   project's buckets have no data-residency jurisdiction, so it does not read the
-  `CLOUDFLARE_R2_JURISDICTION` that rails-base supports.)
+  `CLOUDFLARE_R2_JURISDICTION` that forty-dollar-rails supports.)
 
 **The R2 credentials here are the development token's.** The laptop never holds
 the production pair. If you find yourself pasting a production value into
@@ -112,7 +112,7 @@ no values — so the hook that blocks printing secrets files deliberately allows
 `config/credentials.yml.enc` would be committed and encrypted; `config/master.key`
 decrypts it and is gitignored by the `/config/*.key` rule.
 
-**A fresh rails-base fork encrypts nothing.** Its only
+**A fresh project built from forty-dollar-rails encrypts nothing.** Its only
 `Rails.application.credentials` occurrences are inside commented-out generator
 defaults in `config/storage.yml` and `config/environments/production.rb`,
 secrets travel as environment variables instead, and `RAILS_MASTER_KEY` is

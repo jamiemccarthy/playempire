@@ -7,7 +7,7 @@ effort. Works on this repo or on any fork.
 findings mean: who can push a branch, who can read the repository, and whether
 workflows run on pull requests from outside that group. The commands are in
 `threat-model.md` § Which shape is this project in, and Pass 3 below repeats
-the ones it needs. Do not carry rails-base's starting assumptions — private,
+the ones it needs. Do not carry the template's starting assumptions — private,
 small trusted group, no outside pull requests — into a project that has since
 changed any of them.
 
@@ -318,7 +318,7 @@ grep -rn 'github\.event\.' .github/workflows/
 the base repository's context with secrets available, so a workflow combining
 either with a checkout of the pull request's own head gives whoever opened it
 code execution alongside those secrets. Plain `pull_request:` does not — a
-fork's pull request gets no secrets — and it is what rails-base ships; confirm
+fork's pull request gets no secrets — and it is what forty-dollar-rails ships; confirm
 rather than assume, since a workflow added later is exactly where this appears.
 
 The third command is the injection check. A `${{ github.event.… }}` expression
@@ -359,7 +359,7 @@ grep -n 'uses:' .github/workflows/*.yml | grep -v '^.*uses: actions/'
 
 For each: does it receive a secret? Any that does should be pinned to a commit
 SHA with the version in a trailing comment, because a tag can be repointed. In
-rails-base as shipped the case is `webfactory/ssh-agent`, which receives an SSH
+forty-dollar-rails as shipped the case is `webfactory/ssh-agent`, which receives an SSH
 key that is root on the VM; check which actions a given project hands secrets
 to rather than assuming that is still the only one.
 
@@ -382,7 +382,7 @@ gh api repos/{owner}/{repo}/dependabot/alerts --jq \
 ```
 
 This matters here for a specific reason: a compromised gem executes during
-`bundle install`, inside a job that may hold secrets. rails-base ships a scheduled
+`bundle install`, inside a job that may hold secrets. forty-dollar-rails ships a scheduled
 `bundler-audit` / `brakeman` / `importmap audit` workflow for this
 (`.github/workflows/audit.yml`) — check it is still present and passing rather
 than re-implementing it:
@@ -507,7 +507,7 @@ that is the one to hunt for.
 Then reconcile against `gh secret list --env production`. A name in the
 workflow with no GitHub secret behind it deploys as an empty string.
 
-This check earns its place. Run against rails-base on 2026-08-27 it found
+This check earns its place. Run against the template on 2026-08-27 it found
 `DATABASE_URL_NEON_UNPOOLED` present in the deploy job and in the Kamal secrets
 file but **absent from `config/deploy.yml`** — so Kamal never passed it to
 the container, and `bin/docker-entrypoint`'s
@@ -547,7 +547,7 @@ Check these before writing them up. Each has cost real audit time.
   `env:` blocks.** Deliberately worthless, and required — the build and the
   test jobs must not hold real credentials.
 - **`RAILS_MASTER_KEY` commented out in the test jobs.** Correct *if* the app
-  still encrypts nothing — which is how rails-base ships. If the project has
+  still encrypts nothing — which is how forty-dollar-rails ships. If the project has
   since put something in credentials, the finding inverts: the test jobs now
   need a key, and the question becomes whether it is a per-environment one. See
   `secret-map.md` § Rails encrypted credentials.
@@ -559,7 +559,8 @@ Check these before writing them up. Each has cost real audit time.
 
 ## Writing it up
 
-Put the report in `working/` — gitignored — not in the repo. A secrets audit is
+Put the report in a gitignored directory or outside the repo, never in a
+committed file. A secrets audit is
 a map of where the valuables are, and committing it hands that map to everyone
 with repo access.
 
