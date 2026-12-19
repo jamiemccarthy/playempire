@@ -4,10 +4,6 @@
 class SignupSession < ApplicationRecord
   EXPIRY = 24.hours
 
-  # Unused. Ignored so that a later migration can drop the column while the
-  # release before it is still running.
-  self.ignored_columns += [ "consumed_at" ]
-
   has_secure_password validations: false   # password_digest is set in step 3, then copied to User
 
   attr_reader :raw_token

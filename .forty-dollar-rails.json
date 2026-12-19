@@ -23,7 +23,6 @@
     "Secrets in Rails encrypted credentials or env vars": "Env vars. No app code reads Rails.application.credentials.",
     "The app encrypts nothing itself": "Active Record encryption backs EmailAddress#address; its keys are set in config/application.rb.",
     "users.email_address column": "None. EmailAddress table, found by HMAC with EmailAddress.lookup.",
-    "signup_sessions has no consumed_at": "The column still exists, unused and ignored by the model, until a migration drops it.",
     "An LLM client gem may be added": "None, deliberately. The ai-features skill stays because empire-bot-design refers to it.",
     "rails-setup is present": "Deleted at launch. Skip every change to it.",
     "servers.web: is a bare host list": "Roles web, gateway and game-containers, in hash form.",

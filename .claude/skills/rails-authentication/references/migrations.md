@@ -82,8 +82,7 @@ end
 Nothing marks a row as used: it is deleted when its account is created, and
 expired rows are deleted by an hourly job (`references/models.md` § "Removing
 signup sessions"). `email_address` is plain text, and that deletion is what
-limits how long it stays: at most about 25 hours. (The table still has an unused
-`consumed_at` column, which `SignupSession` ignores until a migration drops it.)
+limits how long it stays: at most about 25 hours.
 
 Why a digest of the token, not the raw token? If the database leaks, the raw token shouldn't be reusable for the 24-hour window the link is valid. The digest is `Digest::SHA256.hexdigest(token)`. bcrypt is overkill here — the token is already high-entropy (`SecureRandom.urlsafe_base64(32)`), so SHA-256 is the right hash.
 
