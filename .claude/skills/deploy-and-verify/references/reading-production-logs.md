@@ -82,7 +82,7 @@ names its container (`extract(raw, '"container_name":"([^"]*)"')`):
 
 | Container | What it logs |
 |---|---|
-| `playempire-game-<id>` | the game's Empire server (`emp_server`), as plain text in `"message"`: "Update schedule read", "Next update at …", each update's phases ("production update (60 ETUs)", "End update …"), "Missed the update!", deity logins from the gateway ("@172.19.0.4 logged in as country #0"), and `empire-backup ok …` before each update |
+| `playempire-game-<id>` | the game's Empire server (`emp_server`), as plain text in `"message"`: "Update schedule read", "Next update at …", each update's phases ("production update (60 ETUs)", "End update …"), "Missed the update!", deity logins from the gateway ("@172.19.0.4 logged in as country #0"), and `empire-backup ok …` before each update. A refused login's password, and the deity's `add` and `edit` commands in a crash's list of recent commands, are withheld by Vector |
 | `playempire-game-containers-<sha>` | the service that runs game containers: one line per request, such as `PUT /games/6/config 204` when the admin page writes a schedule |
 | `playempire-web-<sha>` | Rails (above); Thruster only for its own warnings |
 

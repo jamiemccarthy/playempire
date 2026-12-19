@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-12-19 — Passwords in the Empire server's log stay on the VM
+Empire logs the password tried when a login is refused, and the last commands
+typed when it crashes, which can include the deity's `add` and `edit`. Vector
+sent both to BetterStack. The post-deploy hook now adds a step to Vector's
+config that withholds them (D-12, R-78).
+
 ### 2026-12-19 — The game clock is read when an update is due, not every minute
 **refresh status** logged in to every running game each minute, and the game
 servers' login lines were most of what idle games sent to BetterStack. Its

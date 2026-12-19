@@ -280,7 +280,7 @@ which Docker itself doesn't keep (**admin weekly summary**, D-73).
 
 Each is checked by the CRITERIA row named.
 
-- **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. `R-78`.
+- **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. The Empire server itself logs the password of a refused login and, when it crashes, the last commands typed; Vector withholds both before the lines leave the VM (`.kamal/hooks/post-deploy`). `R-78`.
 - **A country's `name` in Postgres is the name Empire has** for that country number (G-3). Rename on the server first, confirm by logging in, then write the row. `R-25`, `R-26`.
 - **Player views come only from that player's own session** (G-2), apart from the game clock G-2 names. Deity-only gateway endpoints refuse a non-deity session. `R-79`.
 - **History is visible only when finished or to an admin**, through one predicate, `Game#history_visible_to?` (G-2, G-7). `R-42`.

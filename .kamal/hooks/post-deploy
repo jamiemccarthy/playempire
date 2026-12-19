@@ -26,9 +26,10 @@ for HOST in ${KAMAL_HOSTS//,/ }; do
   # config file. Supplementary config files require all mandatory sink fields to
   # be present even for partial overrides — you can't just change `inputs`.
   #
-  # Patches applied (both idempotent):
+  # Patches applied (all idempotent):
   #   1. kamal_proxy_port80_filter: drops noisy kamal-proxy HTTP/80 request logs
-  #   2. host_metrics filesystem exclusions: skips the mounts Vector cannot
+  #   2. empire_password_redaction: withholds the passwords Empire servers log
+  #   3. host_metrics filesystem exclusions: skips the mounts Vector cannot
   #      statvfs — Docker's overlay/netns mounts and the kernel pseudo-
   #      filesystems under /sys. Each one it tries logs a Permission denied
   #      error every scrape interval, and none of them report disk usage.
@@ -71,6 +72,29 @@ CONDITION_SOURCE = (
     '(parsed.level == "INFO" || parsed.level == "DEBUG"))\n'
 )
 
+REDACTION_NAME = 'empire_password_redaction'
+
+# Empire servers log a password in two places: a refused login ("<address>
+# tried country #3 with <password>", src/lib/player/login.c), and the last
+# commands typed, logged when a server crashes ("  0 add 3 ...", country number
+# first), where the deity's `add` and `edit` set country passwords. Everything
+# from the password on, or after the command's name, is withheld.
+#
+# No `$` in here: Vector reads `$NAME` in its config as an environment variable.
+REDACTION_SOURCE = (
+    'name = string(.docker.container_name) ?? string(.container_name) ?? ""\n'
+    'message = string(.message) ?? ""\n'
+    'if starts_with(name, "playempire-game-") {\n'
+    "  if match(message, r'tried country #-?\\d+ with ') {\n"
+    "    .message = replace(message, r' with (?s:.*)', \" with <password>\")\n"
+    "  } else if match(message, r'^\\s*0\\s+add\\b') {\n"
+    '    .message = "0 add <withheld>"\n'
+    "  } else if match(message, r'^\\s*0\\s+edit\\b') {\n"
+    '    .message = "0 edit <withheld>"\n'
+    '  }\n'
+    '}\n'
+)
+
 with open('/etc/vector/vector.yaml') as f:
     c = yaml.safe_load(f)
 before = copy.deepcopy(c)
@@ -106,7 +130,16 @@ if FILTER_NAME not in transforms:
 # the transform spliced in.
 transforms[FILTER_NAME]['condition'] = {'type': 'vrl', 'source': CONDITION_SOURCE}
 
-# 2. Filesystem exclusions — mounts with no disk usage to report, which
+# 2. Password redaction — goes in front of the filter, taking over its inputs.
+if REDACTION_NAME not in transforms:
+    transforms[REDACTION_NAME] = {
+        'type': 'remap',
+        'inputs': transforms[FILTER_NAME]['inputs'],
+    }
+    transforms[FILTER_NAME]['inputs'] = [REDACTION_NAME]
+transforms[REDACTION_NAME]['source'] = REDACTION_SOURCE
+
+# 3. Filesystem exclusions — mounts with no disk usage to report, which
 #    Vector cannot statvfs anyway.
 for source in sources.values():
     if source.get('type') == 'host_metrics':

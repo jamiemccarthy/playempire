@@ -228,8 +228,8 @@ nothing secret is in the repo.
   `ssh root@<VM> docker logout ghcr.io`.
 - **`.kamal/hooks/post-deploy`** runs after every deploy and is where anything
   host-level belongs. It ensures unattended security upgrades and patches
-  Vector's config to drop kamal-proxy request noise and skip the filesystems it
-  cannot read. Anything not reapplied here is lost on the next deploy.
+  Vector's config to drop kamal-proxy request noise, withhold the passwords
+  Empire servers log, and skip the filesystems it cannot read. Anything not reapplied here is lost on the next deploy.
 - **`.kamal/hooks/pre-app-boot`** runs before each role boots (deploy,
   rollback, `kamal app boot`) and is where host setup that a container needs
   at start belongs. It pulls the pinned game and tools images

@@ -69,7 +69,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-12 Output that may carry a password is thrown away, not redacted — *Decided*
 - **Alternatives:** redact the password in the output; Empire's own journal.
-- **Why:** redacting needs the exact wording, which is the server's to change. Empire's `keep_journal` writes every input line, passwords included, so it stays 0. The gateway's own trace redacts the three lines it composes with a password in a known position and withholds answers it can't recognise.
+- **Why:** redacting needs the exact wording, which is the server's to change. Empire's `keep_journal` writes every input line, passwords included, so it stays 0. The gateway's own trace redacts the three lines it composes with a password in a known position and withholds answers it can't recognise. The Empire server's log lines are redacted in Vector, not at the source, so the fix reaches games already created without a new game image; `server.log` in the game's volume still holds them, beside the country file that holds every password anyway.
 - **Evidence:** Checked 2026-08-22: a traced handshake, a silenced `edit` and an `add`; none of the three secrets found in the log.
 
 ### D-13 The password column is removed in the gateway's decoder — *Decided*
