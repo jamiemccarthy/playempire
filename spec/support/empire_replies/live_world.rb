@@ -222,7 +222,7 @@ module EmpireReplies
       rails = RailsStandIn.new(self)
       @registry = Empire::Registry.new(
         connect: ->(_game) { Empire::Connection.new(host: host, port: port) },
-        handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
+        handler_for: ->(entry) { Empire::OutputHandler.for(entry: entry, client: rails) },
         interceptions: Empire::Interceptions::DEFAULT,
         silences: Empire::Interceptions::SILENCES
       )

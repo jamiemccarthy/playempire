@@ -54,8 +54,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-75 Each use of the deity session logs in and out; none is kept open — *Decided*
 - **Alternatives:** one deity session per game, kept open for the game's life, with every caller taking turns on it.
-- **Why:** nothing has to notice a dead session and log in again after the gateway, the game's container or the connection restarts, and a fault there can't leave jobs quietly failing. Callers take turns under the D-9 lock either way, so a kept session would make nothing faster for players; it would save only the logins, about one a minute per running game for **refresh status**. Revisit if those logins show up as a measurable cost.
-- **Known gap (#107):** each login's output is posted to Rails like a player's, so it is saved to POGO's scrollback and broadcast to a stream no page reads, and each login and logout writes lines to the game server's log, which reaches BetterStack.
+- **Why:** nothing has to notice a dead session and log in again after the gateway, the game's container or the connection restarts, and a fault there can't leave jobs quietly failing. Callers take turns under the D-9 lock either way, so a kept session would make nothing faster for players; it would save only the logins: for **refresh status** about one per update and one an hour per running game (D-28), and one per turn each for the world snapshot and the `last_standing` check.
 
 ## Secrets
 
@@ -153,7 +152,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** a regretted name gets one do-over through the free deity path. A second rename would need Empire's costed path, which isn't tracked. The flag is off; whether to offer it is undecided.
 
 ### D-28 The turn and next update are cached on the game by a job — *Decided*
-- **Why:** no page render may wait on Empire. Refreshed every minute.
+- **Why:** no page render may wait on Empire. The turn and next update change only when an update runs or the schedule is edited, and the next update's time is known, so the job reads a game once that time comes rather than every minute: each read is a deity login, which the game's server logs (D-75). An hourly read of every game catches what the app can't foresee.
 
 ### D-29 Games pause by spacing out updates, never by freezing the container — *Decided*
 - **Alternatives:** `docker pause`; `game_hours`.

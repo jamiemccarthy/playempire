@@ -122,7 +122,7 @@ docker run --rm --network none \
 Start it from the admin page, or with `docker start $GAME`. Open the game's
 play page and check that the world is as it was at the archive's time.
 `GameStatusRefreshJob` updates the game's `turn` and `next_update_at` columns
-on its next run.
+within an hour, or within a minute of the next update if that is sooner.
 
 When the game is playing normally again, delete the copy from step 2. It
 holds every country's password.

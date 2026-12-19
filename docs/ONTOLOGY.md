@@ -181,7 +181,9 @@ when the gateway restarts; Rails reopens on the next request.
 ### 1.7 Output payload
 
 *Serves: G-4.* JSON the gateway posts to Rails, one per command or per
-asynchronous message, under an `output` key.
+asynchronous message, under an `output` key. Only a player's session posts: a
+deity session's handler drops everything (`OutputHandler.for`, `R-136`), and
+Rails reads the deity's output from each command's own reply.
 
 | Field | Notes |
 |---|---|
@@ -699,8 +701,11 @@ a signed-in player with no country in the game:
 server-first steps as claiming.
 
 **refresh status** — *Serves: G-4.* `GameStatusRefreshJob`, every minute
-(in development too): for each running, set-up game, read `xdump game` (turn)
+(in development too): for each running, set-up game whose `next_update_at` has
+come, or whose `turn` or `next_update_at` is unknown, read `xdump game` (turn)
 and `xdump updates` (next update) on a deity session and write them to the row.
+An hourly run (`all: true`) reads every running game, so an update forced or a
+schedule changed outside the app shows within the hour (`R-137`).
 When the turn has advanced, also write `last_update_at`: the `next_update_at`
 it replaces, or now if that was unknown, and queue a `StarvationReadJob` for
 each claimed country (**warnings pane**). A changed reading replaces the
@@ -775,6 +780,8 @@ config volume, set
 if it has none), then `reload` on a deity session, show `xdump updates`, and,
 for a running game, do **refresh status**'s reading and writing on that same
 session, so every play page's game clock shows the new next update at once.
+If that fails, `next_update_at` is cleared, so the next **refresh status** run
+reads it.
 A game with no container yet has no schedule to edit.
 
 **admin stop / start / destroy** — *Serves: G-8.* Stop and start the
@@ -1654,7 +1661,7 @@ through the player's own session instead.
 | `GameSetupJob` | after the container is ready | deity session | countries, game |
 | `GameStartJob` | at `starts_at` | reservations; deity session through claim | countries, game status |
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
-| `GameStatusRefreshJob` | every minute | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at`; the game clock; queues `StarvationReadJob` when the turn advances |
+| `GameStatusRefreshJob` | every minute for games whose update is due; hourly for all | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at`; the game clock; queues `StarvationReadJob` when the turn advances |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
 | `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity; the latest snapshot when that read fails | `ending_checked_turn`, finish, finished mail to each player |
 | `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry, container restarts |

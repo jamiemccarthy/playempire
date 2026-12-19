@@ -63,7 +63,7 @@ registry = Empire::Registry.new(
 
     Empire::Connection.new(host: details.host, port: details.port)
   end,
-  handler_for: ->(entry) { Empire::OutputHandler.new(entry: entry, client: rails) },
+  handler_for: ->(entry) { Empire::OutputHandler.for(entry: entry, client: rails) },
   interceptions: Empire::Interceptions::DEFAULT,
   silences: Empire::Interceptions::SILENCES,
   trace_for: tracing ? ->(entry) { Empire::Trace.new(logger: logger, label: entry.id, redact: redact) } : ->(_entry) { nil },

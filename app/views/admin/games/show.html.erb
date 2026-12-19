@@ -29,8 +29,8 @@
       <dt>Set up</dt>
       <dd><%= @game.set_up? ? "yes" : "no" %></dd>
 
-      <%# Read from Empire each minute by GameStatusRefresher, as the play page's
-          clock is. %>
+      <%# Read from Empire by GameStatusRefresher once an update is due, as the
+          play page's clock is. %>
       <% if @game.running? %>
         <dt>Turn</dt>
         <dd><%= @game.turn || "not read yet" %></dd>

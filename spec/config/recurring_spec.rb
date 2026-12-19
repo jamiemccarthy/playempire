@@ -6,7 +6,7 @@ RSpec.describe "Recurring job schedule" do
   def production_tasks
     config = YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production")
     config.to_h do |key, options|
-      [ key, SolidQueue::RecurringTask.from_configuration(key, **options.symbolize_keys) ]
+      [ key, SolidQueue::RecurringTask.from_configuration(key, **options.deep_symbolize_keys) ]
     end
   end
 
@@ -32,6 +32,20 @@ RSpec.describe "Recurring job schedule" do
 
     expect(task).not_to be_nil
     expect(interval_minutes(task)).to eq(1)
+  end
+
+  # R-137
+  it "refreshes games whose update is due every minute, and every running game hourly" do
+    due, all = production_tasks.values_at("refresh_game_status", "refresh_all_game_statuses")
+
+    expect([ due, all ].map(&:class_name)).to all(eq("GameStatusRefreshJob"))
+    expect(interval_minutes(due)).to eq(1)
+    expect(interval_minutes(all)).to eq(60)
+
+    received = []
+    allow_any_instance_of(GameStatusRefreshJob).to receive(:perform) { |_job, **options| received << options }
+    [ due, all ].each { |task| GameStatusRefreshJob.perform_now(**task.arguments.first.to_h) }
+    expect(received).to eq([ {}, { all: true } ])
   end
 
   # R-33

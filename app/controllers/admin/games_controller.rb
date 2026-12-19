@@ -84,6 +84,7 @@ module Admin
       flash.now[:notice] = "Schedule updated and reloaded."
       render :edit_schedule
     rescue EmpireGateway::Error => e
+      forget_next_update
       flash.now[:alert] = "Schedule written, but reload failed: #{e.message}"
       @schedule_content = content
       render :edit_schedule, status: :unprocessable_content
@@ -194,14 +195,21 @@ module Admin
     end
 
     # Reads the new next update onto the game row now, so every play page's
-    # clock moves at once rather than at the next refresh status run. That run
-    # still follows within a minute, so a failure here is only logged.
+    # clock moves at once rather than at the next refresh status run. A failure
+    # here is only logged, and left to that run.
     def refresh_clock(session)
       return unless @game.running?
 
       GameStatusRefresher.new(@game).refresh(session)
     rescue EmpireGateway::Error => e
       Rails.logger.warn("[schedule-edit] #{@game.name}: clock not refreshed: #{e.class}: #{e.message}")
+      forget_next_update
+    end
+
+    # The stored time may be from the old schedule. GameStatusRefreshJob reads a
+    # game with none on its next run, within a minute.
+    def forget_next_update
+      @game.update!(next_update_at: nil)
     end
 
     def parse_update_info(batch)

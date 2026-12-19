@@ -22,9 +22,14 @@ production:
   sweep_scrollbacks:
     class: ScrollbackSweepJob
     schedule: every 2 minutes
+  # Reads only the games whose update is due; the hourly run reads them all.
   refresh_game_status:
     class: GameStatusRefreshJob
     schedule: every minute
+  refresh_all_game_statuses:
+    class: GameStatusRefreshJob
+    args: [ { all: true } ]
+    schedule: every hour at minute 27
   check_backup_freshness:
     class: BackupFreshnessJob
     schedule: every 10 minutes
@@ -56,6 +61,11 @@ production:
 # follow an update (StarvationReadJob) hang off GameStatusRefreshJob. The rest
 # stay production-only (backups and snapshots write to R2).
 development:
+  # Reads only the games whose update is due; the hourly run reads them all.
   refresh_game_status:
     class: GameStatusRefreshJob
     schedule: every minute
+  refresh_all_game_statuses:
+    class: GameStatusRefreshJob
+    args: [ { all: true } ]
+    schedule: every hour at minute 27

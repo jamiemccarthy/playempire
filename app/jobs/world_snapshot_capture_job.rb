@@ -2,9 +2,10 @@
 #
 # Runs every minute. For each running game with a known turn number, it
 # captures the world unless a snapshot already exists for that turn. The turn
-# comes from GameStatusRefreshJob, at most a minute old. No wait after the
-# update is needed: Empire runs an update holding a lock every command needs,
-# so a deity read never sees a half-finished one.
+# comes from GameStatusRefreshJob, which reads it within a minute of a
+# scheduled update. No wait after the update is needed: Empire runs an update
+# holding a lock every command needs, so a deity read never sees a
+# half-finished one.
 #
 # The job is idempotent per turn — the unique index on (game_id, turn) in
 # world_snapshots prevents duplicates — so running it more than once between

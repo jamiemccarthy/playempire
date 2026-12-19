@@ -7,6 +7,13 @@ module Empire
   # moment it lands, because waiting for a prompt that may be minutes away
   # would defeat the point of holding the session open.
   class OutputHandler < Session::Handler
+    # The handler for a session: one that posts for a player's, and one that
+    # drops everything for a deity session. No page shows the deity's output,
+    # and Rails reads what it needs from each command's own reply.
+    def self.for(entry:, client:)
+      entry.deity? ? Session::Handler.new : new(entry: entry, client: client)
+    end
+
     def initialize(entry:, client:)
       @entry = entry
       @client = client

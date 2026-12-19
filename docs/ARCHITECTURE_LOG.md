@@ -12,6 +12,22 @@ current should cite them.
 
 ---
 
+### 2026-12-19 — The game clock is read when an update is due, not every minute
+**refresh status** logged in to every running game each minute, and the game
+servers' login lines were most of what idle games sent to BetterStack. Its
+every-minute run now reads only games whose next update has come or isn't
+known, and an hourly run reads them all. A schedule edit that can't read the
+clock clears `next_update_at`, since no run would otherwise follow within a
+minute (R-137, D-28, D-75; #107).
+
+### 2026-12-19 — The gateway no longer posts the deity's output to Rails
+A deity session had the same output handler as a player's, so the greeting of
+every login, about one a minute per running game for **refresh status**, was
+posted to Rails, saved to POGO's scrollback and broadcast to a stream no page
+reads. `OutputHandler.for` now gives a deity session a handler that drops
+everything (R-136, D-75; #107). Deity commands are unaffected: their replies go
+back to the caller that ran them.
+
 ### 2026-11-25 — Players are mailed the final standings when a game finishes
 A finished game's `standings` recorded each country's sector count only, and
 only when the world could be read at the finish. They now record every

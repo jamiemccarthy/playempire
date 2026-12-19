@@ -36,7 +36,7 @@ play-page bugs in the vulcan and prawn games.
   leave out the noisy endpoints unless you need them: `/seen` (each open page
   sends it once a minute), `/command_help` (once per keystroke), and
   `/internal/games/<name>/countries/<country>/output` (the gateway posting
-  Empire's output; POGO, the deity country, gets one a minute).
+  a player's Empire output; the deity's is never posted).
 - To get the shape of a long session first, count per five minutes with
   `countIf(...)` and `GROUP BY toStartOfFiveMinutes(dt)`, then read the
   windows that matter row by row.

@@ -327,7 +327,26 @@ RSpec.describe "Admin game actions", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Schedule updated and reloaded.")
-      expect(game.reload.next_update_at).to eq(Time.utc(2026, 11, 12, 2, 0))
+    end
+
+    it "forgets the next update when it couldn't be read after a schedule edit, so the next refresh reads it" do
+      game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1",
+                                      next_update_at: Time.utc(2026, 11, 12, 2, 0))
+      allow(container_manager).to receive(:write_config)
+      allow(EmpireGateway).to receive_messages(open_session: { "id" => "s1" }, close_session: nil)
+
+      [ "xdump game *", "xdump updates *" ].each do |failing|
+        game.update!(next_update_at: Time.utc(2026, 11, 12, 2, 0))
+        allow(EmpireGateway).to receive(:run_command) do |**kwargs|
+          raise EmpireGateway::Unavailable, "gateway went away" if kwargs[:line] == failing
+
+          { "lines" => [] }
+        end
+
+        patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 60 minutes\n" } }
+
+        expect(game.reload.next_update_at).to be_nil, "still set after #{failing} failed"
+      end
     end
 
     it "keeps the game's update interval in step with the schedule it writes" do
