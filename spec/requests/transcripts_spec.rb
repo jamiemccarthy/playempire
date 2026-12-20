@@ -89,6 +89,52 @@ RSpec.describe "Transcripts", type: :request do
     end
   end
 
+  # R-139
+  describe "the panes" do
+    before do
+      allow(EmpireGateway).to receive(:open_session)
+        .and_return({ "id" => "s", "country" => "Freedonia", "phase" => "playing", "awaiting" => "command" })
+      sign_in
+    end
+
+    def shown_on_the_page(id)
+      get game_play_path(game)
+      Nokogiri::HTML5(response.body).at_css("##{id}")&.to_html
+    end
+
+    it "are what a reload shows, for every element on the page that only a broadcast updates" do
+      game.update!(turn: 7, next_update_at: 10.minutes.from_now)
+      country.update!(starvation_output: "2,0 will starve 10 people\n", starvation_turn: 7, broke_sanctuary_at: Time.current)
+      CommandJournal.record(game: game, country: country, sequence: 1, issued_at: Time.current, command: "budget",
+                            output: [ { "kind" => "data", "runs" => [ { "text" => "Budget text" } ] } ])
+
+      panes = missed_after(0)["panes"]
+
+      expect(panes.keys).to contain_exactly("game-clock", "warnings-pane", "budget-pane", "checklist-pane",
+                                            "command-help-standing", "messages-unread-count")
+      panes.each do |id, html|
+        expect(Nokogiri::HTML5.fragment(html).at_css("##{id}").to_html).to eq(shown_on_the_page(id)), id
+      end
+      expect(panes["warnings-pane"]).to include("will starve")
+      expect(panes["budget-pane"]).to include("Budget text")
+    end
+
+    it "ask Empire for nothing" do
+      expect(EmpireGateway).not_to receive(:open_session)
+      expect(EmpireGateway).not_to receive(:send_line)
+
+      expect(missed_after(0)["panes"]).to be_present
+    end
+
+    it "are the player's own country's" do
+      other = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania",
+                                          starvation_output: "4,4 will starve 99 people\n", starvation_turn: 3)
+      expect(other).to be_starving
+
+      expect(missed_after(0)["panes"]["warnings-pane"]).to include("(none)")
+    end
+  end
+
   # R-138
   it "shows a player only their own country's text" do
     other = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")

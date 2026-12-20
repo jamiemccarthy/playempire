@@ -141,6 +141,101 @@ RSpec.describe "The transcript across a lost websocket", type: :system do
     expect(transcript_lines).to eq([ "before", "moving", "Number of civs? 5" ])
   end
 
+  def count_fetches
+    page.execute_script("window.fetches = 0; const real = window.fetch; " \
+                        "window.fetch = (...args) => real(...args).finally(() => { if (String(args[0]).includes('play/transcript')) window.fetches += 1 })")
+  end
+
+  def wait_for_fetch
+    Timeout.timeout(10) { sleep 0.1 until page.evaluate_script("window.fetches") >= 1 }
+    sleep 0.2
+  end
+
+  # R-139
+  it "brings the panes up to date when their updates were sent while the connection was dead" do
+    game.update!(turn: 7)
+    open_play_page
+    expect(page).to have_css("#game-clock dd", text: "7")
+    expect(page).to have_css("#warnings-pane", text: "(none)")
+
+    lose do
+      game.update!(turn: 8, next_update_at: 10.minutes.from_now)
+      EmpireOutputBroadcast.clock(game: "alpha", country: "Freedonia")
+      country.update!(starvation_output: "2,0 will starve 10 people\n", starvation_turn: 8)
+      EmpireOutputBroadcast.warnings(game: "alpha", country: "Freedonia")
+      CommandJournal.record(game: game, country: country, sequence: 1, issued_at: Time.current, command: "budget",
+                            output: [ { "kind" => "data", "runs" => [ { "text" => "Budget text" } ] } ])
+      country.update!(broke_sanctuary_at: Time.current)
+      sender = FactoryBot.create(:country, game: game, number: 2, name: "Sylvania")
+      Message.create!(game: game, sender: sender, kind: :direct, body: "hi").deliveries.create!(recipient: country)
+    end
+    expect(page).to have_css("#warnings-pane", text: "(none)")
+    reconnect
+
+    expect(page).to have_css("#game-clock dd", text: "8")
+    expect(page).to have_css("#game-clock [data-countdown-target='label']", text: /\A\d+m \d+s\z/)
+    expect(page).to have_css("#warnings-pane", text: "will starve")
+    expect(page).to have_css("#budget-pane", text: "Budget text")
+    expect(page).to have_css("#checklist-pane .pe-checklist__step--done", text: "budget")
+    expect(page).to have_css("#messages-unread-count", text: "1")
+    expect(page).to have_css("#command-help-standing[data-sanctuary='false']", visible: :all)
+  end
+
+  # R-139
+  it "keeps a pane that a broadcast replaced while the fetch was under way" do
+    game.update!(turn: 7)
+    open_play_page
+    count_fetches
+    page.execute_script(<<~JS)
+      const counted = window.fetch
+      window.fetch = async (...args) => {
+        const response = await counted(...args)
+        if (String(args[0]).includes("play/transcript")) await new Promise((resolve) => { window.release = resolve })
+        return response
+      }
+    JS
+
+    lose { nil }
+    reconnect
+    wait_for_fetch
+    game.update!(turn: 8)
+    EmpireOutputBroadcast.clock(game: "alpha", country: "Freedonia")
+    expect(page).to have_css("#game-clock dd", text: "8")
+    page.execute_script("window.release()")
+    settle
+
+    expect(page).to have_css("#game-clock dd", text: "8")
+  end
+
+  # R-139
+  it "leaves the panes alone when nothing was missed" do
+    # With the forgery token on, as in production, every rendering of the
+    # checklist's Dismiss form differs.
+    ActionController::Base.allow_forgery_protection = true
+    game.update!(turn: 9, next_update_at: 10.minutes.from_now)
+    CommandJournal.record(game: game, country: country, sequence: 1, issued_at: Time.current, command: "budget",
+                          output: [ { "kind" => "data", "runs" => [ { "text" => "Budget text" } ] } ])
+    game.update!(turn: 9 + Command::BUDGET_RELOAD_TURNS)
+    open_play_page
+    expect(page).to have_css("#checklist-pane input[name='authenticity_token']", visible: :all)
+
+    fill_in "command_line", with: "census"
+    expect(page).to have_css("#budget-pane button[disabled]", text: /reload/i)
+    ids = %w[game-clock warnings-pane budget-pane checklist-pane command-help-standing messages-unread-count]
+    page.execute_script("for (const id of arguments[0]) document.getElementById(id).untouched = true", ids)
+
+    count_fetches
+    lose { nil }
+    reconnect
+    wait_for_fetch
+    settle
+
+    untouched = page.evaluate_script("arguments[0].filter((id) => document.getElementById(id).untouched)", ids)
+    expect(untouched).to eq(ids)
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
   # R-138
   it "leaves the page alone when nothing was missed" do
     open_play_page
@@ -148,13 +243,11 @@ RSpec.describe "The transcript across a lost websocket", type: :system do
     page.execute_script("document.getElementById('empire-prompt').dataset.untouched = 'yes'")
     fill_in "command_line", with: "census"
 
-    page.execute_script("window.fetches = 0; const real = window.fetch; " \
-                        "window.fetch = (...args) => real(...args).finally(() => { if (String(args[0]).includes('play/transcript')) window.fetches += 1 })")
+    count_fetches
     lose { nil }
     reconnect
 
-    Timeout.timeout(10) { sleep 0.1 until page.evaluate_script("window.fetches") >= 1 }
-    sleep 0.2
+    wait_for_fetch
     expect(transcript_lines).to eq([ "before" ])
     expect(page).to have_css("#empire-prompt[data-untouched]", visible: :all)
     expect(page).to have_field("command_line", with: "census")

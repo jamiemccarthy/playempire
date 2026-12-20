@@ -503,18 +503,21 @@ The prompt goes before the output because new output makes the play page reload
 its panes, and a page that already knows a question is open holds those reads
 (`R-134`).
 
-**missed output** — *Serves: G-4.* (`R-138`). Action Cable doesn't resend what
+**missed output** — *Serves: G-4.* (`R-138`, `R-139`). Action Cable doesn't resend what
 was broadcast while a page's websocket was dead, so the page fetches it
 (`transcript_controller.js`, `TranscriptsController`).
 ```
 the page keeps the position its transcript has reached, starting from the one it was rendered at
 an output that starts there → show it, move the position to its end
 the stream connects (the first time too), or an output starts past the position →
-  GET play/transcript?after=<position>: the saved text after it, and the prompt
+  GET play/transcript?after=<position>: the saved text after it, the prompt, and the panes
   put the text before any output that arrived after the gap; remove output the fetch already covers
   if nothing newer has arrived: put back the prompt, the BTU count and the open question, if they changed
 the prompt comes from the gateway's list of open sessions: none open, or one busy → leave the page's own
 fetched lines look as they do after a reload: no highlighting, no alert marks
+the panes are what only a broadcast updates: game clock, warnings, budget, checklist, unread count,
+  and the command help's standing; rendered from stored rows, no Empire call (D-28, D-58)
+  replace each that differs from the page's, unless a broadcast replaced it during the fetch
 ```
 
 **pane read slots** — *Serves: G-4.* (`R-122`). One Puma process serves every
@@ -1779,7 +1782,7 @@ The code constant is the source. Refer to these by name.
 | `POST /games/:name/join` | signed in, running game | **join until sanctuary ends** |
 | `GET /games/:name/play` | owner | the play page; opens the session |
 | `POST /games/:name/play/input` | owner | **play input** → 204 |
-| `GET /games/:name/play/transcript?after=` | owner | **missed output** → `{from, to, lines, prompt}` (JSON); opens no session |
+| `GET /games/:name/play/transcript?after=` | owner | **missed output** → `{from, to, lines, prompt, panes}` (JSON); opens no session |
 | `GET /games/:name/map`, `/nation` | owner | **map view**, **nation view** (Turbo frames `map-pane`, `nation-pane`) |
 | `POST /games/:name/play/seen` | owner | the play page's heartbeat for **while you were away** → 204 |
 | `POST /games/:name/play/checklist_dismissal` | owner | dismiss the **first-session checklist** (Turbo Stream) |

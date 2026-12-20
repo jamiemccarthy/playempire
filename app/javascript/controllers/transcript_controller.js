@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 const OPEN_QUESTION = "empire-open-question"
 
-// Keeps the transcript complete when the websocket drops.
+// Keeps the transcript complete, and the panes current, when the websocket drops.
 //
 // Action Cable doesn't resend messages, so whatever is broadcast while the
 // connection is dead never arrives. Everything that is broadcast to the
@@ -13,12 +13,20 @@ const OPEN_QUESTION = "empire-open-question"
 //    output sent between the page being rendered and the stream connecting;
 //  - when an output arrives that doesn't start at that position, because
 //    something before it was lost.
+// The answer also holds the panes that only a broadcast updates, and the page
+// replaces those that differ from what it shows. A lost pane update leaves no
+// gap to notice, so with no reconnect it waits for one of the fetches above.
 export default class extends Controller {
   static values = { url: String, position: Number }
 
   connect() {
     // What the last fetch covered: a broadcast of any of it is a repeat.
     this.fetched = { from: 0, to: 0 }
+
+    // The ids of elements a broadcast replaced during the current fetch.
+    this.replaced = new Set()
+    this.streamAction = ({ target }) => this.replaced.add(target.getAttribute("target"))
+    document.addEventListener("turbo:before-stream-render", this.streamAction)
 
     this.arrivals = new MutationObserver(() => { if (!this.accept()) this.catchUp() })
     this.arrivals.observe(this.element, { childList: true })
@@ -35,6 +43,7 @@ export default class extends Controller {
   disconnect() {
     this.arrivals.disconnect()
     this.connections.disconnect()
+    document.removeEventListener("turbo:before-stream-render", this.streamAction)
   }
 
   streamChanged() {
@@ -87,6 +96,7 @@ export default class extends Controller {
   // which will not start where the page left off, asks again.
   async fetchMissed() {
     const after = this.positionValue
+    this.replaced.clear()
     let missed
     try {
       const response = await fetch(`${this.urlValue}?after=${after}`, { headers: { Accept: "application/json" } })
@@ -97,6 +107,7 @@ export default class extends Controller {
     }
     if (!this.element.isConnected) return
 
+    this.showPanes(missed.panes)
     this.accept()
     // Output arrived meanwhile and is already shown, so this answer overlaps it.
     if (this.positionValue !== after) {
@@ -134,8 +145,33 @@ export default class extends Controller {
     if (openQuestion) this.element.insertAdjacentHTML("beforeend", openQuestion)
   }
 
+  // A pane that a broadcast replaced while the answer was on its way is left
+  // alone, since the answer may be older.
+  showPanes(panes) {
+    for (const [id, html] of Object.entries(panes)) {
+      const shown = document.getElementById(id)
+      if (!shown || this.replaced.has(id)) continue
+
+      const template = document.createElement("template")
+      template.innerHTML = html
+      const current = template.content.firstElementChild
+      if (!comparable(shown).isEqualNode(comparable(current))) shown.replaceWith(current)
+    }
+  }
+
   replace(id, html) {
     const element = document.getElementById(id)
     if (element) element.outerHTML = html
   }
+}
+
+// A copy of a pane without what can differ when nothing has changed: the form
+// token, which is new in every response, and what other controllers set (the
+// countdown's text, and whether a button is usable just now).
+function comparable(pane) {
+  const copy = pane.cloneNode(true)
+  for (const token of copy.querySelectorAll("input[name='authenticity_token']")) token.remove()
+  for (const label of copy.querySelectorAll("[data-countdown-target='label']")) label.textContent = ""
+  for (const button of copy.querySelectorAll("button")) button.disabled = false
+  return copy
 }

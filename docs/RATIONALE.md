@@ -333,8 +333,9 @@ C source (`~/Projects/empserver-docker`).
 - **What:** the **missed output** rule: each output carries where it was saved in the scrollback, and the page fetches what follows the place it has reached.
 - **Why:** Action Cable doesn't resend messages, and a dead connection goes unnoticed for several seconds, so a player on a poor network lost whole replies with nothing to say so (G-4). The scrollback already holds every line in order, so a byte offset into it both shows that something is missing and says what to fetch.
 - **Alternatives:** fetching the whole transcript on each reconnect, which is large late in a game, loses the highlighting of every line on the page, and can't tell a repeated line from a late broadcast; the command journal's sequence numbers, which flashes, informs and the player's own lines don't have.
+- **Panes:** what else only a broadcast updates (clock, warnings, budget, checklist, unread count, command help's standing) comes whole with the same answer, so recovering them needs no extra request. The page replaces only what changed, so that an ordinary reconnect doesn't take a button out from under the player.
 - **Cost:** one small request each time a play page's stream connects.
-- **Left out:** the other panes a broadcast updates (clock, warnings, budget, checklist, unread count) keep what they showed until their next update, and a flash or inform that was missed isn't counted in the tab title.
+- **Left out:** a pane update lost while the connection stays up, since a pane has no position to show the gap; it is put right by the next fetch, the pane's next update or a reload. A flash or inform that was missed isn't counted in the tab title, nor is a missed message, though the unread count includes it.
 
 ### D-62 A start time that is blank or within the last hour means "start now" — *Decided*
 - **What:** a blank `starts_at`, or one no more than `GameOptions::PAST_START_LIMIT` in the past, is stored blank, and the game goes running as soon as setup finishes. An earlier start is refused, and the admin amends it.

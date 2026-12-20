@@ -2,7 +2,9 @@
 #
 # Action Cable doesn't resend messages, so once the page is connected again it
 # asks here for everything saved after the position it has reached
-# (transcript_controller.js). The saved text is what a reload would show.
+# (transcript_controller.js). The saved text is what a reload would show. The
+# panes a broadcast updates come with it, since one of those may have been
+# missed too.
 #
 # Answers as JSON rather than Turbo Streams because the page has to compare the
 # answer with output that arrived while it was on its way.
@@ -13,7 +15,8 @@ class TranscriptsController < ApplicationController
     # The text is read before the prompt, so the prompt is never older than
     # the last line sent with it.
     from, position, text = missed_text
-    render json: { from: from, to: position, lines: helpers.empire_scrollback(text).presence, prompt: prompt }
+    render json: { from: from, to: position, lines: helpers.empire_scrollback(text).presence,
+                   prompt: prompt, panes: panes }
   end
 
   private
@@ -52,6 +55,20 @@ class TranscriptsController < ApplicationController
       html: partial("empire/outputs/prompt", prompt: session.prompt),
       btus: (partial("empire/outputs/btus", btus: session.btus) if session.btus),
       open_question: (partial("empire/outputs/open_question", question: question) if question)
+    }
+  end
+
+  # Everything else on the page that only a broadcast updates, by element id, as
+  # a reload would show it. All of it renders from stored rows: no Empire
+  # command is run (D-28, D-58).
+  def panes
+    {
+      EmpireOutputBroadcast::CLOCK => partial("plays/clock", game: @game),
+      EmpireOutputBroadcast::WARNINGS => partial("plays/warnings", country: @country),
+      EmpireOutputBroadcast::BUDGET => partial("plays/budget", country: @country),
+      EmpireOutputBroadcast::CHECKLIST => partial("plays/checklist", country: @country),
+      EmpireOutputBroadcast::STANDING => partial("plays/command_help_standing", country: @country),
+      MessageBroadcast::UNREAD_COUNT => partial("messages/unread_count", count: @country.received_deliveries.unread.count)
     }
   end
 

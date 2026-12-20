@@ -11,6 +11,8 @@
 # gets no alert, only the new unread count; the message still lands in the
 # inbox.
 class MessageBroadcast
+  UNREAD_COUNT = "messages-unread-count".freeze
+
   def self.deliver(message)
     message.deliveries.includes(:recipient).each do |delivery|
       recipient = delivery.recipient
@@ -31,7 +33,7 @@ class MessageBroadcast
 
     Turbo::StreamsChannel.broadcast_replace_to(
       stream,
-      target: "messages-unread-count",
+      target: UNREAD_COUNT,
       partial: "messages/unread_count",
       locals: { count: recipient.received_deliveries.unread.count }
     )

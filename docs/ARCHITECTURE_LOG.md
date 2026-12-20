@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-12-20 — An open play page recovers the pane updates its websocket missed
+The clock, warnings, budget, checklist, unread count and command help's
+standing kept what they showed after a missed broadcast until their next one.
+`GET play/transcript` now returns them too, and the page replaces those that
+changed (D-83, R-139; #109).
+
 ### 2026-12-19 — An open play page recovers output its websocket missed
 Output broadcast while a page's websocket was dead was missing from the
 transcript until a reload. Each output now carries its place in the scrollback,
