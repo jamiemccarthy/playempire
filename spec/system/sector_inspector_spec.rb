@@ -267,16 +267,6 @@ RSpec.describe "Sector inspector", type: :system do
     expect(inside).to be(true)
   end
 
-  def wait_for_map_argument_type(type)
-    js = <<~JS
-      window.Stimulus.getControllerForElementAndIdentifier(
-        document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
-      ).currentArgType
-    JS
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      sleep 0.05 until page.evaluate_script(js) == type
-    end
-  end
 
   # R-95
   it "leaves the panel and the selection alone when a click fills a sector into the command" do

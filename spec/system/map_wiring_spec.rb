@@ -356,14 +356,7 @@ RSpec.describe "Map and command line wiring", type: :system do
 
       # The click is decided by the map controller's own lookup of the current
       # argument, a separate request from the help pane's, so wait for that one.
-      map_arg_type = <<~JS
-        window.Stimulus.getControllerForElementAndIdentifier(
-          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
-        ).currentArgType
-      JS
-      Timeout.timeout(Capybara.default_max_wait_time) do
-        sleep 0.05 until page.evaluate_script(map_arg_type) == "SECT"
-      end
+      wait_for_map_argument_type("SECT")
 
       # Click a map cell.
       page.find("td[data-x='2'][data-y='0']").click
@@ -382,24 +375,13 @@ RSpec.describe "Map and command line wiring", type: :system do
 
       type_command("move c ")
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
-      wait_for_map_arg_type("SECT")
+      wait_for_map_argument_type("SECT")
 
       page.find("td.pe-map__cell--gap").click
       # A sector click afterwards still fills, so the gap's click had its chance.
       page.find("td[data-x='2'][data-y='0']").click
 
       expect(page).to have_field("command_line", with: "move c 2,0 ")
-    end
-
-    def wait_for_map_arg_type(expected)
-      map_arg_type = <<~JS
-        window.Stimulus.getControllerForElementAndIdentifier(
-          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
-        ).currentArgType
-      JS
-      Timeout.timeout(Capybara.default_max_wait_time) do
-        sleep 0.05 until page.evaluate_script(map_arg_type) == expected
-      end
     end
 
     it "adds a coordinate after the one already typed when the argument offers a sector among alternatives" do
@@ -415,7 +397,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       # current argument is the choice whose first alternative is a sector.
       type_command("distribute 0,0 ")
       expect(page).to have_css(".pe-cmdhelp__command", text: "distribute")
-      wait_for_map_arg_type("DISTSECT|.|h")
+      wait_for_map_argument_type("DISTSECT|.|h")
 
       page.find("td[data-x='2'][data-y='0']").click
 
@@ -434,7 +416,7 @@ RSpec.describe "Map and command line wiring", type: :system do
       # mission <TYPE> <PLANES|SHIPS|UNITS> <mission type> <op sect> [<radius>]
       type_command("mission p 1 i ")
       expect(page).to have_css(".pe-cmdhelp__command", text: "mission")
-      wait_for_map_arg_type("op sect")
+      wait_for_map_argument_type("op sect")
 
       page.find("td[data-x='2'][data-y='0']").click
 
@@ -494,17 +476,6 @@ RSpec.describe "Map and command line wiring", type: :system do
       page.execute_script("document.querySelector('#empire-transcript').insertAdjacentHTML('beforeend', arguments[0])", html)
     end
 
-    def wait_for_map_arg_type(type)
-      js = <<~JS
-        window.Stimulus.getControllerForElementAndIdentifier(
-          document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
-        ).currentArgType
-      JS
-      Timeout.timeout(Capybara.default_max_wait_time) do
-        sleep 0.05 until page.evaluate_script(js) == type
-      end
-    end
-
     # R-93
     it "acts on the command field exactly as clicking the map cell does" do
       stub_map([
@@ -518,7 +489,7 @@ RSpec.describe "Map and command line wiring", type: :system do
 
       type_command("move c ")
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
-      wait_for_map_arg_type("SECT")
+      wait_for_map_argument_type("SECT")
 
       page.find("#empire-transcript button.pe-transcript__coord", text: "2,0").click
 
@@ -536,7 +507,7 @@ RSpec.describe "Map and command line wiring", type: :system do
 
       type_command("move c ")
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
-      wait_for_map_arg_type("SECT")
+      wait_for_map_argument_type("SECT")
       page.find("#empire-transcript button.pe-transcript__coord", text: "8,2").click
 
       expect(page).to have_field("command_line", with: "move c ")

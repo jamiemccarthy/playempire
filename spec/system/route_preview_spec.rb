@@ -45,13 +45,7 @@ RSpec.describe "Route preview on the play page", type: :system do
 
     def wait_for_route_command(name)
       expect(page).to have_css(".pe-cmdhelp__command", text: name)
-      Timeout.timeout(Capybara.default_max_wait_time) do
-        sleep 0.05 until page.evaluate_script(<<~JS) == name
-          window.Stimulus.getControllerForElementAndIdentifier(
-            document.querySelector('[data-controller~="map-interaction"]'), "map-interaction"
-          ).routeCommand
-        JS
-      end
+      wait_for_stimulus_property("map-interaction", "routeCommand", name)
     end
 
     # R-75
