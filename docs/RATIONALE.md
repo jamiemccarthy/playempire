@@ -248,7 +248,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-79 Enslavement and nuclear attack are described seriously; uw are "unfree workers" — *Decided*
 - **Why:** Jamie decided that for as long as Empire's rules include enslaving people, the game says so plainly, not with a euphemism or a joke. Empire named the item `u` "uncompensated workers", and its help glossary called that "a nicer name for slave". The item is now "unfree workers", defined as people who have been enslaved. The rest of the game's voice can stay casual. Text about acts that resemble real atrocities against civilians, in particular enslavement and using nuclear weapons in anger, is serious, without lecturing the player.
-- **How:** the wording is changed at its source, in empserver-docker (the item table, server messages and help pages), and the manual here is regenerated from it (D-44). Playempire's own labels, plain-English questions and skills use the same names. New games leave the slave ship out (D-84); whether they should leave unfree workers out too is undecided.
+- **How:** the wording is changed at its source, in empserver-docker (the item table, server messages and help pages), and the manual here is regenerated from it (D-44). Playempire's own labels, plain-English questions and skills use the same names. New games leave the slave ship out (D-84); whether they should leave unfree workers out too is undecided (#110).
 - **Limits:** a game run from an image built before those empserver-docker changes, as the pinned production image is, still prints the old names. The plain-English questions keep a rule for its old `read` question until no game runs such an image.
 
 ### D-84 New games have no slave ship — *Decided*
