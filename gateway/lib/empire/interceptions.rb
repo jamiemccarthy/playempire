@@ -44,6 +44,8 @@ module Empire
       )
     ].freeze
 
+    # The commands that read the server's help files.
+    #
     # `info` and `help` are the same command in Empire (both call c_info).
     # The web client has its own manual at /manual, so these are intercepted
     # rather than forwarded. The help pane on the play screen shows the
@@ -71,6 +73,13 @@ module Empire
             [ "Manual page for #{topic} is shown in the help pane." ]
           end
         }
+      ),
+      # `apropos` searches the server's own help files, which are not the
+      # manual this site shows: they still list the ship type the game leaves
+      # out (D-84).
+      Session::Interception.new(
+        command: "apropos", minimum_abbreviation: 2,
+        respond: ->(_line) { [ "To search the manual, press Open beside Command help and use its search box." ] }
       )
     ].freeze
 

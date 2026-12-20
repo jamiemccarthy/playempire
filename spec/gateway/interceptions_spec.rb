@@ -68,6 +68,17 @@ RSpec.describe Empire::Interceptions do
       expect(reaches_server?("help move")).to be(false)
     end
 
+    # Empire's own help files list the ship type the game leaves out (D-84).
+    it "catches every abbreviation of apropos the server would accept, and points to the manual's search" do
+      %w[ap apr apropos APROPOS].each do |line|
+        expect(reaches_server?(line)).to be(false), "#{line} reached the server"
+      end
+      expect(reaches_server?("apropos ship 20")).to be(false)
+
+      answer = described_class::INFO.find { |interception| interception.command == "apropos" }.respond.call("apropos ship")
+      expect(answer.join(" ")).to include("search the manual")
+    end
+
     it "answers info with a message pointing to the help pane" do
       expect(described_class::INFO[0].respond.call("info move"))
         .to be_any { |t| t.include?("help pane") }

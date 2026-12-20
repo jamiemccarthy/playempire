@@ -11,7 +11,7 @@ RSpec.describe EmpireCommandLimit, type: :service do
     # same limit as the whole word or the limit would be bypassed by typing less.
     it "finds it for the shortest form Empire itself resolves" do
       expect(EmpireCommandLimit.for("ann").command).to eq("announce")
-      expect(EmpireCommandLimit.for("ap").command).to eq("apropos")
+      expect(EmpireCommandLimit.for("nam").command).to eq("name")
       expect(EmpireCommandLimit.for("x").command).to eq("xdump")
       expect(EmpireCommandLimit.for("wa").command).to eq("wall")
       expect(EmpireCommandLimit.for("dec").command).to eq("declare")
@@ -59,7 +59,7 @@ RSpec.describe EmpireCommandLimit, type: :service do
 
   describe "the tiers" do
     it "holds the rare and expensive commands to the strict tier" do
-      %w[apropos announce name].each do |command|
+      %w[announce name].each do |command|
         expect(EmpireCommandLimit.for(command).tier).to eq(EmpireCommandLimit::STRICT)
       end
     end

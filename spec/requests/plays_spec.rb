@@ -410,7 +410,7 @@ RSpec.describe "Plays", type: :request do
     it "keeps each limited command in its own allowance" do
       3.times { send_command("announce") }
 
-      send_command("apropos ship")
+      send_command("name 3 Orca")
 
       expect(EmpireGateway).to have_received(:send_line).exactly(4).times
     end

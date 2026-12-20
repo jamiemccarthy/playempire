@@ -3,11 +3,11 @@
 #
 # Most of Empire's 183 commands need no limit here, because Empire charges them
 # BTUs and its own economy is the throttle. These cost nothing, so nothing
-# on the Empire side slows them down: three either read the container's
-# filesystem or put free-form text where every player will see it, four are
-# diplomacy and bulk table reads that are fine at a conversational rate and not
-# at a machine one, and the listings print a line per sector or unit, which is
-# ordinary play when typed and a steady load of large broadcasts when scripted.
+# on the Empire side slows them down: two put free-form text where other
+# players will see it, four are diplomacy and bulk table reads that are fine at
+# a conversational rate and not at a machine one, and the listings print a line
+# per sector or unit, which is ordinary play when typed and a steady load of
+# large broadcasts when scripted.
 #
 # `declare` is the exception. Its 2 BTUs are too weak a brake on rapidly
 # flipping relations, which is how one player spams another with the telegram
@@ -40,11 +40,8 @@ class EmpireCommandLimit
   end
 
   ALL = [
-    # `apropos` opens every file in the info directory and scans it
-    # (src/lib/commands/info.c). `announce` writes text every player reads.
-    # `name` renames any number of your own ships in one command, so naming a
-    # whole fleet costs one of these.
-    new(command: "apropos",  tier: STRICT),
+    # `announce` writes text every player reads. `name` renames any number of
+    # your own ships in one command, so naming a whole fleet costs one of these.
     new(command: "announce", tier: STRICT),
     new(command: "name",     tier: STRICT),
 

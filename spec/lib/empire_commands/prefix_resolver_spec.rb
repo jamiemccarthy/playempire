@@ -175,10 +175,9 @@ RSpec.describe EmpireCommands::PrefixResolver do
     end
 
     describe "consistency with EmpireCommandLimit abbreviations" do
-      # The seven rate-limited commands and their minimum abbreviation
-      # lengths, as encoded in app/services/empire_command_limit.rb.
+      # Rate-limited commands and their minimum abbreviation lengths, as
+      # encoded in app/services/empire_command_limit.rb.
       {
-        "apropos" => "ap",
         "announce" => "ann",
         "name" => "nam",
         "telegram" => "tel",
