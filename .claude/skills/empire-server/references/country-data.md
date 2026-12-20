@@ -167,7 +167,7 @@ tables and 4 meta tables.
 - **`-chr` tables (`ship-chr`, `plane-chr`, `land-chr`, `nuke-chr`,
   `sect-chr`) hold type definitions** that each unit's or sector's `type` or
   `des` points into. They are filtered by the country's **tech level**, not by
-  ownership: at tech 0 a country saw 3 of the 37 ship types and no plane, land
+  ownership: at tech 0 a country saw 2 of the 35 ship types and no plane, land
   or nuke types; a deity sees all. Technology only rises, so a country's own
   units never fall outside the `-chr` rows it can see.
 - **A `-chr` row's `name` starts with the type's short code**: `frg  frigate`,

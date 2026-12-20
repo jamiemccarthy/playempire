@@ -17,4 +17,7 @@
 # The regexes are applied to the HTML body string (after parsing, before
 # writing). They use multiline mode so . matches newlines.
 
-[]
+- description: >-
+    Ship-types: the lines for the ship type Playempire's games leave out
+    (D-84, config/empire/ship_types), in the sample output of `show ship`.
+  pattern: '^slave ship[^\n]*\n'

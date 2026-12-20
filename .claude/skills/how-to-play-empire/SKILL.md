@@ -500,7 +500,6 @@ After breaking:
    | Ship | lcm | hcm | Labor | $ | Carries |
    |---|---|---|---|---|---|
    | fishing boat `fb` | 25 | 15 | 75 | 180 | 300 civilians, 10 military, 900 food, 15 unfree workers; catches food at sea |
-   | slave ship `ss` | 60 | 40 | 160 | 300 | 20 civilians, 80 military, 200 food, 1,200 unfree workers |
    | frigate `frg` | 30 | 30 | 110 | 600 | 60 military, 10 shells, 2 guns, 60 food; can land troops with `assault` |
 
    **Ships are built from the harbor's own stock.** `build` needs the harbor

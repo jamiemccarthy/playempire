@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-12-20 — New games have no slave ship
+Games used Empire's built-in ship table. New ones load
+`config/empire/ship_types`, the same table without that type, through econfig's
+`custom_tables`. The manual's sample listings lost its lines. `apropos`, which
+searches the server's help files, is now answered by the gateway, so it no
+longer has a rate limit of its own (D-84, R-5, R-38, R-39, R-140; #93).
+
 ### 2026-12-20 — An open play page recovers the pane updates its websocket missed
 The clock, warnings, budget, checklist, unread count and command help's
 standing kept what they showed after a missed broadcast until their next one.

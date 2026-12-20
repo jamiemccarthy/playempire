@@ -129,6 +129,12 @@ Never copy the data directory of a running server: files change during the copy
 - **`pconfig` with no argument prints the compiled-in defaults**, not the
   running server's values. Give it the file to see what a server was started
   with: `pconfig <path to econfig>`.
+- **`custom_tables`** names files, relative to the econfig's directory, that
+  replace a whole configuration table (`read_custom_tables`,
+  `src/lib/common/conftab.c`). Types not in the file are gone, and a world with
+  a unit of such a type refuses to start. Playempire's games load their ship
+  types this way (D-84); `version` then ends with "Customized in this game:
+  ship-chr".
 - **`max_idle` is in minutes** (`econfig-spec.h:204`).
 - **`privip`** lists the addresses allowed to log in as the deity. The shipped
   default is `"127.0.0.1 ::1"`, so a deity login from any other address,

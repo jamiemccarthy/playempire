@@ -123,7 +123,7 @@ The complete list, from grepping `src/lib/commands/` for `fopen`, `unlink`,
 | Command | What it opens | Reachable by a player? |
 |---|---|---|
 | `info` | `<infodir>/<topic>` | yes |
-| `apropos` | every file in `<infodir>`, scanned line by line | yes |
+| `apropos` | every file in `<infodir>`, scanned line by line | no: the gateway answers it |
 | `read` / `wire` | the caller's own mailbox, or `annfil` | yes |
 | `turn` | writes the login message file | no (`GOD`) |
 | `reload` | reopens the journal and log | no (`GOD`) |
@@ -133,7 +133,8 @@ after the last `/` in the topic name, then rejects anything that is not a
 regular file (`S_ISREG`), so a directory or device cannot be read either.
 
 `apropos` is the most expensive command in the table per keystroke — it opens
-and scans the whole info directory, and costs 0 BTUs.
+and scans the whole info directory, and costs 0 BTUs. The gateway answers it
+itself (D-84).
 
 ## Commands with effects outside the game
 

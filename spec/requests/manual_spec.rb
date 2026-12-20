@@ -51,6 +51,14 @@ RSpec.describe "Manual", type: :request do
   end
 
   describe "GET /manual/:name" do
+    # R-140
+    it "leaves the ship type the games don't have out of every page" do
+      pages = Rails.root.glob("app/views/manual/{pages,overlays}/*.html.erb")
+
+      expect(pages.size).to be > 200
+      expect(pages.select { |page| page.read.match?(/slave ship/i) }).to be_empty
+    end
+
     it "renders a page" do
       get manual_page_path("move")
       expect(response).to have_http_status(:ok)

@@ -245,7 +245,7 @@ file is an Active Storage attachment.
 
 - **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `uses_food`, `update_minutes`, `num_countries`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `uses_food` goes into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` fairland writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
-- **Config volume**: `<name>-config`, holding `econfig` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites it the same way.
+- **Config volume**: `<name>-config`, holding `econfig`, `ship_types` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites the schedule the same way. `ship_types` is `config/empire/ship_types`, the same for every game: Empire's ship table without the type D-84 leaves out, named by econfig's `custom_tables`.
 
 ### 1.11 Generated reference data
 
@@ -259,7 +259,7 @@ file is an Active Storage attachment.
 
 Hand-written alongside: the placeholder glossary (`EmpireCommands::Glossary`),
 the prompt translations (`EmpireCommands::PromptTranslator`), the manual
-overlays.
+overlays, and the games' ship types (`config/empire/ship_types`, D-84).
 
 ### 1.12 Game container
 
@@ -578,7 +578,7 @@ anything else, or two countries matching → the line as typed; Empire decides
 **rate-limit free commands** — *Serves: G-6.* `EmpireCommandLimit::ALL`
 names each command and a tier, and takes each command's shortest unambiguous
 abbreviation from `PrefixResolver.minimum_abbreviation` (D-53). Tiers:
-strict (`apropos`, `announce`, `name`), relaxed (`telegram`, `flash`,
+strict (`announce`, `name`), relaxed (`telegram`, `flash`,
 `wall`, `declare`, `xdump`), or listing (the free commands that draw a map or
 print a line per sector or unit, such as `map`, `census`, `ship` and `dump`,
 and `newspaper`). Strict and relaxed count each command on its own; listing
@@ -601,7 +601,7 @@ Game.create!(options.game_attributes)        # status pending; a name taken mean
 queue GameProvisionJob(game, options.to_h)   # the request returns here
 
 # GameProvisionJob, every step safe to repeat:
-write econfig and schedule to the config volume
+write econfig, ship_types and schedule to the config volume
 unless the data volume has newcap_script:   # fairland writes it last
   run `files -f`, then `fairland` with options.fairland_args, each in a short-lived container of the game image
 unless a container with the game's name exists:
@@ -1152,7 +1152,9 @@ a path that runs into land the map didn't show: Empire prints "can't go to x,y",
 hand-written overlays; see-also lists and inline `info <topic>` become links;
 subject pages are built from the see-also lists
 (`ManualController::SUBJECTS`). Readable signed out. `info` and `help` are
-intercepted in the gateway; the help pane shows the page. On the play page the
+intercepted in the gateway; the help pane shows the page. `apropos`, which
+searches the server's own help files, is intercepted too, and its answer points
+to the manual's search (D-84). On the play page the
 Command help pane's Open shows the manual in a modal, at the page for the
 command being typed (looked up first if the pane hasn't yet), or at the front
 page when nothing is typed or the line is an answer; until that page arrives
