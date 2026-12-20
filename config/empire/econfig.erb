@@ -28,6 +28,12 @@ port "6665"
 # reach it is another container on this host.
 privip ""
 
+# The game's ship types, read from config/empire/ship_types, which
+# GameProvisioner writes beside this file (D-84). A world that already has a
+# ship of a type the table lacks won't start, so add this to an existing game
+# only if nobody has one.
+custom_tables "ship_types"
+
 # Journalling logs every input line verbatim, so `edit c <n> r <password>`
 # would write a country's password into journal.log. Never turn this on.
 keep_journal 0

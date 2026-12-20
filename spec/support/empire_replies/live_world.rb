@@ -77,6 +77,7 @@ module EmpireReplies
       options = GameOptions.new(name: "recording", update_minutes: UPDATE_MINUTES, **@options)
       @docker.write_config(container_name, {
         "econfig" => options.econfig_content,
+        "ship_types" => options.ship_types_content,
         "schedule" => ScheduleRenderer.new(options, anchor: Time.current).render
       })
       @docker.create_world(container_name, options.fairland_args)

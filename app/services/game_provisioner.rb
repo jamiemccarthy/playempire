@@ -43,6 +43,7 @@ class GameProvisioner
       container_name,
       {
         "econfig" => options.econfig_content,
+        "ship_types" => options.ship_types_content,
         "schedule" => ScheduleRenderer.new(options, anchor: game.created_at).render
       }
     )

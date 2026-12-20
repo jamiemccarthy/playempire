@@ -154,6 +154,10 @@ RSpec.describe GameOptions, type: :service do
   end
 
   describe "#econfig_content" do
+    it "names the ship types file, which GameProvisioner writes beside it" do
+      expect(GameOptions.new(name: "alpha").econfig_content).to match(/^custom_tables "ship_types"$/)
+    end
+
     it "substitutes the options into the econfig template" do
       options = GameOptions.new(name: "alpha")
       content = options.econfig_content

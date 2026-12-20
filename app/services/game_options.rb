@@ -89,6 +89,11 @@ class GameOptions
     template.gsub(/<%= ENV\.fetch\("(\w+)"\) %>/) { env[Regexp.last_match(1)] }
   end
 
+  # The ship types every game uses, named by econfig's custom_tables (D-84).
+  def ship_types_content
+    File.read(Rails.root.join("config/empire/ship_types"))
+  end
+
   # Every option, as keyword arguments to GameOptions.new. GameOrchestrator
   # passes this to GameProvisionJob.
   def to_h
