@@ -35,6 +35,7 @@ the allowance.
 | `"msg":"Request"`, beside Rails' `Completed` line for the same request | Thruster's request log | `THRUSTER_LOG_REQUESTS: false` in `config/deploy.yml`; `rails-stack` skill, `references/configuration.md` § Log volume |
 | `Performing` / `Performed SolidCable::TrimJob`, two per broadcast | Solid Cable's `autotrim` | `rails-turbo` skill, `references/cable-monitoring.md` § Trimming on a schedule |
 | `Enqueued` / `Performing` / `Performed` for a job in `config/recurring.yml` | Active Job's routine lines | `config/initializers/scheduled_job_logging.rb`; `rails-stack` skill, `references/configuration.md` § Log volume |
+| `Completed #create` from `SeenController`, one a minute per open play page, and `Completed #show` from `TranscriptsController`, one per reconnect | The play page's own requests | `config/initializers/routine_request_logging.rb`, which leaves out the successful ones |
 | `[ahoy] Visit excluded` or `Request excluded` | Ahoy on a controller only other programs call | `skip_before_action :track_ahoy_visit` in the `Internal::` controllers and `Health::JobsController`; `rails-stack` skill, `references/gems.md`, the ahoy_matey entry |
 | kamal-proxy's request lines | kamal-proxy | Dropped in Vector by the Kamal hook `.kamal/hooks/post-deploy` |
 | Not a log line: OpenTelemetry spans from Solid Queue's polling, which BetterStack bills per span | BetterStack OTel | Not enabled in this project (CLAUDE.md § Third-Party Services, BetterStack) |

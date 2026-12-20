@@ -33,8 +33,7 @@ play-page bugs in the vulcan and prawn games.
   `substring(raw, position(raw, '"path"'), 200)` or a regex extract to get at
   the part that matters.
 - Keep result sets small. Narrow by game path (`'%/games/<name>/%'`), and
-  leave out the noisy endpoints unless you need them: `/seen` (each open page
-  sends it once a minute), `/command_help` (once per keystroke), and
+  leave out the noisy endpoints unless you need them: `/command_help` (once per keystroke), and
   `/internal/games/<name>/countries/<country>/output` (the gateway posting
   a player's Empire output; the deity's is never posted).
 - To get the shape of a long session first, count per five minutes with
@@ -48,6 +47,11 @@ Each web request is logged once, by Rails through `rails_semantic_logger`:
 controller, action, **params** (including the POST body), status, database
 time, and the client address and user agent (`remote_addr`, `user_agent`,
 added by `ApplicationController#append_info_to_payload`).
+
+Two requests an open play page makes by itself are logged only when they don't
+succeed (`config/initializers/routine_request_logging.rb`): the heartbeat,
+`POST /games/<g>/play/seen`, and the fetch after its stream connects,
+`GET /games/<g>/play/transcript`.
 
 A request refused by `rate_limit` logs `Filter chain halted …
 rate_limiting.rb` and then its Completed line with status 429. Warn lines that
@@ -70,7 +74,12 @@ writes its own line for a throttle.
 | `POST /games/<g>/route_preview` | `from_x`, `from_y`, `to_x`, `to_y`, and `explore` for an explore | a click on a destination for `move`/`explore`; what it put on the line shows only in the next `play/input` row, if the player sent it |
 | `POST /internal/games/<g>/countries/<c>/output` | `output.lines[].runs[].text`, `output.prompt`, `output.journal.command` | Empire's reply, word for word, and whether it then asked a question |
 | `GET /games/<g>/nation`, `/news_relations`, `/map` | — | pane reads after output; 204 means the pane kept its old content (a question open, or the gateway busy); 429 means the per-country rate limit refused it, and the page reads it again after the `Retry-After` wait |
-| `POST /games/<g>/play/seen` | — | one series a minute per open page; two interleaved series mean two tabs or windows are open |
+
+Whether a page was open, and how many: Action Cable logs `Turbo::StreamsChannel
+is streaming from empire:<g>:<c>` when a page connects and `stopped streaming
+from` when it goes, under the logger name `ActionCable`. Two starts with no stop
+between them usually mean two tabs or windows; after a network drop, the stop
+for the old connection can also come later than the new start.
 
 Parameters in `config.filter_parameters` are shown as `[FILTERED]`; nothing
 else on these routes is filtered.

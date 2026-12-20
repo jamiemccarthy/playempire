@@ -693,7 +693,7 @@ message, `set_backtrace` on *that*, and assign it back to `log.exception`.
 
 Every line Vector ships counts against the BetterStack allowance, and Vector
 adds the container's Docker labels to each one (about 400 characters), so the
-number of lines matters as much as their length. Four settings
+number of lines matters as much as their length. Five settings
 keep an idle site quiet (measured 2026-11-23: 2,300 web-container lines an
 hour with two idle games, about half of them Solid Cable's trim job):
 
@@ -703,6 +703,7 @@ hour with two idle games, about half of them Solid Cable's trim job):
 | `autotrim: false`, with `SolidCable::TrimJob` every 10 minutes | `config/cable.yml`, `config/recurring.yml` | a Performing and a Performed line after every broadcast |
 | `skip_before_action :track_ahoy_visit` | `Internal::` controllers, `Health::JobsController` | `[ahoy] Visit excluded` for every gateway call |
 | `ScheduledJobLogging::JOBS_LOGGED_AT_DEBUG` | `config/initializers/scheduled_job_logging.rb` | Enqueued, Performing and Performed for the jobs `config/recurring.yml` runs at least hourly; failures keep their level |
+| `RoutineRequestLogging::CONTROLLERS_LOGGED_AT_DEBUG` | `config/initializers/routine_request_logging.rb` | the Completed line of each successful request an open play page makes by itself: 1,440 a day per page from the heartbeat alone |
 
 To see what is filling the log, the `deploy-and-verify` skill's
 `references/log-volume.md` counts an hour of the web container's lines on the
