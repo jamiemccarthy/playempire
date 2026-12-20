@@ -6,13 +6,6 @@ RSpec.describe "Playing a game", type: :system do
   let!(:country) { FactoryBot.create(:country, game: game, user: user, number: 1, name: "Freedonia") }
   let(:stream) { EmpireOutputBroadcast.stream_name(game: "alpha", country: "Freedonia") }
 
-  # Turbo marks its stream source element `connected` once the WebSocket
-  # subscription is live. Broadcasting before that point races the browser and
-  # the message is simply never delivered.
-  def wait_for_subscription
-    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
-  end
-
   before do
     # The gateway is a separate process holding a real Empire connection. What
     # is under test here is the page, so stand in for it.

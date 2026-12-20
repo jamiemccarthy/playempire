@@ -27,10 +27,6 @@ RSpec.describe "The play page command field", type: :system do
     page.evaluate_script("document.activeElement && document.activeElement.id")
   end
 
-  def wait_for_subscription
-    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
-  end
-
   describe "command history" do
     before do
       remember(1, "census")

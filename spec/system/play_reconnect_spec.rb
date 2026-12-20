@@ -33,9 +33,7 @@ RSpec.describe "The transcript across a lost websocket", type: :system do
   # The page fetches when it first connects too, and that fetch would bring in
   # output a spec means to lose.
   def settle
-    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 while page.evaluate_script(<<~JS) }
-      window.Stimulus.getControllerForElementAndIdentifier(document.getElementById("empire-transcript"), "transcript").fetching
-    JS
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 while transcript_fetching? }
   end
 
   def cut = page.execute_script("window.cableConnection.uninstallEventHandlers()")
