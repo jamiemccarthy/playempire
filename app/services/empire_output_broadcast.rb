@@ -129,7 +129,7 @@ class EmpireOutputBroadcast
       return true
     end
 
-    ScrollbackCapture.append(game: game, country: country, payload: payload)
+    saved_at = ScrollbackCapture.append(game: game, country: country, payload: payload)
     broke = SanctuaryBreakCapture.observe(game: game, country: country, payload: payload)
     broadcast_standing(stream, broke) if broke
 
@@ -151,7 +151,7 @@ class EmpireOutputBroadcast
       # Empire's flash and inform lines always reach the transcript (D-61); a
       # player who paused alerts gets them unmarked, so they raise no tab-title
       # count or browser notification.
-      locals: { payload: payload, alert: !alerts_paused?(game: game, country: country) }
+      locals: { payload: payload, alert: !alerts_paused?(game: game, country: country), saved_at: saved_at }
     )
 
     broadcast_open_question(stream, payload[:prompt]) if payload.dig(:prompt, :type).to_s == "argument"

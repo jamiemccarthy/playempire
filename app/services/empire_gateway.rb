@@ -180,6 +180,13 @@ class EmpireGateway
       get("/games/#{escape(game)}/sessions").fetch("sessions")
     end
 
+    # The session this country's player has open now, as #open_session
+    # describes it, or nil. Opens nothing, and never answers with a deity
+    # session or another country's.
+    def player_session(game:, country:)
+      sessions(game: game).find { |session| session["country"] == country && !session["deity"] }
+    end
+
     private
 
     # The payload is a positional hash rather than keywords, so that adding a

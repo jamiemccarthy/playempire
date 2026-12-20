@@ -44,6 +44,9 @@ class EmpireSession
   def question = payload["question"]
   def running_command = payload["command"]
 
+  # What the server is waiting for, as empire/outputs/_prompt takes it.
+  def prompt = { type: awaiting_argument? ? ARGUMENT : COMMAND, text: question, command: running_command }
+
   # BTUs left at the last command prompt; nil before the first one.
   def btus = payload["btus"]
 

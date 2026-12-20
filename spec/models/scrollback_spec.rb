@@ -24,6 +24,43 @@ RSpec.describe Scrollback, type: :model do
     end
   end
 
+  # R-138
+  describe "positions" do
+    it "runs each append from where the one before it ended, across a sweep, counting bytes" do
+      first = Scrollback.append!(country: country, text: "café\n")
+      Scrollback.find_by(country: country).sweep!
+      second = Scrollback.append!(country: country, text: "two\n")
+
+      row = Scrollback.find_by(country: country)
+      expect(first).to eq(0...6)
+      expect(second).to eq(6...10)
+      expect(row.position).to eq(10)
+    end
+
+    it "gives the text after a position, from the archive or since the last sweep" do
+      first = Scrollback.append!(country: country, text: "café\n")
+      second = Scrollback.append!(country: country, text: "two\n")
+      Scrollback.find_by(country: country).sweep!
+      third = Scrollback.append!(country: country, text: "three\n")
+
+      row = Scrollback.find_by(country: country)
+      expect(row.text_after(0)).to eq("café\ntwo\nthree\n")
+      expect(row.text_after(first.end)).to eq("two\nthree\n")
+      expect(row.text_after(second.end)).to eq("three\n")
+      expect(row.text_after(third.end)).to eq("")
+      expect(row.text_after(4)).to be_valid_encoding
+    end
+
+    it "saves the same text twice when it is sent twice in one request" do
+      Scrollback.cache do
+        expect(Scrollback.append!(country: country, text: "x\n")).to eq(0...2)
+        expect(Scrollback.append!(country: country, text: "x\n")).to eq(2...4)
+      end
+
+      expect(Scrollback.find_by(country: country).recent).to eq("x\nx\n")
+    end
+  end
+
   describe "#full_text" do
     it "is empty when nothing has been captured" do
       row = Scrollback.create!(country: country)

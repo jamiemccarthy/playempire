@@ -34,7 +34,7 @@ class PlaysController < ApplicationController
     @stream = EmpireOutputBroadcast.stream_name(
       game: @game.name, country: @country.gateway_name
     )
-    @scrollback_text = @country.scrollback&.full_text
+    @scrollback = @country.scrollback
     @unread_messages = @country.received_deliveries.unread.count
 
     # Summarize what was missed from the stored visit, then record this one.

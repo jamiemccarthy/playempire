@@ -7,6 +7,9 @@ require "rails_helper"
 RSpec.describe "Gateway sessions by controller", type: :request do
   # Controllers that read the game through the player's own country session.
   def player_controllers = %w[nations_controller plays_controller maps_controller away_headlines_controller route_previews_controller news_relations_controller distribution_routes_controller]
+  # Controllers that look at the session the player's own country already has
+  # open, and never open one.
+  def open_session_readers = %w[transcripts_controller]
   # Controllers under Admin::BaseController, which answers 404 to non-admins.
   def admin_controllers = %w[admin/games_controller]
   # Controllers that only rescue EmpireGateway::Error; the gateway calls are
@@ -30,7 +33,7 @@ RSpec.describe "Gateway sessions by controller", type: :request do
 
   # R-79
   it "classifies every controller that mentions EmpireGateway" do
-    known = player_controllers + admin_controllers + rescue_only_controllers
+    known = player_controllers + open_session_readers + admin_controllers + rescue_only_controllers
 
     expect(controller_files).not_to be_empty
     expect(controller_files - known).to be_empty
@@ -48,11 +51,19 @@ RSpec.describe "Gateway sessions by controller", type: :request do
 
   # R-79
   it "has player controllers and their shared concern that never name the deity login" do
-    sources = player_controllers.map { |name| Rails.root.join("app/controllers/#{name}.rb") } +
+    sources = (player_controllers + open_session_readers).map { |name| Rails.root.join("app/controllers/#{name}.rb") } +
               [ Rails.root.join("app/controllers/concerns/empire_session_scoped.rb") ]
 
     sources.each do |path|
       expect(path.read).not_to match(/deity|DEITY_NAME/i), "#{path.basename} refers to the deity"
+    end
+  end
+
+  # R-79
+  it "has readers of an open session that ask the gateway only for the player's own" do
+    open_session_readers.each do |name|
+      source = Rails.root.join("app/controllers/#{name}.rb").read
+      expect(source.scan(/EmpireGateway\.(\w+)/).flatten.uniq).to eq(%w[player_session]), "#{name} makes another gateway call"
     end
   end
 

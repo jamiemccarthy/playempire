@@ -2,7 +2,7 @@
 
 <div class="pe-chart-ground" aria-hidden="true"></div>
 
-<%= turbo_stream_from @stream %>
+<%= turbo_stream_from @stream, id: "empire-stream" %>
 
 <%# asking-value: reloading the page mid-question must not send the panes off
     to fetch something the server cannot answer until the player replies. %>
@@ -174,7 +174,9 @@
         rather than assertive because a telegram arriving should not interrupt
         someone mid-sentence. %>
     <div id="empire-transcript" class="pe-transcript" role="log" aria-live="polite"
-         data-command-target="transcript"><%= empire_scrollback(@scrollback_text) %><%
+         data-command-target="transcript"
+         data-controller="transcript" data-transcript-url-value="<%= game_play_transcript_path(@game) %>"
+         data-transcript-position-value="<%= @scrollback&.position.to_i %>"><%= empire_scrollback(@scrollback&.full_text) %><%
          if @session.awaiting_argument? && @session.question.present? %><%=
            render "empire/outputs/open_question", question: @session.question %><% end %></div>
   </main>
@@ -182,9 +184,7 @@
   <footer class="pe-shell__footer">
     <%# The gateway keeps the open question and the command that asked it, so
         a reload mid-question shows the same thing the broadcast did. %>
-    <%= render "empire/outputs/prompt",
-               prompt: { type: @session.awaiting_argument? ? "argument" : "command",
-                         text: @session.question, command: @session.running_command } %>
+    <%= render "empire/outputs/prompt", prompt: @session.prompt %>
 
     <%# pe-command--asking and the Answer wording are set here for the first
         render, then kept in step by command_controller as prompts arrive. %>

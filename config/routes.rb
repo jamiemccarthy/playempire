@@ -65,6 +65,7 @@ Rails.application.routes.draw do
 
     get  "play",       to: "plays#show",   as: :play
     post "play/input", to: "plays#create", as: :play_input
+    get  "play/transcript", to: "transcripts#show", as: :play_transcript
     post "play/seen",  to: "seen#create",  as: :play_seen
     post "play/checklist_dismissal", to: "checklist_dismissals#create", as: :play_checklist_dismissal
     post "play/sector_table_view", to: "sector_table_views#create", as: :play_sector_table_view

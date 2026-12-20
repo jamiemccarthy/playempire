@@ -2121,6 +2121,18 @@ columns:
     comment:
   - *5
   - *15
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: archived_bytes
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': false
+    default: '0'
+    default_function:
+    collation:
+    comment:
   serious_matches:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
@@ -4800,4 +4812,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261218140000
+version: 20261219220000

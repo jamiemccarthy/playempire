@@ -57,8 +57,11 @@ export default class extends Controller {
 
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
-        const kind = node.dataset?.alert
-        if (kind) this.alert(kind)
+        if (!(node instanceof Element)) continue
+        // A transcript line arrives inside the element that says where it was
+        // saved (empire/outputs/_output).
+        const marked = node.matches("[data-alert]") ? node : node.querySelector("[data-alert]")
+        if (marked) this.alert(marked.dataset.alert)
         if (node.parentElement?.id === "tab-alert-feed") node.remove()
       }
     }

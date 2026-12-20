@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-12-19 — An open play page recovers output its websocket missed
+Output broadcast while a page's websocket was dead was missing from the
+transcript until a reload. Each output now carries its place in the scrollback,
+and the page fetches what it lacks when its stream connects or an output shows
+a gap (`GET play/transcript`, `scrollbacks.archived_bytes`; D-83, R-138; #105).
+
 ### 2026-12-19 — Passwords in the Empire server's log stay on the VM
 Empire logs the password tried when a login is refused, and the last commands
 typed when it crashes, which can include the deity's `add` and `edit`. Vector

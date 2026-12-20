@@ -328,7 +328,13 @@ C source (`~/Projects/empserver-docker`).
 - **What:** the play page's transcript shows what Empire sent and what the player sent it (commands, and answers to Empire's questions), and nothing the app writes itself. It looks like a classic text game. The app's own conveniences — help, refusals, turn changes, notices of messages from the app's own messaging — go in the panes and controls around it.
 - **Why:** the transcript is the record of play, and the game it records is Empire (G-3). Text of the app's own mixed into it can't be told from Empire's at a glance, and makes the record less faithful to the game it records.
 - **Allowed:** styling that adds no text — linked coordinates, alert marking of Empire's own flash and inform lines.
-- **Known gap (#105):** lines broadcast while the page's websocket is dead are missing from the transcript until a reload. The scrollback has them, but nothing fetches them again when the page reconnects.
+
+### D-83 An open page finds the output it missed by its place in the saved text — *Proposed*
+- **What:** the **missed output** rule: each output carries where it was saved in the scrollback, and the page fetches what follows the place it has reached.
+- **Why:** Action Cable doesn't resend messages, and a dead connection goes unnoticed for several seconds, so a player on a poor network lost whole replies with nothing to say so (G-4). The scrollback already holds every line in order, so a byte offset into it both shows that something is missing and says what to fetch.
+- **Alternatives:** fetching the whole transcript on each reconnect, which is large late in a game, loses the highlighting of every line on the page, and can't tell a repeated line from a late broadcast; the command journal's sequence numbers, which flashes, informs and the player's own lines don't have.
+- **Cost:** one small request each time a play page's stream connects.
+- **Left out:** the other panes a broadcast updates (clock, warnings, budget, checklist, unread count) keep what they showed until their next update, and a flash or inform that was missed isn't counted in the tab title.
 
 ### D-62 A start time that is blank or within the last hour means "start now" — *Decided*
 - **What:** a blank `starts_at`, or one no more than `GameOptions::PAST_START_LIMIT` in the past, is stored blank, and the game goes running as soon as setup finishes. An earlier start is refused, and the admin amends it.

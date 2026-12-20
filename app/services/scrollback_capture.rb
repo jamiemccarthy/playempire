@@ -5,6 +5,9 @@
 #
 # Mirrors EmpireHelper#empire_output's cases, minus the HTML: this is what a
 # real telnet client would have printed, not what the transcript renders.
+#
+# Returns the positions the text was saved at (Scrollback.append!), or nil when
+# nothing was saved.
 class ScrollbackCapture
   def self.append(game:, country:, payload:)
     record = Country.joins(:game).find_by(games: { name: game }, name: country)

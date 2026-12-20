@@ -94,7 +94,18 @@ module EmpireHelper
     end
   end
 
-  # The transcript as it looked before this page load, restored from
+  # Output with where it was saved in the scrollback (Scrollback.append!), by
+  # which transcript_controller.js finds output that never arrived. Output that
+  # was not saved, such as a batch with no lines, carries nothing.
+  def empire_saved_output(payload, saved_at:, alert: true)
+    output = empire_output(payload, alert: alert)
+    return output unless saved_at
+
+    tag.div(output, data: { scrollback_from: saved_at.begin, scrollback_to: saved_at.end })
+  end
+
+  # The transcript as it looked before this page load, or the part of it an
+  # open page missed (TranscriptsController), restored from
   # Scrollback. Historical lines lose their highlighting — that formatting
   # isn't stored — but the words are exactly what was sent.
   def empire_scrollback(text)

@@ -217,7 +217,9 @@ Rails reads the deity's output from each command's own reply.
 | `captured_at` | |
 
 **Scrollback** (`scrollbacks`): one per country. `recent` (plain text since
-the last sweep) plus `archive` (gzipped older text).
+the last sweep) plus `archive` (gzipped older text) and `archived_bytes` (the
+size of `archive` unzipped). The text only grows, so a byte offset into it, a
+**position**, always names the same place.
 
 **Slice** (`slices`): an animated GIF of a window of a game over a turn
 range. Key `(game, centre_x, centre_y, turn_from, turn_to)` is unique; the
@@ -490,16 +492,30 @@ broadcast output
 ```
 refuse kinds outside KINDS
 refused → replace the command status line (COMMAND_STATUS) and stop: nothing saved, nothing in the transcript
-append to scrollback; observe sanctuary break
+append to scrollback, noting the positions it was saved between; observe sanctuary break
 if answer or any prompt: remove the open-question line
 if prompt: replace the prompt element
 if command prompt: replace the BTU count beside Send (kept as it is while a question is open)
-append the payload to the transcript (flash and inform marked as alerts unless the player paused alerts)
+append the payload to the transcript, marked with those positions (flash and inform marked as alerts unless the player paused alerts)
 if argument prompt: append the open-question line (not saved to scrollback)
 ```
 The prompt goes before the output because new output makes the play page reload
 its panes, and a page that already knows a question is open holds those reads
 (`R-134`).
+
+**missed output** — *Serves: G-4.* (`R-138`). Action Cable doesn't resend what
+was broadcast while a page's websocket was dead, so the page fetches it
+(`transcript_controller.js`, `TranscriptsController`).
+```
+the page keeps the position its transcript has reached, starting from the one it was rendered at
+an output that starts there → show it, move the position to its end
+the stream connects (the first time too), or an output starts past the position →
+  GET play/transcript?after=<position>: the saved text after it, and the prompt
+  put the text before any output that arrived after the gap; remove output the fetch already covers
+  if nothing newer has arrived: put back the prompt, the BTU count and the open question, if they changed
+the prompt comes from the gateway's list of open sessions: none open, or one busy → leave the page's own
+fetched lines look as they do after a reload: no highlighting, no alert marks
+```
 
 **pane read slots** — *Serves: G-4.* (`R-122`). One Puma process serves every
 game's pages and the gateway's output posts, and a pane read (map, nation, news
@@ -1763,6 +1779,7 @@ The code constant is the source. Refer to these by name.
 | `POST /games/:name/join` | signed in, running game | **join until sanctuary ends** |
 | `GET /games/:name/play` | owner | the play page; opens the session |
 | `POST /games/:name/play/input` | owner | **play input** → 204 |
+| `GET /games/:name/play/transcript?after=` | owner | **missed output** → `{from, to, lines, prompt}` (JSON); opens no session |
 | `GET /games/:name/map`, `/nation` | owner | **map view**, **nation view** (Turbo frames `map-pane`, `nation-pane`) |
 | `POST /games/:name/play/seen` | owner | the play page's heartbeat for **while you were away** → 204 |
 | `POST /games/:name/play/checklist_dismissal` | owner | dismiss the **first-session checklist** (Turbo Stream) |
