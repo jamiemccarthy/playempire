@@ -230,7 +230,7 @@ R-69 has not been assigned.
 | U-2 | While a question is open, the Send area shows the running command, Empire's question, and its plain-English meaning, and the button reads Answer | automated |
 | U-3 | Panes show real data on load, not a stuck "Loading…" | manual — load the play page against a development game |
 | U-4 | New UI uses only `--pe-*` tokens and the patterns in `docs/STYLEGUIDE.md` | manual — review against the styleguide |
-| U-5 | The text under the new-game form's start field changes as each minute passes, and on the player's form a time that falls under 10 minutes away becomes invalid without anything being typed | manual — leave `/games/new` open across a minute boundary with a start 10 or 11 minutes ahead |
+| U-5 | The text under the new-game form's start field changes as each minute passes, and on the player's form a time that falls under 10 minutes away becomes invalid without anything being typed | automated |
 
 ## X — experience
 

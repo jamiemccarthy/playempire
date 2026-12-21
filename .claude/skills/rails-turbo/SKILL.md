@@ -72,6 +72,7 @@ import "controllers"
 | A time typed into a `datetime-local` field is saved hours off | Rails reads the bare wall-clock value in `Time.zone`; send the browser's zone and parse with `Time.find_zone` | `views-and-forms.md` |
 | A form works the first time but not after a validation error | An instance variable set only in `new`; `create` renders `:new` without it | `views-and-forms.md` |
 | A form gets 400 Bad Request, though a request spec of the same action passes | `form_with url:` with no `scope:` posts top-level fields; `params.expect(model: [...])` raises `ParameterMissing` | `views-and-forms.md` |
+| A spec needs the page's clock at a set time, or to let a minute pass without waiting (a countdown, text rewritten each minute) | Fake the browser's clock: `install_fake_clock(at:)` before `visit`, then `advance_fake_clock(seconds)`. Timers under a second still run on the real clock | `spec/support/fake_browser_clock.rb` |
 | Enter on focused card highlights text instead of opening modal | Focus on `<div>`/`<article>`, not `<button>` | `views-and-forms.md` |
 
 ## Helper code

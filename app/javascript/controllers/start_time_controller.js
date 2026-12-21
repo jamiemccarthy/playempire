@@ -1,13 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
 
 const MINUTE_MS = 60 * 1000
+// How long after each minute starts the text is rewritten. A chosen time is
+// always on a whole minute, so exactly on the minute the time left is a whole
+// number, and rounding it down then would give the figure for the minute
+// just ending.
+const REFRESH_LAG_MS = 100
 
 // The new-game form's start time. When the page loads with the field empty, it
 // fills it with a time defaultAheadMinutes from now, rounded up to the next
 // roundMinutes, in the browser's zone. Under the field it says how far off
-// the chosen time is ("7 minutes from now", "39 hours from now"), and says it
-// again at the start of each minute, since the clock moves and the field
-// doesn't.
+// the chosen time is ("95 minutes from now", "39 hours from now"), and says
+// it again just after the start of each minute, since the clock moves and the
+// field doesn't.
 //
 // With minAheadMinutes or maxAheadMinutes set (the player's form), a time
 // outside them is marked invalid on the field, so the browser won't submit
@@ -29,16 +34,18 @@ export default class extends Controller {
       this.inputTarget.value = localValue(new Date(Math.ceil(target / roundMs) * roundMs))
     }
     this.refresh()
-
-    this.timeout = setTimeout(() => {
-      this.refresh()
-      this.interval = setInterval(() => this.refresh(), MINUTE_MS)
-    }, MINUTE_MS - (Date.now() % MINUTE_MS))
+    this.scheduleRefresh()
   }
 
   disconnect() {
     clearTimeout(this.timeout)
-    clearInterval(this.interval)
+  }
+
+  scheduleRefresh() {
+    this.timeout = setTimeout(() => {
+      this.refresh()
+      this.scheduleRefresh()
+    }, MINUTE_MS - (Date.now() % MINUTE_MS) + REFRESH_LAG_MS)
   }
 
   refresh() {

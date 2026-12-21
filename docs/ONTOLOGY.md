@@ -631,7 +631,7 @@ up to the next `DEFAULT_START_ROUNDING`, on the admin's form and the
 player's; a re-rendered form keeps the submitted value. Below it, text says
 how far off the chosen time is ("95 minutes from now", "39 hours from now",
 "5 minutes ago"), in minutes up to two hours, hours under 72 and days after
-that, each rounded down, and is rewritten at the start of every minute
+that, each rounded down, and is rewritten just after each minute begins
 (`R-150`). [D] On the admin's form a blank `starts_at` means
 start now: the game goes running as soon as setup finishes. [D] So does a
 `starts_at` no more than `GameOptions::PAST_START_LIMIT` in the past, which

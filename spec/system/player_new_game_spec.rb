@@ -36,6 +36,38 @@ RSpec.describe "A player creating and ending a game", type: :system do
     expect(game.ending_reason).to eq("Changed my mind")
   end
 
+  # U-5
+  it "rewrites the start text as each minute passes, and refuses a time once it falls under 10 minutes away" do
+    now = Time.utc(2030, 6, 1, 12, 0, 30)
+    install_fake_clock(at: now)
+    visit new_game_path
+    description = find("#game_starts_at_from_now")
+
+    # An hour on is 13:00:30 UTC, rounded up to 13:10.
+    expect(description).to have_text("69 minutes from now", exact: true)
+
+    # 12:11 UTC, 10 minutes 30 seconds away.
+    set_start(now.in_time_zone(zone).beginning_of_minute + 11.minutes)
+    expect(description).to have_text("10 minutes from now", exact: true)
+    expect(start_valid?).to be(true)
+
+    advance_fake_clock(29.5)
+    expect(description).to have_text("10 minutes from now", exact: true)
+    expect(start_valid?).to be(true)
+
+    # Just past 12:01, under 10 minutes away.
+    advance_fake_clock(0.6)
+    expect(description).to have_text("9 minutes from now. Choose a time at least 10 minutes from now.", exact: true)
+    expect(start_valid?).to be(false)
+
+    advance_fake_clock(60)
+    expect(description).to have_text("8 minutes from now. Choose a time at least 10 minutes from now.", exact: true)
+
+    advance_fake_clock(8 * 60)
+    expect(description).to have_text("less than a minute from now. Choose a time at least 10 minutes from now.",
+                                     exact: true)
+  end
+
   # R-150
   describe "the start field" do
     before { visit new_game_path }
