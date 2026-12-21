@@ -17,8 +17,8 @@
 <div>
   <%= form.label :name, "Name" %>
   <%= form.text_field :name, value: values[:name].presence, required: true, pattern: "[a-z0-9][a-z0-9-]*",
-        maxlength: Game::NAME_MAX_LENGTH, autocomplete: "off", autocapitalize: "off", spellcheck: false %>
-  <p class="pe-field-hint">Lowercase letters, digits, and hyphens, up to <%= Game::NAME_MAX_LENGTH %> characters. Used in URLs.</p>
+        minlength: Game::NAME_LENGTH.min, maxlength: Game::NAME_LENGTH.max, autocomplete: "off", autocapitalize: "off", spellcheck: false %>
+  <p class="pe-field-hint">Lowercase letters, digits, and hyphens, <%= Game::NAME_LENGTH.min %> to <%= Game::NAME_LENGTH.max %> characters. Used in URLs.</p>
 </div>
 
 <div>

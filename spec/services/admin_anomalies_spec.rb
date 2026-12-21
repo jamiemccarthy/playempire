@@ -129,7 +129,7 @@ RSpec.describe AdminAnomalies, type: :service do
   end
 
   it "says nothing of a lock that is free or still held" do
-    FactoryBot.create(:game, name: "free", deity_locked_until: nil)
+    FactoryBot.create(:game, name: "unlocked", deity_locked_until: nil)
     FactoryBot.create(:game, name: "busy", deity_locked_until: 2.minutes.from_now, deity_lock_token: "t")
 
     expect(AdminAnomalies.all).to be_empty

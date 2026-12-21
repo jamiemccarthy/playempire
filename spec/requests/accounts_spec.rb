@@ -54,7 +54,7 @@ RSpec.describe "Account", type: :request do
 
   # R-116
   it "shows how many games the player has started, finished and won" do
-    won = FactoryBot.create(:game, name: "won", status: "finished", finished_at: 1.day.ago,
+    won = FactoryBot.create(:game, name: "victory", status: "finished", finished_at: 1.day.ago,
                                    standings: [ { "number" => 1, "sectors" => 40 }, { "number" => 2, "sectors" => 12 } ])
     tied = FactoryBot.create(:game, name: "tied", status: "finished", finished_at: 1.day.ago,
                                     standings: [ { "number" => 1, "sectors" => 20 }, { "number" => 2, "sectors" => 20 } ])

@@ -88,7 +88,7 @@ RSpec.describe "Admin game actions", type: :request do
     end
 
     it "creates a game that doesn't use food when the box is left alone" do
-      game = create_game("fed", {})
+      game = create_game("well-fed", {})
 
       expect(game.settings).to eq({ "uses_food" => false })
       expect(game).not_to be_uses_food

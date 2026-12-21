@@ -24,10 +24,24 @@ class Game < ApplicationRecord
   # a loop of creating and ending games.
   PLAYER_CREATIONS_PER_DAY = 5
 
-  # [T] The longest game name, and names that would clash with a route under
-  # /games (D-85). Checked only when a game is created.
-  NAME_MAX_LENGTH = 30
-  RESERVED_NAMES = %w[new].freeze
+  # [T] How long a new game's name may be (D-85). The minimum also keeps a
+  # name from clashing with a route under /games, such as /games/new.
+  NAME_LENGTH = 4..30
+
+  # Names a new game may not take, because they could pass for an official
+  # game or a page of the site, or bait a naive player (D-85). Compared after
+  # removing hyphens and digits, so "sys-admin" and "admin2" are caught too.
+  # Shorter words are left out: NAME_LENGTH already refuses them.
+  RESERVED_NAMES = %w[
+    abuse account accounts admin administrator admins announce announcement announcements anonymous
+    billing bonus championship contact default deity demo empire everyone example
+    forum free giveaway gods game games guest help helpdesk hostmaster info information invitation invite
+    launch league login logout mail maintenance manual moderator moderators news noreply notice null
+    official owner owners password passwords playempire pogo postmaster prize production
+    register registration reward rewards root rules sample security server signin signup staff staging status
+    superuser support sysadmin sysop system team test testing tournament tutorial
+    undefined update updates verified webmaster welcome winner wolfpack
+  ].freeze
 
   # Empire keeps its own copy of this in the clear, same as a country's.
   encrypts :deity_password
@@ -56,8 +70,7 @@ class Game < ApplicationRecord
   validates :name, presence: true, uniqueness: true, format: { with: /\A[a-z0-9][a-z0-9-]*\z/ }
   # On create only, so a game never fails to save because a word was added to
   # the list after it was named.
-  validates :name, length: { maximum: NAME_MAX_LENGTH }, exclusion: { in: RESERVED_NAMES, message: "is reserved" },
-                   on: :create
+  validates :name, length: { in: NAME_LENGTH }, on: :create
   validate :name_allowed, on: :create
   validates :status, inclusion: { in: STATUSES }
   validates :status_before_stop, inclusion: { in: %w[pending running] }, allow_nil: true
@@ -251,11 +264,16 @@ class Game < ApplicationRecord
 
   private
 
-  # The same word check as a player's display name (User#display_name_allowed).
+  # Refuses a reserved name, and runs the same word check as a player's
+  # display name (User#display_name_allowed).
   def name_allowed
     return if name.blank?
 
-    errors.add(:name, "is not allowed. Choose a different one.") if Masking.mask(name) != name
+    if RESERVED_NAMES.include?(name.delete("-0-9"))
+      errors.add(:name, "is reserved. Choose a different one.")
+    elsif Masking.mask(name) != name
+      errors.add(:name, "is not allowed. Choose a different one.")
+    end
   end
 
   def settings_are_an_object

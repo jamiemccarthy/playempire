@@ -263,7 +263,7 @@ RSpec.describe "Admin", type: :request do
     it "makes the same number of queries however many games are listed" do
       sign_in_as(admin)
       add_game = lambda do |n|
-        game = FactoryBot.create(:game, name: "game-#{n}", status: "running")
+        game = FactoryBot.create(:game, name: "listed-#{n}", status: "running")
         FactoryBot.create(:country, game: game, user: FactoryBot.create(:user))
         FactoryBot.create(:game_reservation, game: game)
       end

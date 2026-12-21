@@ -398,22 +398,38 @@ RSpec.describe Game, type: :model do
 
   # R-145
   describe "name rules for a new game" do
-    it "refuses a name longer than Game::NAME_MAX_LENGTH" do
-      game = FactoryBot.build(:game, name: "a" * (Game::NAME_MAX_LENGTH + 1))
+    it "refuses a name longer than Game::NAME_LENGTH allows" do
+      game = FactoryBot.build(:game, name: "a" * (Game::NAME_LENGTH.max + 1))
 
       expect(game).not_to be_valid
       expect(game.errors[:name]).to include(a_string_including("too long"))
     end
 
-    it "accepts a name of exactly Game::NAME_MAX_LENGTH" do
-      expect(FactoryBot.build(:game, name: "a" * Game::NAME_MAX_LENGTH)).to be_valid
-    end
-
-    it "refuses a name that would clash with a route under /games" do
-      game = FactoryBot.build(:game, name: "new")
+    it "refuses a name shorter than Game::NAME_LENGTH allows, such as the route name new" do
+      game = FactoryBot.build(:game, name: "a" * (Game::NAME_LENGTH.min - 1))
 
       expect(game).not_to be_valid
-      expect(game.errors[:name]).to include("is reserved")
+      expect(game.errors[:name]).to include(a_string_including("too short"))
+      expect(FactoryBot.build(:game, name: "new")).not_to be_valid
+    end
+
+    it "accepts names at both ends of Game::NAME_LENGTH" do
+      expect(FactoryBot.build(:game, name: "a" * Game::NAME_LENGTH.min)).to be_valid
+      expect(FactoryBot.build(:game, name: "a" * Game::NAME_LENGTH.max)).to be_valid
+    end
+
+    it "refuses a reserved name, also with hyphens or digits added" do
+      %w[official admin sys-admin play-empire admin2 test-1].each do |name|
+        game = FactoryBot.build(:game, name: name)
+
+        expect(game).not_to be_valid, "expected #{name} to be refused"
+        expect(game.errors[:name]).to include("is reserved. Choose a different one.")
+      end
+    end
+
+    it "accepts a name that only contains a reserved word" do
+      expect(FactoryBot.build(:game, name: "winter-empire")).to be_valid
+      expect(FactoryBot.build(:game, name: "testbed")).to be_valid
     end
 
     it "refuses a name containing a word on a moderation list, even joined by hyphens" do

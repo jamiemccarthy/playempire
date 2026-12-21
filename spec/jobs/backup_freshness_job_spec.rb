@@ -104,7 +104,7 @@ RSpec.describe BackupFreshnessJob, type: :job do
   # following one, so the check has to look back at last_update_at.
   it "checks the update that last ran while next_update_at names the following one" do
     ran = 10.minutes.ago
-    game = make_game(name: "eta", container_name: "playempire-game-7",
+    game = make_game(name: "eta-game", container_name: "playempire-game-7",
                      next_update_at: 5.minutes.from_now)
     game.update!(last_update_at: ran)
     since = (ran - 1.minute).strftime("%Y-%m-%dT%H:%M:%S")

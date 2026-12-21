@@ -79,7 +79,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 
 | Field | Type | Notes |
 |---|---|---|
-| `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param`. On create only: at most `Game::NAME_MAX_LENGTH`, not in `Game::RESERVED_NAMES`, and no word from either moderation list |
+| `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param`. On create only: a length in `Game::NAME_LENGTH`; not in `Game::RESERVED_NAMES` once hyphens and digits are removed; no word from either moderation list |
 | `status` | string | one of `Game::STATUSES`: `pending`, `running`, `stopped`, `finished` |
 | `status_before_stop` | string, nullable | `pending` or `running` while the game is `stopped`, so **admin start** can restore it; nil otherwise |
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
@@ -1764,7 +1764,8 @@ The code constant is the source. Refer to these by name.
 | `PlayerGameCreation::BOUNDS` | countries 1..20, width and height 16..128, update 10..10080 min, ETU 1..1000, BTUs 1..10000, reminder 0..10080 min | | a player's choices for a new game |
 | `PlayerGameCreation::SECTORS_PER_COUNTRY` | 100 | sectors | world a player's game needs per country |
 | `PlayerGameCreation::LATEST_START` | 30 | days | how far ahead a player can set the start |
-| `Game::NAME_MAX_LENGTH` / `RESERVED_NAMES` | 30 / `new` | characters | a new game's name |
+| `Game::NAME_LENGTH` | 4..30 | characters | a new game's name; the minimum also rules out `new` and other routes under `/games` |
+| `Game::RESERVED_NAMES` | names that could pass for an official game or a site page (`admin`, `official`, `empire`, `signup`, …) | | names a new game can't take, compared with hyphens and digits removed |
 | `GameContainers::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |
 | `GameProvisionJob::READY_WAIT` × `READY_ATTEMPTS` | 5 s × 24 | | waiting for a new container to accept connections |
 | `GameSetupJob` retry | 30 s × 5 | | gateway unavailable during setup |

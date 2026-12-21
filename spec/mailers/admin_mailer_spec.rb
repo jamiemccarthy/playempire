@@ -19,7 +19,7 @@ RSpec.describe AdminMailer, type: :mailer do
     crashed = FactoryBot.create(:game, name: "crashy", container_name: "empire-game-1",
                                        created_at: now - 3.weeks, set_up_at: now - 3.weeks)
     travel_to(now - 2.days) { ContainerRestart.record([ { name: "empire-game-1", restart_count: 2 } ]) }
-    travel_to(now - 10.days) { FactoryBot.create(:game, name: "old", status: "pending") }
+    travel_to(now - 10.days) { FactoryBot.create(:game, name: "older", status: "pending") }
     FactoryBot.create(:game, name: "fresh", status: "pending", created_at: now - 1.day)
     FactoryBot.create(:game, name: "begun", created_at: now - 3.days, set_up_at: now - 3.days, starts_at: now - 2.days)
     FactoryBot.create(:game, name: "done", status: "finished", created_at: now - 1.month, finished_at: now - 4.days)
