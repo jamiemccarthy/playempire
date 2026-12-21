@@ -1,18 +1,20 @@
 import { Controller } from "@hotwired/stimulus"
 
-const PICKER_STEP_MS = 5 * 60 * 1000
+// The same step as the start field's (GameOptions::DEFAULT_START_ROUNDING).
+const PICKER_STEP_MS = 10 * 60 * 1000
 
 // Records the browser's IANA time zone name (e.g. "America/New_York") in a
 // hidden field and names it in each time field's label, so the server can
 // read the datetime-local values the admin types as local time on the chosen
 // date.
 //
-// An empty time field is filled with the current local time, rounded up to
-// the next 5 minutes, when it gains focus, so the native picker opens there.
-// It is filled on focus rather than at page load so that a field the admin
-// never touches stays blank (blank means "start at once" / "no end") and the
-// value is never older than the moment they reached for it. A fill the admin
-// leaves unchanged is cleared again when focus leaves.
+// An empty end-time field is filled with the current local time, rounded up
+// to the next 10 minutes, when it gains focus, so the native picker opens
+// there. It is filled on focus rather than at page load so that a field never
+// touched stays blank (blank means "no end") and the value is never older
+// than the moment they reached for it. A fill left unchanged is cleared again
+// when focus leaves. The start field fills itself at page load instead
+// (start_time_controller.js).
 export default class extends Controller {
   static targets = ["field", "zone"]
 

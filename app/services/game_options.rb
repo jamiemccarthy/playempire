@@ -21,6 +21,10 @@ class GameOptions
   BACKUP_KEEP = "288"
   CONTINENT_SIZE = 30
   ISLAND_SIZE = 2
+  # [D] The new-game form's start time when it loads: this far ahead, rounded
+  # up to the next DEFAULT_START_ROUNDING. Set in the browser, in its zone.
+  DEFAULT_START_AHEAD = 1.hour
+  DEFAULT_START_ROUNDING = 10.minutes
   # A start time at most this far in the past means "start now", the same as a
   # blank one; further back it is refused, so the admin corrects it.
   PAST_START_LIMIT = 1.hour

@@ -43,6 +43,7 @@ require_relative "support/active_job"
 require_relative "support/capybara"
 require_relative "support/system_authentication_helpers"
 require_relative "support/play_page_helpers"
+require_relative "support/start_time_field_helpers"
 require_relative "support/empire_replies"
 require_relative "support/command_line_help_js"
 

@@ -24,29 +24,45 @@ RSpec.describe "The admin new-game form's time fields", type: :system do
   end
 
   # R-108
-  it "fills an empty field with the next 5 minutes on focus and clears an unchanged fill" do
-    field = find_field("Starts at (#{zone})")
+  it "fills an empty end field with the next 10 minutes on focus and clears an unchanged fill" do
+    field = find_field("Ends at (#{zone})")
     expect(field.value).to eq("")
 
     field.click
     wait = Time.current + Capybara.default_max_wait_time
-    sleep 0.05 while find_field("Starts at (#{zone})").value.empty? && Time.current < wait
-    value = find_field("Starts at (#{zone})").value
+    sleep 0.05 while find_field("Ends at (#{zone})").value.empty? && Time.current < wait
+    value = find_field("Ends at (#{zone})").value
     expect(value).to match(/\A\d{4}-\d\d-\d\dT\d\d:\d\d\z/)
-    expect(value[-2..].to_i % 5).to eq(0)
-    expect(minutes_from_now(value)).to be_between(-0.1, 5.1)
+    expect(value[-2..].to_i % 10).to eq(0)
+    expect(minutes_from_now(value)).to be_between(-0.1, 10.1)
 
-    find_field("Ends at (#{zone})").click
-    expect(page).to have_field("Starts at (#{zone})", with: "")
+    fill_in "Name", with: "alpha"
+    expect(page).to have_field("Ends at (#{zone})", with: "")
   end
 
   # R-108
   it "keeps a value the admin already typed" do
     fill_in "Name", with: "alpha"
-    page.execute_script("const f = document.getElementById('game_starts_at'); f.value = '2031-01-02T03:04'")
-    find_field("Starts at (#{zone})").click
+    page.execute_script("const f = document.getElementById('game_ends_at'); f.value = '2031-01-02T03:04'")
     find_field("Ends at (#{zone})").click
+    fill_in "Name", with: "alpha"
 
-    expect(page).to have_field("Starts at (#{zone})", with: "2031-01-02T03:04")
+    expect(page).to have_field("Ends at (#{zone})", with: "2031-01-02T03:04")
+  end
+
+  # R-150
+  it "loads the start an hour ahead, rounded up to 10 minutes, and lets the admin choose a past time or none" do
+    value = find_field("Starts at (#{zone})").value
+    expect(value[-2..].to_i % 10).to eq(0)
+    expect(minutes_from_now(value)).to be_between(59.0, 70.1)
+    expect(page).to have_css("#game_starts_at_from_now", text: /\A(1 hour|59 minutes) from now\z/)
+
+    set_start(minutes_after_this_minute(zone, -5))
+    expect(page).to have_css("#game_starts_at_from_now", text: /\A5 minutes ago\z/)
+    expect(start_valid?).to be(true)
+
+    set_start(nil)
+    expect(page).to have_css("#game_starts_at_from_now", exact_text: "", visible: :all)
+    expect(start_valid?).to be(true)
   end
 end

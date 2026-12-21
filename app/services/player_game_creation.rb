@@ -25,9 +25,16 @@ class PlayerGameCreation
   # game never finishes setting up.
   SECTORS_PER_COUNTRY = 100
 
-  # [T] How far ahead a player can schedule the start. A pending game holds a
-  # container and a slot, so a start far off would waste both.
+  # [T] How soon and how far ahead a player can schedule the start. A player
+  # must choose a time: there is no "start as soon as setup finishes". A
+  # pending game holds a container and a slot, so a start far off would waste
+  # both.
+  EARLIEST_START = 10.minutes
   LATEST_START = 30.days
+
+  # Allowance for the browser's clock and the time the request takes, so a
+  # start the form accepted as EARLIEST_START away isn't refused here.
+  START_CLOCK_SLACK = 1.minute
 
   # Postgres advisory lock key that serializes player game creation, so two
   # requests can't both read a count under a cap and both create a game.
@@ -74,7 +81,10 @@ class PlayerGameCreation
                   "Make the world bigger or choose fewer countries."
     end
 
-    if options.starts_at && options.starts_at > LATEST_START.from_now
+    # GameOptions stores a blank start, or one in the last hour, as nil.
+    if options.starts_at.nil? || options.starts_at < (EARLIEST_START - START_CLOCK_SLACK).from_now
+      refusals << "The start time must be at least #{EARLIEST_START.inspect} from now."
+    elsif options.starts_at > LATEST_START.from_now
       refusals << "The start time can be at most #{LATEST_START.inspect} from now."
     end
 

@@ -12,7 +12,15 @@ current should cite them.
 
 ---
 
-### 2026-12-21 — Players create their own games
+### 2026-12-21 — A player's game starts at least 10 minutes ahead
+A player could leave the start blank to start as soon as setup finished. The
+player's form now requires a start between `PlayerGameCreation::EARLIEST_START`
+and `LATEST_START` away, checked in the browser and on the server. Both
+new-game forms load the start an hour ahead, rounded up to 10 minutes, where
+it was blank until focused, and say under it how far off it is, rewritten
+each minute; the end field's fill on focus rounds to 10 minutes, not 5
+(D-85, R-108, R-141, R-150).
+
 Only admins could create games. Any signed-in player now can, from
 `/games/new`, within bounds on world size, countries and update speed, a
 per-player cap on pending or running games kept in

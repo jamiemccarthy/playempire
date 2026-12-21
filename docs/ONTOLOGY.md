@@ -622,10 +622,17 @@ IANA zone, which a Stimulus controller writes into a hidden `time_zone` field.
 The controller turns each into a UTC instant with that zone, so the offset in
 force on the chosen date applies. A time with a missing or unknown zone is
 refused, never read as UTC (`R-107`). [D] Each time field's label names the
-browser's zone. [D] An empty time field is filled with the current local time
-rounded up to the next 5 minutes when it gains focus, so the native picker
+browser's zone. [D] An empty end field is filled with the current local time
+rounded up to the next 10 minutes when it gains focus, so the native picker
 opens there; a field left alone stays blank, and a fill the admin did not
-change is cleared when focus leaves (`R-108`). [D] A blank `starts_at` means
+change is cleared when focus leaves (`R-108`). [D] The start field loads
+holding the local time `GameOptions::DEFAULT_START_AHEAD` from now, rounded
+up to the next `DEFAULT_START_ROUNDING`, on the admin's form and the
+player's; a re-rendered form keeps the submitted value. Below it, text says
+how far off the chosen time is ("7 minutes from now", "39 hours from now",
+"5 minutes ago"), in minutes under an hour, hours under 72 and days after
+that, each rounded down, and is rewritten at the start of every minute
+(`R-150`). [D] On the admin's form a blank `starts_at` means
 start now: the game goes running as soon as setup finishes. [D] So does a
 `starts_at` no more than `GameOptions::PAST_START_LIMIT` in the past, which
 `GameOptions` turns into a blank one; an earlier one is refused, and the
@@ -642,12 +649,18 @@ same in production and development (`R-74`).
 **player creates a game** — *Serves: G-8.* (D-85) `GamesController#create`
 → `PlayerGameCreation#call`, from `/games/new`, which uses the admin's form
 fields (`shared/_game_options_fields`), with `min`/`max` from
-`PlayerGameCreation::BOUNDS` and the ending rules in plain words.
+`PlayerGameCreation::BOUNDS` and the ending rules in plain words. The start
+field is required there, and a time sooner than `EARLIEST_START` or later
+than `LATEST_START` is marked invalid in the browser, which won't submit the
+form, with the reason under the field (`R-150`). A blank start, or one in the
+last hour that `GameOptions` stores blank, means no start time to a player,
+so it is refused.
 ```
 options = GameOptions.new(...)                     # same reading and checks as create game
 refuse unless each number is within PlayerGameCreation::BOUNDS          # R-141
 refuse unless world_x and world_y are even
 refuse unless world_x * world_y / 2 >= num_countries * SECTORS_PER_COUNTRY   # room for fairland
+refuse a blank starts_at, or one sooner than EARLIEST_START - START_CLOCK_SLACK from now   # R-141
 refuse a starts_at more than LATEST_START from now
 in one transaction, holding pg_advisory_xact_lock(LOCK_KEY):
   refuse if the user's pending or running games >= user.max_pending_or_running_games   # R-142
@@ -1763,7 +1776,10 @@ The code constant is the source. Refer to these by name.
 | `users.max_pending_or_running_games` default | 2 | games | one player's pending or running games; per user, from the console |
 | `PlayerGameCreation::BOUNDS` | countries 1..20, width and height 16..128, update 10..10080 min, ETU 1..1000, BTUs 1..10000, reminder 0..10080 min | | a player's choices for a new game |
 | `PlayerGameCreation::SECTORS_PER_COUNTRY` | 100 | sectors | world a player's game needs per country |
+| `PlayerGameCreation::EARLIEST_START` | 10 | minutes | how soon a player's game can start; a player must choose a start |
 | `PlayerGameCreation::LATEST_START` | 30 | days | how far ahead a player can set the start |
+| `PlayerGameCreation::START_CLOCK_SLACK` | 1 | minute | taken off `EARLIEST_START` on the server, for the browser's clock and the request's travel |
+| `GameOptions::DEFAULT_START_AHEAD` / `DEFAULT_START_ROUNDING` | 1 hour / 10 minutes | | the new-game form's start when it loads, on both forms |
 | `Game::NAME_LENGTH` | 4..30 | characters | a new game's name; the minimum also rules out `new` and other routes under `/games` |
 | `Game::RESERVED_NAMES` | names that could pass for an official game or a site page (`admin`, `official`, `empire`, `signup`, …) | | names a new game can't take, compared with hyphens and digits removed |
 | `GameContainers::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |

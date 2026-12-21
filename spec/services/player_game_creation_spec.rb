@@ -4,7 +4,7 @@ RSpec.describe PlayerGameCreation, type: :service do
   let(:user) { FactoryBot.create(:user) }
 
   def options(**overrides)
-    GameOptions.new(name: "mine-#{SecureRandom.hex(3)}", **overrides)
+    GameOptions.new(name: "mine-#{SecureRandom.hex(3)}", starts_at: 1.hour.from_now, **overrides)
   end
 
   def create(**overrides)
@@ -58,6 +58,19 @@ RSpec.describe PlayerGameCreation, type: :service do
       expect(refusal(world_x: 64, world_y: 32, num_countries: 10)).to be_nil
       expect(refusal(world_x: 64, world_y: 32, num_countries: 11))
         .to include("has 1024 sectors, too few for 11 countries, which need at least 1100")
+    end
+
+    it "refuses a blank start, and one in the last hour, which GameOptions stores blank" do
+      expect(refusal(starts_at: nil)).to include("The start time must be at least 10 minutes from now")
+      expect(refusal(starts_at: 30.minutes.ago)).to include("The start time must be at least 10 minutes from now")
+    end
+
+    it "refuses a start sooner than PlayerGameCreation::EARLIEST_START, less the clock slack" do
+      earliest = PlayerGameCreation::EARLIEST_START - PlayerGameCreation::START_CLOCK_SLACK
+
+      expect(refusal(starts_at: PlayerGameCreation::EARLIEST_START.from_now)).to be_nil
+      expect(refusal(starts_at: earliest.from_now + 1.second)).to be_nil
+      expect(refusal(starts_at: earliest.from_now - 1.second)).to include("at least 10 minutes from now")
     end
 
     it "refuses a start more than PlayerGameCreation::LATEST_START away" do

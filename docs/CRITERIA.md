@@ -58,7 +58,7 @@ table disagree.
 | R-21 | create-game options | the request writes a `pending` row and queues provisioning with the options; a duplicate name refused with an error the form shows, including one created between the check and the insert; provisioning writes the config files, builds the world with `files` and `fairland` only when the data volume has no `newcap_script`, creates a labeled container once, runs again until "Listening on", then queues setup | automated |
 | R-140 | the ship types file and the manual | `config/empire/ship_types` defines every ship type Empire's `ship.config` does, in every detail, except the one D-84 leaves out; neither it nor any manual page names that one | automated |
 | R-107 | a game created with a past `starts_at`; a local `starts_at` / `ends_at` with a browser zone name | a start more than `GameOptions::PAST_START_LIMIT` in the past is refused with a message saying to pick a later time or leave it blank, and no game is created; a start within that limit, or now, is stored blank, so the game starts once set up; a future start is kept; options rebuilt by `GameOptions.restore` keep the stored start; a local time is stored as the UTC instant that zone has on that date, including either side of a daylight-saving change; a missing or unknown zone is refused; the form keeps what was typed | automated |
-| R-108 | the new-game form in a browser | each time field's label names the browser's IANA zone; focusing an empty time field fills it with the current local time rounded up to the next 5 minutes; a field already holding a value keeps it; a fill left unchanged is cleared when focus leaves, so an untouched field still submits blank | automated |
+| R-108 | the new-game form in a browser | each time field's label names the browser's IANA zone; focusing an empty end field fills it with the current local time rounded up to the next 10 minutes; a field already holding a value keeps it; a fill left unchanged is cleared when focus leaves, so an untouched end field still submits blank | automated |
 | R-113 | a time on any page, player or admin | rendered as a `<time>` the browser rewrites into the viewer's zone, with UTC as the text without JavaScript (a time of day alone when asked for); the admin game page adds Rails' relative phrase; no view formats a time itself | automated |
 | R-76 | creating a game | provisioning reads `newcap_script` from the game's data volume and stores its capitals once as `planned_capitals`, refusing a count other than `num_countries`; setup reads them from there | automated |
 | R-74 | create game in production | config files reach the game's named config volume through a short-lived container; nothing is bind-mounted from the host; the container joins `EMPIRE_CONTAINER_NETWORK` when it is set and publishes a localhost port otherwise | automated |
@@ -86,7 +86,7 @@ table disagree.
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |
-| R-141 | a player's choices for a new game | each number outside `PlayerGameCreation::BOUNDS` is refused with its range; an odd width or height is refused; a world with fewer than `SECTORS_PER_COUNTRY` sectors per country is refused with the sectors it has and needs; a start more than `LATEST_START` away is refused; nothing is created | automated |
+| R-141 | a player's choices for a new game | each number outside `PlayerGameCreation::BOUNDS` is refused with its range; an odd width or height is refused; a world with fewer than `SECTORS_PER_COUNTRY` sectors per country is refused with the sectors it has and needs; a blank start, or one in the last hour, is refused, as is one sooner than `EARLIEST_START` less `START_CLOCK_SLACK` or more than `LATEST_START` away; nothing is created | automated |
 | R-142 | a player creating a game | refused once the games they created that are pending or running reach their `max_pending_or_running_games`; stopped and finished games and other players' games don't count; raising the column allows more | automated |
 | R-143 | a player creating a game when `Game::MAX_PENDING_OR_RUNNING_GAMES` games are pending or running | refused with "The server is full right now" | automated |
 | R-144 | a player who created `Game::PLAYER_CREATIONS_PER_DAY` games in 24 hours, ended or not | refused until one is older than 24 hours | automated |
@@ -95,6 +95,7 @@ table disagree.
 | R-147 | the creator of a game, not an admin | gets 404 from the admin game page, nations, schedule and finish, and can't read their running game's history | automated |
 | R-148 | an admin creating a game | recorded as its creator; none of a player's bounds or caps apply | automated |
 | R-149 | a pending game ended before it is ready | provisioning builds nothing, or stops a container it already created instead of starting it; setup doesn't begin, or leaves the game finished and not set up; no starting-soon reminder is mailed | automated |
+| R-150 | the new-game form's start field in a browser | loads holding the local time `GameOptions::DEFAULT_START_AHEAD` from now rounded up to `DEFAULT_START_ROUNDING`; below it says how far off the time is, rounded down, in minutes under an hour, hours under 72 and days after, or how long ago; on the player's form a time sooner than `PlayerGameCreation::EARLIEST_START` or later than `LATEST_START` is invalid, says why, and doesn't submit; on the admin's form a past time or a blank one is accepted | automated |
 
 ### Output, play and history
 
@@ -228,6 +229,7 @@ R-69 has not been assigned.
 | U-2 | While a question is open, the Send area shows the running command, Empire's question, and its plain-English meaning, and the button reads Answer | automated |
 | U-3 | Panes show real data on load, not a stuck "Loading…" | manual — load the play page against a development game |
 | U-4 | New UI uses only `--pe-*` tokens and the patterns in `docs/STYLEGUIDE.md` | manual — review against the styleguide |
+| U-5 | The text under the new-game form's start field changes as each minute passes, and on the player's form a time that falls under 10 minutes away becomes invalid without anything being typed | manual — leave `/games/new` open across a minute boundary with a start 10 or 11 minutes ahead |
 
 ## X — experience
 

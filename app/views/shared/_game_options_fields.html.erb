@@ -12,6 +12,18 @@
   # A choice is either a stored value or a [label, value] pair.
   rule_label = ->(value) { Array(ending_rule_choices.find { |choice| Array(choice).last == value }).first }
   time_actions = "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release"
+  # The start field fills itself when the page loads and says how far off it
+  # is (start_time_controller.js); on the player's form it also refuses a time
+  # outside EARLIEST_START..LATEST_START.
+  start_time_data = {
+    controller: "start-time",
+    start_time_default_ahead_minutes_value: GameOptions::DEFAULT_START_AHEAD.in_minutes.to_i,
+    start_time_round_minutes_value: GameOptions::DEFAULT_START_ROUNDING.in_minutes.to_i
+  }
+  if bounds
+    start_time_data[:start_time_min_ahead_minutes_value] = PlayerGameCreation::EARLIEST_START.in_minutes.to_i
+    start_time_data[:start_time_max_ahead_minutes_value] = PlayerGameCreation::LATEST_START.in_minutes.to_i
+  end
 %>
 
 <div>
@@ -74,11 +86,18 @@
   <p class="pe-field-hint">On, people eat, and a sector without enough food starves at the next update. Off, nobody eats or starves. Fixed for the game's life.</p>
 </div>
 
-<div>
+<%= tag.div data: start_time_data do %>
   <%= form.label :starts_at do %>Starts at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= values[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
-  <%= form.datetime_local_field :starts_at, value: values[:starts_at], data: { action: time_actions } %>
-  <p class="pe-field-hint">Leave blank to start as soon as setup finishes. A time within the last hour also starts it then; an earlier time is refused.<% if bounds %> At most <%= PlayerGameCreation::LATEST_START.inspect %> from now.<% end %></p>
-</div>
+  <%= form.datetime_local_field :starts_at, value: values[:starts_at], required: bounds.present?,
+        aria: { describedby: "game_starts_at_from_now" },
+        data: { start_time_target: "input", action: "input->start-time#refresh change->start-time#refresh" } %>
+  <p class="pe-field-hint" id="game_starts_at_from_now" data-start-time-target="description"></p>
+  <% if bounds %>
+    <p class="pe-field-hint">At least <%= PlayerGameCreation::EARLIEST_START.inspect %> and at most <%= PlayerGameCreation::LATEST_START.inspect %> from now.</p>
+  <% else %>
+    <p class="pe-field-hint">Clear it to start as soon as setup finishes. A time within the last hour also starts it then; an earlier time is refused.</p>
+  <% end %>
+<% end %>
 
 <div>
   <%= form.label :ends_at do %>Ends at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= values[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
