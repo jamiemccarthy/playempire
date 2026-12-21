@@ -819,6 +819,7 @@ creator of a pending or running game.
 ```
 game = the creator's own game by name, else 404             # an admin who isn't the creator gets 404 too
 reason = the reason given, or "Ended by the player who created it."
+refuse a reason either moderation list masks              # it is shown publicly and mailed to every player
 GameEnder#declare(reason, by: the creator)                  # a pending game finishes with no standings; anything else is refused
 ```
 A pending game may still be provisioning or being set up when it is ended.

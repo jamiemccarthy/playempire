@@ -36,6 +36,18 @@ RSpec.describe "The creator ending their game", type: :request do
     expect(game.reload.ending_reason).to eq("Nobody came")
   end
 
+  it "refuses a reason containing a word on a moderation list, and leaves the game running" do
+    Word.create!(kind: :serious, word: "bastard")
+    game = FactoryBot.create(:game, created_by: creator, status: "running", set_up_at: Time.current)
+    sign_in_as(creator)
+
+    post game_ending_path(game), params: { ending: { reason: "You bastard" } }
+
+    expect(response).to redirect_to(game_path(game))
+    expect(flash[:alert]).to include("isn't allowed")
+    expect(game.reload).to be_running
+  end
+
   it "finishes a pending game with no standings, without reading the world" do
     game = FactoryBot.create(:game, created_by: creator, status: "pending")
     sign_in_as(creator)

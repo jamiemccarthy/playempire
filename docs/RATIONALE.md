@@ -478,5 +478,6 @@ finishes, and its history becomes public.
 | Using a game they created to see the deity's view | the creator gets no admin power; admin pages 404 for them | R-147 |
 | Ending someone else's game | only the creator's own games are found; anyone else gets 404 | R-146 |
 | An offensive game name | new names checked against both moderation lists | R-145 |
+| An offensive ending reason, shown on the public game page and mailed to every player | a creator's reason checked against both moderation lists | R-146 |
 | Turning a compromised game server against the app or the host | game containers on their own internal network with no host address on it; unprivileged; no shell in the image | R-85, R-87, R-88 |
 | Escaping the container template | only the game-containers service has the Docker socket; it takes a game id and checked data, never an image, command, mount or capability, and builds every setting itself | R-89 |
