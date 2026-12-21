@@ -13,7 +13,7 @@ class GameOptions
     uses_food: false,
     update_minutes: 10,
     num_countries: 10,
-    reminder_offset_minutes: 1440
+    reminder_offset_minutes: 240
   }.freeze
 
   PRIVNAME = "playempire"

@@ -629,8 +629,8 @@ change is cleared when focus leaves (`R-108`). [D] The start field loads
 holding the local time `GameOptions::DEFAULT_START_AHEAD` from now, rounded
 up to the next `DEFAULT_START_ROUNDING`, on the admin's form and the
 player's; a re-rendered form keeps the submitted value. Below it, text says
-how far off the chosen time is ("7 minutes from now", "39 hours from now",
-"5 minutes ago"), in minutes under an hour, hours under 72 and days after
+how far off the chosen time is ("95 minutes from now", "39 hours from now",
+"5 minutes ago"), in minutes up to two hours, hours under 72 and days after
 that, each rounded down, and is rewritten at the start of every minute
 (`R-150`). [D] On the admin's form a blank `starts_at` means
 start now: the game goes running as soon as setup finishes. [D] So does a
@@ -722,7 +722,11 @@ active reservation with no `reminded_at`, then stamp it.
 return unless pending and starts_at past
 for each active reservation: claim country(user, reservation.country_name); a failure is logged and skipped
 status = running
+for each active reservation: mail game_started   # their country and the play link, or how to join (R-151)
 ```
+The status changes before the mail, so a retry returns at the first line
+and mails no one twice. A game whose start comes sooner after setup than its
+`reminder_offset_minutes` sends no reminder, only this mail.
 
 **claim country** — *Serves: G-3, G-8.* `CountryClaim#call`.
 ```
@@ -1737,7 +1741,7 @@ through the player's own session instead.
 |---|---|---|---|
 | `GameProvisionJob` | after create; again while the container boots | the game-containers service | config files, container, `container_name`, `empire_host` |
 | `GameSetupJob` | after the container is ready | deity session | countries, game |
-| `GameStartJob` | at `starts_at` | reservations; deity session through claim | countries, game status |
+| `GameStartJob` | at `starts_at` | reservations; deity session through claim | countries, game status, started mail |
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
 | `GameStatusRefreshJob` | every minute for games whose update is due; hourly for all | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at`; the game clock; queues `StarvationReadJob` when the turn advances |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
@@ -1763,7 +1767,7 @@ The code constant is the source. Refer to these by name.
 
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
-| `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, no food, 10 min updates, 10 countries, 1440 min reminder | | a new game's defaults |
+| `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, no food, 10 min updates, 10 countries, 240 min reminder | | a new game's defaults |
 | `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
 | `GameOptions::CONTINENT_SIZE` / `ISLAND_SIZE` | 30 / 2 | sectors | fairland |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
@@ -1778,7 +1782,7 @@ The code constant is the source. Refer to these by name.
 | `PlayerGameCreation::SECTORS_PER_COUNTRY` | 100 | sectors | world a player's game needs per country |
 | `PlayerGameCreation::EARLIEST_START` | 10 | minutes | how soon a player's game can start; a player must choose a start |
 | `PlayerGameCreation::LATEST_START` | 30 | days | how far ahead a player can set the start |
-| `PlayerGameCreation::START_CLOCK_SLACK` | 1 | minute | taken off `EARLIEST_START` on the server, for the browser's clock and the request's travel |
+| `PlayerGameCreation::START_CLOCK_SLACK` | 15 | seconds | taken off `EARLIEST_START` on the server, for the browser's clock and the request's travel |
 | `GameOptions::DEFAULT_START_AHEAD` / `DEFAULT_START_ROUNDING` | 1 hour / 10 minutes | | the new-game form's start when it loads, on both forms |
 | `Game::NAME_LENGTH` | 4..30 | characters | a new game's name; the minimum also rules out `new` and other routes under `/games` |
 | `Game::RESERVED_NAMES` | names that could pass for an official game or a site page (`admin`, `official`, `empire`, `signup`, …) | | names a new game can't take, compared with hyphens and digits removed |

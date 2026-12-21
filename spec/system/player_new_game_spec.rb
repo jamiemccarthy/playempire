@@ -48,13 +48,15 @@ RSpec.describe "A player creating and ending a game", type: :system do
       value = find_field("Starts at (#{zone})").value
       expect(value[-2..].to_i % 10).to eq(0)
       expect((Time.find_zone(zone).parse(value) - Time.current) / 60).to be_between(59.0, 70.1)
-      expect(description).to have_text(/\A(1 hour|59 minutes) from now\z/)
+      expect(description).to have_text(/\A(59|6\d|70) minutes from now\z/)
       expect(start_valid?).to be(true)
     end
 
-    it "says how far off a time is in minutes, hours or days" do
+    it "says how far off a time is in minutes up to two hours, then hours, then days" do
       {
         8 => "7 minutes from now",
+        121 => "120 minutes from now",
+        122 => "2 hours from now",
         (10 * 60) + 1 => "10 hours from now",
         (39 * 60) + 1 => "39 hours from now",
         (5 * 24 * 60) + 1 => "5 days from now"

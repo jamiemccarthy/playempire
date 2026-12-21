@@ -55,7 +55,7 @@ RSpec.describe "The admin new-game form's time fields", type: :system do
     value = find_field("Starts at (#{zone})").value
     expect(value[-2..].to_i % 10).to eq(0)
     expect(minutes_from_now(value)).to be_between(59.0, 70.1)
-    expect(page).to have_css("#game_starts_at_from_now", text: /\A(1 hour|59 minutes) from now\z/)
+    expect(page).to have_css("#game_starts_at_from_now", text: /\A(59|6\d|70) minutes from now\z/)
 
     set_start(minutes_after_this_minute(zone, -5))
     expect(page).to have_css("#game_starts_at_from_now", text: /\A5 minutes ago\z/)

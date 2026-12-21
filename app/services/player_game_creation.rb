@@ -34,7 +34,7 @@ class PlayerGameCreation
 
   # Allowance for the browser's clock and the time the request takes, so a
   # start the form accepted as EARLIEST_START away isn't refused here.
-  START_CLOCK_SLACK = 1.minute
+  START_CLOCK_SLACK = 15.seconds
 
   # Postgres advisory lock key that serializes player game creation, so two
   # requests can't both read a count under a cap and both create a game.

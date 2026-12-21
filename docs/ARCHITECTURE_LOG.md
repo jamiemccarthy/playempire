@@ -18,8 +18,10 @@ player's form now requires a start between `PlayerGameCreation::EARLIEST_START`
 and `LATEST_START` away, checked in the browser and on the server. Both
 new-game forms load the start an hour ahead, rounded up to 10 minutes, where
 it was blank until focused, and say under it how far off it is, rewritten
-each minute; the end field's fill on focus rounds to 10 minutes, not 5
-(D-85, R-108, R-141, R-150).
+each minute; the end field's fill on focus rounds to 10 minutes, not 5.
+The default reminder moved from 24 hours before the start to 4, and
+`GameStartJob` now mails each player who reserved when the game starts
+(D-85, R-108, R-141, R-150, R-151).
 
 Only admins could create games. Any signed-in player now can, from
 `/games/new`, within bounds on world size, countries and update speed, a

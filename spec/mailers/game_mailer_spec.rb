@@ -1,6 +1,32 @@
 require "rails_helper"
 
 RSpec.describe GameMailer, type: :mailer do
+  # R-151
+  describe "#game_started" do
+    let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", starts_at: 1.minute.ago) }
+    let(:ada) { FactoryBot.create(:user) }
+    let!(:reservation) { FactoryBot.create(:game_reservation, game: game, user: ada, country_name: "Freedonia") }
+
+    it "names the player's country and links to the play page" do
+      FactoryBot.create(:country, game: game, number: 1, name: "Freedonia", user: ada)
+
+      mail = GameMailer.with(reservation: reservation).game_started
+
+      expect(mail.to).to eq([ ada.email_address ])
+      expect(mail.subject).to eq("alpha has started")
+      expect(mail.text_part.body.to_s).to include("You're playing Freedonia.")
+      expect(mail.text_part.body.to_s).to match(%r{https?://[^/\s]+/games/alpha/play\b})
+      expect(mail.html_part.body.to_s).to match(%r{href="https?://[^/"]+/games/alpha/play"})
+    end
+
+    it "says how to join when the reserved country couldn't be set up" do
+      mail = GameMailer.with(reservation: reservation).game_started
+
+      expect(mail.text_part.body.to_s).to include("The country you reserved, Freedonia, couldn't be set up for you")
+      expect(mail.text_part.body.to_s).to match(%r{https?://[^/\s]+/games/alpha\s*\z})
+    end
+  end
+
   # R-135
   describe "#game_finished" do
     let(:game) do

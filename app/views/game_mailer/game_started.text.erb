@@ -1,0 +1,11 @@
+The game <%= @game.name %> has started.
+
+<% if @country -%>
+You're playing <%= @country.name %>.
+
+Play: <%= game_play_url(@game) %>
+<% else -%>
+The country you reserved, <%= @reservation.country_name %>, couldn't be set up for you. You can still join from the game's page until a country leaves sanctuary.
+
+The game's page: <%= game_url(@game) %>
+<% end -%>

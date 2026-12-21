@@ -70,3 +70,37 @@ RSpec.describe GameStartJob, type: :job do
     expect(country.reload.user_id).to be_nil
   end
 end
+
+# R-151
+RSpec.describe GameStartJob, "mailing players", type: :job do
+  include ActiveJob::TestHelper
+
+  let(:game) do
+    FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current, starts_at: 1.minute.ago)
+  end
+  let(:ada) { FactoryBot.create(:user) }
+  let(:bea) { FactoryBot.create(:user) }
+
+  before do
+    FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1", capital_x: 32, capital_y: 12)
+    allow(EmpireGateway).to receive(:open_session).and_return({ "id" => "sess-1" })
+    allow(EmpireGateway).to receive(:close_session).and_return(true)
+    allow(EmpireGateway).to receive(:run_command).and_return({ "lines" => [], "prompt" => { "type" => "command" } })
+  end
+
+  it "mails each player with an active reservation that the game started, once" do
+    FactoryBot.create(:game_reservation, game: game, user: ada, country_name: "Freedonia")
+    FactoryBot.create(:game_reservation, game: game, user: bea, country_name: "Sylvania").cancel!
+
+    expect { described_class.perform_now(game) }
+      .to have_enqueued_mail(GameMailer, :game_started).once
+    expect { described_class.perform_now(game) }.not_to have_enqueued_mail(GameMailer, :game_started)
+  end
+
+  it "mails no one for a game that isn't due" do
+    FactoryBot.create(:game_reservation, game: game, user: ada, country_name: "Freedonia")
+    game.update!(starts_at: 1.hour.from_now)
+
+    expect { described_class.perform_now(game) }.not_to have_enqueued_mail(GameMailer, :game_started)
+  end
+end

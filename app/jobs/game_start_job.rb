@@ -11,6 +11,10 @@
 # The game's status moves from pending to running regardless of how many
 # reservations converted. A game with no reservations still starts — the
 # countries are there for anyone to claim the ordinary way.
+#
+# Once the game is running, each player who reserved a seat is mailed that it
+# has started. The status changes first, so a retry of this job returns
+# before mailing anyone twice.
 class GameStartJob < ApplicationJob
   queue_as :default
 
@@ -20,9 +24,16 @@ class GameStartJob < ApplicationJob
     convert_reservations(game)
     game.update!(status: "running")
     Rails.logger.info("[game-start] #{game.name} is now running")
+    mail_players(game)
   end
 
   private
+
+  def mail_players(game)
+    game.game_reservations.active.find_each do |reservation|
+      GameMailer.with(reservation: reservation).game_started.deliver_later
+    end
+  end
 
   def convert_reservations(game)
     game.game_reservations.active.includes(:user).find_each do |reservation|

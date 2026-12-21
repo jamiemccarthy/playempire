@@ -117,5 +117,5 @@
   <%= form.label :reminder_offset_minutes, "Reminder offset (minutes before start)" %>
   <%= form.number_field :reminder_offset_minutes, value: val.call(:reminder_offset_minutes),
         min: min_for.call(:reminder_offset_minutes, 0), max: max_for.call(:reminder_offset_minutes), required: true %>
-  <p class="pe-field-hint">Players get one email this many minutes before the game starts. Default is 1440 (24 hours).</p>
+  <p class="pe-field-hint">Players who reserved a country get one email this many minutes before the game starts, and another when it starts. Default is <%= GameOptions::DEFAULTS[:reminder_offset_minutes] %> (<%= pluralize(GameOptions::DEFAULTS[:reminder_offset_minutes] / 60, "hour") %>). A game that starts sooner than this after it is set up sends only the second.</p>
 </div>

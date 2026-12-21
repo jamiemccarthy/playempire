@@ -72,7 +72,7 @@ export default class extends Controller {
   }
 }
 
-// "less than a minute from now", "7 minutes from now", "39 hours from now",
+// "less than a minute from now", "95 minutes from now", "39 hours from now",
 // "12 days from now"; "5 minutes ago" for a time already past. Each figure is
 // rounded down, so a time 9 minutes 50 seconds off reads "9 minutes".
 function relativeText(date, now) {
@@ -84,10 +84,10 @@ function relativeText(date, now) {
   return `${durationText(minutes)} ${suffix}`
 }
 
-// Minutes under an hour, hours under 72, days after that.
+// Minutes up to two hours, hours under 72, days after that.
 function durationText(minutes) {
   const plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`
-  if (minutes < 60) return plural(minutes, "minute")
+  if (minutes <= 120) return plural(minutes, "minute")
   if (minutes < 72 * 60) return plural(Math.floor(minutes / 60), "hour")
   return plural(Math.floor(minutes / (24 * 60)), "day")
 }
