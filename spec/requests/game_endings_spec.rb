@@ -48,6 +48,19 @@ RSpec.describe "The creator ending their game", type: :request do
     expect(game.reload).to be_running
   end
 
+  it "refuses a long reason whose truncation would form a word on a moderation list" do
+    Word.create!(kind: :serious, word: "bastard")
+    game = FactoryBot.create(:game, created_by: creator, status: "running", set_up_at: Time.current)
+    sign_in_as(creator)
+    # Truncated to REASON_MAX_LENGTH, this ends "bastard...", which the list matches.
+    reason = "#{"x" * (GameEndingsController::REASON_MAX_LENGTH - 11)} bastardly words"
+
+    post game_ending_path(game), params: { ending: { reason: reason } }
+
+    expect(flash[:alert]).to include("isn't allowed")
+    expect(game.reload).to be_running
+  end
+
   it "finishes a pending game with no standings, without reading the world" do
     game = FactoryBot.create(:game, created_by: creator, status: "pending")
     sign_in_as(creator)

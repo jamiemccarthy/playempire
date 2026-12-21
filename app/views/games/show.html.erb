@@ -173,7 +173,7 @@
         <%= form_with url: game_ending_path(@game), method: :post, scope: :ending, local: true do |f| %>
           <div>
             <%= f.label :reason, "Reason (shown on the game page)" %>
-            <%= f.text_field :reason, maxlength: 200, autocomplete: "off" %>
+            <%= f.text_field :reason, maxlength: GameEndingsController::REASON_MAX_LENGTH, autocomplete: "off" %>
           </div>
           <%= f.submit "End this game", class: "pe-btn pe-btn-danger",
                 data: { turbo_confirm: "End #{@game.name} for everyone? This can't be undone." } %>
