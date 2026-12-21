@@ -275,10 +275,24 @@ RSpec.describe GameEnder, type: :service do
       expect(game.standings).to be_nil
     end
 
-    it "refuses a game that isn't running" do
-      game.update!(status: "pending")
+    it "refuses a game that is neither pending nor running" do
+      game.update!(status: "stopped", status_before_stop: "running")
 
-      expect { GameEnder.new(game).declare(reason: "x", by: admin) }.to raise_error(ArgumentError, /not running/)
+      expect { GameEnder.new(game).declare(reason: "x", by: admin) }
+        .to raise_error(ArgumentError, /not pending or running/)
+    end
+
+    it "finishes a pending game with no standings, without reading the world" do
+      game.update!(status: "pending")
+      allow(EmpireGateway).to receive(:capture_world)
+
+      GameEnder.new(game).declare(reason: "Called off", by: admin)
+
+      game.reload
+      expect(game).to be_finished
+      expect(game.standings).to be_nil
+      expect(game.finished_by).to eq(admin)
+      expect(EmpireGateway).not_to have_received(:capture_world)
     end
   end
 

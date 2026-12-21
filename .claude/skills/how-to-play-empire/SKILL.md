@@ -741,6 +741,20 @@ missions against it. Nothing enforces a declaration: attacking needs none, so
 an ally can attack you without changing its relation first. Full mechanical
 effects of each level are in `references/diplomacy-and-communication.md`.
 
+## Creating and ending a game
+
+Any signed-in player can create a game: "Create a game" on the games list
+opens the same choices an admin has (size, speed, start and end times,
+blitz, food), within limits the form states: at most 20 countries, a world
+at most 128×128 with even sides and room for every country, and updates at
+least 10 minutes apart. A player can have two games they created pending or
+running at once (an admin can raise that for one player), and the site as a
+whole has a cap. A new game takes a few minutes to be set up before it shows
+in the list or takes reservations. Its creator plays in it like anyone else,
+with no deity view, and can end it from its page under "Your game"; ending
+it finishes it for everyone and frees the slot. Rules and numbers: D-85 in
+`docs/RATIONALE.md`.
+
 ## The play screen
 
 Players use Empire through a web page: a sidebar of panes (game clock,

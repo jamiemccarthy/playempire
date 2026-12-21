@@ -89,4 +89,17 @@ RSpec.describe User, type: :model do
       expect(users.last.last_active_at).to be_within(1.second).of(2.days.ago)
     end
   end
+
+  describe "max_pending_or_running_games" do
+    it "defaults to 2" do
+      expect(FactoryBot.create(:user).max_pending_or_running_games).to eq(2)
+    end
+
+    it "refuses a negative number" do
+      user = FactoryBot.build(:user, max_pending_or_running_games: -1)
+
+      expect(user).not_to be_valid
+      expect(user.errors[:max_pending_or_running_games]).to be_present
+    end
+  end
 end

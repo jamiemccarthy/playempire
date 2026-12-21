@@ -395,4 +395,52 @@ RSpec.describe Game, type: :model do
       expect(game.last_command_at).to be_nil
     end
   end
+
+  # R-145
+  describe "name rules for a new game" do
+    it "refuses a name longer than Game::NAME_MAX_LENGTH" do
+      game = FactoryBot.build(:game, name: "a" * (Game::NAME_MAX_LENGTH + 1))
+
+      expect(game).not_to be_valid
+      expect(game.errors[:name]).to include(a_string_including("too long"))
+    end
+
+    it "accepts a name of exactly Game::NAME_MAX_LENGTH" do
+      expect(FactoryBot.build(:game, name: "a" * Game::NAME_MAX_LENGTH)).to be_valid
+    end
+
+    it "refuses a name that would clash with a route under /games" do
+      game = FactoryBot.build(:game, name: "new")
+
+      expect(game).not_to be_valid
+      expect(game.errors[:name]).to include("is reserved")
+    end
+
+    it "refuses a name containing a word on a moderation list, even joined by hyphens" do
+      Word.create!(kind: :serious, word: "bastard")
+      game = FactoryBot.build(:game, name: "the-bastard-war")
+
+      expect(game).not_to be_valid
+      expect(game.errors[:name]).to include("is not allowed. Choose a different one.")
+    end
+
+    it "still saves an existing game whose name was later added to a list" do
+      game = FactoryBot.create(:game, name: "darn")
+      Word.create!(kind: :replaceable, word: "darn")
+
+      game.turn = 4
+      expect(game.save).to be(true)
+    end
+  end
+
+  describe ".pending_or_running" do
+    it "returns exactly the pending and running games" do
+      pending_game = FactoryBot.create(:game, status: "pending")
+      running = FactoryBot.create(:game, status: "running")
+      FactoryBot.create(:game, status: "stopped", status_before_stop: "running")
+      FactoryBot.create(:game, status: "finished", finished_at: Time.current)
+
+      expect(Game.pending_or_running).to contain_exactly(pending_game, running)
+    end
+  end
 end

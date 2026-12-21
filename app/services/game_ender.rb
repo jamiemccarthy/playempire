@@ -8,8 +8,8 @@
 # The three rules:
 #   * scheduled       — the game's schedule has a `until T` and T has passed.
 #   * last_standing   — one country is the only one still holding sectors.
-#   * admin_declared  — only an admin finishes the game, through #declare,
-#                       which works under any rule.
+#   * admin_declared  — only an admin or the game's creator finishes the
+#                       game, through #declare, which works under any rule.
 #
 # The service is called every minute from GameEvaluationJob, which matches any
 # game's update pace (D-31). It reads the world through the
@@ -43,13 +43,14 @@ class GameEnder
     end
   end
 
-  # An admin's ending (D-30): the reason they gave, standings read the same
-  # way as the evaluator's, and which admin it was. Works whatever the ending
-  # rule.
+  # An ending by an admin (D-30) or by the game's creator (D-85): the reason
+  # they gave, standings read the same way as the evaluator's, and who it
+  # was. Works whatever the ending rule. A pending game has no world to read,
+  # so it finishes with no standings.
   def declare(reason:, by:)
-    raise ArgumentError, "#{game.name} is not running" unless game.running?
+    raise ArgumentError, "#{game.name} is not pending or running" unless game.running? || game.pending?
 
-    game.finish!(reason: reason, standings: final_standings, by: by)
+    game.finish!(reason: reason, standings: game.running? ? final_standings : nil, by: by)
     note "declared finished by user #{by.id}: #{reason}"
     true
   end

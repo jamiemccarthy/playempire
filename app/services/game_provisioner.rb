@@ -22,9 +22,13 @@ class GameProvisioner
   end
 
   def call
+    return if ended?
+
     render_config_files
     create_world
     create_container
+    return if ended?
+
     @container_manager.start(container_id: container_name)
     raise NotReady, "container #{container_name} is not accepting connections yet" unless container_ready?
 
@@ -92,6 +96,17 @@ class GameProvisioner
       capitals.each { |capital| game.planned_capitals.create!(number: capital.number, x: capital.x, y: capital.y) }
     end
     note "stored #{capitals.size} capitals"
+  end
+
+  # The player who created a pending game can end it while this is still
+  # running (D-85). Reads the row fresh, and stops any container already
+  # recorded, so an ended game is never left with one running.
+  def ended?
+    return false unless game.reload.finished?
+
+    GameContainerStopJob.perform_later(game) if game.container_name
+    note "game was ended before provisioning finished"
+    true
   end
 
   def container_ready?

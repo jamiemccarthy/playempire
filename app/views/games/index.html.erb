@@ -8,6 +8,8 @@
   <main>
     <h1>Games</h1>
 
+    <p><%= link_to "Create a game", new_game_path, class: "pe-link-nav" %></p>
+
     <% if @pending_games.empty? && @running_games.empty? && @finished_games.empty? %>
       <p>No game is running yet.</p>
     <% end %>

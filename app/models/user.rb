@@ -11,6 +11,10 @@ class User < ApplicationRecord
   has_many :countries, dependent: :nullify
   has_many :games, through: :countries
   has_many :game_reservations, dependent: :destroy
+  # Games this user created, as an admin or a player (D-85). `nullify`, the
+  # same as the foreign key: a game outlives the account that made it.
+  has_many :created_games, class_name: "Game", foreign_key: :created_by_id,
+                           inverse_of: :created_by, dependent: :nullify
   has_many :initiated_blocks, class_name: "Block", foreign_key: :blocker_id, dependent: :destroy
   has_many :received_blocks, class_name: "Block", foreign_key: :blocked_id, dependent: :destroy
 
@@ -24,6 +28,10 @@ class User < ApplicationRecord
   validates :email_address_id, uniqueness: true
 
   validates :password, length: { minimum: 8 }, if: -> { password.present? }
+
+  # How many of the games this user created may be pending or running at once
+  # (D-85). The column defaults to 2; change it per user from the console.
+  validates :max_pending_or_running_games, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   # [T] The public name a player gives themselves, shown on the forum. Set once
   # by the player (AccountsController refuses a second time); only an admin

@@ -40,7 +40,11 @@
       <% end %>
     </dl>
 
-    <% if @game.pending? %>
+    <% if @game.pending? && !@game.set_up? %>
+      <p class="pe-game-show__detail">This game is still being set up. Reservations open once its world is built.</p>
+    <% end %>
+
+    <% if @game.pending? && @game.set_up? %>
       <section class="pe-game-show__section">
         <h2>Reservations</h2>
         <p class="pe-game-show__detail">
@@ -158,6 +162,23 @@
           </ol>
         </section>
       <% end %>
+    <% end %>
+
+    <%# The player who created the game can end it (D-85); admins end games
+        from the admin page. %>
+    <% if @created_by_me && (@game.pending? || @game.running?) %>
+      <section class="pe-game-show__section">
+        <h2>Your game</h2>
+        <p class="pe-game-show__detail">You created this game. Ending it finishes it for everyone and frees your slot.</p>
+        <%= form_with url: game_ending_path(@game), method: :post, scope: :ending, local: true do |f| %>
+          <div>
+            <%= f.label :reason, "Reason (shown on the game page)" %>
+            <%= f.text_field :reason, maxlength: 200, autocomplete: "off" %>
+          </div>
+          <%= f.submit "End this game", class: "pe-btn pe-btn-danger",
+                data: { turbo_confirm: "End #{@game.name} for everyone? This can't be undone." } %>
+        <% end %>
+      </section>
     <% end %>
   </main>
 </div>

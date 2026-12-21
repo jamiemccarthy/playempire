@@ -1,0 +1,145 @@
+require "rails_helper"
+
+RSpec.describe PlayerGameCreation, type: :service do
+  let(:user) { FactoryBot.create(:user) }
+
+  def options(**overrides)
+    GameOptions.new(name: "mine-#{SecureRandom.hex(3)}", **overrides)
+  end
+
+  def create(**overrides)
+    described_class.new(user: user, options: options(**overrides)).call
+  end
+
+  def refusal(**overrides)
+    create(**overrides)
+    nil
+  rescue PlayerGameCreation::Refused => e
+    e.message
+  end
+
+  # R-141
+  describe "bounds on the player's choices" do
+    {
+      num_countries: [ 20, 21 ],
+      update_minutes: [ 10, 9 ],
+      etu_per_update: [ 1000, 1001 ],
+      max_btus: [ 10_000, 10_001 ],
+      reminder_offset_minutes: [ 10_080, 10_081 ]
+    }.each do |attr, (inside, outside)|
+      it "accepts #{attr} #{inside} and refuses #{outside}" do
+        base = attr == :num_countries ? { world_x: 128, world_y: 128 } : {}
+
+        expect(refusal(**base, attr => inside)).to be_nil
+        expect(refusal(**base, attr => outside)).to include("from #{PlayerGameCreation::BOUNDS.fetch(attr).min} to")
+      end
+    end
+
+    it "refuses an update every more than a week" do
+      expect(refusal(update_minutes: 10_081)).to include("Minutes between updates must be from 10 to 10080")
+    end
+
+    it "accepts a 128×128 world and refuses one wider or taller" do
+      expect(refusal(world_x: 128, world_y: 128)).to be_nil
+      expect(refusal(world_x: 130, world_y: 64)).to include("World width must be from 16 to 128")
+      expect(refusal(world_x: 64, world_y: 130)).to include("World height must be from 16 to 128")
+    end
+
+    it "refuses a world narrower than 16" do
+      expect(refusal(world_x: 14, world_y: 128, num_countries: 1)).to include("World width must be from 16")
+    end
+
+    it "refuses an odd width or height" do
+      expect(refusal(world_x: 65, world_y: 32)).to include("World width must be an even number")
+      expect(refusal(world_x: 64, world_y: 33)).to include("World height must be an even number")
+    end
+
+    it "refuses a world too small for its countries, and says how many sectors they need" do
+      expect(refusal(world_x: 64, world_y: 32, num_countries: 10)).to be_nil
+      expect(refusal(world_x: 64, world_y: 32, num_countries: 11))
+        .to include("has 1024 sectors, too few for 11 countries, which need at least 1100")
+    end
+
+    it "refuses a start more than PlayerGameCreation::LATEST_START away" do
+      expect(refusal(starts_at: PlayerGameCreation::LATEST_START.from_now - 1.minute)).to be_nil
+      expect(refusal(starts_at: PlayerGameCreation::LATEST_START.from_now + 1.minute)).to include("start time")
+    end
+  end
+
+  # R-142
+  describe "the player's own cap" do
+    it "refuses a third pending or running game at the default of 2" do
+      create
+      create
+
+      expect(refusal).to include("You already have 2 games pending or running, which is your limit")
+    end
+
+    it "counts pending and running games, and not stopped or finished ones" do
+      FactoryBot.create(:game, created_by: user, status: "running")
+      FactoryBot.create(:game, created_by: user, status: "stopped", status_before_stop: "running")
+      FactoryBot.create(:game, created_by: user, status: "finished", finished_at: Time.current)
+
+      expect(refusal).to be_nil
+      expect(refusal).to include("You already have 2 games")
+    end
+
+    it "allows a third once the user's column is raised to 3" do
+      user.update!(max_pending_or_running_games: 3)
+      2.times { FactoryBot.create(:game, created_by: user, status: "running") }
+
+      expect(refusal).to be_nil
+    end
+
+    it "doesn't count another player's games" do
+      other = FactoryBot.create(:user)
+      2.times { FactoryBot.create(:game, created_by: other, status: "running") }
+
+      expect(refusal).to be_nil
+    end
+  end
+
+  # R-143
+  describe "the site's cap" do
+    it "refuses a game once Game::MAX_PENDING_OR_RUNNING_GAMES are pending or running" do
+      stub_const("Game::MAX_PENDING_OR_RUNNING_GAMES", 2)
+      FactoryBot.create(:game, status: "pending")
+      FactoryBot.create(:game, status: "running")
+      FactoryBot.create(:game, status: "finished", finished_at: Time.current)
+
+      expect(refusal).to eq("The server is full right now. Try again when a game finishes.")
+    end
+  end
+
+  # R-144
+  describe "the daily limit" do
+    it "refuses a creation once Game::PLAYER_CREATIONS_PER_DAY were made in 24 hours, ended or not" do
+      stub_const("Game::PLAYER_CREATIONS_PER_DAY", 2)
+      FactoryBot.create(:game, created_by: user, status: "finished", finished_at: Time.current)
+      FactoryBot.create(:game, created_by: user, status: "finished", finished_at: Time.current)
+      FactoryBot.create(:game, created_by: user, status: "finished", finished_at: Time.current,
+                               created_at: 25.hours.ago)
+
+      expect(refusal).to include("You've created 2 games in the last day")
+    end
+  end
+
+  describe "the outcome" do
+    include ActiveJob::TestHelper
+
+    it "creates no game and queues no job when refused" do
+      expect {
+        expect { create(num_countries: 21) }.to raise_error(PlayerGameCreation::Refused)
+      }.not_to change(Game, :count)
+      expect(GameProvisionJob).not_to have_been_enqueued
+    end
+
+    it "creates a pending game recording the player as creator, and queues provisioning" do
+      game = create
+
+      expect(game).to be_pending
+      expect(game.created_by).to eq(user)
+      expect(GameProvisionJob).to have_been_enqueued.with(game, kind_of(Hash))
+    end
+  end
+end

@@ -183,6 +183,17 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** refuse to destroy a game with history; keep the history rows with no game; soft-delete the game.
 - **Why:** finishing is how a game normally ends, and a finished game keeps everything for its page and the forums. Destroy is for a game that should leave no trace, so every association on `Game` is deleted with it, and the admin types the game's name before the button works. Reports are the exception: they are kept with no game, because a report outlives the text it flags (D-41). The row goes first and `GameContainerRemovalJob` then removes the container and its named volumes, so a Docker failure is retried and never leaves a row pointing at nothing. `ContainerManager#remove_volumes` accepts only an app-created game container's name, so a bug can't remove any other volume on the host. Destroy is an admin page action only; no API should offer it.
 
+### D-85 Players create games, within caps — *Decided*
+- **What:** any signed-in player can create a game from `/games/new`, with the admin form's choices inside `PlayerGameCreation::BOUNDS`. Each player may have `users.max_pending_or_running_games` games they created pending or running at once (default 2), changed per player from the console; a slot frees when one of them finishes or is stopped. The creator can end their own game, pending or running, from its page, and gets no admin power over it. A site-wide cap, `Game::MAX_PENDING_OR_RUNNING_GAMES`, limits how many games are pending or running at all.
+- **Decided by Jamie [D]:** the per-player cap of 2 in a column; worlds at most 128×128; updates at least 10 minutes apart; at most 20 countries; new game names checked against the moderation lists, the way display names are; the creator can end their game; the creator gets no admin powers, because they usually play in it and any deity view would break fog of war (G-2); a site-wide cap; memory limits on game containers.
+- **Proposed by Claude [P]:** pending games count toward both caps, since a pending game's container is built when it is created (D-76); a site cap of 20; at most `Game::PLAYER_CREATIONS_PER_DAY` (5) creations per player in 24 hours; names at most 30 characters, and `new` reserved; width and height at least 16 and even (Empire's `econfig-spec.h` says both must be even); `SECTORS_PER_COUNTRY` (100) sectors of world per country, so fairland has room; updates at most a week apart; ETUs per update 1 to 1,000 and BTUs 1 to 10,000, so nothing absurd reaches econfig; a start at most 30 days off, since a pending game holds a slot and a container; keeping the 64 MB memory limit.
+- **Why a lock:** the three cap checks and the create run in one transaction holding a Postgres advisory lock, so two requests can't both read a count under a cap. It is `pg_advisory_xact_lock`, released with the transaction, because production reaches Neon through a pooler that can release a session-level lock on another connection.
+- **Why ending a pending game is safe:** a pending game may still be provisioning or being set up. Each of those steps reads the row again before it acts, stops on a finished game and stops any container it made, so an ended game is never left running or set running again (R-149).
+- **Why the site cap is 20:** memory doesn't set it. What grows with each game is the work Rails does every minute (`GameStatusRefreshJob`, `GameEvaluationJob` and `WorldSnapshotCaptureJob`, each opening the game's deity session through the gateway, on Puma's 10 threads) and backup storage, which for a 128×128 world is roughly 8× a 64×32 one's. 20 keeps that modest. Lower it if jobs start falling behind on the admin dashboard; raise it if they stay quiet. It is a constant, so it changes with a deploy, which suits something that should change rarely.
+- **Why the memory limit stays at 64 MB:** a Docker memory limit is a ceiling, not a reservation, so a game using 15 MB under a 64 MB limit takes 15 MB from the VM, and a lower limit saves nothing. It would only make it likelier that a busy game is killed mid-update. A limit in kilobytes isn't possible: Docker refuses anything under 6 MB, and `emp_server` and its libraries need about 2 MB before any world. Measured in development on 2026-12-21, the largest world a player can create (128×128, 20 countries, freshly set up, no one playing) peaked at 6.1 MB for `emp_server` and 6.6 MB for the container over 10 updates; a late, busy game adds its ships, planes and units, estimated at a few MB more. The limit is about ten times that.
+- **Alternatives:** an admin approving each game, which keeps Jamie in the loop for every one; a cap on running games only, which would let one player hold many containers with games scheduled far ahead.
+- **Limits:** an abandoned game holds its slot and a container until it ends; nothing ends idle games yet (#111). Players holding reservations in a pending game get no mail when its creator ends it (#112). Admin-created games are not held to the player's bounds, so they can still have odd world sizes (#113).
+
 ## History
 
 ### D-34 Snapshots come from the deity session, once per update, full plus deltas — *Decided*
@@ -433,7 +444,7 @@ C source (`~/Projects/empserver-docker`).
 
 ## How it's used, and how it's abused
 
-**Normal use.** An admin creates a game; players reserve a country and get a
+**Normal use.** An admin or a player creates a game; players reserve a country and get a
 reminder; at the start time the reservations become countries and updates
 begin. A game started at once, or one with free countries, takes players who
 join until some country leaves sanctuary. Each player plays from one page: the transcript, the map and nation
@@ -461,6 +472,11 @@ finishes, and its history becomes public.
 | Forum spam | per-player thread and reply limits; per-address `forum/ip` throttle | R-80 |
 | Calling internal endpoints without the secret | 401; the rack-attack exemption requires the secret | R-13 |
 | Bypassing Cloudflare to forge client addresses | origin firewall, checked by `bin/check-origin-firewall` (CLAUDE.md) | manual |
-| Exhausting the host with games | only admins create games; memory and CPU limits per container | R-22, R-55 |
+| Exhausting the host with games | a per-player cap on pending or running games, and a site-wide cap; bounds on world size, countries and update speed; memory and CPU limits per container | R-141, R-142, R-143, R-22 |
+| Creating and ending games in a loop, each building a container and running fairland | at most `Game::PLAYER_CREATIONS_PER_DAY` creations per player in 24 hours, ended games included | R-144 |
+| Filling the site cap so nobody else can create a game | each player holds at most their own cap; a site cap of `Game::MAX_PENDING_OR_RUNNING_GAMES`; starts at most `LATEST_START` ahead | R-142, R-143, R-141 |
+| Using a game they created to see the deity's view | the creator gets no admin power; admin pages 404 for them | R-147 |
+| Ending someone else's game | only the creator's own games are found; anyone else gets 404 | R-146 |
+| An offensive game name | new names checked against both moderation lists | R-145 |
 | Turning a compromised game server against the app or the host | game containers on their own internal network with no host address on it; unprivileged; no shell in the image | R-85, R-87, R-88 |
 | Escaping the container template | only the game-containers service has the Docker socket; it takes a game id and checked data, never an image, command, mount or capability, and builds every setting itself | R-89 |

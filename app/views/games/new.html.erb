@@ -1,0 +1,33 @@
+<% content_for :title, "New game — Playempire" %>
+
+<% p = @game_params || {} %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<div class="pe-page">
+  <%= render "shared/masthead" %>
+
+  <main>
+    <h1>New game</h1>
+
+    <p>You have <%= @slots_used %> of <%= @slots_allowed %> game slots in use. A game holds a slot while it is pending or running; ending it frees the slot.</p>
+
+    <% if @slots_used >= @slots_allowed %>
+      <p>All your slots are in use. End one of your games to create another.</p>
+    <% elsif @site_full %>
+      <p>The server is full right now. Try again when a game finishes.</p>
+    <% else %>
+      <%= form_with url: games_path, method: :post, scope: :game, local: true,
+            data: { controller: "browser-time-zone" } do |form| %>
+        <%= render "shared/game_options_fields", form: form, values: p, bounds: PlayerGameCreation::BOUNDS,
+                   ending_rule_choices: [ [ "At the end time", "scheduled" ],
+                                          [ "When one country is left", "last_standing" ],
+                                          [ "When I end it", "admin_declared" ] ] %>
+
+        <%= form.submit "Create game", class: "pe-btn pe-btn-primary" %>
+      <% end %>
+    <% end %>
+
+    <%= link_to "Back to games", games_path, class: "pe-link-nav" %>
+  </main>
+</div>

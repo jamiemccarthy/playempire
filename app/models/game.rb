@@ -14,12 +14,30 @@ class Game < ApplicationRecord
   DEITY_NAME = "POGO".freeze
   DEITY_STARTING_PASSWORD = "peter".freeze
 
+  # [T] The most games that can be pending or running at once, across the
+  # whole site, before PlayerGameCreation refuses another (D-85). A pending
+  # game counts because its container is built as soon as it is created.
+  MAX_PENDING_OR_RUNNING_GAMES = 20
+
+  # [T] The most games one player can create in 24 hours, ended or not
+  # (D-85). Each creation builds a container and runs fairland, so this stops
+  # a loop of creating and ending games.
+  PLAYER_CREATIONS_PER_DAY = 5
+
+  # [T] The longest game name, and names that would clash with a route under
+  # /games (D-85). Checked only when a game is created.
+  NAME_MAX_LENGTH = 30
+  RESERVED_NAMES = %w[new].freeze
+
   # Empire keeps its own copy of this in the clear, same as a country's.
   encrypts :deity_password
 
   # The admin who declared the game finished (R-77); nil when the evaluator
   # recorded the ending.
   belongs_to :finished_by, class_name: "User", optional: true
+  # The admin or player who created the game (D-85); nil for games created
+  # before this was recorded.
+  belongs_to :created_by, class_name: "User", optional: true, inverse_of: :created_games
   has_many :countries, dependent: :destroy
   has_many :users, through: :countries
   has_many :game_reservations, dependent: :destroy
@@ -36,6 +54,11 @@ class Game < ApplicationRecord
   # The name reaches the gateway as a URL path segment and identifies an Empire
   # container, so keep it to something that needs no escaping anywhere.
   validates :name, presence: true, uniqueness: true, format: { with: /\A[a-z0-9][a-z0-9-]*\z/ }
+  # On create only, so a game never fails to save because a word was added to
+  # the list after it was named.
+  validates :name, length: { maximum: NAME_MAX_LENGTH }, exclusion: { in: RESERVED_NAMES, message: "is reserved" },
+                   on: :create
+  validate :name_allowed, on: :create
   validates :status, inclusion: { in: STATUSES }
   validates :status_before_stop, inclusion: { in: %w[pending running] }, allow_nil: true
   validates :world_x, :world_y, :etu_per_update, :max_btus,
@@ -51,6 +74,10 @@ class Game < ApplicationRecord
   # its key and what a game without that key gets. The jsonb type stores keys
   # as strings, however they were written.
   validate :settings_are_an_object
+
+  # The games that hold a container and count toward the caps on creating
+  # games (D-85).
+  scope :pending_or_running, -> { where(status: %w[pending running]) }
 
   # Whether people eat: Empire's NOFOOD 0. A game without the key doesn't use food,
   # which is Empire's compiled-in default.
@@ -223,6 +250,13 @@ class Game < ApplicationRecord
   end
 
   private
+
+  # The same word check as a player's display name (User#display_name_allowed).
+  def name_allowed
+    return if name.blank?
+
+    errors.add(:name, "is not allowed. Choose a different one.") if Masking.mask(name) != name
+  end
 
   def settings_are_an_object
     unless settings.is_a?(Hash)

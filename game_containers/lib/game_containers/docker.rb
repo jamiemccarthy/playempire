@@ -39,8 +39,11 @@ module GameContainers
     # keep one runaway game from taking the VM. Measured on 2026-10-17, a 64x32
     # game peaked at 3 MB for emp_server and 10 MB for the whole container
     # (backup tar and page cache included) over 38 hours of 10-minute updates.
-    # The world files grow with sectors and countries, so a much larger world
-    # still fits; reaching the limit kills the server, possibly mid-update.
+    # Measured on 2026-12-21 in development, the largest world a player can
+    # create (128x128, 20 countries, fresh, no one playing) peaked at 6.1 MB
+    # for emp_server and 6.6 MB for the container over 10 one-minute updates.
+    # A late, busy game adds ships, planes and units, perhaps a few MB more.
+    # Reaching the limit kills the server, possibly mid-update.
     MEMORY_LIMIT = "64m".freeze
     CPU_LIMIT = "1.0".freeze
 

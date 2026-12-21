@@ -56,6 +56,13 @@ class GameSetup
   # GameReminderJob sends the reminder email reminder_offset_minutes before.
   # A game with no starts_at (or one already in the past) goes running now.
   def finalize_status
+    # Setup takes minutes, and the game's creator can end it meanwhile (D-85).
+    # Without this read, the write below would set a finished game running.
+    if game.reload.finished?
+      GameContainerStopJob.perform_later(game)
+      return note "game was ended during setup"
+    end
+
     game.update!(set_up_at: Time.current)
 
     if game.starts_at && game.starts_at > Time.current

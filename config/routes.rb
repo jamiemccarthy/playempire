@@ -55,6 +55,10 @@ Rails.application.routes.draw do
 
   # Where a signed-in player lands: the games they can play or join.
   get "games", to: "games#index", as: :games
+  # Any signed-in player creates a game, within caps (D-85). These come before
+  # games/:game_name, which would otherwise take "new" as a game's name.
+  get  "games/new", to: "games#new", as: :new_game
+  post "games",     to: "games#create"
   get "games/:game_name", to: "games#show", as: :game
 
   scope "games/:game_name", as: :game do
@@ -92,6 +96,9 @@ Rails.application.routes.draw do
 
     # Taking a free country in a running game, until one leaves sanctuary (D-64).
     post "join", to: "joins#create", as: :join
+
+    # The player who created the game ends it (D-85).
+    post "ending", to: "game_endings#create", as: :ending
 
     get  "command_help", to: "command_help#show", as: :command_help
 

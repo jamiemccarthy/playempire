@@ -79,7 +79,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 
 | Field | Type | Notes |
 |---|---|---|
-| `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param` |
+| `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param`. On create only: at most `Game::NAME_MAX_LENGTH`, not in `Game::RESERVED_NAMES`, and no word from either moderation list |
 | `status` | string | one of `Game::STATUSES`: `pending`, `running`, `stopped`, `finished` |
 | `status_before_stop` | string, nullable | `pending` or `running` while the game is `stopped`, so **admin start** can restore it; nil otherwise |
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
@@ -94,7 +94,8 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `ending_rule` | string, nullable | one of `Game::ENDING_RULES`: `scheduled`, `last_standing`, `admin_declared` |
 | `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule; `standings` is the **final standings**, nil when neither the world nor a snapshot could be read |
-| `finished_by_id` | FK to users, nullable | the admin who declared the game finished; nil for an evaluator's ending |
+| `finished_by_id` | FK to users, nullable | the admin or the creator who declared the game finished; nil for an evaluator's ending |
+| `created_by_id` | FK to users, nullable | the admin or player who created the game (D-85); nil for games created before it was recorded |
 | `deity_locked_until`, `deity_lock_token` | datetime, string, nullable | the per-game deity session lock (**one deity-session user at a time**); both nil when free |
 | `turn`, `next_update_at` | integer, datetime, nullable | cached from the deity session by the **refresh status** rule; `next_update_at` is always the update still to come |
 | `last_update_at` | datetime, nullable | when the latest update ran, set by **refresh status** when the turn advances |
@@ -156,6 +157,7 @@ reset) is the `rails-authentication` skill; it isn't repeated here.
 | `mask_language` | boolean, default true | whether the replaceable word list masks what this user reads |
 | `pause_alerts` | boolean | the player's own "Pause alerts" setting: no tab-title count or browser notification for messages, flash or inform; the messages, the unread count and Empire's lines in the transcript are unchanged; hides no one (blocking is **block / unblock**) |
 | `display_name` | string, nullable, unique ignoring case | the player's public name, shown as a forum author; set once by the player (**display name**) |
+| `max_pending_or_running_games` | integer ≥ 0, default 2 [D] | how many games this user created may be pending or running at once (**player creates a game**); changed per user from the Rails console |
 
 ### 1.6 Gateway session (in memory only)
 
@@ -326,7 +328,7 @@ Two control words go the other way: `ctld` (end of input) and `aborted`
 ### 3.2 Game lifecycle
 
 ```
-(admin create) ──► pending, no set_up_at
+(admin or player create) ──► pending, no set_up_at
       │  set up game
       ▼
 pending, set_up_at ──(starts_at reached)──► running ──(ending rule met / admin)──► finished
@@ -334,7 +336,9 @@ pending, set_up_at ──(starts_at reached)──► running ──(ending rule
 ```
 
 `stopped` is entered and left by **admin stop** and **admin start**, as the
-status invariant says (`R-73`). A finished game stays finished.
+status invariant says (`R-73`). The game's creator can end it from pending or
+running (**creator ends a game**); a pending game ended that way goes straight
+to finished, set up or not. A finished game stays finished.
 
 ### 3.3 The map, three tiers
 
@@ -597,7 +601,7 @@ then `GameProvisioner#call` in `GameProvisionJob`.
 ```
 options = GameOptions.new(...)               # validates or raises; a starts_at within PAST_START_LIMIT ago becomes blank, earlier is refused
 refuse if a game with that name exists
-Game.create!(options.game_attributes)        # status pending; a name taken meanwhile is refused the same way
+Game.create!(options.game_attributes, created_by)   # status pending; created_by is the admin or player; a name taken meanwhile is refused the same way
 queue GameProvisionJob(game, options.to_h)   # the request returns here
 
 # GameProvisionJob, every step safe to repeat:
@@ -634,6 +638,29 @@ The admin pages show times as the **times on pages** rule says.
 A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
 same in production and development (`R-74`).
+
+**player creates a game** — *Serves: G-8.* (D-85) `GamesController#create`
+→ `PlayerGameCreation#call`, from `/games/new`, which uses the admin's form
+fields (`shared/_game_options_fields`), with `min`/`max` from
+`PlayerGameCreation::BOUNDS` and the ending rules in plain words.
+```
+options = GameOptions.new(...)                     # same reading and checks as create game
+refuse unless each number is within PlayerGameCreation::BOUNDS          # R-141
+refuse unless world_x and world_y are even
+refuse unless world_x * world_y / 2 >= num_countries * SECTORS_PER_COUNTRY   # room for fairland
+refuse a starts_at more than LATEST_START from now
+in one transaction, holding pg_advisory_xact_lock(LOCK_KEY):
+  refuse if the user's pending or running games >= user.max_pending_or_running_games   # R-142
+  refuse if all pending or running games >= Game::MAX_PENDING_OR_RUNNING_GAMES         # R-143
+  refuse if the user created >= Game::PLAYER_CREATIONS_PER_DAY games in 24 hours       # R-144
+  create game(options, created_by: user)
+```
+A pending game counts toward both caps, because its container is built as
+soon as it is created; stopped and finished games don't. The lock lasts only
+for the transaction, so it is safe through Neon's pooler. The creator gets no
+admin power over the game (`R-147`). An admin's own create goes straight to
+**create game**, records the admin as creator, and skips all of this
+(`R-148`).
 
 **render schedule** — *Serves: G-8.* (`R-20`, D-67). `ScheduleRenderer#render`:
 `[starts_at | anchor]` then `every <update_minutes> minutes [until <ends_at>]`.
@@ -781,9 +808,25 @@ a link to the finished game's page; never an email address
 → `GameEnder#declare`, from the admin game page, for a running game under any
 ending rule.
 ```
-refuse a blank reason; refuse unless running
-finish game(reason, final standings, by: the admin)   # same read and snapshot fallback as the evaluator
+refuse a blank reason
+GameEnder#declare: refuse unless pending or running   # the admin page offers it for running games only
+finish game(reason, running ? final standings : nil, by: the admin)   # same read and snapshot fallback as the evaluator
 ```
+
+**creator ends a game** — *Serves: G-8.* (D-85) `GameEndingsController#create`
+→ `GameEnder#declare`, from the game's page, which shows the form to the
+creator of a pending or running game.
+```
+game = the creator's own game by name, else 404             # an admin who isn't the creator gets 404 too
+reason = the reason given, or "Ended by the player who created it."
+GameEnder#declare(reason, by: the creator)                  # a pending game finishes with no standings; anything else is refused
+```
+A pending game may still be provisioning or being set up when it is ended.
+`GameProvisioner` reads the row before it starts and again once the container
+is recorded, `GameSetupJob` before setup, and `GameSetup` before it marks the
+game set up; each stops there on a finished game, queues
+`GameContainerStopJob` if a container exists, and never sets the game running.
+`GameReminderJob` mails no reminder for a game that isn't pending (`R-149`).
 
 
 **reconcile containers** — *Serves: G-8.* `GameReconciler#call` compares
@@ -1714,6 +1757,13 @@ The code constant is the source. Refer to these by name.
 | `NameFormat::MAX_LENGTH` | 19 | characters | longest display name or country name (D-70): Empire's own, from its `char[20]` |
 | `Country::NAME_LENGTH` | `NameFormat::MAX_LENGTH` | characters | a country name |
 | `GameContainers::Docker::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
+| `Game::MAX_PENDING_OR_RUNNING_GAMES` | 20 | games | pending or running games across the site before a player's create is refused (D-85) |
+| `Game::PLAYER_CREATIONS_PER_DAY` | 5 | games per 24 h | games one player can create, ended or not |
+| `users.max_pending_or_running_games` default | 2 | games | one player's pending or running games; per user, from the console |
+| `PlayerGameCreation::BOUNDS` | countries 1..20, width and height 16..128, update 10..10080 min, ETU 1..1000, BTUs 1..10000, reminder 0..10080 min | | a player's choices for a new game |
+| `PlayerGameCreation::SECTORS_PER_COUNTRY` | 100 | sectors | world a player's game needs per country |
+| `PlayerGameCreation::LATEST_START` | 30 | days | how far ahead a player can set the start |
+| `Game::NAME_MAX_LENGTH` / `RESERVED_NAMES` | 30 / `new` | characters | a new game's name |
 | `GameContainers::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |
 | `GameProvisionJob::READY_WAIT` × `READY_ATTEMPTS` | 5 s × 24 | | waiting for a new container to accept connections |
 | `GameSetupJob` retry | 30 s × 5 | | gateway unavailable during setup |
@@ -1778,7 +1828,9 @@ The code constant is the source. Refer to these by name.
 | Route | Who | Does |
 |---|---|---|
 | `GET /games` | signed in | pending (set up), running and finished games |
-| `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings, each country with its player's display name, when finished |
+| `GET /games/new`, `POST /games` | signed in | **player creates a game** |
+| `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings, each country with its player's display name, when finished; to its creator, the end form |
+| `POST /games/:name/ending` | the game's creator, pending or running game | **creator ends a game** |
 | `GET/POST /games/:name/rename` | owner, flag on | **free rename** |
 | `POST/DELETE /games/:name/reservation` | signed in, pending game | **reserve / cancel** |
 | `POST /games/:name/join` | signed in, running game | **join until sanctuary ends** |

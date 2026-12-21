@@ -5,6 +5,25 @@ class GamesController < ApplicationController
   # without an account; a pending or running game still needs sign-in.
   allow_unauthenticated_access only: :show
 
+  include GameOptionsParams
+
+  # A player creates a game, within their own cap and the site's (D-85).
+  def new
+    load_slots
+  end
+
+  def create
+    options = game_options_from_params
+    PlayerGameCreation.new(user: current_user, options: options).call
+    redirect_to game_path(options.name),
+                notice: "Your game is being set up. It will appear in the games list when it's ready."
+  rescue GameOptions::Invalid, PlayerGameCreation::Refused, GameOrchestrator::Error => e
+    flash.now[:alert] = e.message
+    @game_params = params[:game]
+    load_slots
+    render :new, status: :unprocessable_content
+  end
+
   def index
     @pending_games = Game.where(status: "pending").where.not(set_up_at: nil).order(:name)
     @running_games = Game.where(status: "running").where.not(set_up_at: nil).order(:name)
@@ -26,6 +45,7 @@ class GamesController < ApplicationController
     return request_authentication unless @game.finished? || authenticated?
 
     @countries = @game.countries.order(:number)
+    @created_by_me = authenticated? && @game.created_by_id == current_user.id
     @my_country = @game.country_for(current_user)
     @reservation = @game.reservation_for(current_user)
 
@@ -33,5 +53,13 @@ class GamesController < ApplicationController
       @final_turn = WorldSnapshot.last_turn(@game)
       @final_state = WorldSnapshot.reconstruct(game: @game, turn: @final_turn) if @final_turn
     end
+  end
+
+  private
+
+  def load_slots
+    @slots_used = Game.pending_or_running.where(created_by: current_user).count
+    @slots_allowed = current_user.max_pending_or_running_games
+    @site_full = Game.pending_or_running.count >= Game::MAX_PENDING_OR_RUNNING_GAMES
   end
 end

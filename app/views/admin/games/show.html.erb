@@ -16,6 +16,11 @@
       <dt>Created</dt>
       <dd><%= human_timestamp(@game.created_at) %></dd>
 
+      <% if @game.created_by %>
+        <dt>Created by</dt>
+        <dd><%= @game.created_by.email_address %><% unless @game.created_by.admin? %> (player)<% end %></dd>
+      <% end %>
+
       <% if @game.running? || @game.finished? %>
         <dt>Started running</dt>
         <dd><%= human_timestamp(@game.started_running_at) %></dd>

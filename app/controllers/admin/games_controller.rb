@@ -1,5 +1,7 @@
 module Admin
   class GamesController < BaseController
+    include GameOptionsParams
+
     NO_CONTAINER_SCHEDULE = "This game has no container yet, so it has no schedule to edit.".freeze
 
     def index
@@ -10,26 +12,8 @@ module Admin
     end
 
     def create
-      params.expect(game: %i[name num_countries world_x world_y etu_per_update
-                              max_btus update_minutes blitz uses_food starts_at ends_at time_zone
-                              ending_rule reminder_offset_minutes])
-      zone = zone_for(params[:game])
-      options = GameOptions.new(
-        name: params[:game][:name],
-        num_countries: params[:game][:num_countries].to_i,
-        world_x: params[:game][:world_x].to_i,
-        world_y: params[:game][:world_y].to_i,
-        etu_per_update: params[:game][:etu_per_update].to_i,
-        max_btus: params[:game][:max_btus].to_i,
-        update_minutes: params[:game][:update_minutes].to_i,
-        blitz: params[:game][:blitz] == "1",
-        uses_food: params[:game][:uses_food] == "1",
-        starts_at: parse_time(zone, params[:game][:starts_at]),
-        ends_at: parse_time(zone, params[:game][:ends_at]),
-        ending_rule: params[:game][:ending_rule].presence,
-        reminder_offset_minutes: params[:game][:reminder_offset_minutes].to_i
-      )
-      GameOrchestrator.new(options).call
+      options = game_options_from_params
+      GameOrchestrator.new(options, created_by: current_user).call
 
       redirect_to admin_game_path(options.name),
                   notice: "Game created. Its container is starting; setup follows once it accepts connections."
@@ -145,32 +129,6 @@ module Admin
     end
 
     private
-
-    # The IANA zone name the form's browser reported (e.g. "America/New_York"),
-    # used to read the admin's local start and end times. Needed only when a
-    # time was typed; a missing or unknown name is refused rather than read
-    # as UTC.
-    def zone_for(game_params)
-      return nil if game_params[:starts_at].blank? && game_params[:ends_at].blank?
-
-      name = game_params[:time_zone].to_s
-      zone = Time.find_zone(name) if name.present?
-      return zone if zone
-
-      raise GameOptions::Invalid,
-            "Couldn't tell which time zone your browser is in (got #{name.inspect}), " \
-            "so the start and end times can't be read. Reload the page and try again."
-    end
-
-    # Reads a datetime-local value ("2026-10-21T19:00") as a wall-clock time in
-    # the admin's zone, which resolves the UTC offset in force on that date.
-    def parse_time(zone, value)
-      return nil if value.blank?
-
-      zone.parse(value) or raise ArgumentError
-    rescue ArgumentError
-      raise GameOptions::Invalid, "#{value.inspect} is not a date and time"
-    end
 
     def container_status_for(game)
       manager = ContainerManager.new

@@ -1761,6 +1761,18 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: created_by_id
+    cast_type: *3
+    sql_type_metadata: *4
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   message_deliveries:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
@@ -3083,6 +3095,18 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: max_pending_or_running_games
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '2'
+    default_function:
+    collation:
+    comment:
   words:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
@@ -3827,6 +3851,22 @@ indexes:
     comment:
     valid: true
   games:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
+    table: games
+    name: index_games_on_created_by_id
+    unique: false
+    columns:
+    - created_by_id
+    lengths: {}
+    orders: {}
+    opclasses: {}
+    where:
+    type:
+    using: :btree
+    include:
+    nulls_not_distinct: false
+    comment:
+    valid: true
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
     table: games
     name: index_games_on_finished_by_id
@@ -4812,4 +4852,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261219220000
+version: 20261221120200

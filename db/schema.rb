@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -249,6 +249,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_220000) do
     t.datetime "backup_uploaded_at"
     t.string "status_before_stop"
     t.jsonb "settings", default: {}, null: false
+    t.bigint "created_by_id"
+    t.index ["created_by_id"], name: "index_games_on_created_by_id"
     t.index ["finished_by_id"], name: "index_games_on_finished_by_id"
     t.index ["name"], name: "index_games_on_name", unique: true
     t.check_constraint "etu_per_update > 0", name: "games_etu_per_update_positive"
@@ -531,8 +533,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_220000) do
     t.boolean "pause_alerts", default: false, null: false
     t.boolean "mask_language", default: true, null: false
     t.string "display_name"
+    t.integer "max_pending_or_running_games", default: 2, null: false
     t.index "lower((display_name)::text)", name: "index_users_on_lower_display_name", unique: true
     t.index ["email_address_id"], name: "index_users_on_email_address_id", unique: true
+    t.check_constraint "max_pending_or_running_games >= 0", name: "users_max_pending_or_running_games_non_negative"
   end
 
   create_table "words", force: :cascade do |t|
@@ -570,6 +574,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_220000) do
   add_foreign_key "forum_threads", "users", column: "author_id"
   add_foreign_key "game_reservations", "games"
   add_foreign_key "game_reservations", "users"
+  add_foreign_key "games", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "games", "users", column: "finished_by_id", on_delete: :nullify
   add_foreign_key "message_deliveries", "countries", column: "recipient_id"
   add_foreign_key "message_deliveries", "messages"

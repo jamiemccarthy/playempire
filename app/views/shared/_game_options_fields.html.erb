@@ -1,0 +1,102 @@
+<%# The fields of the new-game form, shared by the admin's page and the
+    player's (D-85). Locals:
+      form                — the form builder (scope: :game)
+      values              — the submitted params on a re-render, or {}
+      bounds              — PlayerGameCreation::BOUNDS for a player, nil for the admin
+      ending_rule_choices — options for the ending rule select %>
+<%
+  val = ->(key) { values[key].presence || GameOptions::DEFAULTS[key] }
+  min_for = ->(key, admin_min) { bounds ? bounds.fetch(key).min : admin_min }
+  max_for = ->(key, admin_max = nil) { bounds ? bounds.fetch(key).max : admin_max }
+  range_hint = ->(key) { bounds && "From #{bounds.fetch(key).min} to #{bounds.fetch(key).max}." }
+  # A choice is either a stored value or a [label, value] pair.
+  rule_label = ->(value) { Array(ending_rule_choices.find { |choice| Array(choice).last == value }).first }
+  time_actions = "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release"
+%>
+
+<div>
+  <%= form.label :name, "Name" %>
+  <%= form.text_field :name, value: values[:name].presence, required: true, pattern: "[a-z0-9][a-z0-9-]*",
+        maxlength: Game::NAME_MAX_LENGTH, autocomplete: "off", autocapitalize: "off", spellcheck: false %>
+  <p class="pe-field-hint">Lowercase letters, digits, and hyphens, up to <%= Game::NAME_MAX_LENGTH %> characters. Used in URLs.</p>
+</div>
+
+<div>
+  <%= form.label :num_countries, "Number of countries" %>
+  <%= form.number_field :num_countries, value: val.call(:num_countries),
+        min: min_for.call(:num_countries, 1), max: max_for.call(:num_countries, 99), required: true %>
+  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:num_countries) %> Each country needs <%= PlayerGameCreation::SECTORS_PER_COUNTRY %> sectors of world, and a world has width × height ÷ 2 sectors.</p><% end %>
+</div>
+
+<div>
+  <%= form.label :world_x, "World width" %>
+  <%= form.number_field :world_x, value: val.call(:world_x),
+        min: min_for.call(:world_x, 1), max: max_for.call(:world_x), step: (bounds ? 2 : nil), required: true %>
+  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:world_x) %> Even numbers only.</p><% end %>
+</div>
+
+<div>
+  <%= form.label :world_y, "World height" %>
+  <%= form.number_field :world_y, value: val.call(:world_y),
+        min: min_for.call(:world_y, 1), max: max_for.call(:world_y), step: (bounds ? 2 : nil), required: true %>
+  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:world_y) %> Even numbers only.</p><% end %>
+</div>
+
+<div>
+  <%= form.label :etu_per_update, "ETUs per update" %>
+  <%= form.number_field :etu_per_update, value: val.call(:etu_per_update),
+        min: min_for.call(:etu_per_update, 1), max: max_for.call(:etu_per_update), required: true %>
+  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:etu_per_update) %> How much game time each update covers.</p><% end %>
+</div>
+
+<div>
+  <%= form.label :max_btus, "Maximum BTUs" %>
+  <%= form.number_field :max_btus, value: val.call(:max_btus),
+        min: min_for.call(:max_btus, 1), max: max_for.call(:max_btus), required: true %>
+  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:max_btus) %> The most BTUs a country can hold.</p><% end %>
+</div>
+
+<div>
+  <%= form.label :update_minutes, "Minutes per update" %>
+  <%= form.number_field :update_minutes, value: val.call(:update_minutes),
+        min: min_for.call(:update_minutes, 1), max: max_for.call(:update_minutes), required: true %>
+  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:update_minutes) %></p><% end %>
+</div>
+
+<div>
+  <%= form.label :blitz %>
+  <%= form.check_box :blitz, checked: values[:blitz] == "1" %>
+</div>
+
+<div>
+  <%= form.label :uses_food, "Uses food" %>
+  <%= form.check_box :uses_food, checked: values[:uses_food] == "1" %>
+  <p class="pe-field-hint">On, people eat, and a sector without enough food starves at the next update. Off, nobody eats or starves. Fixed for the game's life.</p>
+</div>
+
+<div>
+  <%= form.label :starts_at do %>Starts at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= values[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
+  <%= form.datetime_local_field :starts_at, value: values[:starts_at], data: { action: time_actions } %>
+  <p class="pe-field-hint">Leave blank to start as soon as setup finishes. A time within the last hour also starts it then; an earlier time is refused.<% if bounds %> At most <%= PlayerGameCreation::LATEST_START.inspect %> from now.<% end %></p>
+</div>
+
+<div>
+  <%= form.label :ends_at do %>Ends at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= values[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
+  <%= form.datetime_local_field :ends_at, value: values[:ends_at], data: { action: time_actions } %>
+  <p class="pe-field-hint">Leave blank for no scheduled end.</p>
+</div>
+
+<%= form.hidden_field :time_zone, value: values[:time_zone], data: { browser_time_zone_target: "field" } %>
+
+<div>
+  <%= form.label :ending_rule, "Ending rule" %>
+  <%= form.select :ending_rule, ending_rule_choices, include_blank: true, selected: values[:ending_rule] %>
+  <p class="pe-field-hint">Leave blank to use the default: <%= rule_label.call("scheduled") %> if an end time is set, <%= rule_label.call("admin_declared") %> otherwise.</p>
+</div>
+
+<div>
+  <%= form.label :reminder_offset_minutes, "Reminder offset (minutes before start)" %>
+  <%= form.number_field :reminder_offset_minutes, value: val.call(:reminder_offset_minutes),
+        min: min_for.call(:reminder_offset_minutes, 0), max: max_for.call(:reminder_offset_minutes), required: true %>
+  <p class="pe-field-hint">Players get one email this many minutes before the game starts. Default is 1440 (24 hours).</p>
+</div>

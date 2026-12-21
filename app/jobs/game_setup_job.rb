@@ -12,6 +12,9 @@ class GameSetupJob < ApplicationJob
   retry_on EmpireGateway::Unavailable, wait: 30.seconds, attempts: 5
 
   def perform(game)
+    # Ended by its creator before setup began (D-85).
+    return GameContainerStopJob.perform_later(game) if game.finished?
+
     GameSetup.new(game).call
   rescue GameSetup::Error => e
     Rails.logger.error("[game-setup] #{game.name} failed: #{e.message}")

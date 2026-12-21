@@ -86,6 +86,15 @@ table disagree.
 | R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |
+| R-141 | a player's choices for a new game | each number outside `PlayerGameCreation::BOUNDS` is refused with its range; an odd width or height is refused; a world with fewer than `SECTORS_PER_COUNTRY` sectors per country is refused with the sectors it has and needs; a start more than `LATEST_START` away is refused; nothing is created | automated |
+| R-142 | a player creating a game | refused once the games they created that are pending or running reach their `max_pending_or_running_games`; stopped and finished games and other players' games don't count; raising the column allows more | automated |
+| R-143 | a player creating a game when `Game::MAX_PENDING_OR_RUNNING_GAMES` games are pending or running | refused with "The server is full right now" | automated |
+| R-144 | a player who created `Game::PLAYER_CREATIONS_PER_DAY` games in 24 hours, ended or not | refused until one is older than 24 hours | automated |
+| R-145 | a new game's name | refused when longer than `Game::NAME_MAX_LENGTH`, in `Game::RESERVED_NAMES`, or containing a word either moderation list masks; an existing game whose name a list later masks still saves | automated |
+| R-146 | the creator of a pending or running game ending it | finished with their reason or the default, recorded with their identity, a pending game with no standings and no world read; their slot is freed; another player and an admin who isn't the creator get 404 and change nothing; a finished game is refused | automated |
+| R-147 | the creator of a game, not an admin | gets 404 from the admin game page, nations, schedule and finish, and can't read their running game's history | automated |
+| R-148 | an admin creating a game | recorded as its creator; none of a player's bounds or caps apply | automated |
+| R-149 | a pending game ended before it is ready | provisioning builds nothing, or stops a container it already created instead of starting it; setup doesn't begin, or leaves the game finished and not set up; no starting-soon reminder is mailed | automated |
 
 ### Output, play and history
 

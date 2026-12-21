@@ -1,9 +1,6 @@
 <% content_for :title, "Admin — New game — Playempire" %>
 
-<%
-  p = @game_params || {}
-  val = ->(key, default) { p[key].presence || default }
-%>
+<% p = @game_params || {} %>
 
 <div class="pe-page">
   <%= render "shared/masthead" %>
@@ -13,88 +10,8 @@
 
     <%= form_with url: admin_games_path, method: :post, scope: :game, local: true,
           data: { controller: "browser-time-zone" } do |form| %>
-      <div>
-        <%= form.label :name, "Name" %>
-        <%= form.text_field :name, value: val.call(:name, nil), required: true, pattern: "[a-z0-9][a-z0-9-]*",
-              autocomplete: "off", autocapitalize: "off", spellcheck: false %>
-        <p class="pe-field-hint">Lowercase letters, digits, and hyphens. Used in URLs.</p>
-      </div>
-
-      <div>
-        <%= form.label :num_countries, "Number of countries" %>
-        <%= form.number_field :num_countries, value: val.call(:num_countries, GameOptions::DEFAULTS[:num_countries]),
-              min: 1, max: 99, required: true %>
-      </div>
-
-      <div>
-        <%= form.label :world_x, "World width" %>
-        <%= form.number_field :world_x, value: val.call(:world_x, GameOptions::DEFAULTS[:world_x]),
-              min: 1, required: true %>
-      </div>
-
-      <div>
-        <%= form.label :world_y, "World height" %>
-        <%= form.number_field :world_y, value: val.call(:world_y, GameOptions::DEFAULTS[:world_y]),
-              min: 1, required: true %>
-      </div>
-
-      <div>
-        <%= form.label :etu_per_update, "ETUs per update" %>
-        <%= form.number_field :etu_per_update, value: val.call(:etu_per_update, GameOptions::DEFAULTS[:etu_per_update]),
-              min: 1, required: true %>
-      </div>
-
-      <div>
-        <%= form.label :max_btus, "Maximum BTUs" %>
-        <%= form.number_field :max_btus, value: val.call(:max_btus, GameOptions::DEFAULTS[:max_btus]),
-              min: 1, required: true %>
-      </div>
-
-      <div>
-        <%= form.label :update_minutes, "Minutes per update" %>
-        <%= form.number_field :update_minutes, value: val.call(:update_minutes, GameOptions::DEFAULTS[:update_minutes]),
-              min: 1, required: true %>
-      </div>
-
-      <div>
-        <%= form.label :blitz %>
-        <%= form.check_box :blitz, checked: p[:blitz] == "1" %>
-      </div>
-
-      <div>
-        <%= form.label :uses_food, "Uses food" %>
-        <%= form.check_box :uses_food, checked: p[:uses_food] == "1" %>
-        <p class="pe-field-hint">On, people eat, and a sector without enough food starves at the next update. Off, nobody eats or starves. Fixed for the game's life.</p>
-      </div>
-
-      <div>
-        <%= form.label :starts_at do %>Starts at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= p[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
-        <%= form.datetime_local_field :starts_at, value: p[:starts_at],
-              data: { action: "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release" } %>
-        <p class="pe-field-hint">Leave blank to start as soon as setup finishes. A time within the last hour also starts it then; an earlier time is refused.</p>
-      </div>
-
-      <div>
-        <%= form.label :ends_at do %>Ends at (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= p[:time_zone].presence || "your browser's time zone" %></span>)<% end %>
-        <%= form.datetime_local_field :ends_at, value: p[:ends_at],
-              data: { action: "focusin->browser-time-zone#fill input->browser-time-zone#edited focusout->browser-time-zone#release" } %>
-        <p class="pe-field-hint">Leave blank for no scheduled end.</p>
-      </div>
-
-      <%= form.hidden_field :time_zone, value: p[:time_zone], data: { browser_time_zone_target: "field" } %>
-
-      <div>
-        <%= form.label :ending_rule, "Ending rule" %>
-        <%= form.select :ending_rule, Game::ENDING_RULES, include_blank: true, selected: p[:ending_rule] %>
-        <p class="pe-field-hint">Leave blank to use the default (scheduled if ends_at is set, admin_declared otherwise).</p>
-      </div>
-
-      <div>
-        <%= form.label :reminder_offset_minutes, "Reminder offset (minutes before start)" %>
-        <%= form.number_field :reminder_offset_minutes, value: val.call(:reminder_offset_minutes, GameOptions::DEFAULTS[:reminder_offset_minutes]),
-              min: 0, required: true %>
-        <p class="pe-field-hint">Players get one email this many minutes before the game starts. Default is 1440 (24 hours).</p>
-      </div>
+      <%= render "shared/game_options_fields", form: form, values: p, bounds: nil,
+                 ending_rule_choices: Game::ENDING_RULES %>
 
       <%= form.submit "Create game", class: "pe-btn pe-btn-primary" %>
     <% end %>

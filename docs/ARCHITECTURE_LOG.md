@@ -12,6 +12,17 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — Players create their own games
+Only admins could create games. Any signed-in player now can, from
+`/games/new`, within bounds on world size, countries and update speed, a
+per-player cap on pending or running games kept in
+`users.max_pending_or_running_games`, a site-wide cap and a daily limit. Each
+game records who created it (`games.created_by_id`), and the creator can end
+it from the game's page. `GameEnder#declare` accepts a pending game too, and
+provisioning, setup and the reminder skip a game that was ended before it was
+ready. New game names are checked against the moderation lists
+(D-85, R-141–R-149).
+
 ### 2026-12-20 — New games have no slave ship
 Games used Empire's built-in ship table. New ones load
 `config/empire/ship_types`, the same table without that type, through econfig's
