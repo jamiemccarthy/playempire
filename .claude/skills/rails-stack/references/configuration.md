@@ -684,8 +684,12 @@ them.** Exceptions are frozen in current Rubies, so `set_backtrace(nil)` on an
 existing exception raises `FrozenError` — turning a logging concern into a
 crash.
 
-The working shape is: build a new exception of the same class with the same
-message, `set_backtrace` on *that*, and assign it back to `log.exception`.
+The working shape is: `dup` the exception (the copy isn't frozen),
+`set_backtrace` on *that*, and assign it back to `log.exception`. Don't build
+a new one with `exception.class.new(message)`: some classes' `initialize` takes
+no message (`ActiveJob::DeserializationError`) or something else
+(`ActionView::Template::Error`), and the new one loses its cause. A `dup` keeps
+the cause with its whole backtrace, so shorten that too.
 `config/initializers/semantic_logger.rb` in this repo already does it that way
 — read the file rather than reconstructing it from this description.
 
