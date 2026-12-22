@@ -679,13 +679,16 @@ present and `config/master.key` moved out of the tree entirely, a
 
 ## Logging
 
-**The `semantic_logger.rb` initializer must replace exceptions, not mutate
-them.** Exceptions are frozen in current Rubies, so `set_backtrace(nil)` on an
-existing exception raises `FrozenError` — turning a logging concern into a
-crash.
+**The `semantic_logger.rb` initializer must shorten a copy of an exception, not
+the exception itself.** `log.exception` is the same object that is then
+re-raised, so shortening its backtrace in place shortens it for everything that
+reads it later: in a failing job, Sentry's capture runs after the log line and
+would get only what the log kept (checked 2026-12-21, Rails 8.1.4.1,
+semantic_logger 5.1.0, sentry-rails 7.0.0). `set_backtrace` also raises
+`FrozenError` on an exception something has frozen.
 
-The working shape is: `dup` the exception (the copy isn't frozen),
-`set_backtrace` on *that*, and assign it back to `log.exception`. Don't build
+The working shape is: `dup` the exception, `set_backtrace` on *that*, and
+assign it back to `log.exception`. Don't build
 a new one with `exception.class.new(message)`: some classes' `initialize` takes
 no message (`ActiveJob::DeserializationError`) or something else
 (`ActionView::Template::Error`), and the new one loses its cause. A `dup` keeps
