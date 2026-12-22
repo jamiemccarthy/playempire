@@ -25,7 +25,8 @@ class Masking
 
   # Whether any word in the text begins with a word on either list, whatever
   # follows it: with "darn" listed, "darn2" and "the-darnedest" do. Stricter
-  # than #mask, for a name that is refused rather than masked (D-85).
+  # than #mask, for the names that are refused rather than masked: games', ships'
+  # and players' display names (D-41, D-66, D-85).
   def self.listed_prefix?(text)
     (replaceable + serious).any? { |word| text.to_s.match?(/\b#{Regexp.escape(word)}/i) }
   end

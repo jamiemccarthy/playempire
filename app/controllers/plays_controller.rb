@@ -51,7 +51,7 @@ class PlaysController < ApplicationController
     return head :no_content if command_line.empty? && !@session.awaiting_argument?
 
     # A ship name is stored in Empire and shown to every player, so a `name`
-    # that would store a masked word is refused here rather than forwarded —
+    # that would store a forbidden word is refused here rather than forwarded —
     # there is no render step to mask it on afterwards (D-41).
     if (refusal = NameModeration.refusal(command_line, session: @session))
       EmpireOutputBroadcast.deliver(

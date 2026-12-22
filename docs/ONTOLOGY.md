@@ -589,8 +589,9 @@ and `newspaper`). Strict and relaxed count each command on its own; listing
 counts all its commands as one (`EmpireCommandLimit#allowance`), so switching
 between them buys nothing. Applied only at a command prompt.
 
-**moderate name** — *Serves: G-6.* `name <SHIP> <NAME>` is refused if masking
-`<NAME>` would change it, and so is the whole answer to the `Name?` question
+**moderate name** — *Serves: G-6.* `name <SHIP> <NAME>` is refused if any word
+of `<NAME>` begins with a word on either moderation list
+(`Masking.listed_prefix?`), and so is the whole answer to the `Name?` question
 `name` asks when the line has no name (`running_command` resolves to `name`).
 `~` (clear) is allowed.
 
@@ -1403,7 +1404,7 @@ a column heading sorts its table in the browser (sortable_table_controller.js), 
 ```
 
 **command status line** — *Serves: G-5.* (`R-112`). The app's own refusals —
-a rate limit, a refused `execute` or redirection, a masked name, a gateway
+a rate limit, a refused `execute` or redirection, a forbidden name, a gateway
 error — appear in one line under the command field (`#command-status`,
 `role="status"`), never in the transcript (D-61).
 ```
@@ -1765,7 +1766,7 @@ set (signed-in player): refused once display_name is set — "ask an admin"
   length User::DISPLAY_NAME_LENGTH, at least 3 [D, D-66]
   unique ignoring case (index on lower(display_name)) [D, D-66]
   not in User::RESERVED_DISPLAY_NAMES [D, D-66]
-  refused if Masking would change it, like a ship name [D, D-66]
+  no word beginning with one on either moderation list, like a ship name; checked only when it changes [D, D-66]
 an admin changes or clears it at /admin/users (Admin::UsersController, R-123), with the same checks;
   a cleared name means the player chooses again before their next post
 ```

@@ -44,7 +44,9 @@ class User < ApplicationRecord
                            format: { with: NameFormat::PATTERN, message: NameFormat::MESSAGE },
                            uniqueness: { case_sensitive: false },
                            allow_nil: true
-  validate :display_name_allowed
+  # Only when it changes, so a user never fails to save because a word was
+  # added to a list after they chose their name.
+  validate :display_name_allowed, if: :will_save_change_to_display_name?
 
   # Public string accessor — every controller/view/mailer/factory keeps using
   # `user.email_address` / `user.email_address = "x@y.com"` unchanged.
@@ -90,7 +92,7 @@ class User < ApplicationRecord
 
     if RESERVED_DISPLAY_NAMES.include?(display_name.downcase)
       errors.add(:display_name, "is reserved")
-    elsif Masking.mask(display_name) != display_name
+    elsif Masking.listed_prefix?(display_name)
       errors.add(:display_name, "is not allowed. Choose a different one.")
     end
   end

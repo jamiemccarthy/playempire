@@ -56,6 +56,12 @@ RSpec.describe NameModeration, type: :service do
     expect(refusal("name 12 BASTARD")).to be_present
   end
 
+  it "refuses a name with a word that begins with a listed one, whatever follows it" do
+    expect(refusal("name 12 damn2")).to be_present
+    expect(described_class.refusal("Fine bastards", session: at_question("Name? "))).to be_present
+    expect(refusal("name 12 goddamn")).to be_nil
+  end
+
   it "lets a clean name through" do
     expect(refusal("name 12 Victory")).to be_nil
   end

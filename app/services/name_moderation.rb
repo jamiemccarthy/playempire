@@ -1,6 +1,6 @@
 # Moderation for the `name` command (D-41). Empire stores a ship's name and
-# shows it to every player, so a name carrying a word from the moderation lists
-# cannot be masked on render there — it has to be refused before the command
+# shows it to every player, so a name with a word that begins with one from the
+# moderation lists cannot be masked on render there — it has to be refused before the command
 # reaches the server. This runs at the play-input choke point, where Rails (and
 # only Rails) can read the `words` table.
 #
@@ -15,7 +15,7 @@ class NameModeration
   # The question `name` asks for the name itself, as opposed to "Ship(s)? ".
   NAME_QUESTION = "Name?"
 
-  # The refusal sentence for input that would store a masked word as a ship
+  # The refusal sentence for input that would store a listed word in a ship
   # name, or nil. `session` is the EmpireSession the input is going to; when
   # it is waiting on a question, the line is that question's answer.
   def self.refusal(line, session: nil)
@@ -35,7 +35,7 @@ class NameModeration
   def self.refusal_for(name)
     return nil if name.blank? || name == "~" # "~" clears a name rather than setting one
 
-    Masking.mask(name) == name ? nil : "That name is not allowed. Choose a different one."
+    "That name is not allowed. Choose a different one." if Masking.listed_prefix?(name)
   end
 
   # Empire resolves `name` from a prefix, so anything from the shortest prefix

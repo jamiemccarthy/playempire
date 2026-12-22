@@ -44,11 +44,18 @@ RSpec.describe "Account", type: :request do
       Word.create!(kind: :replaceable, word: "darn")
 
       too_long = "a" * (User::DISPLAY_NAME_LENGTH.max + 1)
-      [ "", "x", "1Ada", "Ada_Lovelace", "Ada-L", "Ad\u00e1", too_long, "Pogo", "darn it" ].each do |name|
+      [ "", "x", "1Ada", "Ada_Lovelace", "Ada-L", "Ad\u00e1", too_long, "Pogo", "darn it", "Mr Darn2" ].each do |name|
         set_name(name)
         expect(response).to have_http_status(:unprocessable_content), "accepted #{name.inspect}"
       end
       expect(user.reload.display_name).to be_nil
+    end
+
+    it "doesn't stop a user from saving when a word list later catches their name" do
+      set_name("Darnell")
+      Word.create!(kind: :replaceable, word: "darn")
+
+      expect(user.reload.update(mask_language: false)).to be(true)
     end
   end
 
