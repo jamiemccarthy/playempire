@@ -23,6 +23,13 @@ class Masking
     masked
   end
 
+  # Whether any word in the text begins with a word on either list, whatever
+  # follows it: with "darn" listed, "darn2" and "the-darnedest" do. Stricter
+  # than #mask, for a name that is refused rather than masked (D-85).
+  def self.listed_prefix?(text)
+    (replaceable + serious).any? { |word| text.to_s.match?(/\b#{Regexp.escape(word)}/i) }
+  end
+
   # The distinct serious-list words present in a string, for recording hits.
   def self.serious_matches(text)
     serious.select { |word| text.to_s.match?(/\b#{Regexp.escape(word)}\b/i) }

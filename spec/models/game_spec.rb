@@ -470,6 +470,19 @@ RSpec.describe Game, type: :model do
       expect(game.errors[:name]).to include("is not allowed. Choose a different one.")
     end
 
+    it "refuses a name with a part that begins with a listed word, whatever follows it" do
+      Word.create!(kind: :serious, word: "bastard")
+      Word.create!(kind: :replaceable, word: "darn")
+
+      %w[bastard2 bastards the-bastard2-war darnation].each do |name|
+        game = FactoryBot.build(:game, name: name)
+
+        expect(game).not_to be_valid, "expected #{name} to be refused"
+        expect(game.errors[:name]).to include("is not allowed. Choose a different one.")
+      end
+      expect(FactoryBot.build(:game, name: "goldarn")).to be_valid
+    end
+
     it "still saves an existing game whose name was later added to a list" do
       game = FactoryBot.create(:game, name: "darn")
       Word.create!(kind: :replaceable, word: "darn")

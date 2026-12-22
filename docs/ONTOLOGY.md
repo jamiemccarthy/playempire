@@ -79,7 +79,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 
 | Field | Type | Notes |
 |---|---|---|
-| `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param`. On create only: a length in `Game::NAME_LENGTH`; not in `Game::RESERVED_NAMES` once hyphens and digits are removed; no word from either moderation list |
+| `name` | string, unique | `[a-z0-9][a-z0-9-]*`; used in URLs and gateway paths; `to_param`. On create only: a length in `Game::NAME_LENGTH`; not in `Game::RESERVED_NAMES` once hyphens and digits are removed; no part beginning with a word on either moderation list (`Masking.listed_prefix?`) |
 | `status` | string | one of `Game::STATUSES`: `pending`, `running`, `stopped`, `finished` |
 | `status_before_stop` | string, nullable | `pending` or `running` while the game is `stopped`, so **admin start** can restore it; nil otherwise |
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |

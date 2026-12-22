@@ -90,7 +90,7 @@ table disagree.
 | R-142 | a player creating a game | refused once the games they created that are pending or running reach their `max_pending_or_running_games`; stopped and finished games and other players' games don't count; raising the column allows more | automated |
 | R-143 | a player creating a game when `Game::MAX_PENDING_OR_RUNNING_GAMES` games are pending or running | refused with "The server is full right now" | automated |
 | R-144 | a player who created `Game::PLAYER_CREATIONS_PER_DAY` games in 24 hours, ended or not | refused until one is older than 24 hours | automated |
-| R-145 | a new game's name | refused when its length is outside `Game::NAME_LENGTH`; when it is in `Game::RESERVED_NAMES` once hyphens and digits are removed (`sys-admin`, `admin2`), though a name merely containing one (`winter-empire`) is accepted; or when it contains a word either moderation list masks; an existing game whose name a list later masks still saves | automated |
+| R-145 | a new game's name | refused when its length is outside `Game::NAME_LENGTH`; when it is in `Game::RESERVED_NAMES` once hyphens and digits are removed (`sys-admin`, `admin2`), though a name merely containing one (`winter-empire`) is accepted; or when any part of it begins with a word on either moderation list, whatever follows (`badword2`); an existing game whose name a list later masks still saves | automated |
 | R-146 | the creator of a pending or running game ending it | finished with their reason or the default, recorded with their identity; a reason either moderation list masks is refused and the game left as it was; a pending game with no standings and no world read; their slot is freed; another player and an admin who isn't the creator get 404 and change nothing; a finished game is refused | automated |
 | R-147 | the creator of a game, not an admin | gets 404 from the admin game page, nations, schedule and finish, and can't read their running game's history | automated |
 | R-148 | an admin creating a game | recorded as its creator; none of a player's bounds or caps apply | automated |
@@ -128,7 +128,7 @@ table disagree.
 | R-44 | a delivered message | each recipient except the sender gets a new unread count, and a hidden-tab alert (outside the transcript) unless they paused alerts | automated |
 | R-45 | blocks | either direction blocks both ways; no self-block; global across games | automated |
 | R-46 | a report | body and author copied at report time; survives the original being deleted | automated |
-| R-47 | text and word lists | replaceable words masked only when the reader's switch is on; serious always; masks keep length; stored text unchanged; serious words recorded once per distinct word | automated |
+| R-47 | text and word lists | replaceable words masked only when the reader's switch is on; serious always; masks keep length; a listed word inside or at the start of a longer word isn't masked; stored text unchanged; serious words recorded once per distinct word | automated |
 | R-48 | a `name` command, or the answer to its `Name?` question | refused when the name would be masked; `~` allowed; other commands and other questions untouched | automated |
 | R-49 | the forum | read signed out, post signed in; Markdown sanitized; blocks, masking and serious matches apply as for messages | automated |
 | R-80 | forum writes | a player past the thread or reply limit is refused and nothing is stored, while other players can still post; one address past the `forum/ip` throttle is refused across accounts | automated |

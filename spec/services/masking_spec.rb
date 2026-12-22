@@ -37,6 +37,18 @@ RSpec.describe Masking, type: :service do
     end
   end
 
+  describe ".listed_prefix?" do
+    it "finds a word from either list at the start of a word, whatever follows it" do
+      expect(described_class.listed_prefix?("damn2")).to be(true)
+      expect(described_class.listed_prefix?("the-BASTARDS")).to be(true)
+    end
+
+    it "doesn't find one inside or at the end of a longer word" do
+      expect(described_class.listed_prefix?("goddamn")).to be(false)
+      expect(described_class.listed_prefix?("plain sailing")).to be(false)
+    end
+  end
+
   describe ".serious_matches" do
     it "returns the serious words present, once each" do
       expect(described_class.serious_matches("no wait BASTARD bastardo"))

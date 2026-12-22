@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — A forbidden word at the start of a word refuses a game name
+A listed word was refused in a new game's name only as a whole word, so
+`badword2` got through. A part of the name that begins with one is now refused
+(D-85, R-145). Display names, ship names and masking still match whole words.
+
 ### 2026-12-21 — Players are told when a game they reserved is called off
 Ending a pending game mailed no one, since only claimed countries were mailed
 and a pending game has none. Each active reservation now gets a mail

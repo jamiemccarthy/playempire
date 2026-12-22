@@ -286,14 +286,14 @@ class Game < ApplicationRecord
 
   private
 
-  # Refuses a reserved name, and runs the same word check as a player's
-  # display name (User#display_name_allowed).
+  # Refuses a reserved name, and one with a part that begins with a word on
+  # either moderation list, so adding a digit or an ending doesn't get it past.
   def name_allowed
     return if name.blank?
 
     if RESERVED_NAMES.include?(name.delete("-0-9"))
       errors.add(:name, "is reserved. Choose a different one.")
-    elsif Masking.mask(name) != name
+    elsif Masking.listed_prefix?(name)
       errors.add(:name, "is not allowed. Choose a different one.")
     end
   end
