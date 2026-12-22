@@ -29,10 +29,10 @@ module GameContainers
 
     # The image every game container runs. In production this is the pinned
     # ghcr.io image. In development, falls back to the locally-built image.
-    PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35".freeze
+    PRODUCTION_IMAGE = "ghcr.io/jamiemccarthy/empserver:sha-7537e7edb34fce22466ea29b5f1fa82e4aacea31".freeze
     DEV_IMAGE = "empserver:4.4.1".freeze
     # The image the short-lived helpers run, built from the same commit.
-    PRODUCTION_TOOLS_IMAGE = "ghcr.io/jamiemccarthy/empserver:tools-sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35".freeze
+    PRODUCTION_TOOLS_IMAGE = "ghcr.io/jamiemccarthy/empserver:tools-sha-7537e7edb34fce22466ea29b5f1fa82e4aacea31".freeze
     DEV_TOOLS_IMAGE = "empserver:tools".freeze
 
     # Resource limits per container. These are ceilings, not reservations: they

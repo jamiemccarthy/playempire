@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — New games run the reworded server
+The pinned game and tools images are now built from empserver-docker 7537e7ed,
+which has the rewording of 2026-11-08 and 2026-11-10 (D-79, D-80). They were
+built from da6b8b45, which didn't. Games created before this keep their old
+image.
+
 ### 2026-12-21 — The homepage's game has planes, and a winner
 Airfields did nothing, and a finished map simply faded. Planes now fly from
 them to bomb rivals, and the winner's land brightens first (D-87, R-157,

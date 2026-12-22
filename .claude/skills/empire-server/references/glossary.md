@@ -70,8 +70,8 @@ the occupier, and are notoriously hard to clear: `info Guerrilla` calls them
 population items. Civilians pay taxes and have a loyalty; unfree workers are
 people who have been enslaved, most often conquered civilians put through
 `convert`, and pay about a fifth of a civilian's tax; military costs money to
-maintain. Game images built before empserver-docker's sensitivity-adjustments
-branch name the `u` item "uncompensated workers".
+maintain. Game images built before empserver-docker 7537e7ed name the `u`
+item "uncompensated workers", and a game keeps the image it was created with.
 
 **commodity / item** — the fourteen things a sector or unit can hold
 (`enum i_type`, `include/item.h:53`): civilians, military, shells, guns, petrol,

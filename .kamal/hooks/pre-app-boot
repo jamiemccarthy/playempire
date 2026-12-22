@@ -29,7 +29,7 @@ set -euo pipefail
 
 # Must match GameContainers::Docker::PRODUCTION_IMAGE and PRODUCTION_TOOLS_IMAGE;
 # spec/config/game_image_spec.rb checks that they do.
-IMAGES="ghcr.io/jamiemccarthy/empserver:sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35 ghcr.io/jamiemccarthy/empserver:tools-sha-da6b8b4562b6e1f3ddcec39b71b49b608a843f35"
+IMAGES="ghcr.io/jamiemccarthy/empserver:sha-7537e7edb34fce22466ea29b5f1fa82e4aacea31 ghcr.io/jamiemccarthy/empserver:tools-sha-7537e7edb34fce22466ea29b5f1fa82e4aacea31"
 
 # Must match EMPIRE_CONTAINER_NETWORK and the gateway role's `network:` in
 # config/deploy.yml; spec/config/game_network_spec.rb checks all three agree.

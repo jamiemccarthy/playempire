@@ -513,9 +513,8 @@ module EmpireCommands
       fixed("Delete these telegrams?", "Delete these telegrams?", "y deletes them; anything else keeps them", YES_NO),
       fixed("Into the shredder, boss?", "Delete these telegrams?", "y deletes them; anything else keeps them", YES_NO),
       # The wording rea.c had in place of "Delete these telegrams?" in game
-      # images built before empserver-docker's sensitivity-adjustments
-      # branch, which the pinned production image still is. Drop it once
-      # no running game uses such an image.
+      # images built before empserver-docker 7537e7ed. A game keeps the image
+      # it was created with, so drop this once no game uses an older one.
       fixed("Can I throw away these old love letters?", "Delete these telegrams?",
             "y deletes them; anything else keeps them", YES_NO),
 
