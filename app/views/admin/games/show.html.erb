@@ -113,8 +113,8 @@
       <h2 id="destroy-heading">Destroy this game</h2>
       <p>
         Almost never what you want. Destroying deletes every country, message,
-        snapshot and replay of <%= @game.name %>, and then its container and
-        volumes. A finished game keeps all of that for its page and the forums;
+        snapshot and replay of <%= @game.name %>, and then its container,
+        volumes and backups. A finished game keeps all of that for its page and the forums;
         finish it instead unless it should leave no trace.
       </p>
       <%= form_with url: admin_game_path(@game), method: :delete,

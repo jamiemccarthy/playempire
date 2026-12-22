@@ -136,7 +136,7 @@ RSpec.describe "Admin game actions", type: :request do
   end
 
   describe "destroy" do
-    it "removes the row, then leaves the container and its volumes to a job" do
+    it "removes the row, then leaves the container, its volumes and its archives to jobs" do
       game = FactoryBot.create(:game, name: "alpha", container_name: "playempire-game-1")
       allow(container_manager).to receive(:destroy)
 
@@ -144,6 +144,7 @@ RSpec.describe "Admin game actions", type: :request do
         delete admin_game_path(game), params: { confirm_name: "alpha" }
       }.to change(Game, :count).by(-1)
         .and have_enqueued_job(GameContainerRemovalJob).with("playempire-game-1")
+        .and have_enqueued_job(GameBackupRemovalJob).with(game.id)
 
       expect(container_manager).not_to have_received(:destroy)
       expect(response).to redirect_to(admin_games_path)
@@ -161,6 +162,7 @@ RSpec.describe "Admin game actions", type: :request do
         expect(flash[:alert]).to eq("Type the game's name to destroy it.")
       end
       expect(GameContainerRemovalJob).not_to have_been_enqueued
+      expect(GameBackupRemovalJob).not_to have_been_enqueued
     end
 
     it "queues no container removal for a game that has no container yet" do

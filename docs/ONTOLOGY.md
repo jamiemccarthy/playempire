@@ -968,7 +968,9 @@ the row and everything recorded about the game (every association on `Game`:
 countries, reservations, capital plan, messages, commands, snapshots, slices,
 serious matches, container restarts), keeps the game's reports with no game, then queues `GameContainerRemovalJob` to remove the container and
 its `-config`, `-data` and `-backup` volumes (`remove_volumes` refuses any name but
-`playempire-game-<id>`). A job queued for the destroyed game
+`playempire-game-<id>`), and `GameBackupRemovalJob` to delete its archives from
+R2 `GameBackupRemovalJob::WAIT` later, after any upload under way; it refuses a
+game that still has a row (`R-165`). A job queued for the destroyed game
 (start, reminder) is dropped when it runs.
 
 **one deity-session user at a time** — *Serves: G-8.* (`R-71`, D-9). Every
@@ -1888,6 +1890,7 @@ through the player's own session instead.
 | `StarvationReadJob` | when the turn advances, per claimed country | the country's own session | `starvation_*` on the country; the warnings pane |
 | `GameContainerStopJob` | after **finish game**; retried while Docker refuses | the game-containers service | stops the container |
 | `GameContainerRemovalJob` | after **admin destroy** | the game-containers service | removes the container and its volumes |
+| `GameBackupRemovalJob` | after **admin destroy** | R2 | deletes the game's archives |
 | Gateway keepalive | every `EMPIRE_KEEPALIVE_SECONDS` | — | `version`, output dropped |
 
 Schedules are in `config/recurring.yml`. Development runs only `GameStatusRefreshJob`, so a local game's clock moves.
@@ -1906,6 +1909,7 @@ The code constant is the source. Refer to these by name.
 | `GameOptions::MIN_SECTORS_PER_COUNTRY` | 6 | sectors | the least any game can have: a two-sector home island and the small islands |
 | `WorldLand::SPACING` / `SHORE` / `TALL_LOSS` | 0.88 / 2.3 / 0.18 | | the most land per country fairland reliably places (**choose land**) |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
+| `GameBackupRemovalJob::WAIT` | 5 | minutes | between destroying a game and deleting its archives, so an upload under way finishes first |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
 | `NameFormat::MAX_LENGTH` | 19 | characters | longest display name or country name (D-70): Empire's own, from its `char[20]` |
 | `Country::NAME_LENGTH` | `NameFormat::MAX_LENGTH` | characters | a country name |

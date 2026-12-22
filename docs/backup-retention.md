@@ -39,6 +39,9 @@ once per update — every 10 minutes for a blitz, daily or every few
 days for a long-term game. R2 provides off-VM durability; the local
 `/backup` volume is the immediate copy.
 
+A finished game keeps its archives. Destroying a game deletes them, from the
+VM with its volumes and from R2 (`GameBackupRemovalJob`).
+
 ## VM disk
 
 The VM is a Hetzner CX23 at nbg1 (Nuremberg): 2 vCPU, 4 GB RAM,

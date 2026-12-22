@@ -16,7 +16,40 @@ require "aws-sdk-s3"
 class R2BackupUploader
   PREFIX = "backups".freeze
 
+  # R2 answered a delete but reported archives it didn't delete.
+  class NotDeleted < StandardError; end
+
   attr_reader :game, :manager
+
+  # Deletes every archive of a destroyed game. Refuses a game that still has a
+  # row, whose archives may be the only copy of its world. One listing holds up
+  # to 1,000 objects, more than any game keeps.
+  def self.delete_all(game_id)
+    game_id = Integer(game_id)
+    raise ArgumentError, "game #{game_id} still exists" if Game.exists?(id: game_id)
+
+    keys = client.list_objects_v2(bucket: bucket, prefix: "#{PREFIX}/#{game_id}/").contents.map(&:key)
+    return if keys.empty?
+
+    result = client.delete_objects(bucket: bucket, delete: { objects: keys.map { |key| { key: key } } })
+    raise NotDeleted, "#{result.errors.size} archives of game #{game_id} are still in R2" if result.errors.any?
+  end
+
+  def self.client
+    Aws::S3::Client.new(
+      access_key_id: ENV["AWS_ACCESS_KEY_ID"],
+      secret_access_key: ENV["AWS_SECRET_ACCESS_KEY"],
+      region: "auto",
+      endpoint: "https://#{ENV['CLOUDFLARE_ACCOUNT_ID']}.r2.cloudflarestorage.com",
+      force_path_style: true,
+      request_checksum_calculation: "when_required",
+      response_checksum_validation: "when_required"
+    )
+  end
+  private_class_method :client
+
+  def self.bucket = ENV["AWS_BUCKET"]
+  private_class_method :bucket
 
   def initialize(game, manager: ContainerManager.new)
     @game = game
@@ -103,18 +136,8 @@ class R2BackupUploader
   def keep_count = Integer(GameOptions::BACKUP_KEEP)
 
   def client
-    @client ||= Aws::S3::Client.new(
-      access_key_id: ENV["AWS_ACCESS_KEY_ID"],
-      secret_access_key: ENV["AWS_SECRET_ACCESS_KEY"],
-      region: "auto",
-      endpoint: "https://#{ENV['CLOUDFLARE_ACCOUNT_ID']}.r2.cloudflarestorage.com",
-      force_path_style: true,
-      request_checksum_calculation: "when_required",
-      response_checksum_validation: "when_required"
-    )
+    @client ||= self.class.send(:client)
   end
 
-  def bucket
-    ENV["AWS_BUCKET"]
-  end
+  def bucket = self.class.send(:bucket)
 end

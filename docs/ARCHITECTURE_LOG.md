@@ -12,6 +12,10 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — Destroying a game deletes its backups
+Destroying a game left its archives in R2. `GameBackupRemovalJob` deletes them
+(D-55, R-165).
+
 ### 2026-12-22 — A game nobody plays ends
 An abandoned game ran until someone ended it, holding its creator's slot and
 a container. `GameEnder` now warns the creator after 7 days without a command
