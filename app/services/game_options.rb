@@ -169,6 +169,11 @@ class GameOptions
       end
     end
 
+    # Empire's include/econfig-spec.h says both must be even.
+    { "World width" => world_x, "World height" => world_y }.each do |side, val|
+      errors << "#{side} must be an even number (got #{val})" if val.is_a?(Integer) && val.odd?
+    end
+
     unless update_minutes.is_a?(Integer) && update_minutes.positive?
       errors << "update_minutes must be a positive integer (got: #{update_minutes.inspect})"
     end

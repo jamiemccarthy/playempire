@@ -74,9 +74,9 @@
   <div class="pe-slider-field">
     <%= slider.call(:world_x, "width", "World width", slider_range.call(:world_x, 16..256), 2) %>
     <%= form.number_field :world_x, value: val.call(:world_x),
-          min: min_for.call(:world_x, 1), max: max_for.call(:world_x), step: (bounds ? 2 : nil), required: true, data: land_input.call("width") %>
+          min: min_for.call(:world_x, 2), max: max_for.call(:world_x), step: 2, required: true, data: land_input.call("width") %>
   </div>
-  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:world_x) %> Even numbers only.</p><% end %>
+  <p class="pe-field-hint"><%= range_hint.call(:world_x) %> Even numbers only.</p>
 </div>
 
 <div>
@@ -84,9 +84,9 @@
   <div class="pe-slider-field">
     <%= slider.call(:world_y, "height", "World height", slider_range.call(:world_y, 16..256), 2) %>
     <%= form.number_field :world_y, value: val.call(:world_y),
-          min: min_for.call(:world_y, 1), max: max_for.call(:world_y), step: (bounds ? 2 : nil), required: true, data: land_input.call("height") %>
+          min: min_for.call(:world_y, 2), max: max_for.call(:world_y), step: 2, required: true, data: land_input.call("height") %>
   </div>
-  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:world_y) %> Even numbers only, and neither side more than <%= PlayerGameCreation::MAX_SIDE_RATIO %> times the other.</p><% end %>
+  <p class="pe-field-hint"><%= range_hint.call(:world_y) %> Even numbers only<% if bounds %>, and neither side more than <%= PlayerGameCreation::MAX_SIDE_RATIO %> times the other<% end %>.</p>
 </div>
 
 <div>

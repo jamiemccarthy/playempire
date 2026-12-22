@@ -67,11 +67,6 @@ class PlayerGameCreation
       "#{label(attr)} must be from #{range.min} to #{range.max} (got #{value})." unless range.cover?(value)
     end
 
-    %i[world_x world_y].each do |attr|
-      value = options.public_send(attr)
-      refusals << "#{label(attr)} must be an even number (got #{value})." if value.odd?
-    end
-
     shorter, longer = [ options.world_x, options.world_y ].minmax
     if longer > shorter * MAX_SIDE_RATIO
       refusals << "World width and height must be within a factor of #{MAX_SIDE_RATIO} of each other " \

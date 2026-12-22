@@ -61,6 +61,13 @@ RSpec.describe GameOptions, type: :service do
       expect { GameOptions.new(name: "alpha", world_y: -1) }.to raise_error(GameOptions::Invalid, /world_y/)
     end
 
+    it "rejects an odd width or height, which Empire can't use" do
+      expect { GameOptions.new(name: "alpha", world_x: 65, world_y: 32) }
+        .to raise_error(GameOptions::Invalid, "World width must be an even number (got 65)")
+      expect { GameOptions.new(name: "alpha", world_x: 64, world_y: 33) }
+        .to raise_error(GameOptions::Invalid, "World height must be an even number (got 33)")
+    end
+
     it "rejects a float for etu_per_update" do
       expect { GameOptions.new(name: "alpha", etu_per_update: 60.5) }.to raise_error(GameOptions::Invalid, /etu_per_update/)
     end

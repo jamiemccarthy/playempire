@@ -600,6 +600,7 @@ between them buys nothing. Applied only at a command prompt.
 then `GameProvisioner#call` in `GameProvisionJob`.
 ```
 options = GameOptions.new(...)               # validates or raises; a starts_at within PAST_START_LIMIT ago becomes blank, earlier is refused
+  # an odd world_x or world_y is refused on either form: Empire's econfig-spec.h says both must be even
 refuse if a game with that name exists
 Game.create!(options.game_attributes, created_by)   # status pending; created_by is the admin or player; a name taken meanwhile is refused the same way
 queue GameProvisionJob(game, options.to_h)   # the request returns here
@@ -700,7 +701,6 @@ so it is refused.
 ```
 options = GameOptions.new(...)                     # same reading and checks as create game
 refuse unless each number is within PlayerGameCreation::BOUNDS          # R-141
-refuse unless world_x and world_y are even
 refuse if one side is more than MAX_SIDE_RATIO times the other
 refuse if sectors_per_country > WorldLand#largest_per_country           # fairland would fail (D-86)
 refuse a blank starts_at, or one sooner than EARLIEST_START - START_CLOCK_SLACK from now   # R-141

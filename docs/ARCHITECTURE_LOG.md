@@ -12,6 +12,10 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — An admin's game can't have an odd world size
+Only the player's form refused an odd width or height, which Empire can't use.
+`GameOptions` now refuses it for both forms (D-19, R-19).
+
 ### 2026-12-21 — The new-game form checks the name as it is typed
 A name the server would refuse was reported only after submitting. The form
 now asks `GET games/name_check` once typing pauses and shows the answer under

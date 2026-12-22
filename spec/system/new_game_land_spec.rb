@@ -216,4 +216,17 @@ RSpec.describe "Choosing a new game's land", type: :system do
     expect(valid?("Sectors per country")).to be(true)
     expect(valid?("World height")).to be(true)
   end
+
+  # R-19
+  it "marks an odd world size invalid on the admin's form" do
+    sign_in_as(FactoryBot.create(:user, :admin))
+    visit new_admin_game_path
+
+    choose(width: 101, height: 64)
+    expect(valid?("World width")).to be(false)
+    expect(valid?("World height")).to be(true)
+    choose(width: 102, height: 63)
+    expect(valid?("World width")).to be(true)
+    expect(valid?("World height")).to be(false)
+  end
 end

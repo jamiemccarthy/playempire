@@ -49,11 +49,6 @@ RSpec.describe PlayerGameCreation, type: :service do
       expect(refusal(world_x: 14, world_y: 128, num_countries: 1)).to include("World width must be from 16")
     end
 
-    it "refuses an odd width or height" do
-      expect(refusal(world_x: 65, world_y: 32)).to include("World width must be an even number")
-      expect(refusal(world_x: 64, world_y: 33)).to include("World height must be an even number")
-    end
-
     it "accepts sides of different lengths, up to one twice the other" do
       expect(refusal(world_x: 64, world_y: 32)).to be_nil
       user.update!(max_pending_or_running_games: 5)

@@ -112,6 +112,21 @@ RSpec.describe "Admin", type: :request do
       expect(response).to redirect_to(admin_game_path("alpha"))
       expect(received.max_btus).to eq(1200)
     end
+
+    it "refuses an odd world size, creating nothing" do
+      sign_in_as(admin)
+
+      expect {
+        post admin_games_path, params: { game: {
+          name: "alpha", num_countries: 4, world_x: 65, world_y: 32, sectors_per_country: 34,
+          etu_per_update: 60, max_btus: 640, update_minutes: 10, blitz: "0",
+          reminder_offset_minutes: 1440
+        } }
+      }.not_to change(Game, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("World width must be an even number (got 65)")
+    end
   end
 
   # R-77
