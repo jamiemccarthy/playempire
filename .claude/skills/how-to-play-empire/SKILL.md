@@ -748,7 +748,9 @@ opens the same choices an admin has (size, speed, start and end times,
 blitz, food), within limits the form states: at most 20 countries, a world
 at most 128×128 with even sides, neither more than twice the other, and
 updates at least 10 minutes apart. The creator also chooses the land each
-country gets (34 sectors by default, mostly its home island). The form says
+country gets (34 sectors by default, mostly its home island). Moving the
+slider for the number of countries sets the world to a recommended size, which
+the creator can then change. The form says
 what that means for the world and countries chosen: whether countries are
 cramped, how much sea lies between them, and when there is too much land to
 fit. A game's page shows it as sectors per country. The start time is required: it begins an hour

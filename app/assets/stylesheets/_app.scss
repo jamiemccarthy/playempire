@@ -266,6 +266,43 @@ textarea {
 .pe-field-hint[data-state="ok"]  { color: var(--pe-status-ok); }
 .pe-field-hint[data-state="bad"] { color: var(--pe-status-danger); }
 
+// A slider with its number box beside it. The box holds the submitted value.
+.pe-slider-field {
+  display: flex;
+  align-items: center;
+  gap: var(--pe-space-4);
+
+  input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    accent-color: var(--pe-line-accent);
+  }
+
+  input[type="number"] {
+    flex: none;
+    width: 6rem;
+  }
+}
+
+// What the chosen world would be like to play on. The minimum height keeps the
+// form below from moving as the text changes under a dragged slider.
+.pe-land-advice {
+  min-height: 10.5rem;
+  margin: var(--pe-space-4) 0;
+  padding: var(--pe-space-4);
+  background-color: var(--pe-surface-raised);
+  border: var(--pe-line-width) solid var(--pe-line-hairline);
+}
+
+.pe-land-advice__text {
+  margin: var(--pe-space-2) 0 0;
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-primary);
+
+  &[data-state="bad"] { color: var(--pe-status-danger); }
+}
+
 // ── Flash ─────────────────────────────────────────────────────────────────
 
 .pe-flash {

@@ -648,9 +648,13 @@ A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
 same in production and development (`R-74`).
 
-**choose land** — *Serves: G-8.* (D-86, `R-152`) On both new-game forms, text
-under the sectors-per-country field says what the world size, the countries
-and the sectors mean together, and is rewritten as any of them changes
+**choose land** — *Serves: G-8.* (D-86, `R-152`, `R-153`) On both new-game forms the
+number of countries, the width and the height each have a slider beside the
+number box that is submitted. Changing the countries, by either, sets the
+world to the recommended size; width and height can then be changed freely
+until the countries change again. A form not yet submitted loads with the
+recommended size too. A box below says what the countries, size and sectors
+per country mean together, and is rewritten as any of them changes
 (`world_land_controller.js`):
 ```
 largest = WorldLand#largest_per_country
@@ -661,7 +665,14 @@ otherwise → the share of the world that is land
           + the size of a country: cramped under 20 sectors, small under 30, room for a full economy, large from 80
           + with two or more countries, the sea between neighboring home islands, estimated:
               bridgeable up to 2.5 sectors, within a fortress's reach up to 5, open sea, wide ocean from 12
+          + the recommended size, when it isn't the one chosen
+
+recommended size = the world leaving RECOMMENDED_SEA (6) sectors of sea between neighbors at the
+                   sectors per country chosen, rounded up to even sides, twice as wide as high;
+                   once the width reaches the slider's end, only the height grows, to the same end
 ```
+The sliders cover `PlayerGameCreation::BOUNDS` for a player. The admin's go
+to 99 countries and 256 a side, and the admin's size boxes take more.
 The browser and `WorldLand` make the same calculation from the same constants.
 On the player's form too much land, and a world with one side more than
 `MAX_SIDE_RATIO` times the other, are invalid and won't submit; the admin is

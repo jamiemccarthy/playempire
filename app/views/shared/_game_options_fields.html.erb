@@ -21,16 +21,26 @@
     start_time_round_minutes_value: GameOptions::DEFAULT_START_ROUNDING.in_minutes.to_i
   }
   # The world's size, its countries and the land each gets decide together what
-  # kind of game it is; world_land_controller.js says so under the last field.
+  # kind of game it is; world_land_controller.js says so in the box below them,
+  # and sets the size as the number of countries changes.
   land_data = {
     controller: "world-land",
     world_land_spacing_value: WorldLand::SPACING,
     world_land_shore_value: WorldLand::SHORE,
     world_land_tall_loss_value: WorldLand::TALL_LOSS,
     world_land_max_side_ratio_value: PlayerGameCreation::MAX_SIDE_RATIO,
-    world_land_enforce_value: bounds.present?
+    world_land_enforce_value: bounds.present?,
+    world_land_recommend_on_load_value: values[:world_x].blank?
   }
-  land_input = ->(target) { { world_land_target: target, action: "input->world-land#refresh change->world-land#refresh" } }
+  land_input = ->(target, method = "refresh") { { world_land_target: target, action: "input->world-land##{method}" } }
+  # The slider beside a number box. It has no name, so only the box submits.
+  # The admin's boxes take numbers past their sliders' ends.
+  slider = lambda do |key, field, label, admin_range, step|
+    range = bounds ? bounds.fetch(key) : admin_range
+    tag.input type: "range", min: range.min, max: range.max, step: step, value: val.call(key),
+              autocomplete: "off", aria: { label: "#{label} slider" },
+              data: { world_land_target: "#{field}Slider", action: "input->world-land#slide", world_land_field_param: field }
+  end
   if bounds
     start_time_data[:start_time_min_ahead_minutes_value] = PlayerGameCreation::EARLIEST_START.in_minutes.to_i
     start_time_data[:start_time_max_ahead_minutes_value] = PlayerGameCreation::LATEST_START.in_minutes.to_i
@@ -47,22 +57,31 @@
 <%= tag.div data: land_data do %>
 <div>
   <%= form.label :num_countries, "Number of countries" %>
-  <%= form.number_field :num_countries, value: val.call(:num_countries),
-        min: min_for.call(:num_countries, 1), max: max_for.call(:num_countries, 99), required: true, data: land_input.call("countries") %>
-  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:num_countries) %></p><% end %>
+  <div class="pe-slider-field">
+    <%= slider.call(:num_countries, "countries", "Number of countries", 1..99, 1) %>
+    <%= form.number_field :num_countries, value: val.call(:num_countries),
+          min: min_for.call(:num_countries, 1), max: max_for.call(:num_countries, 99), required: true, data: land_input.call("countries", "recommend") %>
+  </div>
+  <p class="pe-field-hint"><%= range_hint.call(:num_countries) %> Changing this sets the world to the size recommended for that many. Change the size afterward if you like.</p>
 </div>
 
 <div>
   <%= form.label :world_x, "World width" %>
-  <%= form.number_field :world_x, value: val.call(:world_x),
-        min: min_for.call(:world_x, 1), max: max_for.call(:world_x), step: (bounds ? 2 : nil), required: true, data: land_input.call("width") %>
+  <div class="pe-slider-field">
+    <%= slider.call(:world_x, "width", "World width", 16..256, 2) %>
+    <%= form.number_field :world_x, value: val.call(:world_x),
+          min: min_for.call(:world_x, 1), max: max_for.call(:world_x), step: (bounds ? 2 : nil), required: true, data: land_input.call("width") %>
+  </div>
   <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:world_x) %> Even numbers only.</p><% end %>
 </div>
 
 <div>
   <%= form.label :world_y, "World height" %>
-  <%= form.number_field :world_y, value: val.call(:world_y),
-        min: min_for.call(:world_y, 1), max: max_for.call(:world_y), step: (bounds ? 2 : nil), required: true, data: land_input.call("height") %>
+  <div class="pe-slider-field">
+    <%= slider.call(:world_y, "height", "World height", 16..256, 2) %>
+    <%= form.number_field :world_y, value: val.call(:world_y),
+          min: min_for.call(:world_y, 1), max: max_for.call(:world_y), step: (bounds ? 2 : nil), required: true, data: land_input.call("height") %>
+  </div>
   <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:world_y) %> Even numbers only, and neither side more than <%= PlayerGameCreation::MAX_SIDE_RATIO %> times the other.</p><% end %>
 </div>
 
@@ -71,8 +90,12 @@
   <%= form.number_field :sectors_per_country, value: val.call(:sectors_per_country),
         min: min_for.call(:sectors_per_country, GameOptions::MIN_SECTORS_PER_COUNTRY), max: max_for.call(:sectors_per_country),
         required: true, aria: { describedby: "game_land_advice" }, data: land_input.call("sectors") %>
-  <p class="pe-field-hint" id="game_land_advice" data-world-land-target="advice"></p>
-  <p class="pe-field-hint"><%= range_hint.call(:sectors_per_country) %> Land for each country: its home island, and <%= GameOptions::ISLANDS_PER_COUNTRY %> small unowned islands sharing <%= GameOptions::ISLANDS_PER_COUNTRY * GameOptions::ISLAND_SIZE %> of the sectors. The rest of the world, width × height ÷ 2 sectors in all, is sea. Too few and countries are cramped; too many and there is no sea left to fight over.</p>
+  <p class="pe-field-hint"><%= range_hint.call(:sectors_per_country) %> Land for each country: its home island, and <%= GameOptions::ISLANDS_PER_COUNTRY %> small unowned islands sharing <%= GameOptions::ISLANDS_PER_COUNTRY * GameOptions::ISLAND_SIZE %> of the sectors. The rest of the world, width × height ÷ 2 sectors in all, is sea.</p>
+</div>
+
+<div class="pe-land-advice">
+  <p class="pe-label">What this world would be like</p>
+  <p class="pe-land-advice__text" id="game_land_advice" aria-live="polite" data-world-land-target="advice"></p>
 </div>
 <% end %>
 
