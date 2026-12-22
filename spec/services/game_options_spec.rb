@@ -15,6 +15,7 @@ RSpec.describe GameOptions, type: :service do
       expect(options.uses_food).to be(false)
       expect(options.update_minutes).to eq(10)
       expect(options.num_countries).to eq(10)
+      expect(options.sectors_per_country).to eq(34)
       expect(options.starts_at).to be_nil
       expect(options.ends_at).to be_nil
       expect(options.ending_rule).to eq("admin_declared")
@@ -230,7 +231,7 @@ RSpec.describe GameOptions, type: :service do
         max_btus: 640,
         update_minutes: 10,
         blitz: false,
-        settings: { "uses_food" => false },
+        settings: { "uses_food" => false, "sectors_per_country" => 34 },
         status: "pending",
         ending_rule: "admin_declared"
       )
@@ -320,10 +321,25 @@ RSpec.describe GameOptions, type: :service do
       [ true, false ].each do |uses_food|
         options = GameOptions.new(name: "alpha", uses_food: uses_food)
 
-        expect(options.game_attributes[:settings]).to eq({ "uses_food" => uses_food })
+        expect(options.game_attributes[:settings]).to include("uses_food" => uses_food)
         expect(options.econfig_content).to include("NOFOOD #{uses_food ? 0 : 1}")
         expect(GameOptions.restore(**options.to_h).uses_food).to be(uses_food)
       end
     end
+  end
+end
+
+# R-152
+RSpec.describe GameOptions, "sectors per country", type: :service do
+  it "gives the home island every sector the small islands don't take" do
+    expect(GameOptions.new(name: "alpha", num_countries: 5, sectors_per_country: 60).fairland_args).to eq(%w[5 56 10 2])
+  end
+
+  it "refuses fewer sectors than fairland's smallest home island and the small islands need" do
+    least = GameOptions::MIN_SECTORS_PER_COUNTRY
+
+    expect(GameOptions.new(name: "alpha", num_countries: 1, sectors_per_country: least).fairland_args).to eq(%w[1 2 2 2])
+    expect { GameOptions.new(name: "alpha", sectors_per_country: least - 1) }
+      .to raise_error(GameOptions::Invalid, /sectors_per_country must be at least 6/)
   end
 end

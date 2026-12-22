@@ -14,16 +14,15 @@ class PlayerGameCreation
     num_countries: 1..20,
     world_x: 16..128,
     world_y: 16..128,
+    sectors_per_country: 10..1000,
     update_minutes: 10..10_080,
     etu_per_update: 1..1000,
     max_btus: 1..10_000,
     reminder_offset_minutes: 0..10_080
   }.freeze
 
-  # [T] Sectors of world per country. fairland needs room around each
-  # country's continent and islands; on a crowded world it fails and the
-  # game never finishes setting up.
-  SECTORS_PER_COUNTRY = 100
+  # [D] Neither side of the world can be more than this many times the other.
+  MAX_SIDE_RATIO = 2
 
   # [T] How soon and how far ahead a player can schedule the start. A player
   # must choose a time: there is no "start as soon as setup finishes". A
@@ -73,12 +72,21 @@ class PlayerGameCreation
       refusals << "#{label(attr)} must be an even number (got #{value})." if value.odd?
     end
 
-    sectors = options.world_x * options.world_y / 2
-    needed = options.num_countries * SECTORS_PER_COUNTRY
-    if sectors < needed
-      refusals << "A #{options.world_x}\u00d7#{options.world_y} world has #{sectors} sectors, too few for " \
-                  "#{options.num_countries} countries, which need at least #{needed}. " \
-                  "Make the world bigger or choose fewer countries."
+    shorter, longer = [ options.world_x, options.world_y ].minmax
+    if longer > shorter * MAX_SIDE_RATIO
+      refusals << "World width and height must be within a factor of #{MAX_SIDE_RATIO} of each other " \
+                  "(got #{options.world_x}\u00d7#{options.world_y})."
+    end
+
+    # On more land than this fairland fails, and the game never finishes
+    # setting up.
+    largest = WorldLand.new(world_x: options.world_x, world_y: options.world_y,
+                            num_countries: options.num_countries).largest_per_country
+    if options.sectors_per_country > largest
+      refusals << "A #{options.world_x}\u00d7#{options.world_y} world with #{options.num_countries} " \
+                  "#{"country".pluralize(options.num_countries)} has room for at most #{largest} sectors of land " \
+                  "per country (got #{options.sectors_per_country}). " \
+                  "Make the world bigger, or choose fewer countries or sectors."
     end
 
     # GameOptions stores a blank start, or one in the last hour, as nil.
@@ -112,6 +120,7 @@ class PlayerGameCreation
       num_countries: "Number of countries",
       world_x: "World width",
       world_y: "World height",
+      sectors_per_country: "Sectors per country",
       update_minutes: "Minutes between updates",
       etu_per_update: "ETUs per update",
       max_btus: "Maximum BTUs",

@@ -46,9 +46,16 @@ RSpec.describe Game, type: :model do
       expect(game.reload.settings).to eq({ "uses_food" => true, "something_new" => 3 })
     end
 
-    it "refuses settings that aren't an object, or a uses_food that isn't true or false" do
+    it "gives 34 sectors per country for a game created before it was a choice" do
+      expect(FactoryBot.create(:game).sectors_per_country).to eq(34)
+      expect(FactoryBot.create(:game, settings: { "sectors_per_country" => 60 }).sectors_per_country).to eq(60)
+    end
+
+    it "refuses settings that aren't an object, or a value its reader couldn't use" do
       expect(FactoryBot.build(:game, settings: [])).not_to be_valid
       expect(FactoryBot.build(:game, settings: { "uses_food" => "yes" })).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "sectors_per_country" => "34" })).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "sectors_per_country" => 0 })).not_to be_valid
     end
   end
 

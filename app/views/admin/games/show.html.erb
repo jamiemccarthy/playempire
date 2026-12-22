@@ -45,7 +45,7 @@
       <% end %>
 
       <dt>World</dt>
-      <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %>, <%= @game.uses_food? ? "uses food" : "no food" %></dd>
+      <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.sectors_per_country %> sectors of land per country, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %>, <%= @game.uses_food? ? "uses food" : "no food" %></dd>
 
       <dt>Countries</dt>
       <dd><%= @game.countries.count %></dd>

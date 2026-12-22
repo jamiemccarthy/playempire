@@ -140,10 +140,10 @@ in its coordinates instead.
 **What you can see.** Your map shows land you own in full, land in sight of
 your sectors as just its type character (another country's land as `?`), and
 land you saw before as you last saw it. The rest is blank until you
-get close. In this deployment each country starts on its own island of about
-30 sectors, the same for every country, with a few small unowned islands
-around, so early on the map is mostly empty and other players are over the
-water. To learn more about land you don't own, see
+get close. In this deployment each country starts on its own island, with a
+few small unowned islands around. Every country's island is the same size: 30
+sectors, unless the game's creator chose otherwise. So early on the map is
+mostly empty and other players are over the water. To learn more about land you don't own, see
 `references/diplomacy-and-communication.md` § Scouting.
 
 ## Your first session
@@ -746,8 +746,12 @@ effects of each level are in `references/diplomacy-and-communication.md`.
 Any signed-in player can create a game: "Create a game" on the games list
 opens the same choices an admin has (size, speed, start and end times,
 blitz, food), within limits the form states: at most 20 countries, a world
-at most 128×128 with even sides and room for every country, and updates at
-least 10 minutes apart. The start time is required: it begins an hour
+at most 128×128 with even sides, neither more than twice the other, and
+updates at least 10 minutes apart. The creator also chooses the land each
+country gets (34 sectors by default, mostly its home island). The form says
+what that means for the world and countries chosen: whether countries are
+cramped, how much sea lies between them, and when there is too much land to
+fit. A game's page shows it as sectors per country. The start time is required: it begins an hour
 ahead, the form says how far off it is ("39 hours from now"), and it must be
 at least 10 minutes and at most 30 days away. Players who reserved a country
 are mailed a reminder (4 hours ahead by default) and again when the game

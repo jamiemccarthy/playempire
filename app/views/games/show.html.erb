@@ -16,6 +16,9 @@
       <dt>World</dt>
       <dd><%= @game.world_shape %></dd>
 
+      <dt>Land</dt>
+      <dd><%= pluralize(@game.sectors_per_country, "sector") %> per country</dd>
+
       <dt>Updates</dt>
       <dd><%= @game.update_frequency %></dd>
 

@@ -96,6 +96,10 @@ class Game < ApplicationRecord
   # which is Empire's compiled-in default.
   def uses_food? = settings.fetch("uses_food", false)
 
+  # Land each country was given when the world was built, home island and small
+  # islands together (D-86). Games created before it was a choice all had 34.
+  def sectors_per_country = settings.fetch("sectors_per_country", 34)
+
   def running? = status == "running"
   def finished? = status == "finished"
 
@@ -283,6 +287,9 @@ class Game < ApplicationRecord
     end
     unless [ true, false ].include?(settings.fetch("uses_food", false))
       errors.add(:settings, "uses_food must be true or false")
+    end
+    unless sectors_per_country.is_a?(Integer) && sectors_per_country.positive?
+      errors.add(:settings, "sectors_per_country must be a positive whole number")
     end
   end
 

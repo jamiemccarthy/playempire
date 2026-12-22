@@ -54,10 +54,29 @@ RSpec.describe PlayerGameCreation, type: :service do
       expect(refusal(world_x: 64, world_y: 33)).to include("World height must be an even number")
     end
 
-    it "refuses a world too small for its countries, and says how many sectors they need" do
-      expect(refusal(world_x: 64, world_y: 32, num_countries: 10)).to be_nil
-      expect(refusal(world_x: 64, world_y: 32, num_countries: 11))
-        .to include("has 1024 sectors, too few for 11 countries, which need at least 1100")
+    it "accepts sides of different lengths, up to one twice the other" do
+      expect(refusal(world_x: 64, world_y: 32)).to be_nil
+      user.update!(max_pending_or_running_games: 5)
+      expect(refusal(world_x: 32, world_y: 64, num_countries: 4)).to be_nil
+      expect(refusal(world_x: 66, world_y: 32)).to include("must be within a factor of 2 of each other (got 66\u00d732)")
+      expect(refusal(world_x: 32, world_y: 66, num_countries: 4)).to include("must be within a factor of 2 of each other")
+    end
+
+    it "accepts 10 to 1000 sectors per country and refuses more or fewer" do
+      user.update!(max_pending_or_running_games: 5)
+      expect(refusal(sectors_per_country: 10)).to be_nil
+      expect(refusal(sectors_per_country: 9)).to include("Sectors per country must be from 10 to 1000")
+      expect(refusal(world_x: 128, world_y: 128, num_countries: 2, sectors_per_country: 1000)).to be_nil
+      expect(refusal(world_x: 128, world_y: 128, num_countries: 2, sectors_per_country: 1001))
+        .to include("Sectors per country must be from 10 to 1000")
+    end
+
+    it "refuses more land than fits the world, and says how much does" do
+      largest = WorldLand.new(world_x: 64, world_y: 32, num_countries: 10).largest_per_country
+
+      expect(refusal(sectors_per_country: largest)).to be_nil
+      expect(refusal(sectors_per_country: largest + 1))
+        .to include("A 64\u00d732 world with 10 countries has room for at most #{largest} sectors of land per country")
     end
 
     it "refuses a blank start, and one in the last hour, which GameOptions stores blank" do

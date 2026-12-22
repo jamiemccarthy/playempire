@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — A game's creator chooses how much land each country gets
+Every game's countries had a 30-sector home island and two 2-sector ones. The
+land per country is now `sectors_per_country`, chosen on both new-game forms,
+34 by default, with text that says what it means at that world size. A player's
+world needed 100 sectors, land and sea, per country; it now needs room for the
+land chosen, by a limit fitted to what fairland can place (`WorldLand`). A
+player's world can no longer have one side more than twice the other
+(D-85, D-86, R-141, R-152).
+
 ### 2026-12-21 — A player's game starts at least 10 minutes ahead
 A player could leave the start blank to start as soon as setup finished. The
 player's form now requires a start between `PlayerGameCreation::EARLIEST_START`

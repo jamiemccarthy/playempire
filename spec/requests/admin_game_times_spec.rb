@@ -10,7 +10,7 @@ RSpec.describe "Admin game start and end times", type: :request do
   end
 
   def valid_game_params(overrides = {})
-    { name: "alpha", num_countries: 4, world_x: 64, world_y: 32,
+    { name: "alpha", num_countries: 4, world_x: 64, world_y: 32, sectors_per_country: 34,
       etu_per_update: 60, max_btus: 1200, update_minutes: 10, blitz: "0",
       reminder_offset_minutes: 1440 }.merge(overrides)
   end

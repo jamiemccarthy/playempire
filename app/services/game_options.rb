@@ -13,14 +13,19 @@ class GameOptions
     uses_food: false,
     update_minutes: 10,
     num_countries: 10,
+    sectors_per_country: 34,
     reminder_offset_minutes: 240
   }.freeze
 
   PRIVNAME = "playempire"
   PRIVLOG = "deity@mail.playempire.net"
   BACKUP_KEEP = "288"
-  CONTINENT_SIZE = 30
+  # Besides its home island, each country's share of the land includes this many
+  # small islands, of this many sectors on average, that nobody owns at first.
+  ISLANDS_PER_COUNTRY = 2
   ISLAND_SIZE = 2
+  # fairland's smallest home island is the two sectors a country starts on.
+  MIN_SECTORS_PER_COUNTRY = 2 + ISLANDS_PER_COUNTRY * ISLAND_SIZE
   # [D] The new-game form's start time when it loads: this far ahead, rounded
   # up to the next DEFAULT_START_ROUNDING. Set in the browser, in its zone.
   DEFAULT_START_AHEAD = 1.hour
@@ -31,7 +36,7 @@ class GameOptions
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
               :blitz, :uses_food, :update_minutes, :starts_at, :ends_at,
-              :num_countries, :ending_rule, :reminder_offset_minutes
+              :num_countries, :sectors_per_country, :ending_rule, :reminder_offset_minutes
 
   # Rebuilds options that were already checked when the game was created, as
   # GameProvisionJob does on each run. The start time is taken as stored: by
@@ -53,6 +58,7 @@ class GameOptions
     @starts_at = restoring ? opts[:starts_at] : recent_past_as_now(opts[:starts_at])
     @ends_at = opts[:ends_at]
     @num_countries = opts.fetch(:num_countries, DEFAULTS[:num_countries])
+    @sectors_per_country = opts.fetch(:sectors_per_country, DEFAULTS[:sectors_per_country])
     @ending_rule = opts[:ending_rule] || default_ending_rule
     @reminder_offset_minutes = opts.fetch(:reminder_offset_minutes, DEFAULTS[:reminder_offset_minutes])
     validate!
@@ -78,10 +84,11 @@ class GameOptions
   end
 
   # fairland's arguments: the number of continents, their size, the number of
-  # islands, their size. One continent per country, and the number of islands
-  # must be a multiple of the number of continents.
+  # islands, their size. One continent, the home island, per country, and the
+  # number of islands must be a multiple of the number of continents.
   def fairland_args
-    [ num_countries, CONTINENT_SIZE, num_countries * 2, ISLAND_SIZE ].map(&:to_s)
+    home_island = sectors_per_country - ISLANDS_PER_COUNTRY * ISLAND_SIZE
+    [ num_countries, home_island, num_countries * ISLANDS_PER_COUNTRY, ISLAND_SIZE ].map(&:to_s)
   end
 
   # The rendered econfig file: config/empire/econfig.erb with each EMPIRE_*
@@ -105,6 +112,7 @@ class GameOptions
       name: name, world_x: world_x, world_y: world_y, etu_per_update: etu_per_update,
       max_btus: max_btus, blitz: blitz, uses_food: uses_food, update_minutes: update_minutes,
       starts_at: starts_at, ends_at: ends_at, num_countries: num_countries,
+      sectors_per_country: sectors_per_country,
       ending_rule: ending_rule, reminder_offset_minutes: reminder_offset_minutes
     }
   end
@@ -120,7 +128,7 @@ class GameOptions
       max_btus: max_btus,
       update_minutes: update_minutes,
       blitz: blitz,
-      settings: { "uses_food" => uses_food },
+      settings: { "uses_food" => uses_food, "sectors_per_country" => sectors_per_country },
       status: "pending",
       ending_rule: ending_rule,
       reminder_offset_minutes: reminder_offset_minutes
@@ -164,6 +172,10 @@ class GameOptions
 
     unless num_countries.is_a?(Integer) && (1..99).cover?(num_countries)
       errors << "num_countries must be 1..99 (got: #{num_countries.inspect})"
+    end
+
+    unless sectors_per_country.is_a?(Integer) && sectors_per_country >= MIN_SECTORS_PER_COUNTRY
+      errors << "sectors_per_country must be at least #{MIN_SECTORS_PER_COUNTRY} (got: #{sectors_per_country.inspect})"
     end
 
     unless [ true, false ].include?(blitz)

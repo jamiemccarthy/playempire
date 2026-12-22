@@ -4,7 +4,7 @@
 module GameOptionsParams
   extend ActiveSupport::Concern
 
-  GAME_OPTION_FIELDS = %i[name num_countries world_x world_y etu_per_update
+  GAME_OPTION_FIELDS = %i[name num_countries world_x world_y sectors_per_country etu_per_update
                           max_btus update_minutes blitz uses_food starts_at ends_at time_zone
                           ending_rule reminder_offset_minutes].freeze
 
@@ -18,6 +18,7 @@ module GameOptionsParams
       num_countries: game_params[:num_countries].to_i,
       world_x: game_params[:world_x].to_i,
       world_y: game_params[:world_y].to_i,
+      sectors_per_country: game_params[:sectors_per_country].to_i,
       etu_per_update: game_params[:etu_per_update].to_i,
       max_btus: game_params[:max_btus].to_i,
       update_minutes: game_params[:update_minutes].to_i,
