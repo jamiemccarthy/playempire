@@ -13,7 +13,7 @@ RSpec.describe GameOptions, type: :service do
       expect(options.max_btus).to eq(640)
       expect(options.blitz).to be(false)
       expect(options.uses_food).to be(false)
-      expect(options.update_minutes).to eq(10)
+      expect(options.update_minutes).to eq(120)
       expect(options.num_countries).to eq(6)
       expect(options.sectors_per_country).to eq(34)
       expect(options.starts_at).to be_nil
@@ -147,7 +147,7 @@ RSpec.describe GameOptions, type: :service do
         "EMPIRE_MAX_BTUS" => "640",
         "EMPIRE_BLITZ" => "0",
         "EMPIRE_NOFOOD" => "1",
-        "EMPIRE_UPDATE_MINUTES" => "10",
+        "EMPIRE_UPDATE_MINUTES" => "120",
         "EMPIRE_PRIVNAME" => "playempire",
         "EMPIRE_PRIVLOG" => "deity@mail.playempire.net",
         "EMPIRE_BACKUP_KEEP" => "288"
@@ -236,7 +236,7 @@ RSpec.describe GameOptions, type: :service do
         world_y: 36,
         etu_per_update: 60,
         max_btus: 640,
-        update_minutes: 10,
+        update_minutes: 120,
         blitz: false,
         settings: { "uses_food" => false, "sectors_per_country" => 34 },
         status: "pending",

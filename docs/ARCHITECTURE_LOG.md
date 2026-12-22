@@ -12,6 +12,10 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — New games update every 2 hours by default
+`GameOptions::DEFAULTS` had updates every 10 minutes; it now has 120. Games that
+already exist keep their own schedule.
+
 ### 2026-12-22 — Destroying a game deletes its backups
 Destroying a game left its archives in R2. `GameBackupRemovalJob` deletes them
 (D-55, R-165).

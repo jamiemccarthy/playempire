@@ -127,7 +127,7 @@ class AdminAnomalies
       elsif game.update_minutes && game.last_update_at &&
             game.last_update_at < (game.update_minutes * STALLED_INTERVALS).minutes.ago
         Finding.new(game: game, message: "no update since #{game.last_update_at.utc.iso8601}, " \
-                                         "though it updates every #{game.update_minutes} minutes")
+                                         "though it updates #{game.update_frequency}")
       end
     end
   end

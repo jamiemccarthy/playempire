@@ -675,7 +675,7 @@ command is authoritative for a particular game):
 | `RES_POP`, `TECH_POP` | off | Research doesn't limit population; tech cost doesn't grow with population |
 
 Each update is 60 ETUs by default, and the admin sets how many real minutes
-apart updates run (10 by default).
+apart updates run (120 by default).
 
 ## Starter command set
 

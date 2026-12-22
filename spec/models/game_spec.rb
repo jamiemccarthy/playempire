@@ -325,6 +325,18 @@ RSpec.describe Game, type: :model do
       expect(game.update_frequency).to eq("every 15 minutes")
     end
 
+    it "gives minutes under an hour, and hours from there up" do
+      frequencies = [ 1, 59, 60, 61, 90, 120, 150, 10_080 ].index_with do |minutes|
+        FactoryBot.build(:game, update_minutes: minutes).update_frequency
+      end
+
+      expect(frequencies).to eq(
+        1 => "every 1 minute", 59 => "every 59 minutes", 60 => "every hour",
+        61 => "every 1 hour 1 minute", 90 => "every 1 hour 30 minutes", 120 => "every 2 hours",
+        150 => "every 2 hours 30 minutes", 10_080 => "every 168 hours"
+      )
+    end
+
     it "falls back to the ETU rate when it doesn't" do
       game = FactoryBot.build(:game, etu_per_update: 60, update_minutes: nil)
       expect(game.update_frequency).to eq("every 60 ETUs")

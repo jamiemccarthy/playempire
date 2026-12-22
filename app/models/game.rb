@@ -248,11 +248,19 @@ class Game < ApplicationRecord
     game_reservations.select { |reservation| reservation.active? && !holders.include?(reservation.user_id) }
   end
 
-  # How often updates happen in real time, from the schedule's repeating line.
+  # How often updates happen in real time, from the schedule's repeating line:
+  # "every 45 minutes", "every hour", "every 2 hours", "every 1 hour 30 minutes".
   # A game with no update_minutes (one whose schedule lives outside the app)
   # falls back to the ETUs each update covers.
   def update_frequency
-    update_minutes ? "every #{update_minutes} minutes" : "every #{etu_per_update} ETUs"
+    return "every #{etu_per_update} ETUs" unless update_minutes
+    return "every hour" if update_minutes == 60
+
+    hours, minutes = update_minutes.divmod(60)
+    parts = []
+    parts << "#{hours} #{"hour".pluralize(hours)}" if hours.positive?
+    parts << "#{minutes} #{"minute".pluralize(minutes)}" if minutes.positive?
+    "every #{parts.join(" ")}"
   end
 
   # Records the image each listed container was created from on its game, so the

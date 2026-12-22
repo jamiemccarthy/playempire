@@ -7,7 +7,7 @@ RSpec.describe ScheduleRenderer, type: :service do
       it "produces just the repeating update line" do
         options = GameOptions.new(name: "alpha")
 
-        expect(ScheduleRenderer.new(options).render).to eq("every 10 minutes")
+        expect(ScheduleRenderer.new(options).render).to eq("every 120 minutes")
       end
 
       it "uses the custom update_minutes" do
@@ -20,7 +20,7 @@ RSpec.describe ScheduleRenderer, type: :service do
         options = GameOptions.new(name: "alpha")
         anchor = Time.utc(2026, 10, 22, 9, 41, 37)
 
-        expect(ScheduleRenderer.new(options, anchor: anchor).render).to eq("2026-10-22 09:41\nevery 10 minutes")
+        expect(ScheduleRenderer.new(options, anchor: anchor).render).to eq("2026-10-22 09:41\nevery 120 minutes")
       end
     end
 
@@ -30,7 +30,7 @@ RSpec.describe ScheduleRenderer, type: :service do
         options = GameOptions.new(name: "alpha", starts_at: starts_at)
 
         expect(ScheduleRenderer.new(options).render)
-          .to eq("2030-09-12 20:00\nevery 10 minutes")
+          .to eq("2030-09-12 20:00\nevery 120 minutes")
       end
 
       it "renders the starts_at time in Empire's expected format" do
@@ -50,7 +50,7 @@ RSpec.describe ScheduleRenderer, type: :service do
         options = GameOptions.new(name: "alpha", ends_at: ends_at)
 
         expect(ScheduleRenderer.new(options).render)
-          .to eq("every 10 minutes until 2030-09-19 20:00")
+          .to eq("every 120 minutes until 2030-09-19 20:00")
       end
 
       it "renders the ends_at time in Empire's expected format" do
@@ -60,7 +60,7 @@ RSpec.describe ScheduleRenderer, type: :service do
         rendered = ScheduleRenderer.new(options).render
         last_line = rendered.split("\n").last
 
-        expect(last_line).to eq("every 10 minutes until 2030-09-19 20:00")
+        expect(last_line).to eq("every 120 minutes until 2030-09-19 20:00")
       end
     end
 
@@ -71,7 +71,7 @@ RSpec.describe ScheduleRenderer, type: :service do
         options = GameOptions.new(name: "alpha", starts_at: starts_at, ends_at: ends_at)
 
         expect(ScheduleRenderer.new(options).render)
-          .to eq("2030-09-12 20:00\nevery 10 minutes until 2030-09-19 20:00")
+          .to eq("2030-09-12 20:00\nevery 120 minutes until 2030-09-19 20:00")
       end
     end
   end

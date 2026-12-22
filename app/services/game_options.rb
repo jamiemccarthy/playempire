@@ -14,7 +14,7 @@ class GameOptions
     max_btus: 640,
     blitz: false,
     uses_food: false,
-    update_minutes: 10,
+    update_minutes: 120,
     num_countries: 6,
     sectors_per_country: 34,
     reminder_offset_minutes: 240

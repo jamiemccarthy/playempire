@@ -85,7 +85,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `world_x`, `world_y` | integer > 0 | world size; written into the game's econfig |
 | `etu_per_update` | integer > 0 | written into econfig |
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
-| `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency (when nil, shown as "every <`etu_per_update`> ETUs"); kept in step by **edit schedule** |
+| `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency, in minutes under an hour and in hours from there up (when nil, shown as "every <`etu_per_update`> ETUs"); kept in step by **edit schedule** |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
 | `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `uses_food` (`uses_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve. `sectors_per_country` (`sectors_per_country`, 34 when absent, which every game had before it was a choice): the land each country was given when the world was built (D-86) |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
@@ -1903,7 +1903,7 @@ The code constant is the source. Refer to these by name.
 
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
-| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 10 min updates, 6 countries, 34 sectors per country, 240 min reminder | | a new game's defaults |
+| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 120 min updates, 6 countries, 34 sectors per country, 240 min reminder | | a new game's defaults |
 | `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
 | `GameOptions::ISLANDS_PER_COUNTRY` / `ISLAND_SIZE` | 2 / 2 | islands / sectors | the small islands in each country's share of land; its home island is the rest |
 | `GameOptions::MIN_SECTORS_PER_COUNTRY` | 6 | sectors | the least any game can have: a two-sector home island and the small islands |

@@ -69,14 +69,14 @@ RSpec.describe ScheduleRenderer, type: :service do
     status, times, = empsched(render(starts_at: starts_at), count: 3)
 
     expect(status).to eq(0)
-    expect(times).to eq([ starts_at, starts_at + 10.minutes, starts_at + 20.minutes ])
+    expect(times).to eq([ starts_at, starts_at + 2.hours, starts_at + 4.hours ])
   end
 
   # A restarted server reads the schedule again with a later clock. Counting
   # from a fixed point in the file keeps the update times where they were.
   it "keeps a start-now game's update times on the anchor's cadence, whenever the file is read" do
     anchor = 37.minutes.ago.utc.change(sec: 0)
-    schedule = ScheduleRenderer.new(GameOptions.new(name: "alpha"), anchor: anchor).render
+    schedule = ScheduleRenderer.new(GameOptions.new(name: "alpha", update_minutes: 10), anchor: anchor).render
     status, times, = empsched(schedule, count: 6)
 
     expect(status).to eq(0)
@@ -86,7 +86,7 @@ RSpec.describe ScheduleRenderer, type: :service do
 
   it "accepts the scheduled-end shape, with no update after ends_at" do
     ends_at = 1.hour.from_now.utc.change(sec: 0)
-    status, times, = empsched(render(ends_at: ends_at), count: 20)
+    status, times, = empsched(render(ends_at: ends_at, update_minutes: 10), count: 20)
 
     expect(status).to eq(0)
     expect(times).not_to be_empty
@@ -96,7 +96,7 @@ RSpec.describe ScheduleRenderer, type: :service do
   it "accepts both together, stopping the repeating updates at ends_at" do
     starts_at = Time.utc(2030, 1, 5, 20, 0)
     ends_at = Time.utc(2030, 1, 5, 20, 25)
-    status, times, = empsched(render(starts_at: starts_at, ends_at: ends_at), count: 20)
+    status, times, = empsched(render(starts_at: starts_at, ends_at: ends_at, update_minutes: 10), count: 20)
 
     expect(status).to eq(0)
     expect(times).to eq([ starts_at, starts_at + 10.minutes, starts_at + 20.minutes ])
