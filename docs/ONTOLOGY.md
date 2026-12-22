@@ -94,6 +94,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `ending_rule` | string, nullable | one of `Game::ENDING_RULES`: `scheduled`, `last_standing`, `admin_declared` |
 | `ending_checked_turn` | integer, nullable | the last turn `last_standing` read the world for |
 | `finished_at`, `ending_reason`, `standings` | datetime, string, jsonb | written together by the **finish game** rule; `standings` is the **final standings**, nil when neither the world nor a snapshot could be read |
+| `idle_warned_at` | datetime, nullable | when **evaluate ending** last warned that the game is idle; counts only while no command is newer (D-90) |
 | `finished_by_id` | FK to users, nullable | the admin or the creator who declared the game finished; nil for an evaluator's ending |
 | `created_by_id` | FK to users, nullable | the admin or player who created the game (D-85); nil for games created before it was recorded |
 | `deity_locked_until`, `deity_lock_token` | datetime, string, nullable | the per-game deity session lock (**one deity-session user at a time**); both nil when free |
@@ -833,20 +834,37 @@ each claimed country (**warnings pane**). A changed reading replaces the
 
 **evaluate ending** — *Serves: G-7.* `GameEnder#call`.
 ```
-return unless running and ending_rule
+return unless running
 scheduled:     ends_at passed → finish game
 last_standing: return if turn unknown or turn == ending_checked_turn
                read the world; on success ending_checked_turn = turn
                the game has more than one country row, and at most one country holds any sector → finish game
 admin_declared: nothing here
+not finished by its rule → end when idle
 ```
-`GameEvaluationJob` runs it every minute for each running game with an ending
-rule, so it keeps up with any update interval while reading each world once
-per turn (`R-72`). Both rules read the decoded world tables through the
+`GameEvaluationJob` runs it every minute for each running game, so it keeps
+up with any update interval while reading each world once per turn (`R-72`).
+Both rules read the decoded world tables through the
 gateway's `/world` read. The standings they record are **final standings**.
 `scheduled` finishes on time even when the world can't be read, taking its
 standings from the latest saved snapshot, and with none only when there is
 no snapshot either. `last_standing` decides only from a live read.
+
+**end when idle** — *Serves: G-7, G-8.* (D-90, `R-163`, `R-164`) Part of
+`GameEnder#call`, for every running game whatever its ending rule.
+```
+idle_since = the later of the start and the latest journaled command, any country's
+return if idle_since is less than IDLE_WARNING_AFTER ago
+not warned since idle_since:
+  return if the scheduled end comes before the notice would run out
+  idle_warned_at = now; mail idle_warning to the creator
+warned, and IDLE_END_AFTER - IDLE_WARNING_AFTER has passed since:
+  finish game("Nobody gave a command for 10 days.", final standings)
+  mail idled_out to the creator, unless they hold a country and so get **mail the finish**
+```
+A command starts it over. A game with no creator recorded is ended the same
+way, with nobody mailed. Pending and stopped games aren't checked; one started
+again after a long stop gets its full notice before it ends.
 
 **final standings** — *Serves: G-7.* `FinalStandings.from_tables(tables)`,
 from a live `/world` read, or from `WorldSnapshot.reconstruct` at the latest
@@ -1860,7 +1878,7 @@ through the player's own session instead.
 | `GameReminderJob` | at `starts_at` − offset | reservations | mail, `reminded_at` |
 | `GameStatusRefreshJob` | every minute for games whose update is due; hourly for all | `xdump game`, `xdump updates` | `turn`, `next_update_at`, `last_update_at`; the game clock; queues `StarvationReadJob` when the turn advances |
 | `WorldSnapshotCaptureJob` | every minute | the decoded world, deity | world snapshots |
-| `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity; the latest snapshot when that read fails | `ending_checked_turn`, finish, finished mail to each player |
+| `GameEvaluationJob` | every minute; the world once per turn | the decoded world, deity; the latest snapshot when that read fails | `ending_checked_turn`, `idle_warned_at`, idle warning mail, finish, finished mail to each player |
 | `GameReconciliationJob` | every 10 minutes | the game-containers service's container list | logs, Sentry, container restarts |
 | `WeeklyAdminSummaryJob` | Mondays 13:00 UTC | container restarts, games, the dashboard's findings | mail to each admin |
 | `BackupUploadJob` | every 10 minutes | backup volume | R2 |
@@ -1893,6 +1911,7 @@ The code constant is the source. Refer to these by name.
 | `Country::NAME_LENGTH` | `NameFormat::MAX_LENGTH` | characters | a country name |
 | `GameContainers::Docker::MEMORY_LIMIT` / `CPU_LIMIT` | 64m / 1.0 | | one game container; a ceiling, not a reservation |
 | `Game::MAX_PENDING_OR_RUNNING_GAMES` | 20 | games | pending or running games across the site before a player's create is refused (D-85) |
+| `Game::IDLE_WARNING_AFTER` / `IDLE_END_AFTER` | 7 / 10 | days | without a command before a running game's creator is warned, and before it is ended |
 | `Game::PLAYER_CREATIONS_PER_DAY` | 5 | games per 24 h | games one player can create, ended or not |
 | `users.max_pending_or_running_games` default | 2 | games | one player's pending or running games; per user, from the console |
 | `PlayerGameCreation::BOUNDS` | countries 1..20, width and height 16..128, sectors per country 10..1000, update 10..10080 min, ETU 1..1000, BTUs 1..10000, reminder 0..10080 min | | a player's choices for a new game |

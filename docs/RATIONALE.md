@@ -160,7 +160,7 @@ C source (`~/Projects/empserver-docker`).
 - **Evidence:** Read `src/server/update.c` (the "Missed the update!" branch).
 
 ### D-30 Endings are chosen when the game is created and recorded when they happen — *Decided*
-- **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. Finishing writes when, which rule, and the standings together, then stops the container (`GameContainerStopJob`). Nothing reads a finished game's world: backups, snapshots, status refreshes and ending checks run only for running games. A running container would keep advancing turns away from the final standings and the last backup, and keep its memory. The volumes stay until an admin destroys the game, and an admin can start the container again to look at the world; the game stays finished.
+- **Why:** Empire has no victory, draw or timeout logic (read 2026-09-10: none in `src/`). Three rules: scheduled end, last country holding sectors, or an admin's word. A game nobody plays ends under any of them (D-90). Finishing writes when, which rule, and the standings together, then stops the container (`GameContainerStopJob`). Nothing reads a finished game's world: backups, snapshots, status refreshes and ending checks run only for running games. A running container would keep advancing turns away from the final standings and the last backup, and keep its memory. The volumes stay until an admin destroys the game, and an admin can start the container again to look at the world; the game stays finished.
 
 ### D-31 Endings are evaluated once per update interval — *Decided*
 - **Alternatives:** run the job at the default update pace (a faster game is checked less than once per update); evaluate right after each world snapshot (ties two jobs together).
@@ -194,7 +194,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why the site cap is 20:** memory doesn't set it. What grows with each game is the work Rails does every minute (`GameStatusRefreshJob`, `GameEvaluationJob` and `WorldSnapshotCaptureJob`, each opening the game's deity session through the gateway, on Puma's 10 threads) and backup storage, which for a 128×128 world is roughly 8× a 64×32 one's. 20 keeps that modest. Lower it if jobs start falling behind on the admin dashboard; raise it if they stay quiet. It is a constant, so it changes with a deploy, which suits something that should change rarely.
 - **Why the memory limit stays at 64 MB:** a Docker memory limit is a ceiling, not a reservation, so a game using 15 MB under a 64 MB limit takes 15 MB from the VM, and a lower limit saves nothing. It would only make it likelier that a busy game is killed mid-update. A limit in kilobytes isn't possible: Docker refuses anything under 6 MB, and `emp_server` and its libraries need about 2 MB before any world. Measured in development on 2026-12-21, the largest world a player can create (128×128, 20 countries, freshly set up, no one playing) peaked at 6.1 MB for `emp_server` and 6.6 MB for the container over 10 updates; a late, busy game adds its ships, planes and units, estimated at a few MB more. The limit is about ten times that.
 - **Alternatives:** an admin approving each game, which keeps Jamie in the loop for every one; a cap on running games only, which would let one player hold many containers with games scheduled far ahead.
-- **Limits:** an abandoned game holds its slot and a container until it ends; nothing ends idle games yet (#111).
+- **Limits:** an abandoned game holds its slot and a container until it ends for being idle (D-90).
 
 ### D-86 A game's creator chooses how much land each country gets — *Decided*
 - **What:** `sectors_per_country`, on both new-game forms, is the land in each country's share of the world: its home island and two small unowned islands. The rest is sea. The form says what the choice means at that world size and number of countries, and a player can't choose more than fairland can place (**choose land**).
@@ -247,6 +247,13 @@ C source (`~/Projects/empserver-docker`).
 - **How [D]:** a table of its own with a column per file, sharing the game's primary key. Apart from `games` because nearly every request loads a `games` row and none needs about 14 KB of config.
 - **Why stored when written:** one method writes the volume and then the row, so a schedule edit is never missing from the copy. The container check copies the files of games created before the table.
 - **Alternatives:** uploading them to R2 beside the archives, which adds a second thing to fetch and to keep in step; reading every volume on every container check, which is three short-lived containers per game each time.
+
+### D-90 A game nobody plays is warned about, then ended — *Decided*
+- **Decided by Jamie [D]:** 10 days without a command from a person ends a game; the creator is mailed at 7 days that it will end in 3, and again when it ends.
+- **Proposed by Claude [P]:** it covers every running game, an admin's included; a game nobody has played counts from its start; the end is counted from the recorded warning, so no game ends without its full notice, even one that was already idle when this was deployed or was stopped for weeks; a creator who holds a country gets the finished mail (D-82) as their second mail, not two mails at once.
+- **Why the command journal is the clock:** it holds only lines a person sent. The keepalive and the pages' own reads aren't in it, so an open browser tab doesn't keep a game going. Neither does signing in or sending a site message.
+- **Why it isn't in `Game::ENDING_RULES`:** those are what a creator chooses between, and this applies to every game whichever they chose. The reason is recorded in `ending_reason`, like any other ending's.
+- **Alternatives:** mailing every player at 7 days, which could bring one back, at up to 20 mails a game against Brevo's daily cap; pausing an idle game rather than ending it, which frees the slot but leaves its players waiting on a world that may never move.
 
 ### D-39 The Empire image is public on ghcr.io — *Decided*
 - **Why:** the VM holds no long-lived registry credential (CLAUDE.md § Production topology), and a public package needs none. The GPL also wants the source offered; the image is built from a public repo.

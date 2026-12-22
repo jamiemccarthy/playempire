@@ -3,7 +3,7 @@ require "rails_helper"
 # R-72
 RSpec.describe GameEvaluationJob, type: :job do
   describe "#perform" do
-    it "calls GameEnder for each running game that has an ending rule" do
+    it "calls GameEnder for each running game, with or without an ending rule" do
       ruled = FactoryBot.create(:game, status: "running", ending_rule: "last_standing")
       unruled = FactoryBot.create(:game, status: "running", ending_rule: nil)
       pending_game = FactoryBot.create(:game, status: "pending", ending_rule: "last_standing")
@@ -14,9 +14,9 @@ RSpec.describe GameEvaluationJob, type: :job do
       described_class.perform_now
 
       expect(GameEnder).to have_received(:new).with(ruled)
-      expect(GameEnder).not_to have_received(:new).with(unruled)
+      expect(GameEnder).to have_received(:new).with(unruled)
       expect(GameEnder).not_to have_received(:new).with(pending_game)
-      expect(ender).to have_received(:call).once
+      expect(ender).to have_received(:call).twice
     end
 
     it "continues to the next game when one raises" do

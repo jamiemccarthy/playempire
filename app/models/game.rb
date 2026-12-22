@@ -24,6 +24,11 @@ class Game < ApplicationRecord
   # a loop of creating and ending games.
   PLAYER_CREATIONS_PER_DAY = 5
 
+  # [T] How long a running game can go without a command from any player before
+  # its creator is warned, and before GameEnder ends it (D-90).
+  IDLE_WARNING_AFTER = 7.days
+  IDLE_END_AFTER = 10.days
+
   # [T] How long a new game's name may be (D-85). The minimum also keeps a
   # name from clashing with a route under /games, such as /games/new.
   NAME_LENGTH = 4..30
@@ -160,6 +165,18 @@ class Game < ApplicationRecord
   def last_command_at
     commands.maximum(:issued_at)
   end
+
+  # When this game last had any sign of a player: its latest command, or its
+  # start while nobody has given one. Nil before the world is built.
+  def idle_since = [ started_running_at, last_command_at ].compact.max
+
+  # Whether the creator has been warned since the game last had a command. A
+  # command makes an earlier warning stop counting.
+  def idle_warned? = idle_warned_at.present? && idle_warned_at >= idle_since
+
+  # When a warned game ends if nobody gives a command: the full notice after
+  # its warning, however long it had been idle by then. Nil if not warned.
+  def idle_ends_at = idle_warned? ? idle_warned_at + (IDLE_END_AFTER - IDLE_WARNING_AFTER) : nil
 
   # The maximum number of players. For a set-up game this is the number of
   # countries fairland placed; for a game still being set up it is zero.

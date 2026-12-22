@@ -222,6 +222,77 @@ RSpec.describe GameEnder, type: :service do
     end
   end
 
+  # R-163
+  describe "#call on an idle game" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:creator) { FactoryBot.create(:user) }
+    let(:start) { Time.utc(2026, 11, 1, 12) }
+    let(:game) { FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: start, created_by: creator) }
+
+    before { stub_unreadable_world }
+
+    def call_at(time) = travel_to(time) { GameEnder.new(game.reload).call }
+
+    def command_at(time)
+      country = game.countries.first || FactoryBot.create(:country, game: game)
+      Command.create!(game: game, country: country, sequence: country.id + time.to_i, issued_at: time,
+                      command: "map", output: Command.gzip("[]"))
+    end
+
+    it "warns the creator once at 7 days, then ends the game at 10" do
+      expect(call_at(start + 7.days - 1.minute)).to be(false)
+      expect(game.reload.idle_warned_at).to be_nil
+
+      expect { 2.times { |n| call_at(start + 7.days + n.minutes) } }.to have_enqueued_mail(GameMailer, :idle_warning).once
+
+      expect(call_at(start + 10.days - 1.minute)).to be(false)
+      expect { expect(call_at(start + 10.days)).to be(true) }.to have_enqueued_mail(GameMailer, :idled_out).once
+      expect(game.reload).to be_finished
+      expect(game.ending_reason).to eq("Nobody gave a command for 10 days.")
+      expect(game.finished_by).to be_nil
+    end
+
+    it "starts over when anyone gives a command, with a new warning" do
+      call_at(start + 7.days)
+      command_at(start + 9.days)
+
+      expect(call_at(start + 10.days)).to be(false)
+      expect { call_at(start + 16.days) }.to have_enqueued_mail(GameMailer, :idle_warning).once
+      expect(call_at(start + 19.days)).to be(true)
+    end
+
+    it "gives a game found idle long past 10 days its full notice first" do
+      expect(call_at(start + 30.days)).to be(false)
+      expect(call_at(start + 33.days - 1.minute)).to be(false)
+      expect(call_at(start + 33.days)).to be(true)
+    end
+
+    it "ends a game that has another ending rule, or no creator to mail" do
+      game.update!(ending_rule: "admin_declared", created_by: nil)
+
+      expect { call_at(start + 7.days) }.not_to have_enqueued_mail(GameMailer, :idle_warning)
+      expect { expect(call_at(start + 10.days)).to be(true) }.not_to have_enqueued_mail(GameMailer, :idled_out)
+    end
+
+    it "sends a creator who holds a country only the mail every player gets" do
+      FactoryBot.create(:country, game: game, user: creator)
+      call_at(start + 7.days)
+
+      ending = -> { call_at(start + 10.days) }
+      expect { expect(&ending).to have_enqueued_mail(GameMailer, :game_finished).once }
+        .not_to have_enqueued_mail(GameMailer, :idled_out)
+    end
+
+    it "doesn't warn about a game its schedule ends first" do
+      game.update!(ending_rule: "scheduled", ends_at: start + 9.days)
+
+      expect { call_at(start + 7.days) }.not_to have_enqueued_mail(GameMailer, :idle_warning)
+      expect(call_at(start + 9.days)).to be(true)
+      expect(game.reload.ending_reason).to include("Scheduled end")
+    end
+  end
+
   # R-31
   describe "a game that is not running" do
     it "does nothing for a pending game" do

@@ -1,0 +1,7 @@
+The game <%= @game.name %>, which you created, has ended.
+
+<%= @game.ending_reason %>
+
+See the final map and the game's history: <%= game_url(@game) %>
+
+Start another game: <%= new_game_url %>

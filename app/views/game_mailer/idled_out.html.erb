@@ -1,0 +1,7 @@
+<p>The game <strong><%= @game.name %></strong>, which you created, has ended.</p>
+
+<p><%= @game.ending_reason %></p>
+
+<p><%= link_to "See the final map and the game's history", game_url(@game) %></p>
+
+<p><%= link_to "Start another game", new_game_url %></p>

@@ -762,8 +762,10 @@ running at once (an admin can raise that for one player), and the site as a
 whole has a cap. A new game takes a few minutes to be set up before it shows
 in the list or takes reservations. Its creator plays in it like anyone else,
 with no deity view, and can end it from its page under "Your game"; ending
-it finishes it for everyone and frees the slot. Rules and numbers: D-85 in
-`docs/RATIONALE.md`.
+it finishes it for everyone and frees the slot. A running game nobody gives a
+command in for 10 days ends by itself; its creator is mailed a warning at 7
+days, and one command from any player starts the count over. Rules and
+numbers: D-85 and D-90 in `docs/RATIONALE.md`.
 
 ## The play screen
 

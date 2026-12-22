@@ -83,7 +83,7 @@ table disagree.
 | R-117 | the forum | names each author by display name and never by email address; a player with no display name is sent to set one before starting a thread or replying | automated |
 | R-123 | an admin on the players page | lists every player; changes or clears any player's display name with the account page's checks; a non-admin gets 404 and changes nothing | automated |
 | R-118 | a game's page | while the game runs, names no player, only countries; once finished, the standings show each claimed country with its player's display name, and nothing for a country with no player or a player with none; never an email address | automated |
-| R-72 | a running game with an ending rule | evaluated once per update interval without anyone asking | automated |
+| R-72 | a running game, with or without an ending rule | evaluated every minute without anyone asking, its world read at most once per turn | automated |
 | R-73 | admin stop and start | stop sets `stopped`; start returns to the previous status, queueing the start job for a pending game whose start went by; a finished game stays finished | automated |
 | R-77 | an admin ending a game | finished with a reason, recorded with the admin's identity | automated |
 | R-141 | a player's choices for a new game | each number outside `PlayerGameCreation::BOUNDS` is refused with its range; a world with one side more than `MAX_SIDE_RATIO` times the other is refused; more sectors per country than `WorldLand#largest_per_country` is refused with the most that fit; a blank start, or one in the last hour, is refused, as is one sooner than `EARLIEST_START` less `START_CLOCK_SLACK` or more than `LATEST_START` away; nothing is created | automated |
@@ -161,6 +161,8 @@ table disagree.
 | R-124 | the reconciler's container listing | each game container whose Docker restart count changed since the last look is recorded with the count and how many restarts are new; a lower count starts over; nothing for a count unchanged, zero from the start, or a container with no game | automated |
 | R-161 | the reconciler's container listing | the image each game's container was created from is recorded on the game, and kept when Docker doesn't give one | automated |
 | R-162 | a game's config files | what is written to the config volume is stored too, file by file, and only once the volume has it; the container check copies the files of a game with none stored, without replacing a newer copy, and one unreadable game doesn't stop the rest; the stored files can be written back to the volume | automated |
+| R-163 | a running game no player gives a command in | its creator is warned once at `IDLE_WARNING_AFTER`, and it finishes at `IDLE_END_AFTER`, under any ending rule, with the reason; a command from anyone starts both over; a game found idle for longer still gets the full notice first; one its schedule ends within the notice isn't warned; a creator who holds a country gets only the finished mail; with no creator recorded it ends with nobody mailed | automated |
+| R-164 | the mails about an idle game | the warning names the game, since when it has been idle, when it ends, and that one command keeps it going; the second says it ended and why; both go to the creator and link the game | automated |
 | R-125 | the weekly admin summary | once a week each admin, and no one else, is mailed the same week: new container restarts per game, the games created, started and finished in it, and the dashboard's findings when sent, with "(none)" where there is nothing | automated |
 
 ### Help

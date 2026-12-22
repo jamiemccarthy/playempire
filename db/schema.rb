@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -259,6 +259,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_130000) do
     t.jsonb "settings", default: {}, null: false
     t.bigint "created_by_id"
     t.string "server_image"
+    t.datetime "idle_warned_at"
     t.index ["created_by_id"], name: "index_games_on_created_by_id"
     t.index ["finished_by_id"], name: "index_games_on_finished_by_id"
     t.index ["name"], name: "index_games_on_name", unique: true

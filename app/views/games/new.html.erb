@@ -12,6 +12,8 @@
 
     <p>You have <%= @slots_used %> of <%= @slots_allowed %> game slots in use. A game holds a slot while it is pending or running; ending it frees the slot.</p>
 
+    <p>A running game ends by itself if nobody gives a command for <%= Game::IDLE_END_AFTER.in_days.to_i %> days. We email you <%= (Game::IDLE_END_AFTER - Game::IDLE_WARNING_AFTER).in_days.to_i %> days before that.</p>
+
     <% if @slots_used >= @slots_allowed %>
       <p>All your slots are in use. End one of your games to create another.</p>
     <% elsif @site_full %>

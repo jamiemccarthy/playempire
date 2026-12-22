@@ -47,6 +47,35 @@ RSpec.describe GameMailer, type: :mailer do
     end
   end
 
+  # R-164
+  describe "the mails about an idle game" do
+    let(:creator) { FactoryBot.create(:user) }
+    let(:game) do
+      FactoryBot.create(:game, name: "alpha", status: "running", created_by: creator,
+                               set_up_at: Time.utc(2026, 11, 1, 12), idle_warned_at: Time.utc(2026, 11, 8, 12))
+    end
+
+    def bodies(mail) = [ mail.text_part.body.to_s, mail.html_part.body.to_s ]
+
+    it "warns the creator when the game will end, and that one command keeps it going" do
+      mail = GameMailer.with(game: game).idle_warning
+
+      expect(mail.to).to eq([ creator.email_address ])
+      expect(mail.subject).to eq("alpha will end soon unless someone plays")
+      expect(bodies(mail)).to all(include("since it started at 2026-11-01T12:00:00Z")
+        .and(include("ended at 2026-11-11T12:00:00Z")).and(include("One command from any player")).and(include("/games/alpha")))
+    end
+
+    it "tells the creator it has ended, why, and where to see it" do
+      game.update!(status: "finished", finished_at: Time.current, ending_reason: "Nobody gave a command for 10 days.")
+      mail = GameMailer.with(game: game).idled_out
+
+      expect(mail.to).to eq([ creator.email_address ])
+      expect(mail.subject).to eq("alpha has ended")
+      expect(bodies(mail)).to all(include("Nobody gave a command for 10 days.").and(include("/games/alpha")).and(include("/games/new")))
+    end
+  end
+
   # R-135
   describe "#game_finished" do
     let(:game) do

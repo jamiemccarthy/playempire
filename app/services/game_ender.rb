@@ -11,6 +11,9 @@
 #   * admin_declared  — only an admin or the game's creator finishes the
 #                       game, through #declare, which works under any rule.
 #
+# Under any rule, or none, a running game also ends once it has been idle for
+# Game::IDLE_END_AFTER (D-90), after a warning to its creator.
+#
 # The service is called every minute from GameEvaluationJob, which matches any
 # game's update pace (D-31). It reads the world through the
 # same decoded deity read snapshot capture uses (EmpireGateway.capture_world),
@@ -27,20 +30,13 @@ class GameEnder
     @log = []
   end
 
-  # Check whether this game's ending condition has been met, and finish it if
-  # so. Returns true if the game was finished, false if it is still running.
+  # Check whether this game's ending rule has been met or it has been idle too
+  # long, and finish it if so. Returns true if the game was finished, false if
+  # it is still running.
   def call
     return false unless game.running?
 
-    case game.ending_rule
-    when "scheduled"
-      check_scheduled
-    when "last_standing"
-      check_last_standing
-    else
-      # No rule, or admin_declared, which is handled manually.
-      false
-    end
+    check_ending_rule || check_idle
   end
 
   # An ending by an admin (D-30) or by the game's creator (D-85): the reason
@@ -56,6 +52,53 @@ class GameEnder
   end
 
   private
+
+  def check_ending_rule
+    case game.ending_rule
+    when "scheduled"
+      check_scheduled
+    when "last_standing"
+      check_last_standing
+    else
+      # No rule, or admin_declared, which is handled manually.
+      false
+    end
+  end
+
+  # Warns the creator once a game has gone Game::IDLE_WARNING_AFTER without a
+  # command, and ends it when the notice that warning gave runs out. The
+  # warning is recorded even when there is no creator to mail, because the end
+  # is counted from it.
+  def check_idle
+    idle_since = game.idle_since
+    return false if idle_since.nil? || idle_since > Game::IDLE_WARNING_AFTER.ago
+
+    if game.idle_warned?
+      Time.current >= game.idle_ends_at && finish_idle
+    else
+      warn_idle
+      false
+    end
+  end
+
+  def warn_idle
+    # The schedule ends this game before the notice would run out.
+    notice = Game::IDLE_END_AFTER - Game::IDLE_WARNING_AFTER
+    return if game.ending_rule == "scheduled" && game.ends_at && game.ends_at <= notice.from_now
+
+    game.update!(idle_warned_at: Time.current)
+    GameMailer.with(game: game).idle_warning.deliver_later if game.created_by
+    note "idle since #{game.idle_since.iso8601}, ends at #{game.idle_ends_at.iso8601}"
+  end
+
+  # A creator who holds a country gets the finished mail every player gets, so
+  # only one who doesn't is mailed separately.
+  def finish_idle
+    finish("Nobody gave a command for #{Game::IDLE_END_AFTER.in_days.to_i} days.", final_standings)
+    creator = game.created_by
+    GameMailer.with(game: game).idled_out.deliver_later if creator && game.country_for(creator).nil?
+    true
+  end
 
   # The schedule's `until T` is stored as ends_at when the game is created
   # (GameOptions). Once it has passed the game finishes, even if neither the

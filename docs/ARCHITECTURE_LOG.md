@@ -12,6 +12,12 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — A game nobody plays ends
+An abandoned game ran until someone ended it, holding its creator's slot and
+a container. `GameEnder` now warns the creator after 7 days without a command
+and ends the game after 10, and `GameEvaluationJob` runs it for games with no
+ending rule too (D-90, R-72, R-163, R-164; closes #111).
+
 ### 2026-12-22 — A game can be rebuilt on a new VM
 A game's config files existed only on its volume, so losing the VM lost them.
 `game_configs` now keeps copies, `R2BackupUploader#download_newest` fetches an

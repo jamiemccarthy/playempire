@@ -29,6 +29,22 @@ class GameMailer < ApplicationMailer
          subject: "#{@game.name} won't be played"
   end
 
+  # Sent to a game's creator when it has gone Game::IDLE_WARNING_AFTER without
+  # a command (D-90): when it will be ended, and how to keep it going.
+  def idle_warning
+    @game = params[:game]
+    mail to: @game.created_by.email_address,
+         subject: "#{@game.name} will end soon unless someone plays"
+  end
+
+  # Sent when an idle game ends, to its creator if they hold no country in it
+  # and so don't get game_finished (D-90).
+  def idled_out
+    @game = params[:game]
+    mail to: @game.created_by.email_address,
+         subject: "#{@game.name} has ended"
+  end
+
   # Sent to each player when their game finishes (D-82): the reason, where
   # they placed, and every country's final standings with its player's
   # display name, which a finished game may show (D-69).

@@ -1,0 +1,7 @@
+<p>Nobody has given a command in <strong><%= @game.name %></strong>, the game you created, since <%= @game.last_command_at ? "" : "it started at " %><%= @game.idle_since.utc.iso8601 %> (UTC).</p>
+
+<p>If nobody does, it will be ended at <%= @game.idle_ends_at.utc.iso8601 %> (UTC), for everyone in it.</p>
+
+<p>One command from any player keeps it going. <%= link_to "Go to the game", game_url(@game) %></p>
+
+<p>If nobody is going to play it, you can also end it yourself from that page.</p>
