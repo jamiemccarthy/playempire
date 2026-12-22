@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — The new-game form checks the name as it is typed
+A name the server would refuse was reported only after submitting. The form
+now asks `GET games/name_check` once typing pauses and shows the answer under
+the field (D-85, R-154).
+
 ### 2026-12-21 — The new-game form recommends a world size
 The countries, size and sectors per country were number boxes, and a new game
 defaulted to 10 countries on a 64×32 world, about 2 sectors of sea apart. Each

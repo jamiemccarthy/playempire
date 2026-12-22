@@ -67,7 +67,9 @@ class Game < ApplicationRecord
 
   # The name reaches the gateway as a URL path segment and identifies an Empire
   # container, so keep it to something that needs no escaping anywhere.
-  validates :name, presence: true, uniqueness: true, format: { with: /\A[a-z0-9][a-z0-9-]*\z/ }
+  validates :name, presence: true, uniqueness: true,
+                   format: { with: /\A[a-z0-9][a-z0-9-]*\z/,
+                             message: "can only have lowercase letters, digits and hyphens, and must start with a letter or digit" }
   # On create only, so a game never fails to save because a word was added to
   # the list after it was named.
   validates :name, length: { in: NAME_LENGTH }, on: :create
@@ -264,6 +266,15 @@ class Game < ApplicationRecord
     countries.where.not(user_id: nil).find_each do |country|
       GameMailer.with(country: country).game_finished.deliver_later
     end
+  end
+
+  # The first reason a new game couldn't take this name, as a sentence for the
+  # player, or nil when it could.
+  def self.name_problem(name)
+    game = new(name: name)
+    game.valid?
+    problem = game.errors.full_messages_for(:name).first
+    problem && (problem.end_with?(".") ? problem : "#{problem}.")
   end
 
   private

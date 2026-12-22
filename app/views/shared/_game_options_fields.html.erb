@@ -48,12 +48,15 @@
   end
 %>
 
-<div>
+<%= tag.div data: { controller: "game-name", game_name_url_value: game_name_check_path } do %>
   <%= form.label :name, "Name" %>
   <%= form.text_field :name, value: values[:name].presence, required: true, pattern: "[a-z0-9][a-z0-9-]*",
-        minlength: Game::NAME_LENGTH.min, maxlength: Game::NAME_LENGTH.max, autocomplete: "off", autocapitalize: "off", spellcheck: false %>
+        minlength: Game::NAME_LENGTH.min, maxlength: Game::NAME_LENGTH.max, autocomplete: "off", autocapitalize: "off", spellcheck: false,
+        aria: { describedby: "game_name_message" },
+        data: { game_name_target: "input", action: "input->game-name#typed change->game-name#left" } %>
+  <p class="pe-field-hint pe-field-message" id="game_name_message" aria-live="polite" data-game-name-target="message"></p>
   <p class="pe-field-hint">Lowercase letters, digits, and hyphens, <%= Game::NAME_LENGTH.min %> to <%= Game::NAME_LENGTH.max %> characters. Used in URLs.</p>
-</div>
+<% end %>
 
 <%= tag.div data: land_data do %>
 <div>
@@ -104,17 +107,17 @@
 <% end %>
 
 <div>
-  <%= form.label :etu_per_update, "ETUs per update" %>
+  <%= form.label :etu_per_update, "Empire Time Units (ETUs) per update" %>
   <%= form.number_field :etu_per_update, value: val.call(:etu_per_update),
         min: min_for.call(:etu_per_update, 1), max: max_for.call(:etu_per_update), required: true %>
-  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:etu_per_update) %> How much game time each update covers.</p><% end %>
+  <p class="pe-field-hint"><%= range_hint.call(:etu_per_update) %> ETUs are the ticks of the game's clock, and all of an update's ticks pass at once. The more there are, the more every country grows, builds and regains mobility each update. 60 is usual.</p>
 </div>
 
 <div>
-  <%= form.label :max_btus, "Maximum BTUs" %>
+  <%= form.label :max_btus, "Maximum Bureaucratic Time Units (BTUs)" %>
   <%= form.number_field :max_btus, value: val.call(:max_btus),
         min: min_for.call(:max_btus, 1), max: max_for.call(:max_btus), required: true %>
-  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:max_btus) %> The most BTUs a country can hold.</p><% end %>
+  <p class="pe-field-hint"><%= range_hint.call(:max_btus) %> Most commands cost BTUs, so they limit how much a player can do between updates. A country's capital earns more at each update, and this is the most it can save up. 640 is usual.</p>
 </div>
 
 <div>

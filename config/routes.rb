@@ -59,6 +59,8 @@ Rails.application.routes.draw do
   # games/:game_name, which would otherwise take "new" as a game's name.
   get  "games/new", to: "games#new", as: :new_game
   post "games",     to: "games#create"
+  # No game can have this name: a name can't hold an underscore.
+  get  "games/name_check", to: "game_name_checks#show", as: :game_name_check
   get "games/:game_name", to: "games#show", as: :game
 
   scope "games/:game_name", as: :game do

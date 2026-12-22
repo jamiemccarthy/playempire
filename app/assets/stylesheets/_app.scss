@@ -266,6 +266,11 @@ textarea {
 .pe-field-hint[data-state="ok"]  { color: var(--pe-status-ok); }
 .pe-field-hint[data-state="bad"] { color: var(--pe-status-danger); }
 
+// A message that comes and goes as a field is typed in. It holds its line when
+// empty, and runs the field's full width so the longest fits on that line, so
+// nothing below it moves except on a narrow screen.
+.pe-field-message { min-height: 1lh; max-width: none; }
+
 // A slider with its number box beside it. The box holds the submitted value.
 .pe-slider-field {
   display: flex;

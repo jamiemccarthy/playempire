@@ -648,6 +648,13 @@ A container that never becomes ready leaves a failed job at `/admin/jobs`
 and the game pending, not set up, with its container in place. Works the
 same in production and development (`R-74`).
 
+**check a game's name** — *Serves: G-6, G-8.* (D-85, `R-154`)
+`GameNameChecksController#show` → `Game.name_problem`. On both new-game forms,
+once typing pauses, the page asks for the first reason a new game couldn't
+take the name and shows it under the field, or says the name is available. A
+name with a problem is invalid, so the browser won't submit it. **Create game**
+checks the same rules again. At most 60 checks a minute per user.
+
 **choose land** — *Serves: G-8.* (D-86, `R-152`, `R-153`) On both new-game forms the
 number of countries, the width, the height and the sectors per country each
 have a slider beside the number box that is submitted. Changing the countries, by either, sets the
