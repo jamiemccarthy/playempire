@@ -418,18 +418,13 @@ textarea {
 // A pretend game of Empire on a hex map, in place of the graticule and its
 // moving fog. background_game_controller.js draws it on the canvas.
 
-.pe-background-game {
+.pe-background-game { pointer-events: none; }
+
+.pe-background-game__map {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  pointer-events: none;
-}
-
-.pe-background-game__map {
-  position: absolute;
-  top: 0;
-  left: 0;
   opacity: 0;
   transition: opacity 1.5s linear;
   // Dimmest behind the text, which sits in the middle of the page.
@@ -443,22 +438,76 @@ textarea {
   mask-image: var(--pe-dim);
 
   &.is-shown { opacity: 1; }
+
+  canvas { display: block; }
 }
 
-// The latest thing to happen in it, along the bottom edge. Only on a window
-// tall and wide enough that the page's own text never reaches that far down.
-.pe-background-game__news {
+// A hexagon around a place in the news. It closes in on the spot, stays about
+// as long as a headline does, and fades.
+.pe-background-game__marker {
   position: absolute;
-  bottom: var(--pe-space-4);
+  fill: none;
+  stroke: var(--pe-background-game-marker);
+  stroke-width: var(--pe-line-width);
+  opacity: 0;
+  animation: pe-mark 5s linear;
+
+  polygon { vector-effect: non-scaling-stroke; }
+}
+
+// A nuclear strike's is larger and heavier, and lies over the map rather than
+// in it, so it isn't dimmed behind the text or left out on a small window.
+.pe-background-game__marker--strike {
+  position: fixed;
+  z-index: 0;
+  stroke-width: calc(var(--pe-line-width) * 3);
+}
+
+@keyframes pe-mark {
+  0%   { transform: scale(2.2); opacity: 0; animation-timing-function: var(--pe-easing); }
+  12%  { transform: none; opacity: 0.8; }
+  85%  { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+// Two lines of text: at the top, how things stand between countries, for as
+// long as it stays true; at the bottom, the latest news.
+.pe-background-game__treaty,
+.pe-background-game__news {
+  z-index: 0;
   left: 0;
   right: 0;
   max-width: none;
   margin: 0;
+  padding: 0 var(--pe-space-6);
   text-align: center;
   font-size: var(--pe-text-xs);
   color: var(--pe-text-secondary);
+  opacity: 0;
+  transition: opacity var(--pe-motion-slow) linear;
 
-  @media (max-width: 48rem), (max-height: 44rem) { display: none; }
+  &.is-shown { opacity: 1; }
+}
+
+// In the space above the title, which is there on any window. It scrolls away
+// with the page, and gives way to a flash message.
+.pe-background-game__treaty {
+  position: absolute;
+  top: var(--pe-space-6);
+
+  .pe-flash ~ .pe-background-game & { display: none; }
+}
+
+.pe-background-game__news {
+  position: fixed;
+  bottom: var(--pe-space-4);
+}
+
+// On a small window the page's own text can reach the bottom, so there is no
+// room for the news, and a marker with no headline would mean nothing.
+@media (max-width: 48rem), (max-height: 44rem) {
+  .pe-background-game__news,
+  .pe-background-game__marker--news { display: none; }
 }
 
 // ── The launch gate ───────────────────────────────────────────────────────

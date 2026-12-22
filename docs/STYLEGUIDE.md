@@ -231,6 +231,9 @@ pull at their attention.
   a falling tide uncovers, green (`--pe-palette-foreshore`). It is for this
   flash only and isn't a second accent.
 - **Red means a battle**, on the hexes where it is fought.
+- **A thin paper-colored hexagon marks where the news happened.** It closes in
+  once as the headline appears, stays still, and fades. A nuclear strike's is
+  larger and heavier, and is the one thing not dimmed behind the text.
 
 ---
 

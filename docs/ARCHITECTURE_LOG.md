@@ -12,6 +12,13 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — The homepage's game has treaties, and better news
+Every country fought whichever was nearest, the news showed the newest event
+however small, and each visit began with a minute of building. Countries now
+sign treaties and break them, with a notice that stays up; news is chosen by
+importance and marked on the map; and the page opens on a game already under
+way (D-87, R-157, R-158, R-159).
+
 ### 2026-12-21 — A pretend game of Empire plays behind the homepage
 The homepage had the same faint square grid and slowly moving fog as every
 other page. It now has a hex map on which made-up countries play a two-minute

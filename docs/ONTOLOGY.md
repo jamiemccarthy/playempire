@@ -1310,16 +1310,33 @@ game (`R-156`).
   corner. They become `c` as the country breaks sanctuary, and it explores and
   designates the rest of its island. In about one four-country game in four,
   one country never breaks sanctuary, and nobody can attack it.
-- Harbors launch ships after about 28 seconds. A ship heads for random points
-  until it sights a rival, or from 42 seconds is told of one. Transports land
-  on rivals and on empty islands; countries that touch fight across the border.
+- Harbors launch ships after about 28 seconds, or 14 in a quick game. A ship
+  heads for random points until it sights a rival, or 14 seconds later is told
+  of one. Transports land on rivals and on empty islands; countries that touch
+  fight across the border.
+- About 20 seconds after the first ships, if three or more countries are
+  playing, two sign a treaty against the largest. Allies don't fight each
+  other. Most of the time the larger ally sends its transports to wait off the
+  other's coast, then breaks the treaty and attacks, and the one betrayed may
+  sign another with whoever is left. A treaty also ends when its two countries
+  are the only ones left. The latest treaty signed or broken is the game's
+  notice, until one of its two countries is beaten (`R-158`).
 - A newly explored hex lights green and a battle lights its hexes red, a given
   hex at most once a second.
 - It ends at `LENGTH`, or a few seconds after one country is left.
 
-The page (`R-157`) shows the latest event as a line of news along the bottom of
-a large enough window, fades a finished map out and starts another, stops while
-the tab is hidden, and is dimmest behind the text. With
+The page (`R-157`) opens on a quick game already 10 seconds in; the games after
+it start from the beginning. It fades a finished map out and starts another,
+stops while the tab is hidden, and is dimmest behind the text.
+
+Two lines of text say what is going on, and a hexagon is drawn for a few
+seconds around each place they are about (`R-159`). The one at the top, above
+the title, is the game's notice about treaties, and stays as long as the notice
+does. The one along the bottom is the news. The most important headline waiting
+is next: of minor ones the newest, dropping the rest, while major ones (capitals
+taken, countries beaten) each get a turn. A nuclear strike shows at once, with a
+much larger hexagon. A headline fades after 5 seconds if nothing follows it. A
+small window leaves out the news and its hexagons, except a strike's. With
 `prefers-reduced-motion: reduce` it is one still map from partway through a
 game. It is hidden from screen readers and takes no pointer input.
 

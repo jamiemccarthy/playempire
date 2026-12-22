@@ -1,9 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
-import { BackgroundGame, FEWEST_COLUMNS, FEWEST_ROWS, STEPS_PER_SECOND } from "background_game"
+import { BackgroundGame, FEWEST_COLUMNS, FEWEST_ROWS, MAJOR_NEWS, STEPS_PER_SECOND, URGENT_NEWS } from "background_game"
 
 // Draws the pretend game of Empire behind the homepage (D-87). The rules are
-// in background_game.js; this turns each step into hexes on one canvas, says
-// the latest news along the bottom, and starts another game when one ends.
+// in background_game.js; this turns each step into hexes on one canvas, shows
+// the news and marks where it happened, and starts another game when one ends.
 //
 // Only the hexes that changed are redrawn, and nothing runs while the tab is
 // hidden. A visitor who prefers reduced motion gets a still map, from partway
@@ -15,7 +15,20 @@ const FLASH_MS = { explored: 1400, battle: 1100 }
 const FLASH_STRENGTH = { explored: 0.32, battle: 0.5 }
 // Flashes fade smoothly enough at this rate, for a third of the drawing.
 const FRAME_MS = 50
+// How long a headline stays when another is waiting: long enough to read, and
+// longer for major news. Minor news makes way for major news sooner, and any
+// news for urgent news at once. With nothing waiting, a headline fades after
+// NEWS_LASTS_MS.
 const NEWS_MS = 2600
+const MAJOR_NEWS_MS = 4000
+const MINOR_GIVES_WAY_MS = 1000
+const NEWS_LASTS_MS = 5000
+// The size of a marker, in hexes. A nuclear strike lays waste to a hex and
+// the six around it, and its marker stands well clear of them.
+const MARKER_SIZE = 1.8
+const STRIKE_MARKER_SIZE = 5
+// Where the first game is when the page opens, so there is something to see.
+const OPENING_STEP = 10 * STEPS_PER_SECOND
 // How long the finished map stays up, and how long the CSS takes to fade it.
 const LINGER_MS = 5000
 const FADE_MS = 1600
@@ -23,9 +36,10 @@ const STILL_STEP = 75 * STEPS_PER_SECOND
 
 const SMALLEST_HEX = 14
 const MOST_COLUMNS = 64
+const SVG = "http://www.w3.org/2000/svg"
 
 export default class extends Controller {
-  static targets = ["map", "news"]
+  static targets = ["map", "canvas", "treaty", "news"]
 
   connect() {
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -39,7 +53,7 @@ export default class extends Controller {
     document.addEventListener("visibilitychange", this.visibilityChanged)
     window.addEventListener("resize", this.resized)
 
-    this.start()
+    this.start({ opening: true })
     // The canvas doesn't wait for the page's font, so draw again once it's in.
     document.fonts?.load(`12px ${this.token("--pe-font-mono")}`).then(() => { if (this.game) this.drawAll() }, () => {})
   }
@@ -55,23 +69,25 @@ export default class extends Controller {
 
   // ── Running ─────────────────────────────────────────────────────────────
 
-  start() {
+  // `opening` is for the first game after the page loads, which is a quick one
+  // already under way.
+  start({ opening = false } = {}) {
     this.pause()
     this.fitToWindow()
     this.readColors()
     this.game = new BackgroundGame({
-      seed: Math.floor(Math.random() * 2 ** 32), columns: this.columns, rows: this.rows
+      seed: Math.floor(Math.random() * 2 ** 32), columns: this.columns, rows: this.rows, quick: opening
     })
     this.flashes = new Map()
     this.headlines = []
-    this.newsAge = NEWS_MS
+    this.hideNews()
+    this.showTreaty()
+    this.markers().forEach((marker) => marker.remove())
     this.sinceStep = 0
     this.sinceOver = 0
-    this.newsTarget.textContent = ""
 
-    if (this.reducedMotion.matches) {
-      while (!this.game.over && this.game.now < STILL_STEP) this.game.step()
-    }
+    const startAt = this.reducedMotion.matches ? STILL_STEP : (opening ? OPENING_STEP : 0)
+    while (!this.game.over && this.game.now < startAt) this.game.step()
     this.drawAll()
     this.mapTarget.classList.add("is-shown")
     this.resume()
@@ -112,18 +128,87 @@ export default class extends Controller {
       redraw.add(at)
     })
     redraw.forEach((at) => this.draw(at))
+    this.showTreaty()
     this.showNews(elapsed)
     if (this.game.over) this.wait(elapsed)
   }
 
-  // Far more happens than anyone could read, so each headline stays up a
-  // moment and the next is the newest one, whatever came between.
   showNews(elapsed) {
     this.newsAge += elapsed
-    if (this.headlines.length === 0 || (this.newsAge < NEWS_MS && !this.game.over)) return
-    this.newsTarget.replaceChildren(...this.tintNames(this.headlines.at(-1)))
-    this.headlines = []
+    const next = this.nextHeadline()
+    if (!next) {
+      if (this.headline && this.newsAge >= NEWS_LASTS_MS) this.hideNews()
+      return
+    }
+    this.headline = next
     this.newsAge = 0
+    this.newsTarget.replaceChildren(...this.tintNames(next.text))
+    this.newsTarget.classList.add("is-shown")
+    this.mark([next.at], next.kind === "warhead" ? "strike" : "news")
+  }
+
+  // The notice stays for as long as the game says it is true.
+  showTreaty() {
+    const { notice } = this.game
+    if (notice === this.notice) return
+    this.notice = notice
+    this.treatyTarget.classList.toggle("is-shown", notice !== null)
+    if (!notice) return
+    this.treatyTarget.replaceChildren(...this.tintNames(notice.text))
+    this.mark(notice.places, "treaty")
+  }
+
+  // Far more happens than anyone could read. The most important headline
+  // waiting is next: of minor news the newest, and the rest is dropped, while
+  // major news waits its turn. Returns null until the one showing has had its
+  // time.
+  nextHeadline() {
+    if (this.headlines.length === 0) return null
+    const top = Math.max(...this.headlines.map(({ importance }) => importance))
+    const best = this.headlines.filter(({ importance }) => importance === top)
+    const next = top === MAJOR_NEWS ? best[0] : best.at(-1)
+
+    if (this.headline && top < URGENT_NEWS) {
+      const showing = this.headline.importance >= MAJOR_NEWS ? MAJOR_NEWS_MS
+        : (top >= MAJOR_NEWS ? MINOR_GIVES_WAY_MS : NEWS_MS)
+      if (this.newsAge < showing) return null
+    }
+    this.headlines = this.headlines.filter((other) => other !== next && other.importance >= MAJOR_NEWS)
+    if (next.kind === "over") this.headlines = []
+    return next
+  }
+
+  // The words stay in place while the CSS fades them.
+  hideNews() {
+    this.headline = null
+    this.newsAge = 0
+    this.newsTarget.classList.remove("is-shown")
+  }
+
+  // Draws a marker around each place, in place of the last of its kind: "news",
+  // "treaty" or "strike". They are new elements each time, so that the CSS
+  // animation starts afresh.
+  mark(places, kind) {
+    this.markers(kind).forEach((marker) => marker.remove())
+    const radius = this.size * (kind === "strike" ? STRIKE_MARKER_SIZE : MARKER_SIZE)
+    places.forEach((at) => {
+      const { x, y } = this.centerOf(at)
+      const marker = document.createElementNS(SVG, "svg")
+      marker.setAttribute("class", `pe-background-game__marker pe-background-game__marker--${kind}`)
+      marker.setAttribute("viewBox", "-1.05 -1.05 2.1 2.1")
+      const polygon = document.createElementNS(SVG, "polygon")
+      polygon.setAttribute("points", this.corners(0, 0, 1).map((corner) => corner.join(",")).join(" "))
+      marker.append(polygon)
+      Object.assign(marker.style, {
+        left: `${x - radius}px`, top: `${y - radius}px`, width: `${radius * 2}px`, height: `${radius * 2}px`
+      })
+      const layer = kind === "strike" ? this.element : this.mapTarget
+      layer.append(marker)
+    })
+  }
+
+  markers(kind = null) {
+    return this.element.querySelectorAll(`.pe-background-game__marker${kind ? `--${kind}` : ""}`)
   }
 
   // The headline with each country's name in the color of its land, which is
@@ -143,7 +228,9 @@ export default class extends Controller {
   // After the last step: leave the map up a while, fade it, start another.
   wait(elapsed) {
     this.sinceOver += elapsed
-    if (this.sinceOver >= LINGER_MS) this.mapTarget.classList.remove("is-shown")
+    if (this.sinceOver >= LINGER_MS) {
+      for (const part of [this.mapTarget, this.treatyTarget, this.newsTarget]) part.classList.remove("is-shown")
+    }
     if (this.sinceOver >= LINGER_MS + FADE_MS) this.start()
   }
 
@@ -161,7 +248,7 @@ export default class extends Controller {
     this.rows += this.rows % 2
 
     const scale = Math.min(window.devicePixelRatio || 1, 2)
-    const canvas = this.mapTarget
+    const canvas = this.canvasTarget
     canvas.width = Math.round(this.width * scale)
     canvas.height = Math.round(this.height * scale)
     canvas.style.width = `${this.width}px`
@@ -208,9 +295,7 @@ export default class extends Controller {
   draw(at) {
     const { pen, colors, game } = this
     const sector = game.sectors[at]
-    const position = game.position(at)
-    const x = position.x * this.across
-    const y = game.row(at) * this.down
+    const { x, y } = this.centerOf(at)
     const built = sector.efficiency / 100
     const country = colors.countries[sector.owner]
     const sea = sector.glyph === "."
@@ -245,12 +330,18 @@ export default class extends Controller {
 
   traceHex(x, y) {
     this.pen.beginPath()
-    for (let corner = 0; corner < 6; corner++) {
-      const angle = (Math.PI / 3) * corner + Math.PI / 6
-      this.pen.lineTo(x + this.size * Math.cos(angle), y + this.size * Math.sin(angle))
-    }
+    this.corners(x, y, this.size).forEach((corner) => this.pen.lineTo(...corner))
     this.pen.closePath()
   }
+
+  corners(x, y, size) {
+    return [0, 1, 2, 3, 4, 5].map((corner) => {
+      const angle = (Math.PI / 3) * corner + Math.PI / 6
+      return [x + size * Math.cos(angle), y + size * Math.sin(angle)]
+    })
+  }
+
+  centerOf(at) { return { x: this.game.position(at).x * this.across, y: this.game.row(at) * this.down } }
 
   // A hull seen from the side, with a shape above it for the kind of ship:
   // two holds, one funnel, two funnels, or a submarine's tower and no deck.

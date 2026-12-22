@@ -14,9 +14,11 @@ export const LENGTH = 120 * STEPS_PER_SECOND
 const seconds = (n) => Math.round(n * STEPS_PER_SECOND)
 
 const SHIPS_FROM = seconds(28)
-// Until now a captain sails to random points. From here, one who has found
-// nobody is told where a rival lives, so every game gets its invasions.
-const RUMORS_FROM = seconds(42)
+// A quick game's ships sail sooner, for someone who has just opened the page.
+const QUICK_SHIPS_FROM = seconds(14)
+// How long after that a captain who has found nobody is told where a rival
+// lives, instead of sailing to random points, so every game gets its invasions.
+const RUMORS_AFTER = seconds(14)
 const WARHEADS_FROM = seconds(95)
 // How often every sector's efficiency goes up, all at once.
 const UPDATE_EVERY = seconds(6)
@@ -69,6 +71,18 @@ const SHIP_KINDS = {
   battleship: { pace: 3, guns: 5 }
 }
 
+// How much each kind of news matters, for choosing what to show when more
+// happens than anyone could read. Kinds not listed matter least. Treaties
+// aren't here because they have a notice of their own.
+export const URGENT_NEWS = 4
+export const MAJOR_NEWS = 3
+const IMPORTANCE = {
+  over: URGENT_NEWS, warhead: URGENT_NEWS,
+  eliminated: MAJOR_NEWS, "capital taken": MAJOR_NEWS,
+  landing: 2, sighting: 2, revolt: 2,
+  sinking: 1, break: 1
+}
+
 const NAMES = [
   "Tamburaya", "Blefuscu", "Lower Morrow", "Syldavia", "Quandria", "Borduria",
   "Okavari", "Erewhon", "Yunshao", "Srivanta", "Zanduru", "Ruritania", "Ngoravi",
@@ -93,8 +107,9 @@ function randomFrom(seed) {
 export class BackgroundGame {
   // `columns` hexes across and `rows` down. Odd rows sit half a hex to the
   // right. The world wraps at every edge, as Empire's does, which needs an
-  // even number of rows.
-  constructor({ seed, columns, rows }) {
+  // even number of rows. In a `quick` game ships sail sooner, and so does all
+  // that follows from them.
+  constructor({ seed, columns, rows, quick = false }) {
     this.random = randomFrom(seed)
     this.columns = columns
     this.rows = rows + (rows % 2)
@@ -102,8 +117,16 @@ export class BackgroundGame {
     // Sooner if one country beats all the others.
     this.endsAt = LENGTH
     this.over = false
+    this.quick = quick
+    this.shipsFrom = quick ? QUICK_SHIPS_FROM : SHIPS_FROM
     this.ships = []
     this.nextShipId = 1
+    // { members: [id, id], against: id, breaksAt: step or null, traitor: id }
+    this.treaties = []
+    // How things stand between countries, for as long as it is true:
+    // { text, kind, members, places }, or null. It is the latest treaty signed
+    // or broken, until one of its two countries is beaten.
+    this.notice = null
     // Everything that has happened: { step, kind, ... }. A finished game holds
     // several hundred.
     this.events = []
@@ -115,25 +138,28 @@ export class BackgroundGame {
     }))
     this.neighbors = this.sectors.map((_, at) => this.findNeighbors(at))
     this.makeCountries(this.makeLand())
+    this.signAt = this.shipsFrom + this.between(seconds(17), seconds(25))
     if (this.random() < 0.4) this.warheadAt = this.between(WARHEADS_FROM, LENGTH - seconds(8))
   }
 
   // Moves the game on one step. Returns what a drawing needs to know:
   //   changed  the sectors that look different, as a Set of indexes
   //   flashes  [{ at, kind }], kind being "explored" or "battle"
-  //   news     sentences worth showing someone, oldest first
+  //   news     [{ text, kind, importance, at }], oldest first, `at` being the
+  //            sector it is about
   step() {
     this.clearChanges()
     if (this.over) return this.changes
 
     this.now += 1
     if (this.now % UPDATE_EVERY === 0) this.update()
+    this.negotiate()
     for (const country of this.countries) this.takeTurn(country)
     for (const ship of [...this.ships]) if (this.ships.includes(ship)) this.sail(ship)
     this.fightAtSea()
     this.fireFortresses()
     if (this.now === this.warheadAt) this.dropWarhead()
-    if (this.standings().filter(({ country }) => country.broken).length < 2 && this.now > SHIPS_FROM) {
+    if (this.players().length < 2 && this.now > this.shipsFrom) {
       this.endsAt = Math.min(this.endsAt, this.now + seconds(4))
     }
     if (this.now >= this.endsAt) this.finish()
@@ -285,7 +311,9 @@ export class BackgroundGame {
         broken: false, breaksAt: this.between(seconds(1.5), seconds(5)),
         // How quickly this player does everything.
         drive: 0.8 + this.random() * 0.5,
-        exploring: 0, attackAt: 0, launchAt: SHIPS_FROM + this.between(0, seconds(3)), knows: new Set()
+        exploring: 0, attackAt: 0, launchAt: this.shipsFrom + this.between(0, seconds(3)),
+        // Rivals it has found, and the one it would rather attack.
+        knows: new Set(), target: null, surprisedUntil: 0
       }
       for (const at of [first, second]) {
         Object.assign(this.sectors[at], { glyph: SANCTUARY, owner: id, settler: id, efficiency: 100 })
@@ -319,7 +347,7 @@ export class BackgroundGame {
       this.sectors[at].glyph = CAPITAL
       this.changes.changed.add(at)
     }
-    this.record("break", { country: country.id }, `${country.name} breaks sanctuary.`)
+    this.record("break", { country: country.id, at: country.capital }, `${country.name} breaks sanctuary.`)
   }
 
   // Slow at first and faster as there is more edge to explore from. A country
@@ -355,6 +383,7 @@ export class BackgroundGame {
       const glyph = this.chooseDesignation(owned, at)
       if (!glyph) continue
       this.changeDesignation(at, glyph)
+      if (glyph === HARBOR && this.quick) this.sectors[at].efficiency = WORKING_EFFICIENCY
       this.record("designate", { country: country.id, at, glyph })
       if (glyph === HARBOR) this.buildRoad(country, owned, at)
     }
@@ -397,12 +426,106 @@ export class BackgroundGame {
         this.changes.changed.add(at)
       }
       const settler = this.countries[sector.settler]
-      if (settler && settler.id !== sector.owner && settler.alive && this.random() < 0.02) {
+      if (!settler?.alive || settler.id === sector.owner || this.areAllied(settler.id, sector.owner)) return
+      if (this.random() < 0.02) {
         this.flash(at, "battle")
         this.record("revolt", { country: settler.id, at }, `Guerrillas take a sector back for ${settler.name}.`)
         this.capture(settler, at)
       }
     })
+  }
+
+  // ── Treaties ────────────────────────────────────────────────────────────
+
+  // Everyone still playing: not beaten, and not still sitting in sanctuary.
+  players() { return this.countries.filter((country) => country.alive && country.broken) }
+
+  treatyBetween(a, b) {
+    return this.treaties.find(({ members }) => a !== b && members.includes(a) && members.includes(b))
+  }
+
+  areAllied(a, b) { return Boolean(this.treatyBetween(a, b)) }
+
+  // Two countries agree to leave each other alone and go after the largest.
+  // Most of the time one of them breaks it, and the other then finds a new
+  // ally against the traitor.
+  negotiate() {
+    const players = this.players()
+    const bothAlive = ({ members }) => members.every((id) => this.countries[id].alive)
+    this.treaties = this.treaties.filter(bothAlive)
+    if (this.notice && !bothAlive(this.notice)) this.notice = null
+    if (this.now === this.signAt && players.length >= 3) {
+      const [largest, ...others] = this.standings().map(({ country }) => country).filter((c) => players.includes(c))
+      const [first, second] = this.shuffle(others)
+      this.sign(first, second, largest, this.random() < 0.85 ? this.now + this.between(seconds(20), seconds(28)) : null)
+    }
+    if (this.revenge?.at === this.now) {
+      const { victim, traitor } = this.revenge
+      const friend = this.pick(players.filter((c) => c !== victim && c !== traitor))
+      if (victim.alive && traitor.alive && friend) this.sign(victim, friend, traitor, null)
+    }
+    for (const treaty of [...this.treaties]) {
+      // With nobody else left to fight, no treaty lasts.
+      if (players.length === 2) this.betray(treaty)
+      else if (treaty.breaksAt !== null) this.plot(treaty)
+    }
+  }
+
+  // The larger of two allies sends its transports to wait off the other's
+  // coast, and strikes once one is there or their borders touch.
+  plot(treaty) {
+    if (this.now < treaty.breaksAt - seconds(12)) return
+    const [traitor, victim] = this.traitorAndVictim(treaty)
+    if (traitor.target !== victim.id) this.aimAt(traitor, victim)
+    if (this.now < treaty.breaksAt) return
+    const troops = this.ships.filter((ship) => this.carriesTroops(ship, traitor)).map((ship) => ship.at)
+    const ready = [...this.owned(traitor), ...troops]
+      .some((from) => this.neighbors[from].some((at) => this.sectors[at].owner === victim.id))
+    if (ready || this.now >= treaty.breaksAt + seconds(10)) this.betray(treaty)
+  }
+
+  traitorAndVictim(treaty) {
+    const size = (id) => this.owned(this.countries[id]).length
+    const [first, second] = treaty.members
+    treaty.traitor ??= size(first) >= size(second) ? first : second
+    return [treaty.traitor, treaty.traitor === first ? second : first].map((id) => this.countries[id])
+  }
+
+  sign(first, second, against, breaksAt) {
+    this.treaties.push({ members: [first.id, second.id], against: against.id, breaksAt, traitor: null })
+    for (const member of [first, second]) this.aimAt(member, against)
+    this.record("treaty", { country: first.id, with: second.id, against: against.id })
+    this.post("treaty", [first, second], `${first.name} and ${second.name} have a treaty against ${against.name}.`)
+  }
+
+  post(kind, countries, text) {
+    this.notice = { kind, text, members: countries.map(({ id }) => id), places: countries.map(({ capital }) => capital) }
+  }
+
+  // One ally turns on the other, which isn't ready for it.
+  betray(treaty) {
+    this.treaties = this.treaties.filter((other) => other !== treaty)
+    const [traitor, victim] = this.traitorAndVictim(treaty)
+    this.aimAt(traitor, victim)
+    this.aimAt(victim, traitor)
+    traitor.attackAt = this.now
+    victim.surprisedUntil = this.now + seconds(6)
+    this.revenge = { at: this.now + this.between(seconds(6), seconds(10)), victim, traitor }
+    this.record("betrayal", { country: traitor.id, against: victim.id })
+    this.post("betrayal", [traitor, victim], `${traitor.name} broke its treaty with ${victim.name}!`)
+  }
+
+  // Points a country, and any troops it has at sea, at one rival.
+  aimAt(country, rival) {
+    country.target = rival.id
+    country.knows.add(rival.id)
+    this.ships.forEach((ship) => {
+      if (this.carriesTroops(ship, country)) ship.course = null
+    })
+  }
+
+  carriesTroops(ship, country) {
+    return ship.country === country.id && ship.kind === "transport" && ship.landings > 0
   }
 
   // ── War on land ─────────────────────────────────────────────────────────
@@ -417,19 +540,20 @@ export class BackgroundGame {
     if (fronts.length === 0) return
 
     country.attackAt = this.now + this.between(3, 7)
-    const { from, at } = this.pick(fronts)
+    const preferred = fronts.filter(({ at }) => this.sectors[at].owner === country.target)
+    const { from, at } = this.pick(preferred.length > 0 ? preferred : fronts)
     this.assault(country, from, at)
   }
 
   isEnemyLand(country, at) {
     const { owner, glyph } = this.sectors[at]
-    return owner !== null && owner !== country.id && glyph !== SANCTUARY
+    return owner !== null && owner !== country.id && glyph !== SANCTUARY && !this.areAllied(owner, country.id)
   }
 
   assault(country, from, at) {
     const defender = this.countries[this.sectors[at].owner]
     const cover = { [FORTRESS]: 2.2, [CAPITAL]: 1.7 }[this.sectors[at].glyph] ?? 1.1
-    const strength = (c) => c.drive * (12 + this.owned(c).length)
+    const strength = (c) => c.drive * (12 + this.owned(c).length) * (this.now < c.surprisedUntil ? 0.5 : 1)
     const won = this.random() * strength(country) > this.random() * strength(defender) * cover
 
     this.flash(from, "battle")
@@ -456,7 +580,7 @@ export class BackgroundGame {
     if (left.length === 0) {
       loser.alive = false
       this.ships.filter((ship) => ship.country === loser.id).forEach((ship) => this.sink(ship))
-      this.record("eliminated", { country: loser.id }, `${loser.name} is no more.`)
+      this.record("eliminated", { country: loser.id, at }, `${loser.name} is no more.`)
     } else if (loser.capital === at) {
       loser.capital = left.find((l) => this.sectors[l].glyph === CAPITAL) ?? this.pick(left)
       if (this.sectors[loser.capital].glyph !== CAPITAL) this.changeDesignation(loser.capital, CAPITAL)
@@ -487,7 +611,7 @@ export class BackgroundGame {
     this.ships.push(ship)
     this.changes.changed.add(ship.at)
     country.launchAt = this.now + this.between(seconds(3), seconds(8))
-    this.record("launch", { country: country.id, ship: kind }, `${country.name} launches a ${kind}.`)
+    this.record("launch", { country: country.id, ship: kind, at: ship.at }, `${country.name} launches a ${kind}.`)
   }
 
   shipAt(at) { return this.ships.find((ship) => ship.at === at) }
@@ -525,9 +649,12 @@ export class BackgroundGame {
     } else if (ship.kind === "transport" && this.random() < 0.3) {
       goal = this.berthNear(this.freeIslands(country))
     } else if (ship.kind === "transport" || this.random() < 0.4) {
-      const rivals = this.countries.filter((c) => c.id !== country.id && c.alive && c.broken)
+      const rivals = this.players()
+        .filter((c) => c !== country && (c.id === country.target || !this.areAllied(c.id, country.id)))
       const known = rivals.filter((c) => country.knows.has(c.id))
-      const target = this.pick(known.length > 0 ? known : (this.now >= RUMORS_FROM ? rivals : []))
+      const rumored = this.now >= this.shipsFrom + RUMORS_AFTER ? rivals : []
+      const target = rivals.find((c) => c.id === country.target && this.random() < 0.75) ??
+        this.pick(known.length > 0 ? known : rumored)
       if (target) goal = this.berthNear(this.owned(target))
     }
     if (goal === null) {
@@ -549,7 +676,7 @@ export class BackgroundGame {
       const other = this.countries[this.sectors[at].owner]
       if (!other || other === country || country.knows.has(other.id)) continue
       country.knows.add(other.id)
-      this.record("sighting", { country: country.id, of: other.id }, `${country.name} sights the coast of ${other.name}.`)
+      this.record("sighting", { country: country.id, of: other.id, at }, `${country.name} sights the coast of ${other.name}.`)
       // Whatever it was looking for, it has found something better.
       ship.course = null
       return
@@ -583,7 +710,8 @@ export class BackgroundGame {
     for (const ship of [...this.ships]) {
       if (this.now < (ship.gunsAt ?? 0) || !this.ships.includes(ship)) continue
       const enemy = this.neighbors[ship.at].map((at) => this.shipAt(at))
-        .find((other) => other && other.country !== ship.country && this.now >= (other.gunsAt ?? 0))
+        .find((other) => other && other.country !== ship.country && !this.areAllied(other.country, ship.country) &&
+          this.now >= (other.gunsAt ?? 0))
       if (!enemy) continue
 
       ship.gunsAt = enemy.gunsAt = this.now + seconds(1.5)
@@ -602,7 +730,8 @@ export class BackgroundGame {
     this.sectors.forEach((sector, at) => {
       if (sector.glyph !== FORTRESS || sector.owner === null || sector.efficiency < WORKING_EFFICIENCY) return
       if (sector.quietUntil > this.now) return
-      const target = this.ships.find((ship) => ship.country !== sector.owner && this.within(at, 2).includes(ship.at))
+      const target = this.ships.find((ship) => ship.country !== sector.owner &&
+        !this.areAllied(ship.country, sector.owner) && this.within(at, 2).includes(ship.at))
       if (!target) return
 
       sector.quietUntil = this.now + seconds(2.5)
@@ -615,7 +744,7 @@ export class BackgroundGame {
 
   sinkFor(ship, by) {
     this.sink(ship)
-    this.record("sinking", { country: ship.country, ship: ship.kind }, `${by} sinks a ${ship.kind} from ${this.countries[ship.country].name}.`)
+    this.record("sinking", { country: ship.country, ship: ship.kind, at: ship.at }, `${by} sinks a ${ship.kind} from ${this.countries[ship.country].name}.`)
   }
 
   // ── The end ─────────────────────────────────────────────────────────────
@@ -623,7 +752,8 @@ export class BackgroundGame {
   // The largest country drops one warhead on its largest rival. What it hits
   // is wasteland for the rest of the game.
   dropWarhead() {
-    const [first, second] = this.standings().filter(({ country }) => country.broken)
+    const [first, ...others] = this.standings().filter(({ country }) => country.broken)
+    const second = others.find(({ country }) => !this.areAllied(country.id, first.country.id))
     if (!second) return
     const target = this.pick(this.owned(second.country))
     this.record("warhead", { country: first.country.id, against: second.country.id, at: target },
@@ -649,7 +779,7 @@ export class BackgroundGame {
   finish() {
     this.over = true
     const [first] = this.standings()
-    this.record("over", { country: first.country.id },
+    this.record("over", { country: first.country.id, at: first.country.capital },
       `The game is over. ${first.country.name} holds the most land, with ${first.sectors} sectors.`)
   }
 
@@ -669,9 +799,10 @@ export class BackgroundGame {
     this.changes.flashes.push({ at, kind })
   }
 
-  record(kind, details, news = null) {
+  // Adds to the game's history, and to the news if there is a sentence for it.
+  record(kind, details, text = null) {
     this.events.push({ step: this.now, kind, ...details })
-    if (news) this.changes.news.push(news)
+    if (text) this.changes.news.push({ text, kind, importance: IMPORTANCE[kind] ?? 0, at: details.at })
   }
 
   // A whole number from `low` up to and including `high`.
