@@ -1321,13 +1321,17 @@ game (`R-156`).
   sign another with whoever is left. A treaty also ends when its two countries
   are the only ones left. The latest treaty signed or broken is the game's
   notice, until one of its two countries is beaten (`R-158`).
+- From about 8 seconds after the first ships, a country with a working airfield
+  sends planes out, one at a time. Each flies over land and sea to a rival's
+  sector, bombs away most of its efficiency and flies home. A fortress it
+  passes beside may shoot it down (`R-160`).
 - A newly explored hex lights green and a battle lights its hexes red, a given
   hex at most once a second.
 - It ends at `LENGTH`, or a few seconds after one country is left.
 
 The page (`R-157`) opens on a quick game already 10 seconds in; the games after
-it start from the beginning. It fades a finished map out and starts another,
-stops while the tab is hidden, and is dimmest behind the text.
+it start from the beginning. When a game is over the land of the country with
+the most brightens, then the map fades out and another starts. The game stops while the tab is hidden, and is dimmest behind the text.
 
 Two lines of text say what is going on, and a hexagon is drawn for a few
 seconds around each place they are about (`R-159`). The one at the top, above

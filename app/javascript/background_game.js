@@ -19,6 +19,8 @@ const QUICK_SHIPS_FROM = seconds(14)
 // How long after that a captain who has found nobody is told where a rival
 // lives, instead of sailing to random points, so every game gets its invasions.
 const RUMORS_AFTER = seconds(14)
+// How long after the first ships the first planes take off.
+const PLANES_AFTER = seconds(8)
 const WARHEADS_FROM = seconds(95)
 // How often every sector's efficiency goes up, all at once.
 const UPDATE_EVERY = seconds(6)
@@ -39,6 +41,7 @@ const CAPITAL = "c"
 const HARBOR = "h"
 const HIGHWAY = "+"
 const FORTRESS = "f"
+const AIRFIELD = "*"
 const WASTELAND = "\\"
 
 // What a sector can be designated, how likely each is, how many sectors a
@@ -60,8 +63,17 @@ const DESIGNATIONS = [
   { glyph: "r", weight: 1, from: 16, most: 1 },
   { glyph: "p", weight: 1, from: 16, most: 1 },
   { glyph: FORTRESS, weight: 3, from: 10, most: 4 },
-  { glyph: "*", weight: 2, from: 18, most: 2 }
+  { glyph: AIRFIELD, weight: 4, from: 14, most: 2 }
 ]
+
+// What the news calls each kind of sector.
+const SECTOR_NAMES = {
+  [CAPITAL]: "the capital", [HARBOR]: "a harbor", [AIRFIELD]: "an airfield", [FORTRESS]: "a fortress",
+  [HIGHWAY]: "a highway", m: "a mine", g: "a gold mine", a: "a farm", j: "a factory", k: "a factory",
+  o: "an oil field", w: "a warehouse", l: "a library", t: "a tech center", e: "an enlistment center",
+  d: "a defense plant", b: "a bank", r: "a research lab", p: "a park",
+  [MOUNTAIN]: "the mountains", [WILDERNESS]: "open country"
+}
 
 // `pace` is how many steps a ship takes to move one hex.
 const SHIP_KINDS = {
@@ -80,7 +92,7 @@ const IMPORTANCE = {
   over: URGENT_NEWS, warhead: URGENT_NEWS,
   eliminated: MAJOR_NEWS, "capital taken": MAJOR_NEWS,
   landing: 2, sighting: 2, revolt: 2,
-  sinking: 1, break: 1
+  sinking: 1, bombing: 1, "shot down": 1, break: 1
 }
 
 const NAMES = [
@@ -117,10 +129,15 @@ export class BackgroundGame {
     // Sooner if one country beats all the others.
     this.endsAt = LENGTH
     this.over = false
+    // The country with the most land, once the game is over.
+    this.winner = null
     this.quick = quick
     this.shipsFrom = quick ? QUICK_SHIPS_FROM : SHIPS_FROM
     this.ships = []
     this.nextShipId = 1
+    // { country, at, heading, course, target: sector or null once it has
+    // turned for home }, heading being an index into a sector's neighbors.
+    this.planes = []
     // { members: [id, id], against: id, breaksAt: step or null, traitor: id }
     this.treaties = []
     // How things stand between countries, for as long as it is true:
@@ -156,6 +173,7 @@ export class BackgroundGame {
     this.negotiate()
     for (const country of this.countries) this.takeTurn(country)
     for (const ship of [...this.ships]) if (this.ships.includes(ship)) this.sail(ship)
+    for (const plane of [...this.planes]) if (this.planes.includes(plane)) this.fly(plane)
     this.fightAtSea()
     this.fireFortresses()
     if (this.now === this.warheadAt) this.dropWarhead()
@@ -313,7 +331,8 @@ export class BackgroundGame {
         drive: 0.8 + this.random() * 0.5,
         exploring: 0, attackAt: 0, launchAt: this.shipsFrom + this.between(0, seconds(3)),
         // Rivals it has found, and the one it would rather attack.
-        knows: new Set(), target: null, surprisedUntil: 0
+        knows: new Set(), target: null, surprisedUntil: 0,
+        takeOffAt: this.shipsFrom + PLANES_AFTER + this.between(0, seconds(8))
       }
       for (const at of [first, second]) {
         Object.assign(this.sectors[at], { glyph: SANCTUARY, owner: id, settler: id, efficiency: 100 })
@@ -338,6 +357,7 @@ export class BackgroundGame {
     this.explore(country, owned)
     this.designate(country, owned)
     this.launch(country, owned)
+    this.takeOff(country, owned)
     this.attack(country, owned)
   }
 
@@ -580,6 +600,7 @@ export class BackgroundGame {
     if (left.length === 0) {
       loser.alive = false
       this.ships.filter((ship) => ship.country === loser.id).forEach((ship) => this.sink(ship))
+      this.planes.filter((plane) => plane.country === loser.id).forEach((plane) => this.removePlane(plane))
       this.record("eliminated", { country: loser.id, at }, `${loser.name} is no more.`)
     } else if (loser.capital === at) {
       loser.capital = left.find((l) => this.sectors[l].glyph === CAPITAL) ?? this.pick(left)
@@ -747,6 +768,91 @@ export class BackgroundGame {
     this.record("sinking", { country: ship.country, ship: ship.kind, at: ship.at }, `${by} sinks a ${ship.kind} from ${this.countries[ship.country].name}.`)
   }
 
+  // ── Planes ──────────────────────────────────────────────────────────────
+
+  // One plane from a working airfield, to bomb a sector of a rival's and come
+  // back. A country has one in the air at a time.
+  takeOff(country, owned) {
+    if (this.now < country.takeOffAt || this.planes.some((plane) => plane.country === country.id)) return
+    const field = this.pick(owned.filter((at) => this.sectors[at].glyph === AIRFIELD && this.sectors[at].efficiency >= WORKING_EFFICIENCY))
+    const rivals = this.players().filter((c) => c !== country && !this.areAllied(c.id, country.id))
+    const rival = rivals.find((c) => c.id === country.target) ?? this.pick(rivals)
+    if (field === null || !rival) return
+    const target = this.pick(this.owned(rival).filter((at) => this.isEnemyLand(country, at)))
+    if (target === null) return
+
+    this.planes.push({ country: country.id, at: field, heading: 0, target, course: this.distancesTo(target, () => true) })
+    this.changes.changed.add(field)
+    this.record("take off", { country: country.id, at: field })
+  }
+
+  planeAt(at) { return this.planes.find((plane) => plane.at === at) }
+
+  removePlane(plane) {
+    this.planes = this.planes.filter((other) => other !== plane)
+    this.changes.changed.add(plane.at)
+  }
+
+  // A hex every step, over land and sea alike, keeping to its heading while
+  // that is a shortest way there.
+  fly(plane) {
+    const country = this.countries[plane.country]
+    if (plane.course[plane.at] === 0) {
+      if (plane.target !== null) {
+        this.bomb(country, plane)
+        this.flyHome(country, plane)
+        return
+      }
+      this.removePlane(plane)
+      country.takeOffAt = this.now + this.between(seconds(5), seconds(11))
+      return
+    }
+    const ways = this.neighbors[plane.at]
+    this.changes.changed.add(plane.at)
+    plane.heading = this.lowest([0, 1, 2, 3, 4, 5], (way) => plane.course[ways[way]] + (way === plane.heading ? 0 : 0.5))
+    plane.at = ways[plane.heading]
+    this.changes.changed.add(plane.at)
+    if (plane.target !== null) this.fireFlak(plane)
+  }
+
+  // Whatever is there loses most of its efficiency. If the target has changed
+  // hands on the way, to a friend's or nobody's, the plane leaves it alone.
+  bomb(country, plane) {
+    const at = plane.target
+    if (!this.isEnemyLand(country, at)) return
+    const sector = this.sectors[at]
+    const victim = this.countries[sector.owner]
+    sector.efficiency = Math.round(sector.efficiency * 0.2)
+    this.flash(at, "battle")
+    this.record("bombing", { country: country.id, against: victim.id, at },
+      `${country.name} bombs ${SECTOR_NAMES[sector.glyph]} in ${victim.name}.`)
+  }
+
+  // Back to its own nearest airfield, or any land it has if that is gone.
+  flyHome(country, plane) {
+    const owned = this.owned(country)
+    const fields = owned.filter((at) => this.sectors[at].glyph === AIRFIELD)
+    const distances = this.distancesTo(plane.at, () => true)
+    plane.target = null
+    plane.course = this.distancesTo(this.lowest(fields.length > 0 ? fields : owned, (at) => distances[at]), () => true)
+  }
+
+  // Each fortress a plane passes right beside gets one shot at it.
+  fireFlak(plane) {
+    const at = this.neighbors[plane.at].find((n) => {
+      const { glyph, efficiency } = this.sectors[n]
+      return glyph === FORTRESS && efficiency >= WORKING_EFFICIENCY && this.isEnemyLand(this.countries[plane.country], n)
+    })
+    if (at === undefined || this.random() >= 0.15) return
+    const defender = this.countries[this.sectors[at].owner]
+    this.flash(at, "battle")
+    this.flash(plane.at, "battle")
+    this.removePlane(plane)
+    this.countries[plane.country].takeOffAt = this.now + this.between(seconds(8), seconds(14))
+    this.record("shot down", { country: defender.id, against: plane.country, at: plane.at },
+      `${defender.name} shoots down a plane from ${this.countries[plane.country].name}.`)
+  }
+
   // ── The end ─────────────────────────────────────────────────────────────
 
   // The largest country drops one warhead on its largest rival. What it hits
@@ -779,6 +885,7 @@ export class BackgroundGame {
   finish() {
     this.over = true
     const [first] = this.standings()
+    this.winner = first.country.id
     this.record("over", { country: first.country.id, at: first.country.capital },
       `The game is over. ${first.country.name} holds the most land, with ${first.sectors} sectors.`)
   }

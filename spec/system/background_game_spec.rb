@@ -144,7 +144,7 @@ RSpec.describe "The game behind the homepage", type: :system do
     end
 
     it "has two countries sign one in every game, and neither attacks the other while it lasts" do
-      fights = [ "battle", "landing", "sea battle", "shelling" ]
+      fights = [ "battle", "landing", "sea battle", "shelling", "bombing", "shot down" ]
 
       games.each do |game|
         treaties = game["events"].select { |event| event["kind"] == "treaty" }
@@ -186,6 +186,70 @@ RSpec.describe "The game behind the homepage", type: :system do
         end
       end
       expect(followed).to be >= betrayals.size * 0.7
+    end
+  end
+
+  # R-160
+  describe "its planes" do
+    before { visit_homepage }
+
+    # Plays games a step at a time, noting where every plane is.
+    let(:flights) do
+      page.evaluate_async_script(<<~JS)
+        const done = arguments[0]
+        import("background_game").then(({ BackgroundGame }) => {
+          const seen = { bombings: 0, takeOffs: 0, farApart: 0, crowded: 0, overSea: 0, notAirfield: 0, softened: 0 }
+          for (let seed = 1; seed <= 10; seed++) {
+            const game = new BackgroundGame({ seed, columns: 61, rows: 44 })
+            while (!game.over) {
+              const before = new Map(game.planes.map((plane) => [plane, plane.at]))
+              const efficiency = game.sectors.map((sector) => sector.efficiency)
+              const events = game.events.length
+              game.step()
+              game.planes.forEach((plane) => {
+                const from = before.get(plane)
+                if (from !== undefined && from !== plane.at && !game.neighbors[from].includes(plane.at)) seen.farApart += 1
+                if (game.isSea(plane.at)) seen.overSea += 1
+              })
+              if (new Set(game.planes.map((plane) => plane.country)).size < game.planes.length) seen.crowded += 1
+              game.events.slice(events).forEach(({ kind, at }) => {
+                if (kind === "take off") seen.takeOffs += 1
+                if (kind === "take off" && game.sectors[at].glyph !== "*") seen.notAirfield += 1
+                if (kind === "bombing") seen.bombings += 1
+                if (kind === "bombing" && (efficiency[at] === 0 || game.sectors[at].efficiency < efficiency[at])) seen.softened += 1
+              })
+            }
+          }
+          done(seen)
+        }).catch((error) => done({ error: String(error) }))
+      JS
+    end
+
+    it "sends one at a time from a country's airfield, a hex a step, over the sea to bomb a rival's sector" do
+      expect(flights["bombings"]).to be > 50
+      expect(flights["takeOffs"]).to be >= flights["bombings"]
+      expect(flights["overSea"]).to be > 500
+      expect(flights.values_at("farApart", "crowded", "notAirfield")).to all(eq(0))
+      expect(flights["softened"]).to be >= flights["bombings"] * 0.95
+    end
+
+    it "draws one pointing the way it is going" do
+      off = with_controller(<<~JS)
+        game_controller.pause()
+        const at = game_controller.columns * 11 + 6
+        return game_controller.game.neighbors[at].map((next, way) => {
+          const from = game_controller.centerOf(at), to = game_controller.centerOf(next)
+          const turned = []
+          const rotate = game_controller.pen.rotate
+          game_controller.pen.rotate = (angle) => turned.push(angle)
+          game_controller.drawPlane({ at, heading: way, country: 0 }, from.x, from.y)
+          delete game_controller.pen.rotate
+          const angle = Math.atan2(to.y - from.y, to.x - from.x)
+          return Math.abs(Math.sin((turned[0] - angle) / 2))
+        })
+      JS
+      expect(off.size).to eq(6)
+      expect(off).to all(be < 0.01)
     end
   end
 
@@ -250,7 +314,7 @@ RSpec.describe "The game behind the homepage", type: :system do
       expect(with_controller("game_controller.start(); return [game_controller.game.quick, game_controller.game.now]")).to eq([ false, 0 ])
     end
 
-    it "fades a finished game out and starts another game on a new map" do
+    it "brightens the winner's land, fades a finished game out and starts another game on a new map" do
       visit_homepage
       # Moves the page's own loop on by `seconds`, a frame at a time.
       play_on = lambda do |seconds|
@@ -262,7 +326,10 @@ RSpec.describe "The game behind the homepage", type: :system do
 
       with_controller("while (!game_controller.game.over) game_controller.advance(50)")
       expect(page).to have_css(".pe-background-game__news", text: "The game is over.")
-      play_on.call(5)
+      finished = map_pixels
+      play_on.call(2)
+      expect(map_pixels == finished).to be(false)
+      play_on.call(3)
       expect(page).to have_no_css(".pe-background-game__map.is-shown")
 
       play_on.call(2)

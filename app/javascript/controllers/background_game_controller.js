@@ -32,10 +32,20 @@ const OPENING_STEP = 10 * STEPS_PER_SECOND
 // How long the finished map stays up, and how long the CSS takes to fade it.
 const LINGER_MS = 5000
 const FADE_MS = 1600
+// How long the winner's land takes to brighten, once the game is over.
+const BRIGHTEN_MS = 1500
 const STILL_STEP = 75 * STEPS_PER_SECOND
 
 const SMALLEST_HEX = 14
 const MOST_COLUMNS = 64
+// Which way each of a sector's neighbors lies, in the order the game lists
+// them: left, right, then the two above and the two below.
+const HEADINGS = [Math.PI, 0, -Math.PI * 2 / 3, -Math.PI / 3, Math.PI * 2 / 3, Math.PI / 3]
+// A plane's outline as [forward, sideways] points, with swept wings and a tail.
+const PLANE = [
+  [8, 0], [5.5, 1], [2, 1], [-2, 8], [-4, 8], [-2, 1], [-5.5, 1], [-7, 3.5], [-8, 3.5], [-7, 0],
+  [-8, -3.5], [-7, -3.5], [-5.5, -1], [-2, -1], [-4, -8], [-2, -8], [2, -1], [5.5, -1]
+]
 const SVG = "http://www.w3.org/2000/svg"
 
 export default class extends Controller {
@@ -225,9 +235,14 @@ export default class extends Controller {
     })
   }
 
-  // After the last step: leave the map up a while, fade it, start another.
+  // After the last step: brighten the winner's land, leave the map up a while,
+  // fade it, start another.
   wait(elapsed) {
+    const brightening = this.sinceOver < BRIGHTEN_MS
     this.sinceOver += elapsed
+    if (brightening) {
+      this.game.sectors.forEach(({ owner }, at) => { if (owner === this.game.winner) this.draw(at) })
+    }
     if (this.sinceOver >= LINGER_MS) {
       for (const part of [this.mapTarget, this.treatyTarget, this.newsTarget]) part.classList.remove("is-shown")
     }
@@ -303,8 +318,9 @@ export default class extends Controller {
     let fill = colors.sea
     let ink = colors.line
     if (country) {
-      fill = this.mix(colors.sea, country, 0.1 + 0.08 * built)
-      ink = this.mix(colors.sea, country, 0.35 + 0.4 * built)
+      const won = sector.owner === game.winner ? Math.min(this.sinceOver / BRIGHTEN_MS, 1) : 0
+      fill = this.mix(colors.sea, country, 0.1 + 0.08 * built + 0.24 * won)
+      ink = this.mix(colors.sea, country, 0.35 + 0.4 * built + (0.65 - 0.4 * built) * won)
     } else if (!sea) {
       fill = this.mix(colors.sea, colors.land, 0.07)
       ink = this.mix(colors.sea, colors.land, 0.45)
@@ -321,6 +337,8 @@ export default class extends Controller {
     pen.strokeStyle = this.css(this.mix(colors.sea, colors.line, 0.55))
     pen.stroke()
 
+    const plane = game.planeAt(at)
+    if (plane) return this.drawPlane(plane, x, y)
     const ship = game.shipAt(at)
     if (ship) return this.drawShip(ship, x, y)
     pen.fillStyle = this.css(ink)
@@ -342,6 +360,20 @@ export default class extends Controller {
   }
 
   centerOf(at) { return { x: this.game.position(at).x * this.across, y: this.game.row(at) * this.down } }
+
+  // Seen from above, pointing the way it is going.
+  drawPlane(plane, x, y) {
+    const { pen } = this
+    const unit = this.size / 14
+    pen.save()
+    pen.translate(x, y)
+    pen.rotate(HEADINGS[plane.heading])
+    pen.fillStyle = this.css(this.mix(this.colors.sea, this.colors.countries[plane.country], 0.95))
+    pen.beginPath()
+    for (const [forward, side] of PLANE) pen.lineTo(forward * unit, side * unit)
+    pen.fill()
+    pen.restore()
+  }
 
   // A hull seen from the side, with a shape above it for the kind of ship:
   // two holds, one funnel, two funnels, or a submarine's tower and no deck.

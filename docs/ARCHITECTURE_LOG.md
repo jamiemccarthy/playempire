@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — The homepage's game has planes, and a winner
+Airfields did nothing, and a finished map simply faded. Planes now fly from
+them to bomb rivals, and the winner's land brightens first (D-87, R-157,
+R-160).
+
 ### 2026-12-21 — The homepage's game has treaties, and better news
 Every country fought whichever was nearest, the news showed the newest event
 however small, and each visit began with a minute of building. Countries now
