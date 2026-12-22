@@ -57,6 +57,19 @@ class R2BackupUploader
     false
   end
 
+  # Saves the game's newest archive in R2 into `directory`, readable by its
+  # owner alone, and returns the path; nil when R2 has none. For rebuilding a
+  # game whose volumes are gone (docs/restore-runbook.md).
+  def download_newest(directory)
+    newest = client.list_objects_v2(bucket: bucket, prefix: "#{PREFIX}/#{game.id}/").contents.max_by(&:key)
+    return nil unless newest
+
+    path = File.join(directory, File.basename(newest.key))
+    data = client.get_object(bucket: bucket, key: newest.key).body.read
+    File.open(path, "wb", 0o600) { |file| file.write(data) }
+    path
+  end
+
   private
 
   # Either failure means no copy of this game is leaving the VM, so it goes to

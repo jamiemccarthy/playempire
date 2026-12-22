@@ -132,4 +132,29 @@ RSpec.describe R2BackupUploader, type: :service do
       )
     end
   end
+
+  describe "#download_newest" do
+    it "saves the newest archive where only its owner can read it" do
+      allow(s3_client).to receive(:list_objects_v2).with(bucket: "bucket", prefix: "backups/#{game.id}/")
+        .and_return(double(contents: %w[20260913T142300Z 20260914T142300Z 20260912T142300Z].map { |time|
+          double(key: "backups/#{game.id}/#{time}.tar.gz")
+        }))
+      allow(s3_client).to receive(:get_object).with(bucket: "bucket", key: "backups/#{game.id}/20260914T142300Z.tar.gz")
+        .and_return(double(body: StringIO.new("gzip-data")))
+
+      Dir.mktmpdir(nil, Rails.root.join("tmp")) do |directory|
+        path = uploader.download_newest(directory)
+
+        expect(path).to eq("#{directory}/20260914T142300Z.tar.gz")
+        expect(File.binread(path)).to eq("gzip-data")
+        expect(File.stat(path).mode & 0o777).to eq(0o600)
+      end
+    end
+
+    it "is nil when R2 has none" do
+      allow(s3_client).to receive(:list_objects_v2).and_return(double(contents: []))
+
+      expect(uploader.download_newest("/nowhere")).to be_nil
+    end
+  end
 end

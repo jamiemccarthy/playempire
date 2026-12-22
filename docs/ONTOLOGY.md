@@ -108,7 +108,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 
 Has many: countries, game reservations, planned capitals, commands, messages,
 world snapshots, slices, serious matches, container restarts, and reports
-(kept with no game when the game is destroyed). The deity country (number 0,
+(kept with no game when the game is destroyed). Has one: **GameConfig**. The deity country (number 0,
 `Game::DEITY_NAME` = `POGO`) has no row.
 
 ### 1.3 Country
@@ -278,6 +278,18 @@ which Docker itself doesn't keep (**admin weekly summary**, D-73).
 | `restart_count` | Docker's restart count for the container when this row was written |
 | `restarts` | how many of those are new since the game's previous row; all of them when the count went down |
 | `created_at` | when the reconciler saw the change |
+
+**GameConfig** (`game_configs`): copies of the files on the game's config
+volume, for rebuilding a game whose volume is gone (D-89). One row per game,
+with the game's id as its primary key.
+
+| Field | Notes |
+|---|---|
+| `game_id` | primary key, and FK |
+| `econfig`, `ship_types`, `schedule` | text, nullable: each file's contents; null for a file the volume doesn't have, as `ship_types` is for a game from before D-84 |
+
+`GameConfig.write` writes files to the volume and then stores them, and
+nothing else in the app writes a game's config. `R-162`.
 
 ---
 
@@ -608,7 +620,7 @@ Game.create!(options.game_attributes, created_by)   # status pending; created_by
 queue GameProvisionJob(game, options.to_h)   # the request returns here
 
 # GameProvisionJob, every step safe to repeat:
-write econfig, ship_types and schedule to the config volume
+write econfig, ship_types and schedule to the config volume, and their copies (GameConfig.write)
 unless the data volume has newcap_script:   # fairland writes it last
   run `files -f`, then `fairland` with options.fairland_args, each in a short-lived container of the game image
     # per country: one home island of sectors_per_country - ISLANDS_PER_COUNTRY * ISLAND_SIZE sectors,
@@ -909,10 +921,11 @@ only, never fixes. Only games with a `container_name` are compared; a game
 whose container hasn't been created yet has nothing to compare with. `GameReconciliationJob` runs it on the
 production schedule and sends any drift to the logs and Sentry (`R-33`). The
 job also writes each listed container's image to its game's `server_image`
-when they differ (`R-161`).
+when they differ (`R-161`), and copies the config files of a game with no
+`econfig` stored from its volume, keeping any copy already there (`R-162`).
 
 **edit schedule** — *Serves: G-8.* Write the game's schedule file to its
-config volume, set
+config volume and store its copy (`GameConfig.write`), set
 `update_minutes` from its first `every N minutes` / `every N hours` line (nil
 if it has none), then `reload` on a deity session, show `xdump updates`, and,
 for a running game, do **refresh status**'s reading and writing on that same

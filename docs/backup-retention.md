@@ -47,6 +47,9 @@ current used space.
 
 ## What is not backed up
 
+- A game's config files (econfig, ship types, schedule) aren't in the
+  archives. Postgres keeps a copy (`GameConfig`), so Neon's recovery covers
+  them.
 - The Neon database (Postgres) has its own backup mechanism through
   Neon's point-in-time recovery. This is separate from the Empire
   game data archives.

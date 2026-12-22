@@ -62,6 +62,7 @@ class Game < ApplicationRecord
   has_many :serious_matches, dependent: :destroy
   has_many :planned_capitals, dependent: :destroy
   has_many :container_restarts, dependent: :delete_all
+  has_one :game_config, dependent: :delete
   # A report outlives the text it flags (D-41), and the game as well.
   has_many :reports, dependent: :nullify
 

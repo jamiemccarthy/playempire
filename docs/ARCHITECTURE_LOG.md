@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — A game can be rebuilt on a new VM
+A game's config files existed only on its volume, so losing the VM lost them.
+`game_configs` now keeps copies, `R2BackupUploader#download_newest` fetches an
+archive, and the restore runbook has the steps (D-89, R-162; closes #118).
+
 ### 2026-12-22 — A game's row says which image it runs
 Only Docker knew, and the restore runbook named the current pinned image,
 which is wrong for an older game. `games.server_image` now records it (D-88,

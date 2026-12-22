@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe GameReconciliationJob, type: :job do
-  let(:container_manager) { instance_double(ContainerManager, available?: true) }
+  let(:container_manager) { instance_double(ContainerManager, available?: true, read_config: nil) }
 
   before { allow(ContainerManager).to receive(:new).and_return(container_manager) }
 
@@ -29,5 +29,17 @@ RSpec.describe GameReconciliationJob, type: :job do
       described_class.perform_now
       expect(game.reload.server_image).to eq(recorded)
     end
+  end
+
+  # R-162
+  it "copies the config files of a game with none stored" do
+    game = FactoryBot.create(:game, container_name: "empire-game-1")
+    allow(container_manager).to receive(:list)
+      .and_return([ { id: "c1", name: "empire-game-1", labels: { "empire.game_id" => game.id.to_s }, status: "running" } ])
+    allow(container_manager).to receive(:read_config).with("empire-game-1", "econfig").and_return("WORLD_X 64\n")
+
+    described_class.perform_now
+
+    expect(game.game_config.econfig).to eq("WORLD_X 64\n")
   end
 end

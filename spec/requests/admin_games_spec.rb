@@ -275,6 +275,7 @@ RSpec.describe "Admin game actions", type: :request do
       patch schedule_admin_game_path(game), params: { game: { schedule_content: "every 10 minutes\n" } }
 
       expect(response).to have_http_status(:ok)
+      expect(game.game_config.schedule).to eq("every 10 minutes\n")
       expect(calls).to eq([
         [ :write, "playempire-game-1", { "schedule" => "every 10 minutes\n" } ],
         [ :open_session, Game::DEITY_NAME, true ],

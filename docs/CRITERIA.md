@@ -145,7 +145,7 @@ table disagree.
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
 | R-52 | container logs after an update was due | no `empire-backup` line, or a `failed` one, raises an alert, as do the game-containers service or Docker being unreachable and a running game with no container; a fresh `ok` doesn't | automated |
-| R-53 | a newest archive | uploaded once to `backups/<game.id>/`, stamping `backup_uploaded_at`; older objects pruned to the keep count; an archive that can't be read or an upload R2 refuses is logged and reported to Sentry, and stamps nothing | automated |
+| R-53 | a newest archive | uploaded once to `backups/<game.id>/`, stamping `backup_uploaded_at`; older objects pruned to the keep count; an archive that can't be read or an upload R2 refuses is logged and reported to Sentry, and stamps nothing; the newest can be downloaded to a file only its owner can read | automated |
 | R-54 | an update | the hook writes an archive, prints `empire-backup ok`, and the update completes even when archiving fails | manual — after an update, the container log shows `empire-backup ok` and the turn advanced |
 
 ### Site and admin
@@ -160,6 +160,7 @@ table disagree.
 | R-84 | the admin dashboard | each listed game shows who plays it and who is signed up without a country; the page's query count doesn't grow with the number of games | automated |
 | R-124 | the reconciler's container listing | each game container whose Docker restart count changed since the last look is recorded with the count and how many restarts are new; a lower count starts over; nothing for a count unchanged, zero from the start, or a container with no game | automated |
 | R-161 | the reconciler's container listing | the image each game's container was created from is recorded on the game, and kept when Docker doesn't give one | automated |
+| R-162 | a game's config files | what is written to the config volume is stored too, file by file, and only once the volume has it; the container check copies the files of a game with none stored, without replacing a newer copy, and one unreadable game doesn't stop the rest; the stored files can be written back to the volume | automated |
 | R-125 | the weekly admin summary | once a week each admin, and no one else, is mailed the same week: new container restarts per game, the games created, started and finished in it, and the dashboard's findings when sent, with "(none)" where there is nothing | automated |
 
 ### Help

@@ -43,13 +43,14 @@ class GameProvisioner
   attr_reader :options
 
   def render_config_files
-    @container_manager.write_config(
-      container_name,
+    GameConfig.write(
+      game,
       {
         "econfig" => options.econfig_content,
         "ship_types" => options.ship_types_content,
         "schedule" => ScheduleRenderer.new(options, anchor: game.created_at).render
-      }
+      },
+      manager: @container_manager
     )
     note "wrote config files to #{container_name}-config"
   end

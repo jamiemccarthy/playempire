@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -200,6 +200,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
     t.datetime "updated_at", null: false
     t.index ["author_id"], name: "index_forum_threads_on_author_id"
     t.index ["category_id"], name: "index_forum_threads_on_category_id"
+  end
+
+  create_table "game_configs", primary_key: "game_id", id: :bigint, default: nil, force: :cascade do |t|
+    t.text "econfig"
+    t.text "ship_types"
+    t.text "schedule"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "game_reservations", force: :cascade do |t|
@@ -573,6 +581,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
   add_foreign_key "forum_posts", "users", column: "author_id"
   add_foreign_key "forum_threads", "forum_categories", column: "category_id"
   add_foreign_key "forum_threads", "users", column: "author_id"
+  add_foreign_key "game_configs", "games"
   add_foreign_key "game_reservations", "games"
   add_foreign_key "game_reservations", "users"
   add_foreign_key "games", "users", column: "created_by_id", on_delete: :nullify

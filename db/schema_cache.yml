@@ -1333,6 +1333,46 @@ columns:
     comment:
   - *5
   - *15
+  game_configs:
+  - *18
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: econfig
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: ship_types
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: schedule
+    cast_type: *9
+    sql_type_metadata: *10
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
+  - *5
+  - *15
   game_reservations:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
@@ -3206,6 +3246,7 @@ primary_keys:
   forum_categories: id
   forum_posts: id
   forum_threads: id
+  game_configs: game_id
   game_reservations: id
   games: id
   message_deliveries: id
@@ -3252,6 +3293,7 @@ data_sources:
   forum_categories: true
   forum_posts: true
   forum_threads: true
+  game_configs: true
   game_reservations: true
   games: true
   message_deliveries: true
@@ -3796,6 +3838,7 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
+  game_configs: []
   game_reservations:
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
     table: game_reservations
@@ -4864,4 +4907,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261222120000
+version: 20261222130000

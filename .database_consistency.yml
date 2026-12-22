@@ -51,6 +51,15 @@ Flipper::*:
 Ahoy::*:
   enabled: false
 
+# ── Findings that are wrong here ─────────────────────────────────────────────
+# game_configs shares its game's id as its primary key, which is a unique
+# index. MissingIndexChecker doesn't count a primary key as one
+# (database_consistency 3.0.11, checked 2026-12-22).
+Game:
+  game_config:
+    MissingIndexChecker:
+      enabled: false
+
 DatabaseConsistencyCheckers:
   # ── Off: opinionated rather than defect-finding ────────────────────────────
 

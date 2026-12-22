@@ -235,12 +235,18 @@ C source (`~/Projects/empserver-docker`).
 ### D-38 Per-update archives from Empire's own hook, copied to R2 — *Decided*
 - **Alternatives:** Hetzner volume snapshots; `empdump` exports.
 - **Why:** the hook runs inside the update, when files are consistent. It always exits 0 because a non-zero exit makes Empire skip the update and stop the game's clock. Copies go to R2 so a lost VM loses nothing; everything else is reproducible from git, Neon and ghcr.io. Volume snapshots would be less frequent and harder to time. Archives contain every country's password, so `/backup` and the R2 prefix are as sensitive as the game itself.
-- **Evidence:** `docs/backup-retention.md` (sizes, 2026-09-13). A restore has not yet been performed end to end (`docs/restore-runbook.md`).
+- **Evidence:** `docs/backup-retention.md` (sizes, 2026-09-13). `docs/restore-runbook.md`: rebuilding a game after losing its container and volumes was rehearsed in development on 2026-12-22; no production game has been restored.
 
 ### D-88 Each game's row records the image it runs — *Decided*
 - **Why:** a container keeps the image it was created from, so a restart of the game, of Docker or of the VM needs nothing from the app. That record goes with the container, though. If the VM is lost, the row in Postgres is what says which image can read the game's archive; the pinned image may be a later one that stores its data differently.
 - **How:** the reconciler, which already lists every container, copies the image from Docker. That covers a game from before the column and a container replaced by hand, with nothing to keep in step.
 - **Limits:** a container lost before the first run after it was created leaves no record; the pinned image of that day is the answer.
+
+### D-89 Postgres keeps a copy of each game's config files — *Decided*
+- **Why:** they live on a volume on the VM, and an archive holds only the data directory. They can't be rendered again: an admin can edit the schedule, and the econfig template and ship table change over time, while a world refuses to start without the ship types it was built with (D-84).
+- **How [D]:** a table of its own with a column per file, sharing the game's primary key. Apart from `games` because nearly every request loads a `games` row and none needs about 14 KB of config.
+- **Why stored when written:** one method writes the volume and then the row, so a schedule edit is never missing from the copy. The container check copies the files of games created before the table.
+- **Alternatives:** uploading them to R2 beside the archives, which adds a second thing to fetch and to keep in step; reading every volume on every container check, which is three short-lived containers per game each time.
 
 ### D-39 The Empire image is public on ghcr.io — *Decided*
 - **Why:** the VM holds no long-lived registry credential (CLAUDE.md § Production topology), and a public package needs none. The GPL also wants the source offered; the image is built from a public repo.

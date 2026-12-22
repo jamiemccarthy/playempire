@@ -61,7 +61,7 @@ module Admin
         return render :edit_schedule, status: :unprocessable_content
       end
 
-      ContainerManager.new.write_config(@game.container_name, { "schedule" => content })
+      GameConfig.write(@game, { "schedule" => content })
       @game.update!(update_minutes: Game.update_minutes_in_schedule(content))
 
       @update_info = reload_and_check
