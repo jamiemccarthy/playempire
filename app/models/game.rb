@@ -249,12 +249,14 @@ class Game < ApplicationRecord
 
   # Record that this game has finished, capturing when, why, and the standings
   # at that moment, queue stopping its container (D-30), and queue the
-  # finished mail to each player (D-82). The caller is
-  # responsible for deciding that the ending rule's condition has been met;
-  # this method writes the result.
+  # finished mail to each player (D-82). A game that never started has
+  # reservations instead of players, and each of those gets a mail saying it
+  # won't be played (D-85). The caller is responsible for deciding that the
+  # ending rule's condition has been met; this method writes the result.
   def finish!(reason:, standings: nil, by: nil)
     raise ArgumentError, "#{name} is already finished" if finished?
 
+    never_started = pending?
     update!(
       status: "finished",
       finished_at: Time.current,
@@ -265,6 +267,11 @@ class Game < ApplicationRecord
     GameContainerStopJob.perform_later(self) if container_name
     countries.where.not(user_id: nil).find_each do |country|
       GameMailer.with(country: country).game_finished.deliver_later
+    end
+    return unless never_started
+
+    waiting_reservations.each do |reservation|
+      GameMailer.with(reservation: reservation).game_called_off.deliver_later
     end
   end
 

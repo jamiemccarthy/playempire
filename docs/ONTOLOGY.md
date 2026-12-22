@@ -851,7 +851,8 @@ refuse if already finished; write `status = finished`, `finished_at`,
 `ending_reason`, `standings` and `finished_by` together, then queue
 `GameContainerStopJob`, which stops the container and is retried while Docker
 refuses (D-30). The volumes stay. It also queues **mail the finish** for each
-country a player claimed.
+country a player claimed, and, if the game was still pending, **mail a called-off
+game** for each active reservation whose player has no country in it.
 
 **mail the finish** — *Serves: G-7.* `GameMailer#game_finished`, one per
 claimed country, queued after the finish commits (D-82):
@@ -862,6 +863,15 @@ the reason and the final turn
 every country in the standings: rank, name, player display name (D-69), each final-standings stat
 no standings → "The final stats could not be read."
 a link to the finished game's page; never an email address
+```
+
+**mail a called-off game** — *Serves: G-8.* (D-85, `R-155`)
+`GameMailer#game_called_off`, one per active reservation, when a pending game
+finishes:
+```
+to: the player who reserved; subject "<game> won't be played"
+that it was ended before it started, the reason, and the country they had reserved
+a link to the games list; never an email address
 ```
 
 **admin declares finished** — *Serves: G-7, G-8.* `Admin::GamesController#finish`

@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — Players are told when a game they reserved is called off
+Ending a pending game mailed no one, since only claimed countries were mailed
+and a pending game has none. Each active reservation now gets a mail
+(D-85, R-155).
+
 ### 2026-12-21 — An admin's game can't have an odd world size
 Only the player's form refused an odd width or height, which Empire can't use.
 `GameOptions` now refuses it for both forms (D-19, R-19).

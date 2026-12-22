@@ -27,6 +27,26 @@ RSpec.describe GameMailer, type: :mailer do
     end
   end
 
+  # R-155
+  describe "#game_called_off" do
+    it "says the game won't be played, why, and which country was reserved, and links the games list" do
+      game = FactoryBot.create(:game, name: "alpha", status: "finished", finished_at: Time.current, ending_reason: "Nobody came")
+      ada = FactoryBot.create(:user)
+      reservation = FactoryBot.create(:game_reservation, game: game, user: ada, country_name: "Freedonia")
+
+      mail = GameMailer.with(reservation: reservation).game_called_off
+
+      expect(mail.to).to eq([ ada.email_address ])
+      expect(mail.subject).to eq("alpha won't be played")
+      [ mail.text_part.body.to_s, mail.html_part.body.to_s ].each do |body|
+        expect(body).to include("ended before it started").and include("Nobody came").and include("Freedonia")
+        expect(body).not_to include(ada.email_address)
+      end
+      expect(mail.text_part.body.to_s).to match(%r{https?://[^/\s]+/games\s*\z})
+      expect(mail.html_part.body.to_s).to match(%r{href="https?://[^/"]+/games"})
+    end
+  end
+
   # R-135
   describe "#game_finished" do
     let(:game) do

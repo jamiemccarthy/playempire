@@ -20,6 +20,15 @@ class GameMailer < ApplicationMailer
          subject: "#{@game.name} has started"
   end
 
+  # Sent to each player who reserved a seat when the game is ended before it
+  # started (D-85): the reason, and that it won't be played.
+  def game_called_off
+    @reservation = params[:reservation]
+    @game = @reservation.game
+    mail to: @reservation.user.email_address,
+         subject: "#{@game.name} won't be played"
+  end
+
   # Sent to each player when their game finishes (D-82): the reason, where
   # they placed, and every country's final standings with its player's
   # display name, which a finished game may show (D-69).

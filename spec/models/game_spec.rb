@@ -209,6 +209,29 @@ RSpec.describe Game, type: :model do
     end
   end
 
+  # R-155
+  describe "#finish! on a game that never started" do
+    it "mails each player with an active reservation that it won't be played" do
+      game = FactoryBot.create(:game, status: "pending", starts_at: 1.day.from_now)
+      FactoryBot.create(:country, game: game, number: 1, user: nil)
+      ada = FactoryBot.create(:game_reservation, game: game)
+      bob = FactoryBot.create(:game_reservation, game: game)
+      FactoryBot.create(:game_reservation, game: game).cancel!
+
+      expect { game.finish!(reason: "Nobody came") }
+        .to have_enqueued_mail(GameMailer, :game_called_off).exactly(2).times
+        .and have_enqueued_mail(GameMailer, :game_called_off).with(params: { reservation: ada }, args: []).once
+        .and have_enqueued_mail(GameMailer, :game_called_off).with(params: { reservation: bob }, args: []).once
+    end
+
+    it "sends none for a running game, whose reservations have become countries or been answered" do
+      game = FactoryBot.create(:game, status: "running")
+      FactoryBot.create(:game_reservation, game: game)
+
+      expect { game.finish!(reason: "Over") }.not_to have_enqueued_mail(GameMailer, :game_called_off)
+    end
+  end
+
   describe "#status_in_words" do
     it "describes a pending game with a start time" do
       game = FactoryBot.build(:game, status: "pending", starts_at: 3.days.from_now)

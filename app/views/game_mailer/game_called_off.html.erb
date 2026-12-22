@@ -1,0 +1,7 @@
+<p>The game <strong><%= @game.name %></strong> was ended before it started, so it won't be played.</p>
+
+<p><%= @game.ending_reason %></p>
+
+<p>You had reserved the country <strong><%= @reservation.country_name %></strong>. There's nothing you need to do.</p>
+
+<p><%= link_to "Find another game", games_url %></p>
