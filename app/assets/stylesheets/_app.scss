@@ -356,8 +356,9 @@ textarea {
 
 // ── The graticule ─────────────────────────────────────────────────────────
 //
-// The signature element: the ruled grid of a chart, and the fog of war that
-// hides most of it. One element, one animation, no DOM per cell.
+// The signature element, on every page but the homepage: the ruled grid of a
+// chart, and the fog of war that hides most of it. One element, one animation,
+// no DOM per cell.
 //
 // The mask is the idea, not an effect — an explored area on a chart is exactly
 // a region where the drawing is visible and beyond which it is not.
@@ -410,6 +411,54 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+// ── The game behind the homepage ──────────────────────────────────────────
+//
+// A pretend game of Empire on a hex map, in place of the graticule and its
+// moving fog. background_game_controller.js draws it on the canvas.
+
+.pe-background-game {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pe-background-game__map {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity 1.5s linear;
+  // Dimmest behind the text, which sits in the middle of the page.
+  --pe-dim: radial-gradient(
+    ellipse 30rem 28rem at 50% 50%,
+    rgb(0 0 0 / 0.22) 0%,
+    rgb(0 0 0 / 0.22) 65%,
+    #000 100%
+  );
+  -webkit-mask-image: var(--pe-dim);
+  mask-image: var(--pe-dim);
+
+  &.is-shown { opacity: 1; }
+}
+
+// The latest thing to happen in it, along the bottom edge. Only on a window
+// tall and wide enough that the page's own text never reaches that far down.
+.pe-background-game__news {
+  position: absolute;
+  bottom: var(--pe-space-4);
+  left: 0;
+  right: 0;
+  max-width: none;
+  margin: 0;
+  text-align: center;
+  font-size: var(--pe-text-xs);
+  color: var(--pe-text-secondary);
+
+  @media (max-width: 48rem), (max-height: 44rem) { display: none; }
 }
 
 // ── The launch gate ───────────────────────────────────────────────────────

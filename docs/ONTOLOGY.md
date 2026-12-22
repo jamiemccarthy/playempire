@@ -1299,6 +1299,30 @@ renders the coming-soon page and everything else 404s. Controllers descending
 from `ActionController::Base` or `::API` directly (`/up`, `/internal/*`) are
 outside it.
 
+**homepage game** — *Serves: G-5.* `background_game.js` holds the rules, which
+are made up and are not Empire's mechanics (G-3), and
+`background_game_controller.js` draws them (D-87). A pretend game of Empire
+plays on a hex map behind the homepage's text, one after another, entirely in
+the browser: no real game's data, and no requests. The rules take a seed and
+count steps, and the same seed on the same size of map always plays the same
+game (`R-156`).
+- 3 or 4 countries, each with two `s` sectors on an island of its own near a
+  corner. They become `c` as the country breaks sanctuary, and it explores and
+  designates the rest of its island. In about one four-country game in four,
+  one country never breaks sanctuary, and nobody can attack it.
+- Harbors launch ships after about 28 seconds. A ship heads for random points
+  until it sights a rival, or from 42 seconds is told of one. Transports land
+  on rivals and on empty islands; countries that touch fight across the border.
+- A newly explored hex lights green and a battle lights its hexes red, a given
+  hex at most once a second.
+- It ends at `LENGTH`, or a few seconds after one country is left.
+
+The page (`R-157`) shows the latest event as a line of news along the bottom of
+a large enough window, fades a finished map out and starts another, stops while
+the tab is hidden, and is dimmest behind the text. With
+`prefers-reduced-motion: reduce` it is one still map from partway through a
+game. It is hidden from screen readers and takes no pointer input.
+
 **admin gate** — *Serves: G-8.* `Admin::BaseController`: a non-admin gets 404.
 Covers `/admin/*`, including `mission_control-jobs` at `/admin/jobs`.
 
@@ -1840,6 +1864,7 @@ The code constant is the source. Refer to these by name.
 | `PlayerGameCreation::LATEST_START` | 30 | days | how far ahead a player can set the start |
 | `PlayerGameCreation::START_CLOCK_SLACK` | 15 | seconds | taken off `EARLIEST_START` on the server, for the browser's clock and the request's travel |
 | `GameOptions::DEFAULT_START_AHEAD` / `DEFAULT_START_ROUNDING` | 1 hour / 10 minutes | | the new-game form's start when it loads, on both forms |
+| `background_game.js` `LENGTH` / `STEPS_PER_SECOND` | 120 s / 4 | | the longest **homepage game**, and how fast it plays |
 | `Game::NAME_LENGTH` | 4..30 | characters | a new game's name; the minimum also rules out `new` and other routes under `/games` |
 | `Game::RESERVED_NAMES` | names that could pass for an official game or a site page (`admin`, `official`, `empire`, `signup`, …) | | names a new game can't take, compared with hyphens and digits removed |
 | `GameContainers::DEV_PORT_BASE` | 20000 | port | plus the game's id: its Empire port on 127.0.0.1 in development |

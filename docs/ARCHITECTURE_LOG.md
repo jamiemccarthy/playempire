@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-21 — A pretend game of Empire plays behind the homepage
+The homepage had the same faint square grid and slowly moving fog as every
+other page. It now has a hex map on which made-up countries play a two-minute
+game, over and over. The other pages keep the grid (D-87, R-156, R-157).
+
 ### 2026-12-21 — A forbidden word at the start of a word refuses a name
 A listed word was refused in a new game's name, a display name or a ship's name
 only as a whole word, so `badword2` got through. A name with any word that

@@ -193,9 +193,10 @@ values.
 **Radius is `0` or `2px` and nothing else.** A pill-shaped button breaks the
 premise that this is drawn with instruments.
 
-Motion is scarce. There is exactly one ambient animation in the system — the
-fog-of-war reveal described below — and interaction transitions are 120ms.
-`prefers-reduced-motion: reduce` disables all of it.
+Motion is scarce. A page has at most one ambient animation — the game behind
+the homepage, or the fog-of-war reveal everywhere else, both described below —
+and interaction transitions are 120ms. `prefers-reduced-motion: reduce`
+disables all of it.
 
 ---
 
@@ -209,8 +210,27 @@ point rather than an effect: an explored region on a chart is exactly an area
 where the drawing is visible and beyond which it is not. It is the game's
 central mechanic used as the page's atmosphere.
 
-Keep it as the only ambient motion. If a second one is ever added, this one
-stops being the signature and becomes decoration.
+Every page has it except the homepage. Keep it as the only ambient motion on
+those pages. If a second one is ever added, this one stops being the signature
+and becomes decoration.
+
+### The homepage: a game in progress
+
+`.pe-background-game` takes the graticule's place on the homepage only: the
+same chart, ruled in hexes, with a pretend game of Empire playing on it (D-87).
+It replaces the fog there and is never shown beside it. Pages where someone
+reads or fills something in keep the graticule, because a moving game would
+pull at their attention.
+
+- **It stays behind the text.** Colors are mixed most of the way into
+  `--pe-surface-base`, and a mask dims the map further where the text sits.
+- **Its colors are the `--pe-background-game-*` tokens.** The four countries
+  are told apart by tint. None of them is the visitor, so the allegiance colors
+  don't apply, and none is magenta, since nothing there can be acted on.
+- **Green means newly explored.** Printed charts tint the foreshore, the ground
+  a falling tide uncovers, green (`--pe-palette-foreshore`). It is for this
+  flash only and isn't a second accent.
+- **Red means a battle**, on the hexes where it is fought.
 
 ---
 

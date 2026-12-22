@@ -435,6 +435,15 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** one directory per criterion; RSpec metadata.
 - **Why:** the ordinary Rails layout is what every Rails tool and reader expects. A `# R-n` comment links a spec to its row without moving it.
 
+### D-87 A pretend game of Empire plays behind the homepage — *Decided*
+- **What:** the **homepage game** rule.
+- **Decided by Jamie [D]:** a hex map with a small fake game on it that looks amusingly realistic to someone who knows how these games go; its stages and roughly when each happens; green for exploring and red for battle; faint, behind the text, ignoring the pointer; a still map for reduced motion; nothing running in a hidden tab, no requests, and no new dependency.
+- **Proposed by Claude [P]:** a line of news along the bottom, with each country's name in the color of its land, because otherwise nothing says what the colors and flashes mean; a tint for each country; made-up countries, some from old books and films; the country that never shows up, guerrillas taking conquered land back, and a warhead late in some games, because real games have them; larger hexes on a wide window, so ships still meet within a minute; the square grid staying on every other page, since those are for reading and filling in and the movement would only distract.
+- **Why the rules are a module of their own:** they read no clock and use a seeded random number generator, so a spec plays dozens of whole games in seconds and gets the same ones each time.
+- **Why one canvas:** a window holds two or three thousand hexes. Only those that changed are redrawn, which took about 0.2% of one processor core's time in scripting, at 1440×900 and 2560×1300 (headless Chrome, 2026-12-21).
+- **Why a hex flashes red at most once a second:** fast red flicker can bring on a seizure, and accessibility guidelines draw the line at three flashes a second (WCAG 2.3.1).
+- **Alternatives:** replaying a real finished game, which needs one to exist, a request to fetch it, and hours squeezed into two minutes; a recorded video, which is a download and the same every time.
+
 ---
 
 ## Open questions

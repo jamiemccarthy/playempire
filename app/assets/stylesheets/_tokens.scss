@@ -30,6 +30,7 @@
   --pe-palette-amber:      #e8a33d;  // warning
   --pe-palette-signal-red: #e4483f;  // hostile, destructive
   --pe-palette-blue:       #6f7dff;  // economic units on the map
+  --pe-palette-foreshore:  #6fae7a;  // chart convention: ground the tide uncovers
 
   // ── Surfaces ────────────────────────────────────────────────────────────
   // Depth comes from luminance alone. There are no shadows in this system: a
@@ -88,6 +89,19 @@
   // size at which hollow and solid can still be told apart (px).
   --pe-unit-width:    max(3px, 0.35em);
   --pe-unit-height:   max(4px, 0.3em);
+
+  // ── The game behind the homepage ────────────────────────────────────────
+  // background_game_controller.js reads these and mixes each with the page's
+  // surface, so nothing is drawn at full strength. The four countries are told
+  // apart by tint; none of them is the visitor, so allegiance doesn't apply.
+  --pe-background-game-line:      var(--pe-line-hairline);
+  --pe-background-game-land:      var(--pe-palette-pencil);
+  --pe-background-game-country-1: var(--pe-palette-cyan);
+  --pe-background-game-country-2: var(--pe-palette-amber);
+  --pe-background-game-country-3: var(--pe-palette-blue);
+  --pe-background-game-country-4: var(--pe-palette-paper);
+  --pe-background-game-explored:  var(--pe-palette-foreshore);
+  --pe-background-game-battle:    var(--pe-palette-signal-red);
 
   // ── Type ────────────────────────────────────────────────────────────────
   // Two families, one job each. Spectral is the printed title of the piece;
