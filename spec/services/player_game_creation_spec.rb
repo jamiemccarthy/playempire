@@ -74,8 +74,9 @@ RSpec.describe PlayerGameCreation, type: :service do
     it "refuses more land than fits the world, and says how much does" do
       largest = WorldLand.new(world_x: 64, world_y: 32, num_countries: 10).largest_per_country
 
-      expect(refusal(sectors_per_country: largest)).to be_nil
-      expect(refusal(sectors_per_country: largest + 1))
+      crowded = { world_x: 64, world_y: 32, num_countries: 10 }
+      expect(refusal(**crowded, sectors_per_country: largest)).to be_nil
+      expect(refusal(**crowded, sectors_per_country: largest + 1))
         .to include("A 64\u00d732 world with 10 countries has room for at most #{largest} sectors of land per country")
     end
 

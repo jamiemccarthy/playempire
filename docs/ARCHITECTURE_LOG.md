@@ -13,10 +13,11 @@ current should cite them.
 ---
 
 ### 2026-12-21 — The new-game form recommends a world size
-The countries, width and height were number boxes, and the form loaded at
-64×32. Each now has a slider too, changing the countries sets the size
-recommended for that many, and the form loads with the recommended size, 96×48
-for 10 countries. The advice moved from under the sectors field to a box below
+The countries, size and sectors per country were number boxes, and a new game
+defaulted to 10 countries on a 64×32 world, about 2 sectors of sea apart. Each
+now has a slider too, changing the countries sets the size recommended for that
+many, and the default is 6 countries on the 72×36 world recommended for them.
+The advice moved from under the sectors field to a box below
 all four choices (D-86, R-153).
 
 ### 2026-12-21 — A game's creator chooses how much land each country gets

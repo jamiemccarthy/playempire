@@ -4,15 +4,18 @@
 class GameOptions
   class Invalid < StandardError; end
 
+  # The world is the size the new-game form recommends for this many countries
+  # of this much land (world_land_controller.js), so the form loads with its
+  # own recommendation. Change them together.
   DEFAULTS = {
-    world_x: 64,
-    world_y: 32,
+    world_x: 72,
+    world_y: 36,
     etu_per_update: 60,
     max_btus: 640,
     blitz: false,
     uses_food: false,
     update_minutes: 10,
-    num_countries: 10,
+    num_countries: 6,
     sectors_per_country: 34,
     reminder_offset_minutes: 240
   }.freeze

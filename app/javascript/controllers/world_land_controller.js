@@ -9,14 +9,14 @@ const LARGE_FROM = 80
 
 // Sea sectors between one country's home island and the nearest other.
 // Rounded, two can be bridged: a bridge span needs land beside it, on either
-// shore. A fortress fires about 3 sectors when a game starts and 5 at
-// technology 150.
+// shore. Firing across n sectors of sea takes a range of n + 1, and a
+// fortress's is about 3 when a game starts, 5 at technology 150 and 6 at 325.
 const BRIDGEABLE_UP_TO = 2.5
 const FORT_RANGE = 5
 const WIDE_OCEAN_FROM = 12
 
-// The sea between neighbors in a recommended world: too wide to bridge, and
-// out of a fortress's reach until late, without making rivals hard to find.
+// The sea between neighbors in a recommended world: too wide to bridge and out
+// of fortress range, without making rivals hard to find.
 const RECOMMENDED_SEA = 6
 
 // How many sea sectors lie between neighboring home islands: SEA_SPACING *
@@ -29,15 +29,14 @@ const SEA_SHORE = 0.34
 // fairland never leaves fewer.
 const LEAST_SEA = 2
 
-// The new-game form's countries, world size and sectors per country. The
-// first three have a slider beside the number box; the number box is what the
-// form submits, and each follows the other.
+// The new-game form's countries, world size and sectors per country. Each has
+// a slider beside its number box; the number box is what the form submits, and
+// each follows the other.
 //
 // Changing the number of countries sets the world to the size recommended for
 // that many, at the sectors per country chosen. Width and height can then be
-// changed freely, until the number of countries changes again. With
-// recommendOnLoad set (a form not yet submitted), the page also loads with
-// the recommended size.
+// changed freely, until the number of countries changes again. Changing the
+// sectors leaves the world alone.
 //
 // A box below says what the four choices mean for the game: how much of the
 // world is land, whether each country's land is cramped or large, how much
@@ -51,24 +50,17 @@ const LEAST_SEA = 2
 // won't submit the form. PlayerGameCreation refuses the same choices.
 export default class extends Controller {
   static targets = ["width", "height", "countries", "sectors", "advice",
-    "widthSlider", "heightSlider", "countriesSlider"]
+    "widthSlider", "heightSlider", "countriesSlider", "sectorsSlider"]
   static values = {
     spacing: Number,
     shore: Number,
     tallLoss: Number,
     maxSideRatio: Number,
-    enforce: Boolean,
-    recommendOnLoad: Boolean
+    enforce: Boolean
   }
 
   connect() {
-    if (this.recommendOnLoadValue) {
-      // Once only: a page restored by the Back button keeps its own sizes.
-      this.recommendOnLoadValue = false
-      this.recommend()
-    } else {
-      this.refresh()
-    }
+    this.refresh()
   }
 
   // A slider moved: its number box, named by the action's field param, follows.
@@ -114,6 +106,7 @@ export default class extends Controller {
     this.widthSliderTarget.value = width
     this.heightSliderTarget.value = height
     this.countriesSliderTarget.value = countries
+    this.sectorsSliderTarget.value = sectors
 
     const lopsided = this.enforceValue && Math.max(width, height) > this.maxSideRatioValue * Math.min(width, height) &&
       `Neither side of the world can be more than ${this.maxSideRatioValue} times the other.`
@@ -199,9 +192,9 @@ function seaBetween(width, height, countries, sectors) {
 function seaAdvice(sea) {
   const about = `about ${Math.round(sea)} sectors of sea between neighbors`
   if (sea <= BRIDGEABLE_UP_TO) {
-    return `Hardly any sea: ${about}, close enough to bridge, so expect wars over land with little for a navy to do.`
+    return `Hardly any sea: ${about}, close enough to bridge and within fortress range from the start, so expect wars over land with little for a navy to do.`
   }
-  if (sea <= FORT_RANGE) return `Narrow seas: ${about}, which fortresses can come to fire across.`
-  if (sea < WIDE_OCEAN_FROM) return `Open seas: ${about}, so reaching a rival takes ships.`
+  if (sea <= FORT_RANGE) return `Narrow seas: ${about}, too wide to bridge, but fortresses can fire across once their owner has the technology.`
+  if (sea < WIDE_OCEAN_FROM) return `Open seas: ${about}, too wide to bridge and out of fortress range, so reaching a rival takes ships.`
   return `Wide oceans: ${about}, so countries may be slow to find each other.`
 }

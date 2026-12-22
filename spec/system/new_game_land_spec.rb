@@ -42,11 +42,15 @@ RSpec.describe "Choosing a new game's land", type: :system do
 
     # R-153
     it "loads with the world recommended for the default countries, and describes it" do
-      expect(find_field("Number of countries").value).to eq("10")
+      expect(find_field("Number of countries").value).to eq("6")
       expect(find_field("Sectors per country").value).to eq("34")
-      expect(world_size).to eq([ 96, 48 ])
-      expect(advice).to have_text("Land covers about 15% of the world. Room for a full economy. Open seas: " \
-                                  "about 7 sectors of sea between neighbors, so reaching a rival takes ships.", exact: true)
+      expect(world_size).to eq([ 72, 36 ])
+      # Exact, so it has no "Recommended size": the defaults are the recommendation.
+      expect(advice).to have_text("Land covers about 16% of the world. Room for a full economy. Open seas: " \
+                                  "about 6 sectors of sea between neighbors, too wide to bridge and out of " \
+                                  "fortress range, so reaching a rival takes ships.", exact: true)
+      expect([ "Number of countries", "World width", "World height", "Sectors per country" ].map { |label| slider_value(label) })
+        .to eq([ 6, 72, 36, 34 ])
       expect(valid?("Sectors per country")).to be(true)
     end
 
@@ -78,7 +82,8 @@ RSpec.describe "Choosing a new game's land", type: :system do
 
       expect(world_size).to eq([ 64, 32 ])
       expect(find_field("Number of countries").value).to eq("10")
-      expect(advice).to have_text("Hardly any sea: about 2 sectors of sea between neighbors, close enough to bridge")
+      expect(advice).to have_text("Hardly any sea: about 2 sectors of sea between neighbors, close enough to bridge and " \
+                                  "within fortress range from the start")
       expect(advice).to have_text("Recommended size for these countries: 96×48.")
 
       choose(sectors: 25)
@@ -86,6 +91,22 @@ RSpec.describe "Choosing a new game's land", type: :system do
 
       slide("Number of countries", 6)
       expect(world_size).not_to eq([ 64, 32 ])
+    end
+
+    # R-153
+    it "changes the land with its own slider, leaving the world's size, and takes a typed number past the slider's end" do
+      slide("Sectors per country", 60, 100)
+      expect(find_field("Sectors per country").value).to eq("100")
+      expect(world_size).to eq([ 72, 36 ])
+      expect(advice).to have_text("Large countries")
+      expect(advice).to have_text("Recommended size for these countries:")
+
+      slide("Number of countries", 5)
+      expect(find_field("Sectors per country").value).to eq("100")
+
+      choose(countries: 2, width: 128, height: 128, sectors: 600)
+      expect(slider_value("Sectors per country")).to eq(200)
+      expect(valid?("Sectors per country")).to be(true)
     end
 
     # R-153
@@ -115,7 +136,7 @@ RSpec.describe "Choosing a new game's land", type: :system do
     # R-152
     it "says how much sea the same land leaves in worlds of different sizes" do
       choose(width: 64, height: 32, countries: 6, sectors: 34)
-      expect(advice).to have_text("Narrow seas: about 5 sectors of sea")
+      expect(advice).to have_text("Narrow seas: about 5 sectors of sea between neighbors, too wide to bridge, but fortresses can fire")
       choose(height: 64)
       expect(advice).to have_text("Open seas: about 10 sectors of sea")
       choose(width: 128)

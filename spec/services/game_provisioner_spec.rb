@@ -39,7 +39,7 @@ RSpec.describe GameProvisioner, type: :service do
 
       expect(container_manager).to have_received(:write_config).with(
         container_name,
-        { "econfig" => a_string_including("WORLD_X 64").and(a_string_including("WORLD_Y 32")),
+        { "econfig" => a_string_including("WORLD_X 72").and(a_string_including("WORLD_Y 36")),
           "ship_types" => options.ship_types_content,
           "schedule" => kind_of(String) }
       )

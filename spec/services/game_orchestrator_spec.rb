@@ -13,7 +13,7 @@ RSpec.describe GameOrchestrator, type: :service do
       game = Game.find_by(name: "beta")
       expect(game).to be_present
       expect(game.status).to eq("pending")
-      expect(game.world_x).to eq(64)
+      expect(game.world_x).to eq(72)
       expect(game.blitz).to be(false)
     end
 

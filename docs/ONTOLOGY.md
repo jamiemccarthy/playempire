@@ -649,11 +649,12 @@ and the game pending, not set up, with its container in place. Works the
 same in production and development (`R-74`).
 
 **choose land** — *Serves: G-8.* (D-86, `R-152`, `R-153`) On both new-game forms the
-number of countries, the width and the height each have a slider beside the
-number box that is submitted. Changing the countries, by either, sets the
+number of countries, the width, the height and the sectors per country each
+have a slider beside the number box that is submitted. Changing the countries, by either, sets the
 world to the recommended size; width and height can then be changed freely
-until the countries change again. A form not yet submitted loads with the
-recommended size too. A box below says what the countries, size and sectors
+until the countries change again. Changing the sectors leaves the size alone.
+The form loads with `GameOptions::DEFAULTS`, whose world is the size
+recommended for its countries. A box below says what the countries, size and sectors
 per country mean together, and is rewritten as any of them changes
 (`world_land_controller.js`):
 ```
@@ -664,15 +665,17 @@ sectors > largest → "Too much land for this world: it has room for at most <la
 otherwise → the share of the world that is land
           + the size of a country: cramped under 20 sectors, small under 30, room for a full economy, large from 80
           + with two or more countries, the sea between neighboring home islands, estimated:
-              bridgeable up to 2.5 sectors, within a fortress's reach up to 5, open sea, wide ocean from 12
+              up to 2.5 sectors: can be bridged, in fortress range from the start; up to 5: too wide to bridge,
+              in fortress range with enough technology; beyond: neither; wide ocean from 12
           + the recommended size, when it isn't the one chosen
 
 recommended size = the world leaving RECOMMENDED_SEA (6) sectors of sea between neighbors at the
                    sectors per country chosen, rounded up to even sides, twice as wide as high;
                    once the width reaches the slider's end, only the height grows, to the same end
 ```
-The sliders cover `PlayerGameCreation::BOUNDS` for a player. The admin's go
-to 99 countries and 256 a side, and the admin's size boxes take more.
+The sliders cover `PlayerGameCreation::BOUNDS` for a player, except that the
+sectors slider stops at 200, where its box goes on. The admin's go to 99
+countries, 256 a side and 200 sectors, and the size and sectors boxes take more.
 The browser and `WorldLand` make the same calculation from the same constants.
 On the player's form too much land, and a world with one side more than
 `MAX_SIDE_RATIO` times the other, are invalid and won't submit; the admin is
@@ -1800,7 +1803,7 @@ The code constant is the source. Refer to these by name.
 
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
-| `GameOptions::DEFAULTS` | world 64×32, 60 ETU/update, 640 BTUs, blitz off, no food, 10 min updates, 10 countries, 34 sectors per country, 240 min reminder | | a new game's defaults |
+| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 10 min updates, 6 countries, 34 sectors per country, 240 min reminder | | a new game's defaults |
 | `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
 | `GameOptions::ISLANDS_PER_COUNTRY` / `ISLAND_SIZE` | 2 / 2 | islands / sectors | the small islands in each country's share of land; its home island is the rest |
 | `GameOptions::MIN_SECTORS_PER_COUNTRY` | 6 | sectors | the least any game can have: a two-sector home island and the small islands |

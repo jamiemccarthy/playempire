@@ -7,14 +7,14 @@ RSpec.describe GameOptions, type: :service do
       options = GameOptions.new(name: "alpha")
 
       expect(options.name).to eq("alpha")
-      expect(options.world_x).to eq(64)
-      expect(options.world_y).to eq(32)
+      expect(options.world_x).to eq(72)
+      expect(options.world_y).to eq(36)
       expect(options.etu_per_update).to eq(60)
       expect(options.max_btus).to eq(640)
       expect(options.blitz).to be(false)
       expect(options.uses_food).to be(false)
       expect(options.update_minutes).to eq(10)
-      expect(options.num_countries).to eq(10)
+      expect(options.num_countries).to eq(6)
       expect(options.sectors_per_country).to eq(34)
       expect(options.starts_at).to be_nil
       expect(options.ends_at).to be_nil
@@ -134,8 +134,8 @@ RSpec.describe GameOptions, type: :service do
       env = options.container_env
 
       expect(env).to eq({
-        "EMPIRE_WORLD_X" => "64",
-        "EMPIRE_WORLD_Y" => "32",
+        "EMPIRE_WORLD_X" => "72",
+        "EMPIRE_WORLD_Y" => "36",
         "EMPIRE_ETU_PER_UPDATE" => "60",
         "EMPIRE_MAX_BTUS" => "640",
         "EMPIRE_BLITZ" => "0",
@@ -165,8 +165,8 @@ RSpec.describe GameOptions, type: :service do
 
       expect(content).to include('privname "playempire"')
       expect(content).to include('privlog  "deity@mail.playempire.net"')
-      expect(content).to include("WORLD_X 64")
-      expect(content).to include("WORLD_Y 32")
+      expect(content).to include("WORLD_X 72")
+      expect(content).to include("WORLD_Y 36")
       expect(content).to include("etu_per_update 60")
       expect(content).to include("max_btus 640")
       expect(content).to include("BLITZ 0")
@@ -225,8 +225,8 @@ RSpec.describe GameOptions, type: :service do
 
       expect(attrs).to include(
         name: "alpha",
-        world_x: 64,
-        world_y: 32,
+        world_x: 72,
+        world_y: 36,
         etu_per_update: 60,
         max_btus: 640,
         update_minutes: 10,

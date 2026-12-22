@@ -29,14 +29,15 @@
     world_land_shore_value: WorldLand::SHORE,
     world_land_tall_loss_value: WorldLand::TALL_LOSS,
     world_land_max_side_ratio_value: PlayerGameCreation::MAX_SIDE_RATIO,
-    world_land_enforce_value: bounds.present?,
-    world_land_recommend_on_load_value: values[:world_x].blank?
+    world_land_enforce_value: bounds.present?
   }
   land_input = ->(target, method = "refresh") { { world_land_target: target, action: "input->world-land##{method}" } }
   # The slider beside a number box. It has no name, so only the box submits.
-  # The admin's boxes take numbers past their sliders' ends.
-  slider = lambda do |key, field, label, admin_range, step|
-    range = bounds ? bounds.fetch(key) : admin_range
+  # A box can take numbers past its slider's ends: the admin's size, and
+  # sectors per country, where a slider over the whole range would be too coarse.
+  slider_range = ->(key, admin_range) { bounds ? bounds.fetch(key) : admin_range }
+  sectors_slider_range = min_for.call(:sectors_per_country, GameOptions::MIN_SECTORS_PER_COUNTRY)..200
+  slider = lambda do |key, field, label, range, step|
     tag.input type: "range", min: range.min, max: range.max, step: step, value: val.call(key),
               autocomplete: "off", aria: { label: "#{label} slider" },
               data: { world_land_target: "#{field}Slider", action: "input->world-land#slide", world_land_field_param: field }
@@ -58,7 +59,7 @@
 <div>
   <%= form.label :num_countries, "Number of countries" %>
   <div class="pe-slider-field">
-    <%= slider.call(:num_countries, "countries", "Number of countries", 1..99, 1) %>
+    <%= slider.call(:num_countries, "countries", "Number of countries", slider_range.call(:num_countries, 1..99), 1) %>
     <%= form.number_field :num_countries, value: val.call(:num_countries),
           min: min_for.call(:num_countries, 1), max: max_for.call(:num_countries, 99), required: true, data: land_input.call("countries", "recommend") %>
   </div>
@@ -68,7 +69,7 @@
 <div>
   <%= form.label :world_x, "World width" %>
   <div class="pe-slider-field">
-    <%= slider.call(:world_x, "width", "World width", 16..256, 2) %>
+    <%= slider.call(:world_x, "width", "World width", slider_range.call(:world_x, 16..256), 2) %>
     <%= form.number_field :world_x, value: val.call(:world_x),
           min: min_for.call(:world_x, 1), max: max_for.call(:world_x), step: (bounds ? 2 : nil), required: true, data: land_input.call("width") %>
   </div>
@@ -78,7 +79,7 @@
 <div>
   <%= form.label :world_y, "World height" %>
   <div class="pe-slider-field">
-    <%= slider.call(:world_y, "height", "World height", 16..256, 2) %>
+    <%= slider.call(:world_y, "height", "World height", slider_range.call(:world_y, 16..256), 2) %>
     <%= form.number_field :world_y, value: val.call(:world_y),
           min: min_for.call(:world_y, 1), max: max_for.call(:world_y), step: (bounds ? 2 : nil), required: true, data: land_input.call("height") %>
   </div>
@@ -87,10 +88,13 @@
 
 <div>
   <%= form.label :sectors_per_country, "Sectors per country" %>
-  <%= form.number_field :sectors_per_country, value: val.call(:sectors_per_country),
-        min: min_for.call(:sectors_per_country, GameOptions::MIN_SECTORS_PER_COUNTRY), max: max_for.call(:sectors_per_country),
-        required: true, aria: { describedby: "game_land_advice" }, data: land_input.call("sectors") %>
-  <p class="pe-field-hint"><%= range_hint.call(:sectors_per_country) %> Land for each country: its home island, and <%= GameOptions::ISLANDS_PER_COUNTRY %> small unowned islands sharing <%= GameOptions::ISLANDS_PER_COUNTRY * GameOptions::ISLAND_SIZE %> of the sectors. The rest of the world, width × height ÷ 2 sectors in all, is sea.</p>
+  <div class="pe-slider-field">
+    <%= slider.call(:sectors_per_country, "sectors", "Sectors per country", sectors_slider_range, 1) %>
+    <%= form.number_field :sectors_per_country, value: val.call(:sectors_per_country),
+          min: min_for.call(:sectors_per_country, GameOptions::MIN_SECTORS_PER_COUNTRY), max: max_for.call(:sectors_per_country),
+          required: true, aria: { describedby: "game_land_advice" }, data: land_input.call("sectors") %>
+  </div>
+  <p class="pe-field-hint"><%= range_hint.call(:sectors_per_country) %> Type a number to go past the slider's <%= sectors_slider_range.max %>. Land for each country: its home island, and <%= GameOptions::ISLANDS_PER_COUNTRY %> small unowned islands sharing <%= GameOptions::ISLANDS_PER_COUNTRY * GameOptions::ISLAND_SIZE %> of the sectors. The rest of the world, width × height ÷ 2 sectors in all, is sea.</p>
 </div>
 
 <div class="pe-land-advice">
