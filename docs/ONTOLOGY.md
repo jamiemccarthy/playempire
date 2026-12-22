@@ -104,6 +104,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `deity_password` | encrypted text | the replacement for Empire's compiled-in `peter`; nil until setup |
 | `empire_host`, `empire_port` | string, integer | where the gateway connects; set by `GameProvisionJob` with the container; when empty, `config.x.empire_default_host` (127.0.0.1 in development, none in production) and 6665 |
 | `container_name` | string, nullable | `playempire-game-<id>`; nil until `GameProvisionJob` creates the container |
+| `server_image` | string, nullable | the image the game's container was created from, as Docker reports it; recorded by **reconcile containers**, so nil until the first run after the container exists (D-88) |
 
 Has many: countries, game reservations, planned capitals, commands, messages,
 world snapshots, slices, serious matches, container restarts, and reports
@@ -906,7 +907,9 @@ labeled containers with `games` and reports three kinds of drift: a container
 with no row, a row with no container, a status that doesn't match. Reports
 only, never fixes. Only games with a `container_name` are compared; a game
 whose container hasn't been created yet has nothing to compare with. `GameReconciliationJob` runs it on the
-production schedule and sends any drift to the logs and Sentry (`R-33`).
+production schedule and sends any drift to the logs and Sentry (`R-33`). The
+job also writes each listed container's image to its game's `server_image`
+when they differ (`R-161`).
 
 **edit schedule** — *Serves: G-8.* Write the game's schedule file to its
 config volume, set

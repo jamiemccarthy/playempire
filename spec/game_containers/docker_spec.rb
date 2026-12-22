@@ -459,7 +459,7 @@ RSpec.describe GameContainers::Docker do
 
   # R-22
   describe "#list" do
-    it "returns containers with id, name, the game label, status, and what Docker's restart policy has done" do
+    it "returns containers with id, name, the game label, status, image, and what Docker's restart policy has done" do
       expect(Open3).to receive(:capture2e)
         .with("docker", "ps", "-a",
               "--filter", "label=empire.game_id",
@@ -469,10 +469,10 @@ RSpec.describe GameContainers::Docker do
                       double(success?: true) ])
       expect(Open3).to receive(:capture2e)
         .with("docker", "inspect", "--format",
-              "{{.Name}}\t{{.RestartCount}}\t{{.State.Restarting}}\t{{.State.StartedAt}}",
+              "{{.Name}}\t{{.Config.Image}}\t{{.RestartCount}}\t{{.State.Restarting}}\t{{.State.StartedAt}}",
               "playempire-game-1", "playempire-game-2")
-        .and_return([ "/playempire-game-1\t0\tfalse\t2026-10-22T09:00:00.1Z\n" \
-                      "/playempire-game-2\t7\ttrue\t2026-10-22T09:58:00.2Z\n",
+        .and_return([ "/playempire-game-1\tempserver:old\t0\tfalse\t2026-10-22T09:00:00.1Z\n" \
+                      "/playempire-game-2\tempserver:new\t7\ttrue\t2026-10-22T09:58:00.2Z\n",
                       double(success?: true) ])
 
       result = manager.list
@@ -481,16 +481,16 @@ RSpec.describe GameContainers::Docker do
       expect(result[0]).to eq(
         id: "abc", name: "playempire-game-1",
         labels: { "empire.game_id" => "1" }, status: "running",
-        restart_count: 0, restarting: false, started_at: "2026-10-22T09:00:00.1Z"
+        image: "empserver:old", restart_count: 0, restarting: false, started_at: "2026-10-22T09:00:00.1Z"
       )
       expect(result[1]).to eq(
         id: "def", name: "playempire-game-2",
         labels: { "empire.game_id" => "2" }, status: "restarting",
-        restart_count: 7, restarting: true, started_at: "2026-10-22T09:58:00.2Z"
+        image: "empserver:new", restart_count: 7, restarting: true, started_at: "2026-10-22T09:58:00.2Z"
       )
     end
 
-    it "still lists the containers when Docker won't give their restart facts" do
+    it "still lists the containers when Docker won't give their image and restart facts" do
       allow(Open3).to receive(:capture2e).with("docker", "ps", any_args)
         .and_return([ "abc\tplayempire-game-1\t1\tUp 2 minutes\n", double(success?: true) ])
       allow(Open3).to receive(:capture2e).with("docker", "inspect", any_args)

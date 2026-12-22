@@ -12,9 +12,12 @@ container, and restoring one in place when a game's data is damaged.
 - SSH access to the VM (`root@192.0.2.1`).
 - The game's id. Its container is `playempire-game-<id>` and its volumes are
   `playempire-game-<id>-config`, `-data` and `-backup` (`GameContainers`).
-- The two image names, `GameContainers::Docker::PRODUCTION_IMAGE` and
-  `PRODUCTION_TOOLS_IMAGE` in `game_containers/lib/game_containers/docker.rb`.
-  The pre-app-boot hook keeps both on the host.
+- The image the game was created from, which may be older than the one new
+  games use. Its container knows it, as below. If the container is gone, the
+  game's row has it: `Game.find(<id>).server_image` in `kamal console` (D-88).
+- The tools image, `GameContainers::Docker::PRODUCTION_TOOLS_IMAGE` in
+  `game_containers/lib/game_containers/docker.rb`. The pre-app-boot hook keeps
+  it on the host.
 
 The game image has no shell, so every step that lists, copies or unpacks files
 runs in the tools image. It runs as the same unprivileged user (uid 10001) as
@@ -22,13 +25,13 @@ the server, so the files it unpacks belong to the server. Don't use another
 image, such as `alpine`, for this: it runs as root, and the server can't write
 the files root unpacks.
 
-The commands below set these first, with the game's id and the images from
-the file:
+The commands below set these first, with the game's id and the tools image
+from the file:
 
 ```bash
 ssh root@192.0.2.1
 GAME=playempire-game-7
-IMAGE=ghcr.io/jamiemccarthy/empserver:sha-...
+IMAGE=$(docker inspect --format '{{.Config.Image}}' $GAME)
 TOOLS=ghcr.io/jamiemccarthy/empserver:tools-sha-...
 ```
 

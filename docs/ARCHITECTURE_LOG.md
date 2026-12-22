@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — A game's row says which image it runs
+Only Docker knew, and the restore runbook named the current pinned image,
+which is wrong for an older game. `games.server_image` now records it (D-88,
+R-161).
+
 ### 2026-12-22 — New games run the reworded server
 The pinned game and tools images are now built from empserver-docker 7537e7ed,
 which has the rewording of 2026-11-08 and 2026-11-10 (D-79, D-80). They were

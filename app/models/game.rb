@@ -237,6 +237,17 @@ class Game < ApplicationRecord
     update_minutes ? "every #{update_minutes} minutes" : "every #{etu_per_update} ETUs"
   end
 
+  # Records the image each listed container was created from on its game, so the
+  # row still has it if the container is lost (D-88). `containers` is
+  # ContainerManager#list; one whose image Docker didn't give is skipped.
+  def self.record_server_images(containers)
+    images = containers.to_h { |container| [ container[:name], container[:image] ] }.compact_blank
+    where(container_name: images.keys).find_each do |game|
+      image = images[game.container_name]
+      game.update_columns(server_image: image) if game.server_image != image
+    end
+  end
+
   # The interval of a schedule file's first repeating line (`every N minutes`
   # or `every N hours`, the two units Empire's parser reads), in minutes; nil
   # when the schedule has no repeating line.

@@ -159,6 +159,7 @@ table disagree.
 | R-83 | the admin dashboard | lists users with a session used in the last week, most recent first, with that time and their countries; leaves out anyone idle longer | automated |
 | R-84 | the admin dashboard | each listed game shows who plays it and who is signed up without a country; the page's query count doesn't grow with the number of games | automated |
 | R-124 | the reconciler's container listing | each game container whose Docker restart count changed since the last look is recorded with the count and how many restarts are new; a lower count starts over; nothing for a count unchanged, zero from the start, or a container with no game | automated |
+| R-161 | the reconciler's container listing | the image each game's container was created from is recorded on the game, and kept when Docker doesn't give one | automated |
 | R-125 | the weekly admin summary | once a week each admin, and no one else, is mailed the same week: new container restarts per game, the games created, started and finished in it, and the dashboard's findings when sent, with "(none)" where there is nothing | automated |
 
 ### Help
@@ -251,7 +252,7 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-12-21)
+## Status (2026-12-22)
 
 **Not yet covered**: X-1, X-3 (no game has finished yet).
 

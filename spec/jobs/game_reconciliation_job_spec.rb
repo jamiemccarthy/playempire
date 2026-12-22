@@ -17,4 +17,17 @@ RSpec.describe GameReconciliationJob, type: :job do
     expect(game.container_restarts.pluck(:restarts)).to eq([ 3 ])
     expect(container_manager).to have_received(:list).once
   end
+
+  # R-161
+  it "records the image each game's container was created from, and keeps it when Docker doesn't say" do
+    game = FactoryBot.create(:game, container_name: "empire-game-1")
+    container = { id: "c1", name: "empire-game-1", labels: { "empire.game_id" => game.id.to_s }, status: "running" }
+
+    [ [ { image: "empserver:sha-a" }, "empserver:sha-a" ], [ {}, "empserver:sha-a" ],
+      [ { image: "empserver:sha-b" }, "empserver:sha-b" ] ].each do |details, recorded|
+      allow(container_manager).to receive(:list).and_return([ container.merge(details) ])
+      described_class.perform_now
+      expect(game.reload.server_image).to eq(recorded)
+    end
+  end
 end

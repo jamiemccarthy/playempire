@@ -165,8 +165,8 @@ module GameContainers
     end
 
     # List all containers labeled with empire.game_id. Returns an array of
-    # hashes with :id, :name, :labels, and :status, plus what Docker's
-    # restart policy has done to each: :restart_count (restarts since the
+    # hashes with :id, :name, :labels, and :status, plus :image (the one the
+    # container was created from) and what Docker's restart policy has done: :restart_count (restarts since the
     # container last started by request), :restarting (true while Docker is
     # waiting to restart it after a crash) and :started_at (ISO 8601).
     def list
@@ -188,23 +188,25 @@ module GameContainers
           status: parse_status(status_raw)
         }
       end
-      restarts = restart_states(containers.map { |container| container[:name] })
-      containers.map { |container| container.merge(restarts.fetch(container[:name], {})) }
+      details = details_of(containers.map { |container| container[:name] })
+      containers.map { |container| container.merge(details.fetch(container[:name], {})) }
     end
 
-    # Restart facts for the named containers, keyed by name. Empty when Docker
+    # The image and restart facts of the named containers, keyed by name. The
+    # image is asked for here because `docker ps` shows only an id once the
+    # image's tag has moved to a newer build. Empty when Docker
     # won't say, so a listing never fails for want of them.
-    def restart_states(names)
+    def details_of(names)
       return {} if names.empty?
 
       output, status = run_docker(
-        "inspect", "--format", "{{.Name}}\t{{.RestartCount}}\t{{.State.Restarting}}\t{{.State.StartedAt}}", *names
+        "inspect", "--format", "{{.Name}}\t{{.Config.Image}}\t{{.RestartCount}}\t{{.State.Restarting}}\t{{.State.StartedAt}}", *names
       )
       return {} unless status.success?
 
       output.lines.to_h do |line|
-        name, count, restarting, started_at = line.chomp.split("\t", 4)
-        [ name.to_s.sub(%r{\A/}, ""), { restart_count: count.to_i, restarting: restarting == "true", started_at: started_at } ]
+        name, image, count, restarting, started_at = line.chomp.split("\t", 5)
+        [ name.to_s.sub(%r{\A/}, ""), { image: image, restart_count: count.to_i, restarting: restarting == "true", started_at: started_at } ]
       end
     end
 

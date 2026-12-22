@@ -1773,6 +1773,18 @@ columns:
     default_function:
     collation:
     comment:
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: server_image
+    cast_type: *1
+    sql_type_metadata: *2
+    'null': true
+    default:
+    default_function:
+    collation:
+    comment:
   message_deliveries:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
@@ -4852,4 +4864,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261221120200
+version: 20261222120000
