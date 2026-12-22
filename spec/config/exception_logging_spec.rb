@@ -20,24 +20,23 @@ RSpec.describe "Logging of exceptions" do
   end
 
   it "keeps the app's three lines nearest the error, and leaves the original alone" do
-    app = Rails.root.join("app").to_s
     original = raised { Integer("x") }
-    original.set_backtrace([ "/bundle/gems/a.rb:1", "/ruby/lib/json.rb:2", "#{app}/b.rb:3", "/bundle/gems/c.rb:4",
-                             "#{app}/d.rb:5", "#{app}/e.rb:6", "#{app}/f.rb:7", "bin/rails:4" ])
+    original.set_backtrace([ "/bundle/gems/a.rb:1", "/ruby/lib/json.rb:2", "#{Rails.root}/app/b.rb:3", "/bundle/gems/c.rb:4",
+                             "#{Rails.root}/lib/d.rb:5", "#{Rails.root}/app/e.rb:6", "#{Rails.root}/app/f.rb:7", "bin/rails:4" ])
 
     result = logged(original)
 
     expect(result).to be_an(ArgumentError)
     expect(result.message).to eq(original.message)
-    expect(result.backtrace).to eq([ "#{app}/b.rb:3", "#{app}/d.rb:5", "#{app}/e.rb:6" ])
+    expect(result.backtrace).to eq([ "app/b.rb:3", "lib/d.rb:5", "app/e.rb:6" ])
     expect(original.backtrace.size).to eq(8)
   end
 
-  it "keeps the nearest lines from outside the gems when none are the app's" do
+  it "keeps the three lines nearest the error when none are the app's" do
     original = raised { Integer("x") }
-    original.set_backtrace([ "/bundle/gems/a.rb:1", "/ruby/lib/json.rb:2", "bin/rails:4" ])
+    original.set_backtrace([ "/bundle/gems/a.rb:1", "/ruby/lib/json.rb:2", "/bundle/gems/c.rb:3", "bin/rails:4" ])
 
-    expect(logged(original).backtrace).to eq([ "/ruby/lib/json.rb:2", "bin/rails:4" ])
+    expect(logged(original).backtrace).to eq([ "/bundle/gems/a.rb:1", "/ruby/lib/json.rb:2", "/bundle/gems/c.rb:3" ])
   end
 
   it "shortens an exception whose class takes no message, and the cause under it" do

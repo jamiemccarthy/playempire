@@ -1,18 +1,19 @@
 # Shortens the exceptions in log lines, for BetterStack's monthly allowance:
 # the three lines of backtrace nearest the error, for the exception and for each
-# cause under it. They are the app's own lines, or, when it has none, any that
-# aren't from a gem.
+# cause under it. They are the app's own lines, as Rails.backtrace_cleaner picks
+# them, or, when it finds none, the first three of any kind.
 #
 # Each is a dup rather than a new exception built from the message, because
 # some classes' initialize takes something else: ActiveJob::DeserializationError
 # takes nothing, ActionView::Template::Error a template.
 shorten_exception = lambda do |exception|
   cause = exception.cause && shorten_exception.call(exception.cause)
-  outside_gems = exception.backtrace&.reject { |line| line.include?("/gems/") }
-  app_lines = outside_gems&.select { |line| line.start_with?("#{Rails.root}/") }
+  cleaner = Rails.backtrace_cleaner
 
   exception.dup.tap do |copy|
-    copy.set_backtrace((app_lines.presence || outside_gems).first(3)) if outside_gems
+    if (lines = exception.backtrace)
+      copy.set_backtrace((cleaner.clean(lines).presence || cleaner.clean(lines, :all)).first(3))
+    end
     copy.define_singleton_method(:cause) { cause }
   end
 end
