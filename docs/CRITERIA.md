@@ -245,7 +245,7 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-11-11)
+## Status (2026-12-21)
 
 **Not yet covered**: X-1, X-3 (no game has finished yet).
 
