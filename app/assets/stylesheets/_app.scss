@@ -2177,7 +2177,8 @@ textarea {
     letter-spacing: 0.05em;
   }
 
-  a {
+  // Not a link styled as a button: this outranks the button's own text color.
+  a:not(.pe-btn) {
     color: var(--pe-text-accent);
     text-decoration: none;
 

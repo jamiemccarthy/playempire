@@ -1,4 +1,6 @@
 <% content_for :title, "Games — Playempire" %>
+<%# countdown_controller.js refreshes the page as a game starts. %>
+<% turbo_refreshes_with method: :replace, scroll: :preserve %>
 
 <div class="pe-chart-ground" aria-hidden="true"></div>
 
@@ -26,8 +28,10 @@
               <p class="pe-games__detail">
                 <% if game.starts_at %>
                   <span data-controller="countdown"
-                        data-countdown-starts-at-value="<%= game.starts_at.iso8601 %>">
-                    Starts <span data-countdown-target="label"><%= local_time_tag(game.starts_at) %></span>
+                        data-countdown-starts-at-value="<%= game.starts_at.iso8601 %>"
+                        data-countdown-done-text-value="Starting…"
+                        data-countdown-refresh-key-value="<%= game.name %>">
+                    <span data-countdown-target="lead">Starts</span> <span data-countdown-target="label"><%= local_time_tag(game.starts_at) %></span>
                   </span>
                   ·
                 <% end %>

@@ -822,6 +822,10 @@ The status changes before the mail, so a retry returns at the first line
 and mails no one twice. A game whose start comes sooner after setup than its
 `reminder_offset_minutes` sends no reminder, only this mail.
 
+An open games list counts down to `starts_at`, then says "Starting…" and
+refreshes itself every 10 seconds, at most 3 times, until this job has run
+(`countdown_controller.js`, `R-170`).
+
 **claim country** — *Serves: G-3, G-8.* `CountryClaim#call`.
 ```
 refuse unless set_up; refuse if the user already has a country here
