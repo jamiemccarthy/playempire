@@ -14,7 +14,7 @@ RSpec.describe "Alerts while the play tab is hidden", type: :system do
   def open_play_page
     sign_in_as(user)
     visit game_play_path(game)
-    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+    wait_for_subscription
     @original_title = page.title
   end
 
