@@ -28,7 +28,11 @@ export default class extends Controller {
     this.open = open
     this.noticeTarget.hidden = open
     this.sendTarget.disabled = !open
-    if (!open) this.openingTarget.textContent = clockText(nextHour(now, this.opensValue), { zone: true })
+    if (open) return
+
+    const opening = nextHour(now, this.opensValue)
+    this.openingTarget.dateTime = opening.toISOString()
+    this.openingTarget.textContent = clockText(opening, { zone: true })
   }
 
   // Turbo enables the button again once a submission ends, which can be just

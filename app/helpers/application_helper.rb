@@ -18,6 +18,13 @@ module ApplicationHelper
                      local_hours_closes_value: play_hours.closes })
   end
 
+  # When a closed game next opens, "13:00 UTC", which the play page's
+  # `play-hours` Stimulus controller rewrites into the viewer's own zone.
+  def next_opening_tag(play_hours)
+    opening = play_hours.next_opening(Time.current)
+    tag.time(opening.strftime("%H:%M UTC"), datetime: opening.iso8601, data: { play_hours_target: "opening" })
+  end
+
   # A time shown as UTC text that the `local-time` Stimulus controller
   # rewrites into the viewer's own zone; without JavaScript the UTC text stays.
   # format: :time shows only the time of day, to the second.

@@ -763,7 +763,7 @@ the bar runs from 12:30 PM. An interval longer than the hours, or a start
 outside them, is marked invalid on its field, so the browser won't submit it.
 
 On the play page `play_hours_controller.js` disables the Send button and says
-when the game opens, and changes an open page over at closing and opening
+when the game opens (`next_opening_tag`), and changes an open page over at closing and opening
 time. The field stays usable, so a line can be written ahead.
 
 **render schedule** — *Serves: G-8.* (`R-20`, `R-166`, D-67). `ScheduleRenderer#render`:

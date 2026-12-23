@@ -193,7 +193,7 @@
                                                play_hours_closes_value: hours.closes }) do %>
     <% unless hours.around_the_clock? %>
       <%= tag.p class: "pe-play-closed", role: "status", hidden: !closed, data: { play_hours_target: "notice" } do %>
-        The game is closed until <span data-play-hours-target="opening"><%= hours.next_opening(Time.current).strftime("%H:%M UTC") %></span>. You can look around this page and use messages and the forum, but no commands can be sent until then.
+        The game is closed until <%= next_opening_tag(hours) %>. You can look around this page and use messages and the forum, but no commands can be sent until then.
       <% end %>
     <% end %>
     <%# The gateway keeps the open question and the command that asked it, so

@@ -18,6 +18,17 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
   end
 
+  describe "#next_opening_tag" do
+    # R-113
+    it "renders the next opening as a <time> with UTC text for the browser to rewrite" do
+      travel_to Time.utc(2027, 1, 5, 14) do
+        result = helper.next_opening_tag(PlayHours.new(opens: 13, closes: 14))
+
+        expect(result).to eq('<time datetime="2027-01-06T13:00:00Z" data-play-hours-target="opening">13:00 UTC</time>')
+      end
+    end
+  end
+
   describe "#local_time_tag" do
     # R-113
     it "gives the time of day alone, to the second, when asked for :time" do
