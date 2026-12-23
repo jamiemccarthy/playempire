@@ -47,6 +47,11 @@
       <dt>World</dt>
       <dd><%= @game.world_x %> × <%= @game.world_y %>, <%= @game.sectors_per_country %> sectors of land per country, <%= @game.etu_per_update %> ETUs/update, <%= @game.blitz? ? "blitz" : "normal" %>, <%= @game.uses_food? ? "uses food" : "no food" %></dd>
 
+      <% unless @game.play_hours.around_the_clock? %>
+        <dt>Hours of play</dt>
+        <dd><%= play_hours_tag(@game.play_hours) %></dd>
+      <% end %>
+
       <dt>Countries</dt>
       <dd><%= @game.countries.count %></dd>
 

@@ -70,8 +70,10 @@ m_m_p_d 1440
 # dropped if a keepalive runs late.
 max_idle 1440
 
-# Leave the play window open and let the schedule alone decide whether time
-# moves. Being able to log in and plan while the world is still is a feature.
+# Left empty even for a game with hours of play (D-91). The schedule has no
+# updates outside them, and the site refuses players' commands. Setting these
+# would also refuse the site's own reads on a player's session, which are what
+# let players look at their page while the game is closed.
 game_days ""
 game_hours ""
 

@@ -125,7 +125,7 @@ class AdminAnomalies
       if game.next_update_at && game.next_update_at < UPDATE_GRACE.ago
         Finding.new(game: game, message: "update due at #{game.next_update_at.utc.iso8601} hasn't happened")
       elsif game.update_minutes && game.last_update_at &&
-            game.last_update_at < (game.update_minutes * STALLED_INTERVALS).minutes.ago
+            game.last_update_at < game.time_for_updates(STALLED_INTERVALS).ago
         Finding.new(game: game, message: "no update since #{game.last_update_at.utc.iso8601}, " \
                                          "though it updates #{game.update_frequency}")
       end
@@ -137,8 +137,8 @@ class AdminAnomalies
   # up) has no recent copy of its world off the VM.
   def stale_backups
     Game.where(status: "running").order(:name).filter_map do |game|
-      interval = game.update_minutes&.minutes || DEFAULT_UPDATE_INTERVAL
-      wait = [ interval * STALLED_INTERVALS, BACKUP_MINIMUM_WAIT ].max
+      intervals = game.time_for_updates(STALLED_INTERVALS) || DEFAULT_UPDATE_INTERVAL * STALLED_INTERVALS
+      wait = [ intervals, BACKUP_MINIMUM_WAIT ].max
       since = game.backup_uploaded_at || game.set_up_at || game.created_at
       next if since > wait.ago
 

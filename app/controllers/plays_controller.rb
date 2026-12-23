@@ -7,6 +7,9 @@ class PlaysController < ApplicationController
   # limits run".
   include EmpireSessionScoped
 
+  # Before the rate limits, so a line refused for the hour doesn't count.
+  before_action :refuse_while_closed, only: :create
+
   # Everything the gateway can refuse arrives as one of these. None of them is
   # a bug in this app: the gateway restarts, Empire declines a command, the
   # private network hiccups. Say so and let the player try again.
@@ -81,6 +84,23 @@ class PlaysController < ApplicationController
   end
 
   private
+
+  # Outside its hours of play (D-91) a game takes nothing from a player: no
+  # command, not even one that only reads, and no answer to a question. The
+  # update at closing time ends any question still open (Empire aborts running
+  # commands for it). The page's own reads go on, so the panes can still be
+  # looked at.
+  def refuse_while_closed
+    return if @game.open_for_play?
+
+    opening = @game.play_hours.next_opening(Time.current)
+    EmpireOutputBroadcast.deliver(
+      game: @game.name, country: @country.gateway_name,
+      payload: { kind: "refused",
+                 text: "The game is closed until #{opening.strftime("%H:%M")} UTC, so that wasn't sent." }
+    )
+    head :no_content
+  end
 
   # Read here rather than in #create, because the rate limits consult it before
   # the action runs.

@@ -18,7 +18,8 @@
   start_time_data = {
     controller: "start-time",
     start_time_default_ahead_minutes_value: GameOptions::DEFAULT_START_AHEAD.in_minutes.to_i,
-    start_time_round_minutes_value: GameOptions::DEFAULT_START_ROUNDING.in_minutes.to_i
+    start_time_round_minutes_value: GameOptions::DEFAULT_START_ROUNDING.in_minutes.to_i,
+    action: "hours-slider:changed@window->start-time#refresh"
   }
   # The world's size, its countries and the land each gets decide together what
   # kind of game it is; world_land_controller.js says so in the box below them,
@@ -120,17 +121,39 @@
   <p class="pe-field-hint"><%= range_hint.call(:max_btus) %> Most commands cost BTUs, so they limit how much a player can do between updates. A country's capital earns more at each update, and this is the most it can save up. 640 is usual.</p>
 </div>
 
-<div>
-  <%= form.label :update_minutes, "Minutes per update" %>
-  <%= form.number_field :update_minutes, value: val.call(:update_minutes),
-        min: min_for.call(:update_minutes, 1), max: max_for.call(:update_minutes), required: true %>
-  <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:update_minutes) %></p><% end %>
-</div>
+<div class="pe-pace-fields" data-controller="hours-slider">
+  <div>
+    <%= form.label :update_minutes, "Minutes per update" %>
+    <%= form.number_field :update_minutes, value: val.call(:update_minutes),
+          min: min_for.call(:update_minutes, 1), max: max_for.call(:update_minutes), required: true,
+          data: { hours_slider_target: "minutes", action: "input->hours-slider#refresh" } %>
+    <% if bounds %><p class="pe-field-hint"><%= range_hint.call(:update_minutes) %></p><% end %>
+  </div>
 
-<div>
-  <%= form.label :blitz %>
-  <%= form.check_box :blitz, checked: values[:blitz] == "1" %>
-  <p class="pe-field-hint">On, players never run out of BTUs, and everyone can see who's online. It doesn't change how often updates happen. Fixed for the game's life.</p>
+  <div>
+    <%= form.label :blitz %>
+    <%= form.check_box :blitz, checked: values[:blitz] == "1" %>
+    <p class="pe-field-hint">On, players never run out of BTUs, and everyone can see who's online. It doesn't change how often updates happen. Fixed for the game's life.</p>
+  </div>
+
+  <%# Two range inputs laid over one bar, noon to noon to noon (D-91). They
+      have no names; the hidden fields submit whole hours UTC. %>
+  <div role="group" aria-labelledby="game_hours_label">
+    <span class="pe-label" id="game_hours_label">Hours of play (<span class="pe-zone-name" data-browser-time-zone-target="zone"><%= values[:time_zone].presence || "your browser's time zone" %></span>)</span>
+    <div class="pe-hours-slider" data-hours-slider-target="bar">
+      <%= tag.input type: "range", min: 0, max: 48, step: 1, value: 12, autocomplete: "off", aria: { label: "Opens" },
+            data: { hours_slider_target: "opens", action: "input->hours-slider#slideOpens" } %>
+      <%= tag.input type: "range", min: 0, max: 48, step: 1, value: 36, autocomplete: "off", aria: { label: "Closes" },
+            data: { hours_slider_target: "closes", action: "input->hours-slider#slideCloses" } %>
+    </div>
+    <div class="pe-hours-slider__ticks" aria-hidden="true">
+      <% %w[Noon Midnight Noon Midnight Noon].each do |tick| %><span data-hours-slider-target="tick"><%= tick %></span><% end %>
+    </div>
+    <%= form.hidden_field :opens_utc_hour, value: val.call(:opens_utc_hour), autocomplete: "off", data: { hours_slider_target: "opensField" } %>
+    <%= form.hidden_field :closes_utc_hour, value: val.call(:closes_utc_hour), autocomplete: "off", data: { hours_slider_target: "closesField" } %>
+    <p class="pe-field-hint" id="game_hours_summary" aria-live="polite" data-hours-slider-target="summary"></p>
+    <p class="pe-field-hint">Outside these hours there are no updates and nobody can give commands, though players can still look at their page and use messages and the forum. Each day's last update comes at closing time. The hours are fixed in UTC, so your clock shows them an hour different when daylight saving time starts or ends.</p>
+  </div>
 </div>
 
 <div>

@@ -181,7 +181,18 @@
            render "empire/outputs/open_question", question: @session.question %><% end %></div>
   </main>
 
-  <footer class="pe-shell__footer">
+  <%# In a game with hours of play, play_hours_controller.js switches the
+      notice and the Send button at closing and opening time (D-91). %>
+  <% hours = @game.play_hours %>
+  <% closed = !@game.open_for_play? %>
+  <%= tag.footer class: "pe-shell__footer",
+        data: (hours.around_the_clock? ? {} : { controller: "play-hours", play_hours_opens_value: hours.opens,
+                                               play_hours_closes_value: hours.closes }) do %>
+    <% unless hours.around_the_clock? %>
+      <%= tag.p class: "pe-play-closed", role: "status", hidden: !closed, data: { play_hours_target: "notice" } do %>
+        The game is closed until <span data-play-hours-target="opening"><%= hours.next_opening(Time.current).strftime("%H:%M UTC") %></span>. You can look around this page and use messages and the forum, but no commands can be sent until then.
+      <% end %>
+    <% end %>
     <%# The gateway keeps the open question and the command that asked it, so
         a reload mid-question shows the same thing the broadcast did. %>
     <%= render "empire/outputs/prompt", prompt: @session.prompt %>
@@ -192,7 +203,7 @@
     <%= form_with url: game_play_input_path(@game), scope: :command,
                   class: ["pe-command", ("pe-command--asking" if asking)],
                   data: { command_target: "form",
-                          action: "submit->command#submitting turbo:submit-end->command#sent" } do |form| %>
+                          action: "submit->command#submitting turbo:submit-end->command#sent#{" turbo:submit-end->play-hours#sent" unless hours.around_the_clock?}" } do |form| %>
       <label class="pe-label" for="command_line" data-command-target="sendLabel"><%= asking ? "Answer" : "Send" %></label>
       <%= form.text_field :line,
             id: "command_line",
@@ -204,12 +215,12 @@
             autofocus: true,
             data: { command_target: "input",
                     action: "input->command#inputChanged keydown.tab->command#autocomplete keydown.up->command#historyBack keydown.down->command#historyForward" } %>
-      <%= form.submit asking ? "Answer" : "Send", class: "pe-btn pe-btn-primary",
-                      data: { command_target: "sendButton" } %>
+      <%= form.submit asking ? "Answer" : "Send", class: "pe-btn pe-btn-primary", disabled: closed,
+                      data: { command_target: "sendButton", play_hours_target: "send" } %>
       <%= render "empire/outputs/btus", btus: @session.btus %>
     <% end %>
     <%# Refusals of a command land here, not in the transcript (D-61); the next
         command sent clears it (command_controller.js). %>
     <p id="command-status" class="pe-command-status" role="status" aria-live="polite"></p>
-  </footer>
+  <% end %>
 </div>

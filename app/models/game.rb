@@ -108,6 +108,26 @@ class Game < ApplicationRecord
   # islands together (D-86). Games created before it was a choice all had 34.
   def sectors_per_country = settings.fetch("sectors_per_country", 34)
 
+  # When the game is open each day (D-91). A game without the keys is open
+  # around the clock.
+  def play_hours
+    PlayHours.new(opens: settings.fetch("opens_utc_hour", 0), closes: settings.fetch("closes_utc_hour", 0))
+  end
+
+  # Whether players can give commands. The site is what enforces this: Empire's
+  # own game_hours would also refuse the reads that fill the play page.
+  def open_for_play?(at: Time.current) = play_hours.open_at?(at)
+
+  # The longest that `count` updates in a row can take, nights included. Nil
+  # for a game that doesn't record its interval.
+  def time_for_updates(count)
+    return nil unless update_minutes
+
+    open_minutes = update_minutes * count
+    nights = (open_minutes / play_hours.minutes.to_f).ceil
+    (open_minutes + nights * play_hours.closed_minutes).minutes
+  end
+
   def running? = status == "running"
   def finished? = status == "finished"
 
@@ -274,10 +294,17 @@ class Game < ApplicationRecord
     end
   end
 
-  # The interval of a schedule file's first repeating line (`every N minutes`
-  # or `every N hours`, the two units Empire's parser reads), in minutes; nil
-  # when the schedule has no repeating line.
+  # How far apart a schedule file's updates are, in minutes: the interval of
+  # its first repeating line (`every N minutes` or `every N hours`, the two
+  # units Empire's parser reads), or, for a game with hours of play, whose
+  # updates each have a time and an `every 24 hours` of their own
+  # (ScheduleRenderer), the shortest gap between those times. Nil when the
+  # schedule has no repeating line.
   def self.update_minutes_in_schedule(content)
+    daily = content.to_s.scan(/^[ \t]*\d{4}-\d\d-\d\d (\d\d):(\d\d)[ \t]*\r?\n[ \t]*every 24 hours\b/)
+                   .map { |hour, minute| hour.to_i * 60 + minute.to_i }.uniq.sort
+    return [ *daily, daily.first + 24 * 60 ].each_cons(2).map { |earlier, later| later - earlier }.min if daily.size > 1
+
     match = content.to_s.match(/^\s*every\s+(\d+)\s+(minutes|hours)\b/)
     return nil unless match
 
@@ -345,6 +372,9 @@ class Game < ApplicationRecord
     end
     unless sectors_per_country.is_a?(Integer) && sectors_per_country.positive?
       errors.add(:settings, "sectors_per_country must be a positive whole number")
+    end
+    unless [ play_hours.opens, play_hours.closes ].all? { |hour| hour.is_a?(Integer) && PlayHours::HOURS.cover?(hour) }
+      errors.add(:settings, "opens_utc_hour and closes_utc_hour must be whole numbers from 0 to 23")
     end
   end
 

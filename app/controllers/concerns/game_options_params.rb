@@ -6,7 +6,7 @@ module GameOptionsParams
 
   GAME_OPTION_FIELDS = %i[name num_countries world_x world_y sectors_per_country etu_per_update
                           max_btus update_minutes blitz uses_food starts_at ends_at time_zone
-                          ending_rule reminder_offset_minutes].freeze
+                          ending_rule reminder_offset_minutes opens_utc_hour closes_utc_hour].freeze
 
   private
 
@@ -24,6 +24,8 @@ module GameOptionsParams
       update_minutes: game_params[:update_minutes].to_i,
       blitz: game_params[:blitz] == "1",
       uses_food: game_params[:uses_food] == "1",
+      opens_utc_hour: game_params[:opens_utc_hour].to_i,
+      closes_utc_hour: game_params[:closes_utc_hour].to_i,
       starts_at: parse_time(zone, game_params[:starts_at]),
       ends_at: parse_time(zone, game_params[:ends_at]),
       ending_rule: game_params[:ending_rule].presence,

@@ -87,7 +87,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
 | `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency, in minutes under an hour and in hours from there up (when nil, shown as "every <`etu_per_update`> ETUs"); kept in step by **edit schedule** |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
-| `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `uses_food` (`uses_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve. `sectors_per_country` (`sectors_per_country`, 34 when absent, which every game had before it was a choice): the land each country was given when the world was built (D-86) |
+| `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `uses_food` (`uses_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve. `sectors_per_country` (`sectors_per_country`, 34 when absent, which every game had before it was a choice): the land each country was given when the world was built (D-86). `opens_utc_hour`, `closes_utc_hour` (`play_hours`, a `PlayHours`; around the clock when absent): the whole hours UTC between which the game is open each day (D-91) |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
 | `reminder_offset_minutes` | integer ≥ 0 | how long before `starts_at` the reminder mail goes out |
@@ -247,7 +247,7 @@ file is an Active Storage attachment.
 
 *Serves: G-8.* Used while creating a game, then not read again.
 
-- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `uses_food`, `update_minutes`, `num_countries`, `sectors_per_country`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `uses_food` and `sectors_per_country` go into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
+- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `uses_food`, `update_minutes`, `num_countries`, `sectors_per_country`, `opens_utc_hour`, `closes_utc_hour`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `uses_food`, `sectors_per_country` and, for a game not open around the clock, the two hours go into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` fairland writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
 - **Config volume**: `<name>-config`, holding `econfig`, `ship_types` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites the schedule the same way. `ship_types` is `config/empire/ship_types`, the same for every game: Empire's ship table without the type D-84 leaves out, named by econfig's `custom_tables`.
 
@@ -569,6 +569,7 @@ uniqueness race re-finds the winner's row.
 **play input** — *Serves: G-3, G-6.* `PlaysController#create`.
 ```
 session = open session for (game, current user's country)
+the game is closed (**hours of play**) → the command status line says until when; send nothing
 empty line and not at a question → do nothing
 at a command prompt: apply the command's rate limit, per country (**rate-limit free commands**)
 name moderation refuses → the command status line says so; send nothing
@@ -733,8 +734,43 @@ admin power over the game (`R-147`). An admin's own create goes straight to
 **create game**, records the admin as creator, and skips all of this
 (`R-148`).
 
-**render schedule** — *Serves: G-8.* (`R-20`, D-67). `ScheduleRenderer#render`:
+**hours of play** — **[D]** *Serves: G-1, G-8.* (D-91, `R-166` to `R-169`).
+`PlayHours`: a game may be open only part of each day, from one whole hour
+UTC up to, not including, another. The same hour for both means around the
+clock, the default.
+```
+updates: at closing time and every update_minutes back from it, as far as opening time, never at opening time
+  # open 9:00 to 13:00, every 60 minutes → 10:00, 11:00, 12:00, 13:00
+refuse a new game whose update_minutes is longer than it is open each day
+refuse a starts_at while the game would be closed
+while closed:
+  play input, answers to questions, route previews and the free rename are refused
+  the play page still opens, and its pane reads still run on the player's session
+  messages, the forum, joining and reserving are unaffected
+```
+The hours are fixed in UTC, so they don't follow daylight saving time. Pages
+show them in the viewer's zone (`play_hours_tag`). A question still open at
+closing time is ended by that time's update, which aborts running commands
+(`src/server/update.c`).
+
+On both new-game forms the hours are one bar with two handles
+(`hours_slider_controller.js`), on one line with the minutes per update and
+Blitz. The bar covers 48 hours, noon to noon to noon in the browser's zone,
+and starts at midnight to midnight. The handles stay at least an hour apart,
+and pulling one more than 24 hours from the other brings the other along.
+Every position is the top of an hour UTC, so in a zone half an hour off UTC
+the bar runs from 12:30 PM. An interval longer than the hours, or a start
+outside them, is marked invalid on its field, so the browser won't submit it.
+
+On the play page `play_hours_controller.js` disables the Send button and says
+when the game opens, and changes an open page over at closing and opening
+time. The field stays usable, so a line can be written ahead.
+
+**render schedule** — *Serves: G-8.* (`R-20`, `R-166`, D-67). `ScheduleRenderer#render`:
 `[starts_at | anchor]` then `every <update_minutes> minutes [until <ends_at>]`.
+A game with **hours of play** gets two lines for each of the day's updates
+instead: its first time after `starts_at` or the anchor, and
+`every 24 hours [until <ends_at>]`.
 A repeating line repeats after the last single update, so nothing runs before
 `starts_at`. A game with no `starts_at` gets its creation minute as that first
 line (`GameProvisioner` passes `game.created_at` as the anchor); it is already
@@ -944,8 +980,9 @@ when they differ (`R-161`), and copies the config files of a game with no
 
 **edit schedule** — *Serves: G-8.* Write the game's schedule file to its
 config volume and store its copy (`GameConfig.write`), set
-`update_minutes` from its first `every N minutes` / `every N hours` line (nil
-if it has none), then `reload` on a deity session, show `xdump updates`, and,
+`update_minutes` from its first `every N minutes` / `every N hours` line, or
+the shortest gap between its daily times when it is written as **hours of
+play** are (nil if nothing repeats), then `reload` on a deity session, show `xdump updates`, and,
 for a running game, do **refresh status**'s reading and writing on that same
 session, so every play page's game clock shows the new next update at once.
 If that fails, `next_update_at` is cleared, so the next **refresh status** run
@@ -1406,9 +1443,11 @@ changes nothing. It finds:
   set to nil, so a holder died without releasing;
 - a running game whose `next_update_at` is more than
   `AdminAnomalies::UPDATE_GRACE` past, or whose `last_update_at` is older than
-  `AdminAnomalies::STALLED_INTERVALS` times its `update_minutes`;
+  `AdminAnomalies::STALLED_INTERVALS` times its `update_minutes`, plus the
+  nights those take in (`Game#time_for_updates`, D-91);
 - a running game whose `backup_uploaded_at` (or, before its first upload,
-  `set_up_at`) is older than `STALLED_INTERVALS` update intervals, at least
+  `set_up_at`) is older than `STALLED_INTERVALS` update intervals, nights
+  included as above, at least
   `AdminAnomalies::BACKUP_MINIMUM_WAIT`, with
   `AdminAnomalies::DEFAULT_UPDATE_INTERVAL` for a game with no
   `update_minutes`.
@@ -1459,7 +1498,7 @@ play page that D-56 doesn't list; they sit here beside the aids they appear with
 **game clock** — *Serves: G-4, G-5.* (`R-90`). A pane showing the turn, a
 live countdown to the next update, and how often updates come.
 ```
-render plays/_clock from games.turn, next_update_at, update_frequency   (no Empire call; D-28)
+render plays/_clock from games.turn, next_update_at, update_frequency, play_hours   (no Empire call; D-28)
 the browser counts down to next_update_at (countdown controller); past it: "updating…"
 GameStatusRefresher reads a turn or next_update_at different from the last reading, after commit
   → replace the pane (EmpireOutputBroadcast::CLOCK) on every country stream of the game
@@ -1903,7 +1942,7 @@ The code constant is the source. Refer to these by name.
 
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
-| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 120 min updates, 6 countries, 34 sectors per country, 240 min reminder | | a new game's defaults |
+| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 120 min updates, 6 countries, 34 sectors per country, open around the clock, 240 min reminder | | a new game's defaults |
 | `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
 | `GameOptions::ISLANDS_PER_COUNTRY` / `ISLAND_SIZE` | 2 / 2 | islands / sectors | the small islands in each country's share of land; its home island is the rest |
 | `GameOptions::MIN_SECTORS_PER_COUNTRY` | 6 | sectors | the least any game can have: a two-sector home island and the small islands |

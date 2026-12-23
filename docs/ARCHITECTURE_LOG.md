@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — A game can close for part of the day
+Every game ran around the clock, and players could give commands at any hour.
+A creator can now choose hours of play: no updates and no commands outside
+them (D-91, R-166 to R-169; closes #119).
+
 ### 2026-12-22 — New games update every 2 hours by default
 `GameOptions::DEFAULTS` had updates every 10 minutes; it now has 120. Games that
 already exist keep their own schedule.

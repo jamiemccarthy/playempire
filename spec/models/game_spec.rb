@@ -354,6 +354,18 @@ RSpec.describe Game, type: :model do
       expect(Game.update_minutes_in_schedule("2030-01-05 20:00\n")).to be_nil
       expect(Game.update_minutes_in_schedule("")).to be_nil
     end
+
+    # R-166
+    it "reads the gap between updates from the schedule of a game with hours of play" do
+      schedule = lambda do |minutes|
+        options = GameOptions.new(name: "alpha", opens_utc_hour: 13, closes_utc_hour: 3, update_minutes: minutes)
+        ScheduleRenderer.new(options, anchor: Time.utc(2027, 1, 5, 20)).render
+      end
+
+      expect([ 10, 60, 90, 420 ].map { |minutes| Game.update_minutes_in_schedule(schedule.call(minutes)) })
+        .to eq([ 10, 60, 90, 420 ])
+      expect(Game.update_minutes_in_schedule(schedule.call(840))).to eq(1440)
+    end
   end
 
   describe "update_minutes" do

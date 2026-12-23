@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { isOpen } from "play_hours"
 
 const MINUTE_MS = 60 * 1000
 // How long after each minute starts the text is rewritten. A chosen time is
@@ -17,7 +18,8 @@ const REFRESH_LAG_MS = 100
 // With minAheadMinutes or maxAheadMinutes set (the player's form), a time
 // outside them is marked invalid on the field, so the browser won't submit
 // the form, and the text says why. The server checks the same limits
-// (PlayerGameCreation::EARLIEST_START and LATEST_START).
+// (PlayerGameCreation::EARLIEST_START and LATEST_START). On either form, so is a
+// time outside the hours of play chosen above it (D-91).
 export default class extends Controller {
   static targets = ["input", "description"]
   static values = {
@@ -66,6 +68,8 @@ export default class extends Controller {
       problem = `Choose a time at least ${durationText(this.minAheadMinutesValue)} from now.`
     } else if (this.hasMaxAheadMinutesValue && aheadMinutes > this.maxAheadMinutesValue) {
       problem = `Choose a time at most ${durationText(this.maxAheadMinutesValue)} from now.`
+    } else if (!isOpen(start, this.hour("opens"), this.hour("closes"))) {
+      problem = "Choose a time during the hours of play."
     }
 
     this.inputTarget.setCustomValidity(problem)
@@ -76,6 +80,11 @@ export default class extends Controller {
     } else {
       delete this.descriptionTarget.dataset.state
     }
+  }
+
+  // One of the hours hours_slider_controller.js keeps in the form, in UTC.
+  hour(name) {
+    return Number(this.element.closest("form").querySelector(`[name$="[${name}_utc_hour]"]`).value)
   }
 }
 

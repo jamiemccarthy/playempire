@@ -23,6 +23,10 @@ class RoutePreviewsController < ApplicationController
 
   rescue_from EmpireGateway::Error, with: :no_route
 
+  # The preview is a command run because the player asked for a route, so it
+  # stops while the game is closed (D-91).
+  before_action -> { render json: { path: nil } unless @game.open_for_play? }
+
   # POST /games/:game_name/route_preview
   def create
     coordinates = %i[from_x from_y to_x to_y].map { |name| integer_param(name) }

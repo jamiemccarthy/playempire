@@ -32,7 +32,8 @@ is stopped, and time thins out on its own.
    evenings plus all weekend" cannot be written. It is econfig, so changing it
    needs a restart: `reload` re-reads the schedule, not econfig. Left empty,
    players can log in at any hour and only the schedule decides whether time
-   moves.
+   moves. Playempire leaves it empty always: a game with hours of play gets
+   them from its schedule and from the site refusing commands (D-91).
 3. **`turn off` / `turn on`** (deity, live). Sets `game_down`: non-deity
    countries are locked out and shown the message, deities still play. The
    message is read through the telegram editor, so it arrives as argument

@@ -744,8 +744,8 @@ effects of each level are in `references/diplomacy-and-communication.md`.
 ## Creating and ending a game
 
 Any signed-in player can create a game: "Create a game" on the games list
-opens the same choices an admin has (size, speed, start and end times,
-blitz, food), within limits the form states: at most 20 countries, a world
+opens the same choices an admin has (size, speed, hours of play, start and
+end times, blitz, food), within limits the form states: at most 20 countries, a world
 at most 128×128 with even sides, neither more than twice the other, and
 updates at least 10 minutes apart. The creator also chooses the land each
 country gets (34 sectors by default, mostly its home island). Moving the
@@ -766,6 +766,15 @@ it finishes it for everyone and frees the slot. A running game nobody gives a
 command in for 10 days ends by itself; its creator is mailed a warning at 7
 days, and one command from any player starts the count over. Rules and
 numbers: D-85 and D-90 in `docs/RATIONALE.md`.
+
+A game can have **hours of play**, shown on its page, in the games list and in
+the game clock in your own time zone. Outside them there are no updates and
+the page sends no commands, not even free ones; you can still read the
+transcript, map and other panes, write messages and use the forum. The day's
+last update comes at closing time, so spend BTUs and mobility before then: you
+can't act on that update's results until the game opens. The hours are
+fixed in UTC, so they shift by an hour on your clock when daylight saving time
+starts or ends (D-91).
 
 ## The play screen
 

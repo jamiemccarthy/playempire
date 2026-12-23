@@ -21,6 +21,10 @@
 #
 # Shapes 2 and 3 combine: if both starts_at and ends_at are set, the output is
 # the start time, then `every N minutes`, then `until <ends_at>`.
+#
+# A game open only part of the day (PlayHours, D-91) has none of those shapes.
+# Each of the day's updates gets two lines instead, its first time after the
+# game starts and `every 24 hours`, so nothing runs while the game is closed.
 class ScheduleRenderer
   attr_reader :options
 
@@ -30,6 +34,8 @@ class ScheduleRenderer
   end
 
   def render
+    return render_daily_updates unless options.play_hours.around_the_clock?
+
     lines = []
     if options.starts_at
       lines << format_time(options.starts_at)
@@ -37,14 +43,27 @@ class ScheduleRenderer
       lines << format_time(@anchor)
     end
 
-    every_line = "every #{options.update_minutes} minutes"
-    every_line += " until #{format_time(options.ends_at)}" if options.ends_at
-    lines << every_line
+    lines << repeating("#{options.update_minutes} minutes")
 
     lines.join("\n")
   end
 
   private
+
+  def render_daily_updates
+    times = options.play_hours.update_times(every_minutes: options.update_minutes,
+                                            after: options.starts_at || @anchor || Time.current)
+    times = times.select { |time| time <= options.ends_at } if options.ends_at
+    return "# The game ends before its first update." if times.empty?
+
+    times.flat_map { |time| [ format_time(time), repeating("24 hours") ] }.join("\n")
+  end
+
+  def repeating(interval)
+    line = "every #{interval}"
+    line += " until #{format_time(options.ends_at)}" if options.ends_at
+    line
+  end
 
   # Empire's schedule parser accepts ISO 8601 as "YYYY-MM-DD HH:MM" (see
   # doc/schedule), not Ruby's .iso8601 which produces "YYYY-MM-DDTHH:MM:SSZ".

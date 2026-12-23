@@ -17,7 +17,7 @@ RSpec.describe "The admin new-game form's time fields", type: :system do
 
   # R-108
   it "names the browser's zone in each label" do
-    expect(page).to have_css(".pe-zone-name", text: zone, exact_text: true, count: 2)
+    expect(page).to have_css(".pe-zone-name", text: zone, exact_text: true, count: 3)
     expect(page).to have_css("label", text: /starts at \(#{Regexp.escape(zone)}\)/i)
     expect(page).to have_css("label", text: /ends at \(#{Regexp.escape(zone)}\)/i)
     expect(find("#game_time_zone", visible: :hidden).value).to eq(zone)

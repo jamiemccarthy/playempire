@@ -17,7 +17,7 @@ RSpec.describe "A player creating and ending a game", type: :system do
     visit games_path
     click_link "Create a game"
 
-    expect(page).to have_css(".pe-zone-name", text: zone, exact_text: true, count: 2)
+    expect(page).to have_css(".pe-zone-name", text: zone, exact_text: true, count: 3)
     fill_in "Name", with: "weekend"
     fill_in "Number of countries", with: "4"
     page.execute_script("document.getElementById('game_starts_at').value = '#{3.days.from_now.in_time_zone(zone).strftime("%Y-%m-%dT%H:00")}'")

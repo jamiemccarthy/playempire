@@ -23,5 +23,11 @@
       <dt class="pe-label">Updates</dt>
       <dd><%= game.update_frequency %></dd>
     </div>
+    <% unless game.play_hours.around_the_clock? %>
+      <div>
+        <dt class="pe-label">Hours</dt>
+        <dd><%= play_hours_tag(game.play_hours) %></dd>
+      </div>
+    <% end %>
   </dl>
 </section>

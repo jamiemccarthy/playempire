@@ -9,6 +9,15 @@ module ApplicationHelper
     safe_join([ local_time_tag(time), " (#{relative_time_in_words(time)})" ])
   end
 
+  # A game's hours of play (PlayHours), "13:00 to 03:00 UTC", which the
+  # `local-hours` Stimulus controller rewrites into the viewer's own zone.
+  def play_hours_tag(play_hours)
+    utc = [ play_hours.opens, play_hours.closes ].map { |hour| format("%02d:00", hour) }
+    tag.span("#{utc.first} to #{utc.last} UTC",
+             data: { controller: "local-hours", local_hours_opens_value: play_hours.opens,
+                     local_hours_closes_value: play_hours.closes })
+  end
+
   # A time shown as UTC text that the `local-time` Stimulus controller
   # rewrites into the viewer's own zone; without JavaScript the UTC text stays.
   # format: :time shows only the time of day, to the second.

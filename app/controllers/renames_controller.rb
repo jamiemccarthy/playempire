@@ -9,6 +9,7 @@ class RenamesController < ApplicationController
   before_action :set_game
   before_action :enforce_feature_enabled
   before_action :set_country
+  before_action :refuse_while_closed, only: :create
 
   def new
   end
@@ -32,6 +33,13 @@ class RenamesController < ApplicationController
 
   def enforce_feature_enabled
     redirect_to game_play_path(@game) unless Flipper.enabled?(:f202608_country_rename)
+  end
+
+  # A rename changes the country in Empire, so it waits for the game to open (D-91).
+  def refuse_while_closed
+    return if @game.open_for_play?
+
+    redirect_to game_play_path(@game), alert: "The game is closed right now. Rename your country once it opens."
   end
 
   def set_country

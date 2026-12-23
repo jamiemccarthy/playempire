@@ -76,6 +76,7 @@
                 <%= game.status_in_words %>
                 · <%= game.world_shape %>
                 · <%= game.update_frequency %>
+                <% unless game.play_hours.around_the_clock? %>· <%= play_hours_tag(game.play_hours) %><% end %>
               </p>
               <p class="pe-games__detail">
                 <% if country %>

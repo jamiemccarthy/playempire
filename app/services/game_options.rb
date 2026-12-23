@@ -17,6 +17,8 @@ class GameOptions
     update_minutes: 120,
     num_countries: 6,
     sectors_per_country: 34,
+    opens_utc_hour: 0,
+    closes_utc_hour: 0,
     reminder_offset_minutes: 240
   }.freeze
 
@@ -39,7 +41,8 @@ class GameOptions
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
               :blitz, :uses_food, :update_minutes, :starts_at, :ends_at,
-              :num_countries, :sectors_per_country, :ending_rule, :reminder_offset_minutes
+              :num_countries, :sectors_per_country, :opens_utc_hour, :closes_utc_hour,
+              :ending_rule, :reminder_offset_minutes
 
   # Rebuilds options that were already checked when the game was created, as
   # GameProvisionJob does on each run. The start time is taken as stored: by
@@ -62,10 +65,15 @@ class GameOptions
     @ends_at = opts[:ends_at]
     @num_countries = opts.fetch(:num_countries, DEFAULTS[:num_countries])
     @sectors_per_country = opts.fetch(:sectors_per_country, DEFAULTS[:sectors_per_country])
+    @opens_utc_hour = opts.fetch(:opens_utc_hour, DEFAULTS[:opens_utc_hour])
+    @closes_utc_hour = opts.fetch(:closes_utc_hour, DEFAULTS[:closes_utc_hour])
     @ending_rule = opts[:ending_rule] || default_ending_rule
     @reminder_offset_minutes = opts.fetch(:reminder_offset_minutes, DEFAULTS[:reminder_offset_minutes])
     validate!
   end
+
+  # When the game is open each day (D-91).
+  def play_hours = PlayHours.new(opens: opens_utc_hour, closes: closes_utc_hour)
 
   # The EMPIRE_* env vars the container needs. The image's empire-backup reads
   # EMPIRE_BACKUP_KEEP, and econfig_content fills the econfig template from
@@ -116,6 +124,7 @@ class GameOptions
       max_btus: max_btus, blitz: blitz, uses_food: uses_food, update_minutes: update_minutes,
       starts_at: starts_at, ends_at: ends_at, num_countries: num_countries,
       sectors_per_country: sectors_per_country,
+      opens_utc_hour: opens_utc_hour, closes_utc_hour: closes_utc_hour,
       ending_rule: ending_rule, reminder_offset_minutes: reminder_offset_minutes
     }
   end
@@ -131,7 +140,7 @@ class GameOptions
       max_btus: max_btus,
       update_minutes: update_minutes,
       blitz: blitz,
-      settings: { "uses_food" => uses_food, "sectors_per_country" => sectors_per_country },
+      settings: settings,
       status: "pending",
       ending_rule: ending_rule,
       reminder_offset_minutes: reminder_offset_minutes
@@ -142,6 +151,15 @@ class GameOptions
   end
 
   private
+
+  # The hours are left out of a game open around the clock, which is what a
+  # game without them gets (Game#play_hours).
+  def settings
+    settings = { "uses_food" => uses_food, "sectors_per_country" => sectors_per_country }
+    return settings if play_hours.around_the_clock?
+
+    settings.merge("opens_utc_hour" => opens_utc_hour, "closes_utc_hour" => closes_utc_hour)
+  end
 
   # A start time no more than PAST_START_LIMIT ago becomes nil, which starts
   # the game as soon as setup finishes. Anything else is kept for validate!.
@@ -211,6 +229,8 @@ class GameOptions
       errors << "ends_at must be after starts_at (starts_at: #{starts_at.iso8601}, ends_at: #{ends_at.iso8601})"
     end
 
+    errors.concat(play_hours_errors)
+
     unless Game::ENDING_RULES.include?(ending_rule)
       errors << "ending_rule must be one of #{Game::ENDING_RULES.inspect} (got: #{ending_rule.inspect})"
     end
@@ -220,5 +240,25 @@ class GameOptions
     end
 
     raise Invalid, errors.join("; ") if errors.any?
+  end
+
+  # The form checks the same two rules as they are chosen
+  # (hours_slider_controller.js, start_time_controller.js).
+  def play_hours_errors
+    hours = { "opens_utc_hour" => opens_utc_hour, "closes_utc_hour" => closes_utc_hour }
+    bad = hours.reject { |_, hour| hour.is_a?(Integer) && PlayHours::HOURS.cover?(hour) }
+    return bad.map { |attr, hour| "#{attr} must be 0..23 (got: #{hour.inspect})" } if bad.any?
+    return [] if play_hours.around_the_clock?
+
+    errors = []
+    # Longer than this and updates couldn't come as often as the game says.
+    if update_minutes.is_a?(Integer) && update_minutes > play_hours.minutes
+      errors << "Minutes per update can be at most #{play_hours.minutes}, the minutes the game is open each day " \
+                "(got #{update_minutes})"
+    end
+    if starts_at.respond_to?(:iso8601) && !play_hours.open_at?(starts_at)
+      errors << "The start time must be during the hours of play"
+    end
+    errors
   end
 end

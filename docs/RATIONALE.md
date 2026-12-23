@@ -133,7 +133,7 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** `execute` makes the client read the file, and the script carries placeholder passwords. Fairland's capital choices exist only in that script, so Rails reads it from the game's data volume when the game is created, stores the coordinates as `planned_capitals`, and setup issues `add` and `newcap` with its own passwords. Reading it once, through the game's own volume, is what lets one gateway serve any number of games; a count other than the game's number of countries means the world isn't the one the options describe, and provisioning stops there. A country that can't log in is worse than none, so setup checks every one. There's no repair: a game nobody has joined has nothing worth saving, so a failure means rebuilding the world.
 
 ### D-23 A game's start is its schedule's first update — *Decided*
-- **Why:** Empire's schedule takes absolute times and repeats after them, so "starts Saturday 20:00" is a schedule line, and `starts_at` comes from the same option so they can't drift. Before the first update the world is frozen; players can still log in and look.
+- **Why:** Empire's schedule takes absolute times and repeats after them, so "starts Saturday 20:00" is a schedule line, and `starts_at` comes from the same option so they can't drift. Before the first update the world is frozen; players can still log in and look. In a game with hours of play (D-91) the first update is the first of the day's update times after the start.
 
 ### D-24 Players don't choose their country — *Decided*
 - **Alternatives:** a list to pick from.
@@ -156,7 +156,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-29 Games pause by spacing out updates, never by freezing the container — *Decided*
 - **Alternatives:** `docker pause`; `game_hours`.
-- **Why:** Empire derives the length of a time unit from the gap to the next update, so a distant update slows everything on its own. A frozen server silently skips any update more than 60 seconds late and drops every session. `game_hours` locks players out and needs a restart to change, so it's left empty: players can always log in and plan.
+- **Why:** Empire derives the length of a time unit from the gap to the next update, so a distant update slows everything on its own. A frozen server silently skips any update more than 60 seconds late and drops every session. `game_hours` would also refuse the site's own reads and needs a restart to change, so it's left empty, even for a game with hours of play (D-91).
 - **Evidence:** Read `src/server/update.c` (the "Missed the update!" branch).
 
 ### D-30 Endings are chosen when the game is created and recorded when they happen — *Decided*
@@ -254,6 +254,13 @@ C source (`~/Projects/empserver-docker`).
 - **Why the command journal is the clock:** it holds only lines a person sent. The keepalive and the pages' own reads aren't in it, so an open browser tab doesn't keep a game going. Neither does signing in or sending a site message.
 - **Why it isn't in `Game::ENDING_RULES`:** those are what a creator chooses between, and this applies to every game whichever they chose. The reason is recorded in `ending_reason`, like any other ending's.
 - **Alternatives:** mailing every player at 7 days, which could bring one back, at up to 20 mails a game against Brevo's daily cap; pausing an idle game rather than ending it, which frees the slot but leaves its players waiting on a world that may never move.
+
+### D-91 A game can be open only part of the day — *Decided*
+- **Decided by Jamie [D]:** outside its hours a game runs no updates and takes no command from a player, not even one that only reads. Staying up late to plan every move would otherwise be an unfair advantage. Players can still see their scrollback and the state of their page, and use messages and the forum. There is an update as the game closes and none as it opens. The hours are whole hours UTC, chosen on a 48-hour bar on which two handles can't be more than 24 hours apart.
+- **Proposed by Claude [P]:** the updates count back from closing time, which keeps that last one whatever the interval; an interval longer than the hours is refused; so is a start outside them; joining a game still works while it is closed, since a new player can't do anything until it opens; the command field stays usable, with only Send disabled.
+- **Why the site enforces it and Empire's `game_hours` stays empty:** `game_hours` ends every player session outside the hours (`may_play_now` in `src/lib/player/empdis.c`), and the map, nation and news panes are read on the player's own session because only that shows what the player may see (G-2). With it set, players couldn't see the state of their page while the game is closed. It also counts closing time itself as closed, which would drop the update there. Players reach Empire only through the site, so refusing their lines there is enough.
+- **Why fixed in UTC:** `every 24 hours` in Empire's schedule is a fixed length of time, so following daylight saving time would mean rewriting every such game's schedule twice a year.
+- **Alternatives:** `game_hours` with each player's panes saved as the game closes, which needs a read of every country in the moments after the last update and shows nothing when one fails; one `every N minutes` line with a `skip` for each update in the night, which has no end.
 
 ### D-39 The Empire image is public on ghcr.io — *Decided*
 - **Why:** the VM holds no long-lived registry credential (CLAUDE.md § Production topology), and a public package needs none. The GPL also wants the source offered; the image is built from a public repo.

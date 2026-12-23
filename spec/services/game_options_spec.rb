@@ -350,3 +350,40 @@ RSpec.describe GameOptions, "sectors per country", type: :service do
       .to raise_error(GameOptions::Invalid, /sectors_per_country must be at least 6/)
   end
 end
+
+# R-166
+RSpec.describe GameOptions, "hours of play", type: :service do
+  let(:hours) { { opens_utc_hour: 13, closes_utc_hour: 3 } }
+
+  it "go into the game's settings, and are left out for a game open around the clock" do
+    expect(GameOptions.new(name: "alpha", **hours).game_attributes[:settings])
+      .to include("opens_utc_hour" => 13, "closes_utc_hour" => 3)
+    expect(GameOptions.new(name: "alpha", opens_utc_hour: 5, closes_utc_hour: 5).game_attributes[:settings].keys)
+      .to contain_exactly("uses_food", "sectors_per_country")
+  end
+
+  it "survive the trip through the provisioning job's options" do
+    options = GameOptions.new(name: "alpha", **hours)
+
+    expect(ScheduleRenderer.new(GameOptions.restore(**options.to_h), anchor: Time.utc(2027, 1, 5)).render)
+      .to eq(ScheduleRenderer.new(options, anchor: Time.utc(2027, 1, 5)).render)
+  end
+
+  it "must be whole hours of the day" do
+    expect { GameOptions.new(name: "alpha", opens_utc_hour: 24, closes_utc_hour: -1) }
+      .to raise_error(GameOptions::Invalid, /opens_utc_hour must be 0..23.*closes_utc_hour must be 0..23/)
+  end
+
+  it "must be at least as long as the update interval" do
+    expect(GameOptions.new(name: "alpha", update_minutes: 840, **hours).update_minutes).to eq(840)
+    expect { GameOptions.new(name: "alpha", update_minutes: 841, **hours) }
+      .to raise_error(GameOptions::Invalid, /at most 840, the minutes the game is open each day/)
+  end
+
+  it "must cover the start time" do
+    tomorrow = 1.day.from_now.utc.beginning_of_day
+    expect(GameOptions.new(name: "alpha", starts_at: tomorrow + 13.hours, **hours).starts_at).to eq(tomorrow + 13.hours)
+    expect { GameOptions.new(name: "alpha", starts_at: tomorrow + 3.hours, **hours) }
+      .to raise_error(GameOptions::Invalid, /start time must be during the hours of play/)
+  end
+end

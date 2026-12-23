@@ -153,6 +153,15 @@ RSpec.describe AdminAnomalies, type: :service do
       expect(AdminAnomalies.all.first.message).to include("every 10 minutes")
     end
 
+    it "allows for the hours a game is closed" do
+      nightly = { update_minutes: 60, next_update_at: 5.minutes.from_now,
+                  settings: { "opens_utc_hour" => 13, "closes_utc_hour" => 3 } }
+      running(name: "overnight", last_update_at: 11.hours.ago, **nightly)
+      stalled = running(name: "stalled", last_update_at: 14.hours.ago, **nightly)
+
+      expect(AdminAnomalies.all.map(&:game)).to eq([ stalled ])
+    end
+
     it "says nothing of a game on time, within the grace period, or not running" do
       running(name: "ontime", update_minutes: 10, next_update_at: 5.minutes.from_now, last_update_at: 5.minutes.ago)
       running(name: "grace", next_update_at: (AdminAnomalies::UPDATE_GRACE - 1.minute).ago)

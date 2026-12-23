@@ -22,6 +22,11 @@
       <dt>Updates</dt>
       <dd><%= @game.update_frequency %></dd>
 
+      <% unless @game.play_hours.around_the_clock? %>
+        <dt>Hours of play</dt>
+        <dd><%= play_hours_tag(@game.play_hours) %></dd>
+      <% end %>
+
       <% if @game.starts_at %>
         <dt>Starts</dt>
         <dd><%= local_time_tag(@game.starts_at) %></dd>
