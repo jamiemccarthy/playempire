@@ -126,8 +126,11 @@ The repo carries its own skills under `.claude/skills/`, loaded on demand.
 
 ## License
 
-Play Empire is not offered under any license.
 Copyright © 2026 James R. McCarthy. All rights reserved.
+
+The source code is published so that people can read it. No license is granted
+to use, copy, modify or distribute it, except as GitHub's Terms of Service
+allow. Material from *Empire* remains under Empire's own license.
 
 *Empire* itself is a separate program under the GNU General Public License,
 version 3 or later. Its source, with the changes made for this site, is in

@@ -29,7 +29,7 @@ before changing documented behavior or filing an issue.
 
 ## Keep GPL material separate from this app
 
-Empire is under the GPL. Play Empire is not offered under any license. Keeping
+Empire is under the GPL. No license is granted for Play Empire (`LICENSE`). Keeping
 the two strictly separate is important, and D-2 in `docs/RATIONALE.md` is the
 full account: what came from Empire, where it is, and why.
 

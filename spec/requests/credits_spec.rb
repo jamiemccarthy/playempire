@@ -14,7 +14,7 @@ RSpec.describe "Credits", type: :request do
       expect(page).to have_text("Wolfpack Empire 4.4.1")
       expect(page).to have_link(href: "https://github.com/jamiemccarthy/empserver-docker")
       expect(page).to have_link("GNU General Public License", href: "https://www.gnu.org/licenses/gpl-3.0.html")
-      expect(page).to have_text("The rest is not offered under any license.", normalize_ws: true)
+      expect(page).to have_text("No license is granted for the rest.", normalize_ws: true)
     end
 
     it "opens every link to another site in a new tab" do
