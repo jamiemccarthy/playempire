@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — The site credits Empire's authors
+Nothing on the site but the manual's own History page said who made Empire. A
+credits page now does, linked from a footer and the manual's front page (D-93,
+R-172).
+
 ### 2026-12-22 — The play page's panes collapse
 The sidebar, map and sector inspector were always shown. Each can now be
 collapsed to a bar (D-92, R-171).

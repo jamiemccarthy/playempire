@@ -665,6 +665,22 @@ RSpec.describe "Playing a game", type: :system do
         expect(page).to have_no_css("dialog:modal")
       end
 
+      # R-172
+      it "shows the credits in the modal without leaving the play page" do
+        sign_in_as(user)
+        visit game_play_path(game)
+
+        within(page.find("h4", text: /command help/i).ancestor("section")) do
+          click_button "Open"
+        end
+        within("dialog:modal") { click_link "Credits and history" }
+        expect(page).to have_css("dialog:modal h1", text: "Credits and history")
+        expect(page).to have_current_path(game_play_path(game))
+
+        within("dialog:modal") { click_button "Back" }
+        expect(page).to have_css("dialog:modal h1", text: "Empire Manual")
+      end
+
       def manual_scroll_top
         page.evaluate_script("document.querySelector('dialog:modal .pe-modal__scroll').scrollTop")
       end

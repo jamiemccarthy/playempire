@@ -1368,6 +1368,13 @@ line is hidden. Pages take Empire's
 level, except where `ManualController::LEVEL_OVERRIDES` sets one (Kill is
 Expert: it is about the connection, not the game) (`R-119`).
 
+**credits page** — **[D]** *Serves: G-5.* (`R-172`, D-93). `CreditsController#show`:
+what Empire is, its history and lead authors, the version the games run with
+what was changed in it, and its license, now and before. Readable signed out.
+The footer of the games list, the forum's front page and the account page
+(`shared/_footer`) links to it, and so does the manual's front page. It uses
+the manual's Turbo frame, so from the Command help modal it opens in the modal.
+
 ### 4.9 Site gates and admin pages
 
 **launch gate** — *Serves: G-8.* `ApplicationController#enforce_launch_gate`.
@@ -2068,6 +2075,7 @@ The code constant is the source. Refer to these by name.
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
 | `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/slices/:id` | **see history** | snapshots, replay, slice image |
 | `GET /manual`, `/manual/:name` | anyone | **manual** |
+| `GET /credits` | anyone | **credits page** |
 | `/forum/...` | read: anyone; post: signed in | **post to the forum** |
 
 ### 7.2 Admin routes (`/admin`, 404 for non-admins)

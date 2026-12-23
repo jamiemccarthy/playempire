@@ -139,6 +139,9 @@ Rails.application.routes.draw do
   get "manual", to: "manual#index", as: :manual
   get "manual/:name", to: "manual#show", as: :manual_page
 
+  # Who made Empire, the version played here, and its license.
+  get "credits", to: "credits#show", as: :credits
+
   # Admin — requires a signed-in admin. Non-admins get 404.
   namespace :admin do
     root "dashboard#index", as: :root

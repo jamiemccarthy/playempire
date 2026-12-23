@@ -271,6 +271,12 @@ C source (`~/Projects/empserver-docker`).
 ### D-39 The Empire image is public on ghcr.io — *Decided*
 - **Why:** the VM holds no long-lived registry credential (CLAUDE.md § Production topology), and a public package needs none. The GPL also wants the source offered; the image is built from a public repo.
 
+### D-93 The site credits Empire's authors on a page of its own — *Decided*
+- **Decided by Jamie [D]:** a static page describes Empire, names the most important people in its history, and gives the version played here and its license. The games list, forum and account page link to it from a footer, and the manual's front page links to it.
+- **Why:** the game is the work of many people over fifty years, and a player who arrives through this site would otherwise not learn that. The GPL also wants the changes and the source pointed out.
+- **Where the facts come from:** Empire's `CREDITS`, `README` and `info/History.t`, its git log for the license changes, and the Wolfpack project's timeline (empserver.sourceforge.net/history.html, read 2026-12-22). Where they disagree on whether Langston gave Pare the source, the page follows the timeline, which cites its sources; `CREDITS` says he didn't.
+- **Upkeep:** the version is written into the page, so moving the games to another Empire release means editing it.
+
 ## Communication
 
 ### D-40 Player-written text moves into Rails; game mechanics stay in Empire — *Decided*

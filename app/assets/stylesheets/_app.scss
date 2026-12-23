@@ -1367,6 +1367,19 @@ textarea {
   form { margin: 0; }
 }
 
+// The line at the foot of a page (shared/_footer).
+.pe-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pe-space-2) var(--pe-space-4);
+  padding-top: var(--pe-space-3);
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+}
+
 // ── The games list ────────────────────────────────────────────────────────
 
 .pe-games {
@@ -2083,6 +2096,25 @@ textarea {
 
   code {
     font-family: var(--pe-font-mono);
+  }
+}
+
+// Empire's history on the credits page: years beside what happened, stacked
+// on a narrow screen.
+.pe-credits__history {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--pe-space-3) var(--pe-space-6);
+  margin: 0 0 var(--pe-space-6);
+
+  dt { color: var(--pe-text-secondary); }
+  dd { margin: 0; }
+
+  @media (max-width: 48rem) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pe-space-1);
+
+    dd { margin-bottom: var(--pe-space-3); }
   }
 }
 

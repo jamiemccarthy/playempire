@@ -1,0 +1,149 @@
+<% content_for :title, "Credits and history — Playempire" %>
+
+<div class="pe-chart-ground" aria-hidden="true"></div>
+
+<main class="pe-page pe-manual">
+  <%= render authenticated? ? "shared/masthead" : "manual/masthead" %>
+
+  <%# The manual's frame, so the play page's Command help modal can show this
+      page too (manual/index.html.erb). Links to other sites open a new tab:
+      followed from the modal, they would otherwise replace the game. %>
+  <%= turbo_frame_tag "manual-modal", target: "_top" do %>
+  <article class="pe-manual__page">
+    <p class="pe-label">About &middot; <%= link_to "Manual", manual_path, class: "pe-link-nav" %></p>
+
+    <h1>Credits and history</h1>
+
+    <p class="pe-manual__summary">
+      Playempire runs Wolfpack Empire, a game that many people have written,
+      rewritten and looked after for more than fifty years.
+    </p>
+
+    <div class="pe-manual__body">
+      <h2>What Empire is</h2>
+      <p>
+        Empire is a multiplayer strategy game of economy, exploration,
+        diplomacy and war. Each player runs a country on a shared map of
+        hexagonal sectors: deciding what each sector produces, moving goods to
+        where they are needed, and building armies, ships and planes. The
+        world moves forward at each update, whether or not anyone is signed in.
+      </p>
+      <p>
+        Playempire is a website for playing it. The rules, and the result of
+        every command, come from the Empire server.
+      </p>
+
+      <h2>History</h2>
+      <dl class="pe-credits__history">
+        <dt>1972–74</dt>
+        <dd>
+          <strong>Peter Langston</strong> writes the first Empire at Evergreen
+          State College, taking the name from a board game played at Reed
+          College. <strong>Ben Norton</strong>, <strong>Chuck Douglas</strong>,
+          <strong>Mike Rainwater</strong> and others contribute.
+        </dd>
+
+        <dt>By 1978</dt>
+        <dd>
+          Langston rewrites the game in C. It spreads as PSL Empire, without its
+          source code.
+        </dd>
+
+        <dt>1985–86</dt>
+        <dd>
+          <strong>Dave Pare</strong>, at the University of California, San
+          Diego, sets out to reverse-engineer the game with the help of a
+          decompiler by <strong>Jim Reuter</strong>, and Langston then gives
+          him the source. The result is UCSD Empire, followed by BSD Empire,
+          with a hexagonal map, planes and updates at fixed times.
+          <strong>David Muir Sharnoff</strong> manages the source and gets it
+          released.
+        </dd>
+
+        <dt>Late 1980s</dt>
+        <dd>
+          <strong>Jeff Bailey</strong> leads the Kent State University version,
+          which lets whoever runs a game configure much more of it.
+        </dd>
+
+        <dt>1992–93</dt>
+        <dd><strong>Thomas Ruschak</strong> adds land units and missions in Chainsaw Empire.</dd>
+
+        <dt>1995</dt>
+        <dd>
+          Pare releases Empire 2. <strong>Ken Stevens</strong> takes it on
+          through Empire 3, rewriting combat and much of the documentation.
+        </dd>
+
+        <dt>1996</dt>
+        <dd>
+          A group of players led by <strong>Steve McClure</strong> forms the
+          Wolfpack project and releases Empire 4.
+        </dd>
+
+        <dt>1998</dt>
+        <dd>Empire 4.2 is the first version under the GNU General Public License.</dd>
+
+        <dt>2000–03</dt>
+        <dd><strong>Jim Simons</strong>, then <strong>Geoff Cashman</strong>, lead the Wolfpack.</dd>
+
+        <dt>2004 on</dt>
+        <dd>
+          <strong>Markus Armbruster</strong> takes over technical leadership,
+          through Empire 4.3 (2006) and 4.4 (2017).
+          <strong>Ron Koenderink</strong> brings the server to Windows.
+        </dd>
+      </dl>
+      <p>
+        Many more people wrote code, tested, and ran games. Empire's
+        <a href="https://github.com/jamiemccarthy/empserver-docker/blob/main/CREDITS" target="_blank" rel="noopener">CREDITS file</a>
+        names them, the manual has
+        <%= link_to "what each version changed", manual_page_path("history") %>,
+        and the Wolfpack project keeps
+        <a href="https://empserver.sourceforge.net/history.html" target="_blank" rel="noopener">a more detailed timeline</a>.
+      </p>
+      <p>
+        Walter Bright's Empire, also from the 1970s, is a different game that
+        was developed independently.
+      </p>
+
+      <h2>The version played here</h2>
+      <p>
+        Games here run Wolfpack Empire 4.4.1, released in February 2021, with
+        changes by Jamie McCarthy: edits to the help pages, new wording for
+        some of the server's messages, and packaging to run it in Docker. The
+        changes don't alter the rules. The complete source is at
+        <a href="https://github.com/jamiemccarthy/empserver-docker" target="_blank" rel="noopener">github.com/jamiemccarthy/empserver-docker</a>,
+        and the original is at
+        <a href="https://sourceforge.net/projects/empserver/" target="_blank" rel="noopener">the Wolfpack project's SourceForge page</a>.
+      </p>
+
+      <h2>License</h2>
+      <p>
+        Empire is copyright © 1986–2021 Dave Pare, Jeff Bailey, Thomas Ruschak,
+        Ken Stevens, Steve McClure and Markus Armbruster. It is free software:
+        you can redistribute it and change it under the terms of the
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License</a>,
+        version 3 or any later version. It comes with no warranty. The changes
+        made for Playempire are under the same license, and so are Empire's
+        help pages, which this site's manual is generated from.
+      </p>
+      <p>Earlier versions had other terms:</p>
+      <ul>
+        <li>Langston's Empire was distributed without its source code.</li>
+        <li>
+          From UCSD Empire until 1998 the source was shared freely, but
+          without a formal license.
+        </li>
+        <li>From 4.2 in 1998 it was under the GNU General Public License, version 2 or later.</li>
+        <li>Version 3 or later has applied since 4.3.27, in 2011.</li>
+      </ul>
+      <p>
+        The source also includes a thread library by Stephen Crane, under the
+        GNU Library General Public License, and a random number generator by
+        Makoto Matsumoto and Takuji Nishimura, under a BSD license.
+      </p>
+    </div>
+  </article>
+  <% end %>
+</main>
