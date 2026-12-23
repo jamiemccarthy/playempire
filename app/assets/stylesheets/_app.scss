@@ -2141,7 +2141,9 @@ textarea {
   margin: var(--pe-space-6) 0 0;
   padding-top: var(--pe-space-3);
   border-top: var(--pe-line-width) solid var(--pe-line-hairline);
-  font-size: var(--pe-text-sm);
+  // As wide as the page: the site's 64ch limit is narrower in text this small.
+  max-width: none;
+  font-size: var(--pe-text-xs);
   color: var(--pe-text-secondary);
 }
 
