@@ -19,6 +19,8 @@ RSpec.describe Empire::NationView do
   # `describe` block to the top-level `Object::FOO`, lexically, not to the
   # example group — so a same-named constant in another spec file would
   # silently win depending on load order. A method scopes it to this group.
+  #
+  # The two ship types in ship_chr.txt are made up (D-2).
   def routes
     FixtureXdumpRunner::ROUTES.merge(
       "xdump meta ship" => "meta_ship.txt",
@@ -83,7 +85,7 @@ RSpec.describe Empire::NationView do
 
       expect(ships.size).to eq(1)
       expect(ships.first).to include(uid: 1, owner: 1, xloc: 16, yloc: 8, type: 0,
-                                     type_name: "fb   fishing boat", name: "Nellie")
+                                     type_name: "skf  skiff", name: "Nellie")
     end
 
     # R-97
@@ -96,10 +98,10 @@ RSpec.describe Empire::NationView do
       SHIP
       allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
 
-      frigate, fishing_boat = described_class.fetch(session)[:ships]
+      cog, skiff = described_class.fetch(session)[:ships]
 
-      expect(frigate).to include(type_name: "frg  frigate", type_flags: [ "semi-land" ], type_frnge: 1)
-      expect(fishing_boat).to include(type_flags: [ "fish", "canal" ], type_frnge: 0)
+      expect(cog).to include(type_name: "cog  cog", type_flags: [ "semi-land" ], type_frnge: 1)
+      expect(skiff).to include(type_flags: [ "fish", "canal" ], type_frnge: 0)
     end
 
     # R-95
@@ -111,12 +113,12 @@ RSpec.describe Empire::NationView do
       SHIP
       allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
 
-      frigate = described_class.fetch(session)[:ships].first
+      cog = described_class.fetch(session)[:ships].first
 
-      expect(frigate.fetch(:type_stats)).to eq(
+      expect(cog.fetch(:type_stats)).to eq(
         nplanes: 0, nchoppers: 0, nxlight: 1, nland: 2,
-        capacity: { civil: 0, milit: 60, shell: 10, gun: 2, petrol: 0, iron: 0, dust: 0, bar: 0,
-                    food: 60, oil: 0, lcm: 0, hcm: 0, uw: 0, rad: 0 }
+        capacity: { civil: 0, milit: 25, shell: 8, gun: 3, petrol: 0, iron: 0, dust: 0, bar: 0,
+                    food: 35, oil: 0, lcm: 0, hcm: 0, uw: 0, rad: 0 }
       )
     end
 
@@ -126,8 +128,8 @@ RSpec.describe Empire::NationView do
       let(:sstat) do
         <<~SSTAT
           shp#              ship-type    x,y    eff  tech def spd vis rng fir
-             1 frg  frigate             16,8    100%   50  50  27  25   2   3
-          1024 fb   fishing boat       -16,-8    20%    0  10  10  15   0   0
+             1 cog  cog                 16,8    100%   50  50  27  25   2   3
+          1024 skf  skiff              -16,-8    20%    0  10  10  15   0   0
           2 ships
         SSTAT
       end
@@ -160,10 +162,10 @@ RSpec.describe Empire::NationView do
       SHIP
       allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
 
-      prize, fishing_boat = described_class.fetch(session)[:ships]
+      prize, skiff = described_class.fetch(session)[:ships]
 
       expect(prize).to include(uid: 1, type: 9, name: "Prize", type_name: nil, type_flags: nil, type_frnge: nil)
-      expect(fishing_boat).to include(type_name: "fb   fishing boat")
+      expect(skiff).to include(type_name: "skf  skiff")
     end
   end
 

@@ -1,5 +1,8 @@
 # A Catalog runner backed by real `xdump` output captured from the dev
-# server (spec/fixtures/empire/xdump/), instead of a live Session. Routes are
+# server (spec/fixtures/empire/xdump/), instead of a live Session. The tables
+# that hold Empire's own text and figures are made up in the same layout:
+# sect_chr (with the real numbers, names and map characters of the sector types
+# specs use), ship_chr, news_chr and page_headings (D-2). Routes are
 # keyed by the exact command Catalog issues, so a Catalog bug that asks for
 # something unexpected fails loudly rather than silently reading the wrong
 # fixture.

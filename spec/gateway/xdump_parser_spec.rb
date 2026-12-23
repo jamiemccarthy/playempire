@@ -39,8 +39,8 @@ RSpec.describe Empire::Xdump::Parser do
     dump = described_class.parse(fixture("sect_chr.txt"))
 
     mountain = dump.records.find { |record| record[1] == "mountain" }
-    expect(mountain[6]).to eq(2.4)
-    expect(mountain[7]).to eq(1.2)
+    expect(mountain[6]).to eq(3.5)
+    expect(mountain[7]).to eq(1.25)
   end
 
   it "parses a negative integer distinctly from a negative float" do

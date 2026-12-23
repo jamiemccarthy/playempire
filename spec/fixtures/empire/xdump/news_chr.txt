@@ -1,0 +1,5 @@
+XDUMP news-chr 1792549942
+4 "writes\040to\040%s" "has\040a\040letter\040for\040%s" 1 1
+15 "opens\040its\040borders" "is\040open\040to\040visitors" 0 1
+28 "quarrels\040with\040%s" "is\040no\040friend\040of\040%s" -3 2
+/3

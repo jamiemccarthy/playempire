@@ -236,7 +236,11 @@ lines it refuses, and `empire_commands_spec.rb` records what a player sees.
   (`DeitySession.open`), as before.
 - Specs below the gateway's HTTP face (`spec/gateway/`) already replay real
   server text: `ScriptedConnection` and `FixtureXdumpRunner` with
-  `spec/fixtures/empire/xdump/`, which was captured from a dev server.
+  `spec/fixtures/empire/xdump/`, which was captured from a dev server. The
+  tables that would hold Empire's own text or figures (`sect_chr`, `ship_chr`,
+  `news_chr`, `page_headings`) are made up in the same layout. Don't replace
+  them with captures, and don't record a command whose output is mostly
+  Empire's text, such as `version`, `info` or `show` (D-2).
 
 Check that a new recorded spec can fail. Break the code the smallest way the
 spec claims to catch (send `xdump game` instead of `xdump game *`, or skip a

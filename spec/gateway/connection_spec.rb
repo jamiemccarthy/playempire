@@ -1,12 +1,14 @@
 require "socket"
 require_relative "../../gateway/lib/empire"
 
-# These run against a local TCP server replaying bytes captured from a real
-# Empire 4.4.1 session, so the framing is tested against what the server
-# actually sends rather than against what this codebase believes it sends.
+# These run against a local TCP server replaying a login captured from a real
+# Empire 4.4.1 server, so the framing is tested against what the server
+# actually sends rather than against what this codebase believes it sends. The
+# output of the one command in it is made up, since Empire's own text isn't
+# kept here (D-2).
 RSpec.describe Empire::Connection do
   let(:captured_session) do
-    File.binread(File.expand_path("../fixtures/empire/login-and-version.bin", __dir__))
+    File.binread(File.expand_path("../fixtures/empire/login-and-command.bin", __dir__))
   end
 
   # Serves `payload` to one client, records what the client sends, then closes.
@@ -41,6 +43,8 @@ RSpec.describe Empire::Connection do
       expect(lines.first.name).to eq(:init)
       expect(lines.first.text).to eq("Empire server ready")
       expect(lines.map(&:name)).to include(:cmdok, :data, :prompt, :exit)
+      # A prompt's text in the middle of a line of output is not a prompt.
+      expect(lines.count { |line| line.name == :prompt }).to eq(2)
     end
   end
 
