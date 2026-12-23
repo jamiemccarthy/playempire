@@ -27,6 +27,30 @@ Cite their IDs (`D-13`, `R-42`), never section numbers. **Bugs and gaps go to
 GitHub issues**, not notes or TODO comments. Load the `design-docs` skill
 before changing documented behavior or filing an issue.
 
+## Keep GPL material separate from this app
+
+Empire is under the GPL. Play Empire is not offered under any license. Keeping
+the two strictly separate is important, and D-2 in `docs/RATIONALE.md` is the
+full account: what came from Empire, where it is, and why.
+
+- **Don't copy, translate or closely adapt Empire's source** (C code, headers,
+  cost tables, formulas, text) into this repository, in any language. Reading
+  it to learn how the server behaves is fine; then write our own code for what
+  the site needs.
+- **Ask the running server instead** of working out its answer here, through
+  the gateway. Where the app needs data from Empire's source, generate it at
+  build time into a file git ignores, as `command_table:generate` does.
+- **Be strictest with JavaScript.** Pages and scripts sent to browsers are
+  copies handed out, which is when the GPL's terms apply, and one adapted
+  script could be argued to reach every script that imports it.
+- **If something seems to need Empire's material, stop and ask Jamie.** The
+  few exceptions are listed in D-2. A new one is added there, carries Empire's
+  copyright and license notice, and is named on the credits page if browsers
+  receive it.
+
+Changes to Empire itself go in the public empserver-docker repository, which is
+under the GPL.
+
 ## Project environment
 
 - Ruby 4.0.10 via rbenv; development host is macOS on arm64
@@ -464,6 +488,7 @@ The few items that don't fit any of the above:
 
 - Dev DB connects via TCP (`host: localhost`), not Unix socket — Docker Postgres has no socket at `/tmp`.
 - `.env` file required: `cp .env.example .env` (gitignored; see `.env.example` for vars).
+- `config/empire/command_table.json` is generated from the public empserver-docker repository and gitignored, because it is GPL material (D-2); the app doesn't boot without it. `bin/setup` makes it. Run `bin/rails command_table:generate` again after changing `GameContainers::Docker::PRODUCTION_IMAGE`.
 - `.mcp.json` is project-scoped and gitignored. Copy `.mcp.json.example` if MCP servers aren't configured.
 - Never edit a file in place with `ruby -i` (or `ruby -pi`, `-0pi`, and so on). Ruby empties the file before the script runs, so if the script raises, the file is left empty or cut short, and only a git commit or a backup can bring the contents back. Use the Edit tool. For a scripted edit, read the file, build the new text, check it, and only then write it back (`File.write`, or Python's `open(f, "w")`). Checked 2026-10-04 on Ruby 4.0.5: `perl -i` and macOS `sed -i ''` left the original intact when the script failed.
 - CI runs its checks in `RAILS_ENV=test`, apart from the `lint` job's class-loading check (development). A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "CI runs its checks in `RAILS_ENV=test`".

@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-# Parses empmod.c to extract the Empire command table.
-# Used by the command_table:generate rake task, and by the spec that checks
-# the committed table still matches the source it names.
+# Reads the list of commands out of Empire's empmod.c, for the
+# command_table:generate rake task.
 module EmpireCommands
   class EmpmodParser
     PERMIT_NAMES = {
@@ -44,58 +43,6 @@ module EmpireCommands
       end
 
       entries
-    end
-
-    # Generates the Ruby source text for command_table.rb.
-    def self.generate_ruby(commands, upstream_commit)
-      lines = []
-      lines << "# Generated from empserver src/lib/player/empmod.c. Do not edit."
-      lines << "# Run `bin/rails command_table:generate` to regenerate."
-      lines << "# Upstream commit: #{upstream_commit}"
-      lines << ""
-      lines << "module EmpireCommands"
-      lines << "  module CommandTable"
-      lines << "    PERMIT_BITS = {"
-      lines << "      NONVIS: 1,"
-      lines << "      SANCT: 2,"
-      lines << "      NORM: 4,"
-      lines << "      GOD: 8,"
-      lines << "      TESTING: 16,"
-      lines << "      EXEC: 32,"
-      lines << "      CAP: 64,"
-      lines << "      MONEY: 128"
-      lines << "    }.freeze"
-      lines << ""
-      lines << "    Command = Struct.new(:name, :form, :cost, :c_modifier, :permit_bits, keyword_init: true) do"
-      lines << "      def permit_mask"
-      lines << "        permit_bits.sum { |bit| PERMIT_BITS.fetch(bit) }"
-      lines << "      end"
-      lines << ""
-      lines << "      def testing?"
-      lines << "        permit_bits.include?(:TESTING)"
-      lines << "      end"
-      lines << "    end"
-      lines << ""
-      lines << "    ALL = ["
-
-      commands.each_with_index do |cmd, idx|
-        bits_str = cmd[:permit_bits].map(&:inspect).join(", ")
-        permit_bits_str = bits_str.empty? ? "[]" : "[ #{bits_str} ]"
-        lines << "      Command.new("
-        lines << "        name: #{cmd[:name].inspect},"
-        lines << "        form: #{cmd[:form].inspect},"
-        lines << "        cost: #{cmd[:cost]},"
-        lines << "        c_modifier: #{cmd[:c_modifier]},"
-        lines << "        permit_bits: #{permit_bits_str}"
-        lines << "      )#{idx < commands.length - 1 ? "," : ""}"
-      end
-
-      lines << "    ].freeze"
-      lines << "  end"
-      lines << "end"
-      lines << ""
-
-      lines.join("\n")
     end
 
     private

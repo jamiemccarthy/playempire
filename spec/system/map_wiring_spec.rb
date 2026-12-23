@@ -279,61 +279,6 @@ RSpec.describe "Map and command line wiring", type: :system do
     end
   end
 
-  describe "estimating what a typed route costs in mobility" do
-    # The capital at 100% packs civilians ten to a unit of weight
-    # (item.config), so 100 civilians weigh 10. Entering the wilderness costs
-    # 0.4 a unit and the mountain 2.4 (sect.config at 0% efficiency).
-    before do
-      stub_map([
-        { "x" => 0, "y" => 0, "char" => "c", "tier" => "owned",
-          "sect" => { "effic" => 100, "road" => 0, "mobil" => 20, "civil" => 1000 } },
-        { "x" => 1, "y" => -1, "char" => "-", "tier" => "owned",
-          "sect" => { "effic" => 0, "road" => 0, "mobil" => 0, "civil" => 0 } },
-        { "x" => 2, "y" => -2, "char" => "^", "tier" => "owned",
-          "sect" => { "effic" => 0, "road" => 0, "mobil" => 0, "civil" => 0 } },
-        { "x" => 1, "y" => 1, "char" => "-", "tier" => "sighted", "sect" => nil }
-      ])
-      sign_in_and_visit
-      expect(page).to have_css("td[data-x='0'][data-y='0']")
-    end
-
-    it "shows the cost against the start sector's mobility" do
-      type_command("move c 0,0 100 u")
-
-      expect(page).to have_css(".pe-cmdhelp__mobility",
-                               text: "This route uses about 4 of the 20 mobility in 0,0.")
-      expect(page).to have_no_css(".pe-map__route--blocked", visible: :all)
-    end
-
-    it "refuses the step the start sector hasn't the mobility for" do
-      type_command("move c 0,0 100 uu")
-
-      expect(page).to have_css(".pe-cmdhelp__problem",
-                               text: "not enough mobility: entering 2,-2 costs about 24, and about 16 is left")
-      expect(page).to have_css("svg.pe-map__path .pe-map__route-refused", visible: :all)
-      expect(page).to have_no_css(".pe-cmdhelp__mobility")
-    end
-
-    it "shows no cost for a route refused for another reason" do
-      type_command("move c 0,0 100 n")
-
-      expect(page).to have_css(".pe-cmdhelp__problem", text: /1,1 isn't yours/)
-      expect(page).to have_no_css(".pe-cmdhelp__mobility")
-    end
-
-    # move moves what the sector holds when asked for more; test prices the
-    # amount asked for.
-    it "prices a move of more than the sector holds at what it holds" do
-      type_command("move c 0,0 5000 u")
-      expect(page).to have_css(".pe-cmdhelp__problem",
-                               text: "not enough mobility: entering 1,-1 costs about 40, and about 20 is left")
-
-      type_command("test c 0,0 5000 u")
-      expect(page).to have_css(".pe-cmdhelp__problem",
-                               text: "not enough mobility: entering 1,-1 costs about 200, and about 20 is left")
-    end
-  end
-
   # R-65
   describe "click-to-fill" do
     it "inserts a coordinate into the command input when the current argument is a sector" do

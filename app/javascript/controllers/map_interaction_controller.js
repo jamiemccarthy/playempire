@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
 import { DIRECTIONS, walkRoute, parseCoordinates, routeBlock, stepBetween } from "empire_directions"
-import { routeMobility } from "empire_mobility"
 import { pageCommandHelp } from "command_line_help"
 import { sailable, seaRoute } from "sea_route"
 
@@ -191,21 +190,11 @@ export default class extends Controller {
 
   // Tells the command help pane whether the typed route has a step the server
   // would refuse, so it can mark the route argument the way it marks any
-  // other bad argument, and what the route will cost in mobility. Sent for
-  // every change, so a fixed route clears it.
+  // other bad argument. Sent for every change, so a fixed route clears it.
   announceRoute(text, route) {
     const block = route?.block
-    const mobility = route?.mobility
     document.dispatchEvent(new CustomEvent("map:route", {
-      detail: {
-        text,
-        problem: block ? block.reason : null,
-        // A route with a refused step costs nothing, since it won't be taken
-        // as typed.
-        mobility: mobility && !block
-          ? { cost: mobility.cost, available: mobility.mobility, from: mobility.from, partial: mobility.partial }
-          : null
-      }
+      detail: { text, problem: block ? block.reason : null }
     }))
   }
 
@@ -248,13 +237,10 @@ export default class extends Controller {
     const points = walkRoute(origin.x, origin.y, route.letters, this.world())
     if (points.length < 2) return null
 
-    const sectorAt = (x, y) => this.sectorAt(x, y)
-    let block = routeBlock(points, this.routeCommand, sectorAt)
-    const mobility = this.routeMobility(text, origin, points, block, sectorAt)
-    if (mobility?.block) block = mobility.block
+    const block = routeBlock(points, this.routeCommand, (x, y) => this.sectorAt(x, y))
     this.drawPath(points, block)
     if (follow) this.keepInView(points)
-    return { block, mobility }
+    return { block }
   }
 
   // The typed word in the path argument's position, when it is all direction
@@ -267,29 +253,9 @@ export default class extends Controller {
     return { letters: word[0], start: word.index }
   }
 
-  // The mobility estimate for a commodity route typed in full on the command
-  // line (`move ITEM SECT NUM PATH`; test and explore take the same order),
-  // with the route starting at the typed sector. Null for anything else.
-  routeMobility(text, origin, points, block, sectorAt) {
-    if (!["move", "test", "explore"].includes(this.routeCommand)) return null
-
-    const words = text.trim().split(/\s+/)
-    const start = words[2]?.match(/^(-?\d+),(-?\d+)$/)
-    if (!start || Number(start[1]) !== origin.x || Number(start[2]) !== origin.y) return null
-    // Empire reads the item by its first letter and the amount with atoi.
-    const amount = parseInt(words[3], 10)
-    if (!words[1] || Number.isNaN(amount)) return null
-
-    return routeMobility({
-      points, command: this.routeCommand, item: words[1][0], amount,
-      stopAt: block ? block.index : null, sectorAt
-    })
-  }
-
   // What the route check needs to know about a sector, read off the map cell:
   // its terrain letter, whether the player owns it, and for an owned sector
-  // the figures the mobility estimate uses (maps_helper.rb,
-  // map_cell_sector_json). Null for a sector the map has no cell for, or
+  // its figures (maps_helper.rb, map_cell_sector_json). Null for a sector the map has no cell for, or
   // shows nothing in.
   sectorAt(x, y) {
     const cell = this.cellAt(x, y)

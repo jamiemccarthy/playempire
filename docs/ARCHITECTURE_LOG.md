@@ -12,6 +12,23 @@ current should cite them.
 
 ---
 
+### 2026-12-23 — Empire's command list comes from its own repository
+`lib/empire_commands/command_table.rb` was generated from Empire's source and
+committed. The list is now a data file git ignores, made at setup, in CI and in
+the Docker build from the empserver-docker commit the games run (D-2, D-45).
+
+### 2026-12-23 — The play page stops estimating mobility
+The map worked out what a typed `move`, `test` or `explore` would cost, in
+JavaScript adapted from Empire's move code, and marked the step the starting
+sector couldn't afford. That code is gone (D-2, D-48); #120 would ask Empire
+instead.
+
+### 2026-12-23 — Manual pages carry their license
+The manual's pages named neither their authors nor their license, and the
+credits page didn't say that the website isn't under Empire's. Both now do
+(R-172, R-173), and the license is served at `/gpl-3.0.txt`. D-2 called the
+manual the only content here that came from Empire; it now lists the rest.
+
 ### 2026-12-22 — The site credits Empire's authors
 Nothing on the site but the manual's own History page said who made Empire. A
 credits page now does, linked from a footer and the manual's front page (D-93,

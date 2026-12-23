@@ -4,36 +4,17 @@ require "rails_helper"
 require Rails.root.join("game_containers/lib/game_containers").to_s
 
 require_relative "../../../lib/empire_commands/command_table"
-require_relative "../../../lib/empire_commands/empmod_parser"
 
 # R-57
 RSpec.describe EmpireCommands::CommandTable do
-  # A copy of src/lib/player/empmod.c, written by `bin/rails
-  # command_table:generate` alongside the table it generates.
-  def source = Rails.root.join("spec/fixtures/empserver/empmod.c").read
-  def table_path = Rails.root.join("lib/empire_commands/command_table.rb")
-
-  def table_commit
-    table_path.read[/^# Upstream commit: (\h{40})$/, 1]
-  end
-
-  it "is exactly what the generator produces from the copied source" do
-    commands = EmpireCommands::EmpmodParser.new(source).parse
-
-    expect(EmpireCommands::EmpmodParser.generate_ruby(commands, table_commit)).to eq(table_path.read)
-  end
-
   it "was generated from the same commit as the server image the app deploys" do
-    expect(table_commit).not_to be_nil
-    expect(GameContainers::Docker::PRODUCTION_IMAGE).to end_with(":sha-#{table_commit}")
+    expect(GameContainers::Docker::PRODUCTION_IMAGE).to end_with(":sha-#{described_class::SOURCE_COMMIT}"),
+      "run `bin/rails command_table:generate`"
   end
 
-  it "holds one command per entry in the source's command array" do
-    entry_count = source.lines.count { |line| line.start_with?('    {"') }
-
-    expect(entry_count).to eq(183)
-    expect(described_class::ALL.size).to eq(entry_count)
-    expect(described_class::ALL.map(&:name).uniq.size).to eq(entry_count)
+  it "holds every command in Empire's list, once each" do
+    expect(described_class::ALL.size).to eq(183)
+    expect(described_class::ALL.map(&:name).uniq.size).to eq(183)
   end
 
   it "keeps each command's form, cost, modifier flag and permit bits" do
@@ -46,6 +27,11 @@ RSpec.describe EmpireCommands::CommandTable do
       name: "anti", form: "anti <SECTS>", cost: 3, c_modifier: true, permit_bits: [ :NORM, :MONEY, :CAP ]
     )
     expect(by_name.fetch("add").permit_bits).to eq([ :GOD ])
-    expect(by_name.fetch("add").permit_mask).to eq(described_class::PERMIT_BITS.fetch(:GOD))
+  end
+
+  it "is read from a file git ignores, so Empire's list isn't in this repository" do
+    path = Pathname(described_class::PATH).relative_path_from(Rails.root).to_s
+
+    expect(Rails.root.join(".gitignore").read.lines(chomp: true)).to include("/#{path}")
   end
 end

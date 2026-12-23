@@ -59,6 +59,20 @@ RSpec.describe "Manual", type: :request do
       expect(pages.select { |page| page.read.match?(/slave ship/i) }).to be_empty
     end
 
+    # R-173
+    it "ends each page and subject page with Empire's copyright and license, and a link to the credits" do
+      %w[move syntax transportation].each do |name|
+        get manual_page_path(name)
+
+        notice = Capybara.string(response.body).find(".pe-manual__license")
+        expect(notice).to have_text(/copyright © 1986–2021 Dave Pare,.*Markus Armbruster/, normalize_ws: true), name
+        expect(notice).to have_text(/changed for this site by James R. McCarthy in \d{4}/, normalize_ws: true), name
+        expect(notice).to have_link("GNU General Public License", href: "/gpl-3.0.txt")
+        expect(notice).to have_link("Credits and history", href: credits_path)
+      end
+      expect(Rails.public_path.join("gpl-3.0.txt").read).to include("GNU GENERAL PUBLIC LICENSE", "Version 3, 29 June 2007")
+    end
+
     it "renders a page" do
       get manual_page_path("move")
       expect(response).to have_http_status(:ok)

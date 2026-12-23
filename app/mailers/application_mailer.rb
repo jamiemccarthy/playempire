@@ -2,7 +2,7 @@ class ApplicationMailer < ActionMailer::Base
   # Must be at mail.playempire.net: that subdomain carries the DKIM records
   # Brevo signs with, and DMARC alignment is what gets the mail delivered.
   # The apex has no authentication of its own, so a From there would fail.
-  default from: "Playempire <no-reply@mail.playempire.net>"
+  default from: "Play Empire <no-reply@mail.playempire.net>"
   layout "mailer"
 
   # Brevo's SMTP relay rejects an undeliverable *recipient* at the RCPT stage

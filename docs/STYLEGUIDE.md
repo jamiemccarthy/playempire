@@ -13,6 +13,9 @@ first.
 - Both are pulled in by `application.scss`, which dartsass compiles to
   `app/assets/builds/application.css`
 
+On pages and in mail, the site's name is two words, **Play Empire**.
+"Playempire" is the name of the repository and the Rails module only.
+
 ---
 
 ## The idea

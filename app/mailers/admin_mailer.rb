@@ -5,6 +5,6 @@ class AdminMailer < ApplicationMailer
     @admin = params[:admin]
     @summary = AdminWeeklySummary.new(to: params[:to] || Time.current)
     mail to: @admin.email_address,
-         subject: "Playempire: the week to #{@summary.to.utc.strftime("%Y-%m-%d")}"
+         subject: "Play Empire: the week to #{@summary.to.utc.strftime("%Y-%m-%d")}"
   end
 end

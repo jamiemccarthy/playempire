@@ -32,12 +32,12 @@ RSpec.describe MapsHelper, type: :helper do
   end
 
   describe "#map_cell_sector_json" do
-    it "gives the mobility estimate an owned sector's efficiency, roads, mobility and stock by item letter" do
+    it "gives an owned sector's efficiency, mobility, navigation rule and the goods the map can be colored by" do
       cell = { "tier" => "owned", "char" => "m", "nav" => "land",
                "sect" => { "effic" => 100, "road" => 40, "mobil" => 127, "civil" => 1000, "milit" => 5, "min" => 30, "gold" => 2 } }
 
       expect(JSON.parse(helper.map_cell_sector_json(cell, food: false))).to include(
-        "effic" => 100, "road" => 40, "mobil" => 127, "nav" => "land", "pending_designation" => nil, "designation_name" => "mine",
+        "effic" => 100, "mobil" => 127, "nav" => "land", "pending_designation" => nil, "designation_name" => "mine",
         "items" => { "c" => 1000, "m" => 5 },
         "distribution" => { "center" => nil, "thresholds" => [] }
       )

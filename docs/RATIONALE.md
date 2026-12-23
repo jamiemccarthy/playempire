@@ -20,7 +20,12 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-2 The process boundary is the licensing line — *Decided*
 - **Alternatives:** porting Empire logic or structs into Ruby.
-- **Why:** Empire is GPLv3. Separate programs talking over a documented socket protocol are separate works; copying `include/*.h` layouts or `src/lib/update/` logic into Ruby wouldn't be. Reading the schema at runtime from `xdump meta` (D-16) keeps Rails free of any transcription. The manual pages (D-44) are the one GPL-derived content in the repo, kept in `app/views/manual/` with the notices. Not legal advice; get a real opinion before money is involved.
+- **Why:** Empire is GPLv3. Separate programs talking over a documented socket protocol are separate works; copying `include/*.h` layouts or `src/lib/update/` logic into Ruby wouldn't be. Reading the schema at runtime from `xdump meta` (D-16) keeps Rails from transcribing Empire's struct layouts. Not legal advice; get a real opinion before money is involved.
+- **Copied or generated from Empire's files, and in this repository, so under the GPL:** the manual pages (D-44); `config/empire/ship_types`, a copy of `ship.config` without one type, with its GPL header (D-84; loaded through `custom_tables`, so Empire itself is unchanged); the questions in `lib/empire_commands/prompt_catalog.yml`; and `spec/fixtures/empserver/`.
+- **Kept out of this repository [D]:** Empire's list of commands. It is read from the public empserver-docker repository, at the commit the server image is built from, when the app is built (D-45). The built Docker image does contain it, as a data file with its own license line, so that image stays private or is given out with that file's license respected.
+- **Written here from reading Empire's source:** the sector and item names in `lib/empire_commands/`, and the route code in `app/javascript/` (`empire_directions.js`, `sea_route.js`), which follows Empire's rules about what may enter a sector; the search in `sea_route.js` is an ordinary breadth-first one, not Empire's. Whether any of that counts as derived from Empire is a question for the real opinion.
+- **What browsers are sent:** the manual pages, each with the copyright and license notice (`manual/_license`), and the usage line of each command. The notice links the license at `/gpl-3.0.txt`, a copy of Empire's `COPYING`, because a recipient is owed one. The GPL's terms apply to handing out copies, which running a server doesn't do but sending a page does.
+- **No script adapted from Empire's code is sent to browsers [D]:** the GPL covers a combined work as a whole, so one such script could be argued to reach every script that imports it. That is why the page has no mobility estimate (D-48).
 
 ### D-3 The gateway is plain Ruby, same image, its own Kamal role — *Decided*
 - **Alternatives:** a Rails process; a separate language; living under `lib/`.
@@ -324,6 +329,8 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-45 Command grammar is generated from the server's command table — *Decided*
 - **Why:** `empmod.c` has every command's argument form and permission bits. Prefixes resolve the way Empire's `comtch` does, against only the commands the country can see, so a hint never names a command the player couldn't run. Help never sends anything to Empire.
+- **How [D]:** `bin/rails command_table:generate` fetches the one pinned commit of empserver-docker and writes `config/empire/command_table.json`, which git ignores (D-2). `bin/setup`, each CI job that boots the app, and the Dockerfile run it. The commit is the one in `GameContainers::Docker::PRODUCTION_IMAGE`, so the list can't describe a different server from the one players reach.
+- **Cost:** CI and deploys fail while GitHub is down. Jamie accepts that; both already need GitHub.
 
 ### D-46 Paths come from Empire, not from Rails — *Decided*
 - **Alternatives:** a pathfinder in Rails over cached sector data.
@@ -340,8 +347,9 @@ C source (`~/Projects/empserver-docker`).
 ### D-47 Plain-English questions are written from the C, and coverage is enforced — *Decided*
 - **Why:** two early translations were wrong until checked against the code; a wrong translation is worse than none. The catalog lists every question a player can reach and a spec fails on any without a translation or a stated reason.
 
-### D-48 The route check and mobility estimate reproduce the server's rules, as warnings only — *Decided*
-- **Why:** seeing that a move will be refused, or roughly what it costs, before sending helps a newcomer (G-5). The figures come from the last map refresh, so they're "about", and the server's answer still decides.
+### D-48 The route check reproduces the server's rules, as warnings only — *Decided*
+- **Why:** seeing that a move will be refused before sending helps a newcomer (G-5). The map is only as fresh as its last refresh, so the server's answer still decides.
+- **No estimate of what a move costs in mobility [D]:** working it out in the browser meant following Empire's own formula and cost tables (D-2), and a figure worked out any other way could tell a player that a legal move is impossible. Empire's `test` command gives the exact cost for 1 BTU; a button for it is #120.
 
 ### D-53 One prefix rule: `PrefixResolver`; the gateway's and the browser's copies are checked against it — *Decided*
 - **Alternatives:** three hand-written copies; a plain-Ruby file shared by `lib/` and `gateway/`; generating the gateway's table from `PrefixResolver`.

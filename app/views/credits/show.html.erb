@@ -1,4 +1,4 @@
-<% content_for :title, "Credits and history — Playempire" %>
+<% content_for :title, "Credits and history — Play Empire" %>
 
 <div class="pe-chart-ground" aria-hidden="true"></div>
 
@@ -15,7 +15,7 @@
     <h1>Credits and history</h1>
 
     <p class="pe-manual__summary">
-      Playempire runs Wolfpack Empire, a game that many people have written,
+      Play Empire runs Wolfpack Empire, a game that dozens of people have written,
       rewritten and looked after for more than fifty years.
     </p>
 
@@ -24,13 +24,17 @@
       <p>
         Empire is a multiplayer strategy game of economy, exploration,
         diplomacy and war. Each player runs a country on a shared map of
-        hexagonal sectors: deciding what each sector produces, moving goods to
-        where they are needed, and building armies, ships and planes. The
-        world moves forward at each update, whether or not anyone is signed in.
+        hexagonal sectors, where they decide what each sector produces, move goods
+        to where they're needed, and build armies, ships and planes.
       </p>
       <p>
-        Playempire is a website for playing it. The rules, and the result of
-        every command, come from the Empire server.
+        The world moves forward at each update, whether or not anyone is signed in.
+      </p>
+      <p>
+        You might have guessed that Play Empire is a website for playing Empire.
+        The website's decorations, explanations, and assistance are all
+        secondary. The game you play? It's the same game played on ancient
+        computers in plain text.
       </p>
 
       <h2>History</h2>
@@ -45,17 +49,17 @@
 
         <dt>By 1978</dt>
         <dd>
-          Langston rewrites the game in C. It spreads as PSL Empire, without its
-          source code.
+          Langston rewrites the game in C. It spreads as PSL Empire (his initials),
+          without its source code.
         </dd>
 
         <dt>1985–86</dt>
         <dd>
           <strong>Dave Pare</strong>, at the University of California, San
-          Diego, sets out to reverse-engineer the game with the help of a
-          decompiler by <strong>Jim Reuter</strong>, and Langston then gives
-          him the source. The result is UCSD Empire, followed by BSD Empire,
-          with a hexagonal map, planes and updates at fixed times.
+          Diego, sets out to reverse-engineer the game. He gets started with a
+          decompiler by <strong>Jim Reuter</strong>, but then Langston just gives
+          him the source code. The result is UCSD Empire, followed by BSD Empire,
+          with a hexagonal map, planes, and fixed-time updates.
           <strong>David Muir Sharnoff</strong> manages the source and gets it
           released.
         </dd>
@@ -63,11 +67,14 @@
         <dt>Late 1980s</dt>
         <dd>
           <strong>Jeff Bailey</strong> leads the Kent State University version,
-          which lets whoever runs a game configure much more of it.
+          which gives more-flexible configuration options to whoever runs a game.
         </dd>
 
         <dt>1992–93</dt>
-        <dd><strong>Thomas Ruschak</strong> adds land units and missions in Chainsaw Empire.</dd>
+        <dd>
+          <strong>Thomas Ruschak</strong> adds land units (infantry, artillery)
+          and missions (standing orders) in Chainsaw Empire.
+        </dd>
 
         <dt>1995</dt>
         <dd>
@@ -91,7 +98,7 @@
         <dd>
           <strong>Markus Armbruster</strong> takes over technical leadership,
           through Empire 4.3 (2006) and 4.4 (2017).
-          <strong>Ron Koenderink</strong> brings the server to Windows.
+          <strong>Ron Koenderink</strong> ports the server to Windows.
         </dd>
       </dl>
       <p>
@@ -110,9 +117,9 @@
       <h2>The version played here</h2>
       <p>
         Games here run Wolfpack Empire 4.4.1, released in February 2021, with
-        changes by Jamie McCarthy: edits to the help pages, new wording for
-        some of the server's messages, and packaging to run it in Docker. The
-        changes don't alter the rules. The complete source is at
+        changes by me, Jamie McCarthy: edits to the help pages, new wording for
+        some of the server's messages, and packaging to run it in Docker. My
+        changes don't alter the rules (yet). The complete source is at
         <a href="https://github.com/jamiemccarthy/empserver-docker" target="_blank" rel="noopener">github.com/jamiemccarthy/empserver-docker</a>,
         and the original is at
         <a href="https://sourceforge.net/projects/empserver/" target="_blank" rel="noopener">the Wolfpack project's SourceForge page</a>.
@@ -125,7 +132,7 @@
         you can redistribute it and change it under the terms of the
         <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License</a>,
         version 3 or any later version. It comes with no warranty. The changes
-        made for Playempire are under the same license, and so are Empire's
+        to Empire made for Play Empire are under the same license, and so are Empire's
         help pages, which this site's manual is generated from.
       </p>
       <p>Earlier versions had other terms:</p>
@@ -142,6 +149,16 @@
         The source also includes a thread library by Stephen Crane, under the
         GNU Library General Public License, and a random number generator by
         Makoto Matsumoto and Takuji Nishimura, under a BSD license.
+      </p>
+
+      <h2>The Play Empire website</h2>
+      <p>
+        The website is a separate program that talks to the Empire server. The
+        parts of it that come from Empire are under Empire's license: the
+        manual's help pages, and the usage line shown for each command. The rest
+        is not offered under any license. Apart from those parts and what players
+        write, the website's code and text are copyright © 2026 James R.
+        McCarthy. All rights reserved.
       </p>
     </div>
   </article>

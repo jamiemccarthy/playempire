@@ -2137,6 +2137,14 @@ textarea {
   }
 }
 
+.pe-manual__license {
+  margin: var(--pe-space-6) 0 0;
+  padding-top: var(--pe-space-3);
+  border-top: var(--pe-line-width) solid var(--pe-line-hairline);
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+}
+
 // Command help pane: shows what the typed command expects next.
 .pe-shell__cmdhelp {
   .pe-cmdhelp__command {
@@ -2231,14 +2239,6 @@ textarea {
 .pe-cmdhelp__hint {
   margin: 0;
   color: var(--pe-status-warning);
-  max-width: none;
-}
-
-// The map's estimate of a typed route's mobility cost, under the arguments.
-.pe-cmdhelp__mobility {
-  margin: var(--pe-space-1) 0 0;
-  font-size: var(--pe-text-xs);
-  color: var(--pe-text-secondary);
   max-width: none;
 }
 

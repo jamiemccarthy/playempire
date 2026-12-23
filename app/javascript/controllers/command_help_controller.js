@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus"
-import { formatMobility } from "empire_mobility"
 import { pageCommandHelp } from "command_line_help"
 
 // The command help pane: as the player types, shows what the command expects
@@ -170,21 +169,7 @@ export default class extends Controller {
         <code>${this.escape(data.command)}</code>${manual}
       </div>
       ${args ? `<ul class="pe-cmdhelp__args">${args}</ul>` : ""}
-      ${this.mobilityLine()}
     `
-  }
-
-  // The map's estimate of what the typed route costs (empire_mobility.js),
-  // when it has one for this same text.
-  mobilityLine() {
-    const mobility = this.routeProblem?.text === this.lastText ? this.routeProblem.mobility : null
-    if (!mobility) return ""
-
-    const used = `about ${formatMobility(mobility.cost)} of the ${mobility.available} mobility in ${mobility.from}`
-    const note = mobility.partial
-      ? " so far. The map can't price the rest of the route, so the total will be higher."
-      : ". Empire rounds the total up or down when it charges."
-    return `<p class="pe-cmdhelp__mobility">This route uses ${this.escape(used)}${this.escape(note)}</p>`
   }
 
   // The endpoint checks each word's form; only the map knows whether a route
@@ -241,7 +226,7 @@ export default class extends Controller {
       ? `<p class="pe-cmdhelp__see-also">See also: ${page.see_also.map(t => `<a href="/manual/${this.escape(t.toLowerCase())}">${this.escape(t)}</a>`).join(", ")}</p>`
       : ""
 
-    const fullLink = `<p class="pe-cmdhelp__full"><a href="/manual/${this.escape(page.name.toLowerCase())}">Full manual page</a></p>`
+    const fullLink = `<p class="pe-cmdhelp__full"><a href="/manual/${this.escape(page.name.toLowerCase())}">Full manual page, copyright and license</a></p>`
 
     this.outputTarget.innerHTML = `
       <div class="pe-cmdhelp__manual-page">

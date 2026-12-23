@@ -17,7 +17,7 @@ there meanwhile.
 Requires Ruby 4.0.10 (via rbenv), Docker, and libvips.
 
 ```bash
-bin/setup                  # bundle, prepare the database, seed
+bin/setup                  # bundle, fetch Empire's command list, prepare the database, seed
 cp .env.example .env       # then fill in the values (see below)
 bin/dev                    # Puma on localhost:3000, Sass, jobs, game-containers service
 ```

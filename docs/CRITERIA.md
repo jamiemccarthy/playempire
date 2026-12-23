@@ -176,7 +176,7 @@ table disagree.
 
 | ID | Given | Expect | Instrument |
 |---|---|---|---|
-| R-57 | the command table | 183 commands with form, cost and permit bits, generated from the pinned source | automated |
+| R-57 | the command table | 183 commands with form, cost and permit bits, generated from the commit the server image is built from, into a file git ignores | automated |
 | R-58 | a typed prefix and a country's state | resolves as `comtch` does against only the commands that country can see; `x` → `xdump`; deity commands invisible to players | automated |
 | R-59 | every command form | parses into ordered arguments with optional and repeatable flags; every placeholder has a glossary entry | automated |
 | R-60 | the help endpoint | never contacts Empire; `info`/`help <topic>` returns that manual page; otherwise arguments with the next one marked | automated |
@@ -185,11 +185,12 @@ table disagree.
 | R-62 | the prompt catalog | every sample translates or names why not; the catalog matches the C source when the checkout is present | automated |
 | R-63 | the manual | every `.t` page parses with no unhandled marker; every see-also and inline link resolves to a page or subject page | automated |
 | R-119 | the manual's front page and subject pages | Sector-types and Syntax are linked at the top and not in Concepts (a search still lists them there), followed by Introductions, Subjects, Concepts and Commands in that order; the Expert checkbox is unticked at first, and unticked leaves out every Expert page (Kill among them) and the Server chapter, and a search says how many matches that leaves out, with a button that ticks it; ticked shows them; the browser keeps the choice | automated |
-| R-172 | the credits page, signed in or out | names Empire's lead authors, the version played here, its source and its license; links to other sites open a new tab; the footer of the games list, the forum's front page and the account page links to it, and so does the manual's front page, between its title and the search field; from the Command help modal it opens in the modal, without leaving the game | automated |
+| R-172 | the credits page, signed in or out | names Empire's lead authors, the version played here, its source and its license, and says which parts of the website are under it and that the rest is under none; links to other sites open a new tab; the footer of the games list, the forum's front page and the account page links to it, and so does the manual's front page, between its title and the search field; from the Command help modal it opens in the modal, without leaving the game | automated |
+| R-173 | a manual page or subject page | ends with a notice naming the copyright holders of Empire's help text, saying it was changed for this site and in which year, linking a copy of its license on this site, and linking the credits page | automated |
 | R-120 | Empire's new-telegram notice and "Messages pane" in the transcript | each wording of the notice is a button that puts `read` in the command field without sending it; "Messages pane" opens the Messages modal; coordinates on the same line stay linked | automated |
 | R-64 | a route string from an origin, with and without the world's size | the Ruby and JavaScript walks land on the same sectors; `h` stops, `v` and `m` are skipped; given the world's size, each step wraps around its edge into the range Empire prints | automated |
 | R-65 | typing and clicking on the play page | coordinates highlight; direction letters in the path argument draw a route from the last coordinate, and in any other argument draw none; a route across the world's edge is drawn leaving one side of the map and coming in on the other, never across it, with the arrowhead on its last sector; a click fills a sector argument only, including one offered among alternatives or named with a role, and adds to rather than replaces a sector typed for an earlier argument; the pointer is a crosshair while a click would fill the command and a pointing hand while it would select | automated |
-| R-66 | a typed move route | the first step the server would refuse is marked; the mobility estimate matches the server's charge for the same sectors | manual — compare against the server's answer for the same move in a development game |
+| R-66 | a typed move route | the first step the server would refuse is marked | manual — compare against the server's answer for the same move in a development game |
 | R-67 | Tab in the command field | completes the first word only from the commands this country can see; focus stays in the field whether or not anything completes | automated |
 
 ### Invariants

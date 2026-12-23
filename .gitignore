@@ -40,6 +40,10 @@
 /app/assets/builds/*
 !/app/assets/builds/.keep
 
+# Generated from Empire's source, which is under the GPL, so it isn't kept in
+# this repository (D-2). Made by `bin/rails command_table:generate`.
+/config/empire/command_table.json
+
 # Ignore key files for decrypting credentials and more.
 # https://guides.rubyonrails.org/configuring.html#config-credentials-key-path
 /config/*.key
