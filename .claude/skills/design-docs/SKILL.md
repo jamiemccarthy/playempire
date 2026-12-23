@@ -82,7 +82,8 @@ Bugs, coverage gaps and decided-but-unbuilt work are tracked as issues in
 
 - **File:** `gh issue create --title "..." --label bug --body-file <file>`. Labels in use: `bug`, `enhancement`, `documentation`, `security`. Describe the behavior and how to see it; put the fix direction in its own short section.
 - **Cite the IDs** the issue touches (`Criteria: R-31. Decision: D-13.`), and put the issue number back where the gap is written down: CRITERIA's Status section, or a "Known gap" line in RATIONALE.
-- **The repo is private**, so security bugs go in issues too. Still never paste a secret value into one.
-- **Add the `security` label** to any issue about a way in, a privilege someone shouldn't have, or exposed data, alongside `bug` or `enhancement` (`--label bug --label security`). That includes hardening work that fixes no reported bug.
+- **Write every issue as public.** Leave out secret values, server addresses, players' personal details and passages copied from Empire (D-2). An edited issue still shows its earlier wording in its history.
+- **Don't file a security bug that isn't fixed yet.** Tell Jamie about it instead. Once the fix is deployed, it can have an issue like any other bug.
+- **Add the `security` label** to an issue about a fixed security bug (a way in, a privilege someone shouldn't have, exposed data), or about hardening work that fixes no reported bug, alongside `bug` or `enhancement` (`--label bug --label security`).
 - **Closing an issue** that filled a gap means updating that CRITERIA row (usually to `automated`), removing the issue number from the Status section and any "Known gap" line, and following the steps in "When you change behavior".
 - `gh issue list`, `gh issue view <n>` to see what's open before starting related work.
