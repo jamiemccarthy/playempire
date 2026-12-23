@@ -4,16 +4,15 @@
 
 `struct natstr`, `include/nat.h`. The fields that matter outside the game:
 
-```c
-enum nat_status nat_stat;    /* see the status table below */
-int nat_flags;               /* six player toggles, plus NF_SACKED */
-char nat_cnam[20];           /* country name  -- the login credential */
-char nat_pnam[20];           /* "representative" -- the password, in the clear */
-char nat_hostaddr[46];       /* host address of last user */
-char nat_userid[32];         /* user id of last user, may be empty */
-short nat_btu;               /* Bureaucratic Time Units remaining */
-int nat_money;
-```
+| Field | What it holds |
+|---|---|
+| `nat_stat` | the country's status (the table below) |
+| `nat_flags` | six toggles the player sets, plus `NF_SACKED` |
+| `nat_cnam` | the country name, which is the login credential; room for 19 characters |
+| `nat_pnam` | the "representative", which is the password, in the clear; room for 19 |
+| `nat_hostaddr`, `nat_userid` | where the last login came from, and the user id it gave, if any |
+| `nat_btu` | BTUs left |
+| `nat_money` | money |
 
 Country **0** is the deity, conventionally named POGO. Players are 1 upward, to
 `MAXNOC`, which is fixed at 99 — `configure.ac` hardcodes it with the comment
@@ -67,11 +66,8 @@ digit can never be typed, and `NameFormat` requires a leading letter.
 
 ## The password is the "representative" field
 
-`nat_pnam`, compared at `src/lib/player/nat.c:62`:
-
-```c
-if (strcmp(np->nat_pnam, pass) == 0)
-```
+`nat_pnam`, compared with what was typed, byte for byte, at
+`src/lib/player/nat.c:62`.
 
 Nineteen usable characters. Stored in the clear — `change` prints "(note: these
 are stored in plain text.)" before writing it.

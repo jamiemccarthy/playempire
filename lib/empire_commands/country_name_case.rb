@@ -22,7 +22,7 @@ module EmpireCommands
     COUNTRY_ARGUMENTS = %w[NAT NATS COUNTRY CNUM/CNAME].freeze
 
     # The questions, asked partway through a command, whose whole answer is
-    # read as a country (prompt_catalog.yml). getstring reads an answer as one
+    # read as a country (PromptCatalog). getstring reads an answer as one
     # line, not split into words and with no quotes removed, so the answer is
     # matched whole and respelled without quotes.
     COUNTRY_QUESTIONS = [

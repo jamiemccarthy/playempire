@@ -1,43 +1,35 @@
 #!/usr/bin/env ruby
-# Lists the questions Empire can ask a player partway through a command, and
-# keeps lib/empire_commands/prompt_catalog.yml in step with the C source.
+# Lists the questions Empire can ask a player partway through a command.
 #
+#   bin/empire-prompts list     every question, with its id
 #   bin/empire-prompts todo     questions with neither a translation nor a
-#                               reason to leave them untranslated
-#   bin/empire-prompts sync     rewrite the catalog from the C source, keeping
-#                               every sample and reason already written, and
-#                               report questions added or gone
-#   bin/empire-prompts list     every question found in the C source
+#                               reason to leave them untranslated, and
+#                               examples whose question is gone
 #
-# The C source is read from ../empserver-docker/src/lib next to this repo, or
-# from EMPSERVER_SRC. Only `sync` and `list` need it.
+# The questions come from config/empire/prompt_questions.json, which
+# `bin/rails empire_files:generate` makes from Empire's source. Examples and
+# reasons are written in lib/empire_commands/prompt_examples.yml.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
-require "empire_commands/prompt_inventory"
 require "empire_commands/prompt_catalog"
 require "empire_commands/prompt_translator"
 
-source = ENV.fetch("EMPSERVER_SRC", File.expand_path("../../empserver-docker/src/lib", __dir__))
 catalog = EmpireCommands::PromptCatalog
 
 case ARGV.first
 when "list"
-  EmpireCommands::PromptInventory.extract(source).select(&:player).each { |entry| puts entry }
-when "sync"
-  existing = catalog.load
-  updated = catalog.sync(EmpireCommands::PromptInventory.extract(source), existing)
-  (updated.map(&:key) - existing.map(&:key)).each { |key| puts "added  #{key}" }
-  (existing.map(&:key) - updated.map(&:key)).each { |key| puts "gone   #{key}" }
-  File.write(catalog::PATH, catalog.dump(updated))
-  puts "#{updated.size} questions in #{catalog::PATH}"
+  catalog.load.each { |entry| puts "#{entry.id}  #{entry.format.inspect}  #{entry.commands.join(' ')}" }
 when "todo"
-  todo = catalog.load.reject do |entry|
+  entries = catalog.load
+  todo = entries.reject do |entry|
     entry.untranslated ||
       (entry.samples.any? &&
        entry.samples.all? { |sample| EmpireCommands::PromptTranslator.translate(sample, command: entry.translate_with) })
   end
-  todo.each { |entry| puts "#{entry.key}  #{entry.samples.empty? ? '(no sample)' : entry.samples.first.inspect}" }
-  puts "#{todo.size} to do"
+  todo.each { |entry| puts "#{entry.id}  #{entry.format.inspect}#{'  (no example values)' if entry.samples.empty?}" }
+  gone = catalog.examples.keys - entries.map(&:id)
+  gone.each { |id| puts "#{id}  is no longer asked: remove it from prompt_examples.yml" }
+  puts "#{todo.size} to do, #{gone.size} to remove"
 else
   warn File.read(__FILE__).lines.drop(1).take_while { |line| line.start_with?("#") }.join.gsub(/^# ?/, "")
   exit 1

@@ -20,8 +20,8 @@ FileUtils.chdir APP_ROOT do
   #   FileUtils.cp "config/database.yml.sample", "config/database.yml"
   # end
 
-  puts "\n== Generating Empire's command list =="
-  system! "bin/rails command_table:generate"
+  puts "\n== Generating the files that come from Empire's source =="
+  system! "bin/rails empire_files:generate"
 
   puts "\n== Preparing database =="
   system! "bin/rails db:prepare"

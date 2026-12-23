@@ -39,9 +39,12 @@ RSpec.describe Empire::NationView do
   end
 
   let(:session) { instance_double(Empire::Session) }
+  let(:sstat) { "" }
 
   before do
     allow(session).to receive(:run) do |command|
+      next batch_for(sstat) if command == "sstat *"
+
       file = routes.fetch(command) { raise "no fixture routed for #{command.inspect}" }
       batch_for(xdump_fixture(file))
     end
@@ -100,7 +103,7 @@ RSpec.describe Empire::NationView do
     end
 
     # R-95
-    it "gives a ship its type's base figures, the tech they are for, and what the type can carry" do
+    it "gives a ship what its type can carry" do
       ship_dump = <<~SHIP
         XDUMP ship 1787568068
         1 1 16 8 6 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
@@ -111,10 +114,38 @@ RSpec.describe Empire::NationView do
       frigate = described_class.fetch(session)[:ships].first
 
       expect(frigate.fetch(:type_stats)).to eq(
-        speed: 25, frnge: 1, glim: 1, tech: 0, nplanes: 0, nchoppers: 0, nxlight: 1, nland: 2,
+        nplanes: 0, nchoppers: 0, nxlight: 1, nland: 2,
         capacity: { civil: 0, milit: 60, shell: 10, gun: 2, petrol: 0, iron: 0, dust: 0, bar: 0,
                     food: 60, oil: 0, lcm: 0, hcm: 0, uw: 0, rad: 0 }
       )
+    end
+
+    # R-95
+    context "when sstat lists the ships" do
+      # In the columns a real server printed (2026-12-23).
+      let(:sstat) do
+        <<~SSTAT
+          shp#              ship-type    x,y    eff  tech def spd vis rng fir
+             1 frg  frigate             16,8    100%   50  50  27  25   2   3
+          1024 fb   fishing boat       -16,-8    20%    0  10  10  15   0   0
+          2 ships
+        SSTAT
+      end
+
+      it "gives each ship its own speed, firing range and guns, by its number" do
+        ship_dump = <<~SHIP
+          XDUMP ship 1787568068
+          1 1 16 8 6 100 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+          1024 1 -16 -8 0 20 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+          7 1 16 8 0 20 50 0 0 16 8 -1 0 "-" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 "" 0 ""
+          /3
+        SHIP
+        allow(session).to receive(:run).with("xdump ship *").and_return(batch_for(ship_dump))
+
+        expect(described_class.fetch(session)[:ships].to_h { |ship| [ ship[:uid], ship[:figures] ] }).to eq(
+          1 => { speed: 27, firing_range: 2, guns: 3 }, 1024 => { speed: 10, firing_range: 0, guns: 0 }, 7 => nil
+        )
+      end
     end
 
     # A country can own a unit whose type its tech can't see (captured, bought,

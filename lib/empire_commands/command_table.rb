@@ -7,17 +7,15 @@ module EmpireCommands
   # type it (form), what it costs in BTUs, and what a country needs before it
   # can use it (permit_bits).
   #
-  # The list comes from Empire's own source, which is under the GPL, so it is
-  # not kept in this repository (D-2). `bin/rails command_table:generate` reads
-  # it from the empserver-docker repository and writes PATH. bin/setup, CI and
-  # the Dockerfile each run that.
+  # The list comes from Empire's own source, so it is generated and not kept in
+  # this repository (EmpireFiles, D-2).
   module CommandTable
     PATH = File.expand_path("../../config/empire/command_table.json", __dir__)
 
     Command = Struct.new(:name, :form, :cost, :c_modifier, :permit_bits, keyword_init: true)
 
     unless File.exist?(PATH)
-      raise LoadError, "#{PATH} is missing. Run `bin/rails command_table:generate` to make it."
+      raise LoadError, "#{PATH} is missing. Run `bin/rails empire_files:generate` to make it."
     end
 
     data = JSON.parse(File.read(PATH), symbolize_names: true)

@@ -21,9 +21,9 @@ C source (`~/Projects/empserver-docker`).
 ### D-2 The process boundary is the licensing line — *Decided*
 - **Alternatives:** porting Empire logic or structs into Ruby.
 - **Why:** Empire is GPLv3. Separate programs talking over a documented socket protocol are separate works; copying `include/*.h` layouts or `src/lib/update/` logic into Ruby wouldn't be. Reading the schema at runtime from `xdump meta` (D-16) keeps Rails from transcribing Empire's struct layouts. Not legal advice; get a real opinion before money is involved.
-- **Copied or generated from Empire's files, and in this repository, so under the GPL:** the manual pages (D-44); `config/empire/ship_types`, a copy of `ship.config` without one type, with its GPL header (D-84; loaded through `custom_tables`, so Empire itself is unchanged); the questions in `lib/empire_commands/prompt_catalog.yml`; and `spec/fixtures/empserver/`.
-- **Kept out of this repository [D]:** Empire's list of commands. It is read from the public empserver-docker repository, at the commit the server image is built from, when the app is built (D-45). The built Docker image does contain it, as a data file with its own license line, so that image stays private or is given out with that file's license respected.
-- **Written here from reading Empire's source:** the sector and item names in `lib/empire_commands/`, and the route code in `app/javascript/` (`empire_directions.js`, `sea_route.js`), which follows Empire's rules about what may enter a sector; the search in `sea_route.js` is an ordinary breadth-first one, not Empire's. Whether any of that counts as derived from Empire is a question for the real opinion.
+- **Kept out of this repository [D]:** everything taken from Empire's files. The list of commands (D-45), the manual pages (D-44), the ship types (D-84) and the questions Empire asks (D-47) are made when the app is built, by `bin/rails empire_files:generate` (`EmpireFiles`), and git ignores them (R-174). It fetches one commit of the public empserver-docker repository: the one in `GameContainers::Docker::PRODUCTION_IMAGE`, so they can't describe a different server from the one players reach. `bin/setup`, each CI job that boots the app, and the Dockerfile run it. CI and deploys therefore fail while GitHub is down, which Jamie accepts; both already need GitHub. The built Docker image does contain the files, each with its license, so that image stays private or is given out on those terms.
+- **In this repository:** `spec/fixtures/empire/`, what a running Empire printed when specs were recorded. Some of it is Empire's own wording and tables (`xdump/news_chr.txt`, `xdump/sect_chr.txt`, `login-and-version.bin`). Whether a program's output is under its license is a question for the real opinion. `public/gpl-3.0.txt` is the license itself.
+- **Written here from reading Empire's source:** the sector, item and subject names; the patterns in `EmpireCommands::PromptTranslator`, which have to hold enough of each question's wording to recognize it; and the route code in `app/javascript/` (`empire_directions.js`, `sea_route.js`), which follows Empire's rules about what may enter a sector; the search in `sea_route.js` is an ordinary breadth-first one, not Empire's. Whether any of that counts as derived from Empire is a question for the real opinion.
 - **What browsers are sent:** the manual pages, each with the copyright and license notice (`manual/_license`), and the usage line of each command. The notice links the license at `/gpl-3.0.txt`, a copy of Empire's `COPYING`, because a recipient is owed one. The GPL's terms apply to handing out copies, which running a server doesn't do but sending a page does.
 - **No script adapted from Empire's code is sent to browsers [D]:** the GPL covers a combined work as a whole, so one such script could be argued to reach every script that imports it. That is why the page has no mobility estimate (D-48).
 
@@ -309,7 +309,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-44 The manual is generated from Empire's `.t` sources, with hand-written overlays — *Decided*
 - **Alternatives:** serving the built HTML.
-- **Why:** the sources carry the page type, level, summary, synopsis and see-also list, which the HTML drops. Generated files are committed and regenerated whole on an upstream change; overlays are separate files that are never regenerated.
+- **Why:** the sources carry the page type, level, summary, synopsis and see-also list, which the HTML drops. The pages are Empire's text, so they are generated when the app is built and not committed (D-2); overlays are separate files, written here.
 
 ### D-79 Enslavement and nuclear attack are described seriously; uw are "unfree workers" — *Decided*
 - **Why:** Jamie decided that for as long as Empire's rules include enslaving people, the game says so plainly, not with a euphemism or a joke. Empire named the item `u` "uncompensated workers", and its help glossary called that "a nicer name for slave". The item is now "unfree workers", defined as people who have been enslaved. The rest of the game's voice can stay casual. Text about acts that resemble real atrocities against civilians, in particular enslavement and using nuclear weapons in anger, is serious, without lecturing the player.
@@ -317,11 +317,11 @@ C source (`~/Projects/empserver-docker`).
 - **Limits:** a game keeps the image it was created with, so one created from an image older than empserver-docker 7537e7ed still prints the old names. The plain-English questions keep a rule for its old `read` question until no game runs such an image.
 
 ### D-84 New games have no slave ship — *Decided*
-- **What:** every new game loads its ship types from `config/empire/ship_types`, a copy of Empire's `ship.config` without that type, named by econfig's `custom_tables`. The manual leaves the type out (`config/empire/manual_removals.yml`), and the gateway answers `apropos` itself, because the server's own help files still list it.
+- **What:** every new game loads its ship types from `config/empire/ship_types`, Empire's `ship.config` without that type, named by econfig's `custom_tables`. `EmpireFiles::ShipTypes` makes it when the app is built (D-2). The manual leaves the type out (`config/empire/manual_removals.yml`), and the gateway answers `apropos` itself, because the server's own help files still list it.
 - **Why:** Jamie doesn't want that atrocity made part of a lighthearted game put before the public, and accepts the change to strategy. What is lost is mostly moving unfree workers by sea in bulk: the ship carried 1,200, where a cargo ship (tech 20) carries 250. The frigate remains as an early troop transport.
 - **Alternatives:** removing the type in empserver-docker, which needs a new image for the same result; renaming it, which leaves the same thing in the game under a euphemism (D-79).
 - **Limits:** new games only. A world that already has a ship of a type its table lacks refuses to start, so an existing game could change over only if nobody has one. Unfree workers themselves stay: each country starts with some, and the starting number and the item are compiled into Empire.
-- **Upkeep:** a custom table replaces Empire's whole, so a change to Empire's ship table reaches games only when `config/empire/ship_types` takes it too (R-140).
+- **Upkeep:** a custom table replaces Empire's whole, so the file is made from the same commit as the server image, and a change to Empire's ship table reaches new games with the image that has it (R-140).
 
 ### D-80 Empire's own text may be reworded; text signed by a person, and changelogs, may not — *Decided*
 - **Why:** Jamie re-releases the game as open source and treats its text (server messages, help pages, item names) as free to edit. Text that a named person signed as its author is different: changing a word of it would need a note saying it was edited. Changelogs are historical records. Commentary about the game, written by players about what they enjoy, is held to a lower standard than text in which the game itself presents something.
@@ -329,8 +329,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-45 Command grammar is generated from the server's command table — *Decided*
 - **Why:** `empmod.c` has every command's argument form and permission bits. Prefixes resolve the way Empire's `comtch` does, against only the commands the country can see, so a hint never names a command the player couldn't run. Help never sends anything to Empire.
-- **How [D]:** `bin/rails command_table:generate` fetches the one pinned commit of empserver-docker and writes `config/empire/command_table.json`, which git ignores (D-2). `bin/setup`, each CI job that boots the app, and the Dockerfile run it. The commit is the one in `GameContainers::Docker::PRODUCTION_IMAGE`, so the list can't describe a different server from the one players reach.
-- **Cost:** CI and deploys fail while GitHub is down. Jamie accepts that; both already need GitHub.
+- **How:** generated when the app is built, with the other files that come from Empire (D-2).
 
 ### D-46 Paths come from Empire, not from Rails — *Decided*
 - **Alternatives:** a pathfinder in Rails over cached sector data.
@@ -346,6 +345,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-47 Plain-English questions are written from the C, and coverage is enforced — *Decided*
 - **Why:** two early translations were wrong until checked against the code; a wrong translation is worse than none. The catalog lists every question a player can reach and a spec fails on any without a translation or a stated reason.
+- **How:** the questions are Empire's text, so the list is generated and not committed (D-2). `prompt_examples.yml` holds what was written here: values for a question's blanks, and reasons. It names each question by its C file and a digest of its text, so a question reworded in Empire loses its example, and the spec says so.
 
 ### D-48 The route check reproduces the server's rules, as warnings only — *Decided*
 - **Why:** seeing that a move will be refused before sending helps a newcomer (G-5). The map is only as fresh as its last refresh, so the server's answer still decides.
@@ -380,7 +380,7 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-58 The app never runs a command that costs BTUs on its own — *Decided*
 - **Why:** BTUs are the player's to spend. A pane or aid that ran `budget` (one BTU) after every update would quietly drain them in a game with BLITZ off. So the page runs only free commands itself, and output from a costly one appears only after the player types it, labeled with its turn (the **warnings pane** rule).
-- **Evidence:** Read: `empmod.c` gives `map`, `bmap`, `xdump`, `version` and `starvation` a cost of 0 and `budget` a cost of 1.
+- **Evidence:** Read: `empmod.c` gives `map`, `bmap`, `xdump`, `version`, `sstat` and `starvation` a cost of 0 and `budget` a cost of 1.
 - **Free reads still have a limit:** `starvation` is not in `EmpireCommandLimit`, so a player typing it is never throttled; the page's own read after an update is held to `StarvationReadJob::MIN_INTERVAL` per country, so a burst of turn changes costs one read. Only the latest read is ever shown, so it lives on the country row rather than in a table of its own.
 
 ### D-77 Distribution routes are Empire's `bestpath`, one per distributing sector, in one gateway read — *Decided*

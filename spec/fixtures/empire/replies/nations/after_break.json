@@ -8,7 +8,7 @@
         "journal_after": 0
       },
       "result": {
-        "id": "69f07eb644cdd480ef6bc9793a615779",
+        "id": "192b234725bbd41b115120a5a40ef84e",
         "game": "alpha",
         "country": "NationBroken",
         "deity": false,
@@ -17,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-11-08T02:49:50Z"
+        "opened_at": "2026-12-23T16:44:50Z"
       }
     },
     {
@@ -25,7 +25,7 @@
       "arguments": {},
       "result": {
         "country": {
-          "cnum": 2,
+          "cnum": 7,
           "flags": [
             "flash",
             "beep",
@@ -45,8 +45,8 @@
           "access": 0,
           "milreserve": 0,
           "money": 25000,
-          "login": 1794106190,
-          "logout": 1794106190,
+          "login": 1798044290,
+          "logout": 1798044290,
           "newstim": 0,
           "annotim": 0,
           "tech": 0.0,

@@ -183,8 +183,8 @@ RSpec.describe "Nations", type: :request do
         expect(fleet_a.fetch("title")).to eq("Fleet a")
         carrier = fleet_a.fetch("units").sole
         expect(carrier.fetch("title")).to match(/\A#\d+ aircraft carrier\z/)
-        # Spd, Rng and Fir are what `sstat *` printed for these ships in the
-        # same recording world: 59, 3 and 2 for the carrier at tech 600, and
+        # Spd, Rng and Fir are Empire's own `sstat` figures for these ships:
+        # 59, 3 and 2 for the carrier at tech 600, and
         # 10, 0 and 0 for the fishing boat.
         expect(carrier.fetch("stats").map { |label, value, _| [ label, value ] }).to eq([
           [ "Eff", "100%" ], [ "Mob", "0" ], [ "Tech", "600" ], [ "Spd", "59" ], [ "Rng", "3" ], [ "Fir", "2" ],

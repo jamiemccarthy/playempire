@@ -41,18 +41,17 @@ module Empire
     # (`type_frnge`), which is what Rails reads to tell a military type from an
     # economic one.
     #
-    # A ship also carries `type_stats`: its type's base speed, firing range and
-    # gun limit with the tech they are for (Empire raises them for a ship built
-    # above it, `m_speed` and friends in src/lib/global/ship.c), how many
-    # planes, helicopters, light planes and land units it holds, and its
-    # capacity for each item.
-    SHIP_TYPE_STATS = %i[speed frnge glim tech nplanes nchoppers nxlight nland].freeze
+    # A ship also carries `type_stats`, how many planes, helicopters, light
+    # planes and land units its type holds and its capacity for each item, and
+    # `figures`, its own speed, firing range and guns (.ship_figures).
+    SHIP_TYPE_STATS = %i[nplanes nchoppers nxlight nland].freeze
     SHIP_ITEMS = %i[civil milit shell gun petrol iron dust bar food oil lcm hcm uw rad].freeze
 
     def self.units_of(decoder, session, table)
       records = Xdump.decode(decoder, session, table)
       return [] if records.empty?
 
+      figures = table == "ship" ? ship_figures(session) : {}
       type_by_id = Xdump.decode(decoder, session, "#{table}-chr").to_h { |chr| [ chr.fetch(:type), chr ] }
       records.map do |record|
         chr = type_by_id[record[:type]]
@@ -60,10 +59,28 @@ module Empire
         if table == "ship"
           type_fields[:type_frnge] = chr&.fetch(:frnge)
           type_fields[:type_stats] = chr && chr.slice(*SHIP_TYPE_STATS).merge(capacity: chr.slice(*SHIP_ITEMS))
+          type_fields[:figures] = figures[record[:uid]]
         end
         record.merge(type_fields)
       end
     end
     private_class_method :units_of
+
+    # One ship's line of `sstat`: its number, type, sector, efficiency and tech,
+    # then five figures under the headings def, spd, vis, rng and fir.
+    SSTAT_SHIP = /\A\s*(?<uid>\d+) .+\s-?\d+,-?\d+\s+\d+%\s+\d+\s+-?\d+\s+(?<spd>\d+)\s+\d+\s+(?<rng>\d+)\s+(?<fir>\d+)\s*\z/
+
+    # Every ship's own speed, firing range and guns by ship number, from
+    # Empire's `sstat`, which costs no BTUs. They depend on the ship's tech as
+    # well as its type, and no xdump table has them.
+    def self.ship_figures(session)
+      Xdump.raw_text(session.run("sstat *")).each_line.filter_map do |line|
+        ship = SSTAT_SHIP.match(line)
+        next unless ship
+
+        [ ship[:uid].to_i, { speed: ship[:spd].to_i, firing_range: ship[:rng].to_i, guns: ship[:fir].to_i } ]
+      end.to_h
+    end
+    private_class_method :ship_figures
   end
 end

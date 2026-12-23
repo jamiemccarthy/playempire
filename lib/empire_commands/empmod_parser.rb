@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Reads the list of commands out of Empire's empmod.c, for the
-# command_table:generate rake task.
+# Reads the list of commands out of Empire's empmod.c, for EmpireFiles.
 module EmpireCommands
   class EmpmodParser
     PERMIT_NAMES = {

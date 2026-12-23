@@ -14,7 +14,7 @@ module EmpireCommands
   # code rather than from the prompt's wording. A question with no rule gets
   # nil, and the page shows Empire's own text alone.
   #
-  # prompt_catalog.yml lists every question a player can be asked, with a
+  # PromptCatalog lists every question a player can be asked, with a
   # sample of each; its spec checks that every sample has a rule here or a
   # reason to be left out. `bin/empire-prompts todo` lists the gaps.
   #

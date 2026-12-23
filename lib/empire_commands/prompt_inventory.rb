@@ -5,9 +5,7 @@ module EmpireCommands
   # question, read straight from a checkout of the server source. A plain Ruby
   # class with no Rails dependency.
   #
-  # Used by `bin/empire-prompts`, which prints the list, and by the coverage
-  # spec, which checks each question against `PromptCatalog`. Both need the
-  # `empserver-docker` checkout next to this repo; the catalog itself does not.
+  # EmpireFiles runs it to make the list of questions PromptCatalog reads.
   #
   # A question is found by its call to one of the functions that read a line
   # from the player (READERS). Its key is the file and the prompt's C format
@@ -40,6 +38,15 @@ module EmpireCommands
 
     def self.extract(root)
       new(root).entries
+    end
+
+    # Each question a player can reach, once per file that asks it: the file,
+    # the prompt's C format string with its escapes as written, and the
+    # commands that reach it (none for code in subs/ that commands share).
+    def self.questions(root)
+      extract(root).select(&:player).flat_map do |entry|
+        entry.formats.map { |format| { file: entry.file, format: format, commands: entry.commands } }
+      end.uniq { |question| question.values_at(:file, :format) }
     end
 
     def initialize(root)

@@ -139,11 +139,11 @@ class SectorUnits
   def ship_stats(ship)
     stats = common_stats(ship)
     type = ship["type_stats"]
-    if type
-      figures = ShipFigures.new(type, ship["tech"].to_i)
-      stats << [ "Spd", figures.speed.to_s, "Speed" ]
-      stats << [ "Rng", figures.firing_range.to_s, "Firing range, as sstat shows it" ] if figures.firing_range.positive?
-      stats << [ "Fir", figures.guns.to_s, "Guns it can fire at once" ] if figures.guns.positive?
+    figures = ship["figures"]
+    if type && figures
+      stats << [ "Spd", figures["speed"].to_s, "Speed" ]
+      stats << [ "Rng", figures["firing_range"].to_s, "Firing range, as sstat shows it" ] if figures["firing_range"].positive?
+      stats << [ "Fir", figures["guns"].to_s, "Guns it can fire at once" ] if figures["guns"].positive?
     end
     stats + cargo_stats(ship, type ? type.fetch("capacity") : {})
   end

@@ -19,7 +19,7 @@ class ManualController < ApplicationController
 
   # Empire's subject pages: an index of every page whose see-also line names
   # the subject. Empire's build generates them (info/mksubj.pl, with this list
-  # from info/subjects.mk), so they have no .t source for manual:generate to
+  # from info/subjects.mk), so they have no .t source for empire_files:generate to
   # convert; they are built here from the generated pages' see_also lists.
   SUBJECTS = %w[
     Combat Commerce Commodities Communication Deity Detection Diplomacy

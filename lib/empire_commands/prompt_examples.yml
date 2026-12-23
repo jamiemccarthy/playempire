@@ -1,0 +1,224 @@
+# What was written here about the questions Empire asks partway through a
+# command. The questions themselves are Empire's text, so they are generated
+# into config/empire/prompt_questions.json and git ignores that (D-2).
+# EmpireCommands::PromptCatalog puts the two together.
+#
+# Each key is a question's id: the C file that asks it, then a digest of its
+# text. `bin/empire-prompts list` prints every question with its id.
+#
+#   values        sets of plausible values, one for each blank in the question;
+#                 a question with no blanks needs none
+#   command       the command word to translate it with, when not the first
+#                 that asks it
+#   untranslated  why the question deliberately has no plain-English rule
+#
+# spec/lib/empire_commands/prompt_catalog_spec.rb checks that every question
+# has a rule in PromptTranslator or says why not here.
+
+"commands/arm.c 5ab1d74e":
+  values:
+    - [ "f1   Sopwith Camel #3" ]
+
+"commands/bdes.c d3542d5d":
+  values:
+    - [ "0,0", "c" ]
+    - [ "2,0", " " ]
+
+"commands/bomb.c 22c22df1":
+  values:
+    - [ "f1   Sopwith Camel #3", "2" ]
+
+"commands/buil.c 9c880aa1":
+  values:
+    - [ "12" ]
+
+"commands/cons.c d3b8af1f":
+  values:
+    - [ "Loan" ]
+
+"commands/decl.c 25b37fd8":
+  untranslated: "Asked only of a deity (player->god)."
+
+"commands/deli.c f884f61b":
+  values:
+    - [ "0,0", "capital", "food" ]
+    - [ "2,0", "light manufacturing", "iron ore" ]
+
+"commands/deli.c befbfe69":
+  values:
+    - [ "0,0", "capital", "food" ]
+
+"commands/desi.c 2d8c4e8f":
+  values:
+    - [ "0,0", "100", "capital" ]
+    - [ "3,1", "0", "wilderness" ]
+
+"commands/enli.c f74db75f":
+  values:
+    - [ "500" ]
+
+"commands/expl.c 97b2559e":
+  values:
+    - [ "civilians", "990" ]
+
+"commands/improve.c 870c2738":
+  values:
+    - [ "0,0", "road network", "20" ]
+
+"commands/load.c f63efc7d":
+  values:
+    - [ "load", "onto car  aircraft carrier Ark(#4)" ]
+    - [ "unload", "from linf light infantry #7" ]
+
+"commands/load.c 80eef07f":
+  values:
+    - [ "load", "onto tt   troop transport (#2)" ]
+
+"commands/load.c 2dee6a3d":
+  values:
+    - [ "civilians", "load", "onto fb   fishing boat (#3)", "1,1" ]
+    - [ "food", "unload", "from linf light infantry #7", "2,0" ]
+
+"commands/lten.c 0e87c053":
+  values:
+    - [ "shells", "tt   troop transport (#2)" ]
+
+"commands/map.c f7a01215":
+  values:
+    - [ "ship" ]
+    - [ "land" ]
+  command: lmap
+
+"commands/mine.c b88cb92d":
+  values:
+    - [ "eng  engineer #5" ]
+
+"commands/mora.c 5a78b230":
+  values:
+    - [ "linf light infantry #7", "40" ]
+
+"commands/move.c ba47cbe1":
+  values:
+    - [ "civilians" ]
+  command: test
+
+"commands/move.c e53ab062":
+  values:
+    - [ "civilians", "990" ]
+
+"commands/offe.c 344e0169":
+  values:
+    - [ "3", "5000" ]
+
+"commands/rada.c 90142184":
+  values:
+    - [ "ship" ]
+    - [ "land" ]
+
+"commands/rese.c e42ff2af":
+  untranslated: "Asked only of a deity (player->god)."
+
+"commands/scra.c 7667952a":
+  values:
+    - [ "2", "", "ships" ]
+    - [ "1", "", "plane" ]
+    - [ "3", "", "lands" ]
+
+"commands/scra.c 873f53e1":
+  values:
+    - [ "ts   trade ship Lucky(#9)" ]
+
+"commands/scut.c 939ed671":
+  values:
+    - [ "1", "", "ship" ]
+
+"commands/scut.c 11b1a501":
+  values:
+    - [ "ts   trade ship Lucky(#9)" ]
+
+"commands/set.c 199f1252":
+  values:
+    - [ "fb   fishing boat", "3" ]
+
+"commands/shoo.c abf497ec":
+  values:
+    - [ "unfree workers" ]
+
+"commands/tend.c 320d9b3f":
+  values:
+    - [ "tt   troop transport (#2)" ]
+
+"commands/tend.c 0e87c053":
+  values:
+    - [ "food", "fb   fishing boat (#3)" ]
+
+"commands/terr.c e480f904":
+  values:
+    - [ "0,0", "100", "capital" ]
+
+"commands/thre.c f88d4be3":
+  values:
+    - [ "0,0", "capital", "100" ]
+
+"commands/thre.c 01de9b61":
+  values:
+    - [ "2,0", "light manufacturing" ]
+
+"commands/torp.c 807d3a3c":
+  values:
+    - [ "5" ]
+
+"commands/zdon.c 25b37fd8":
+  untranslated: "Asked only of a deity (player->god)."
+
+"subs/attsub.c 22d9e7ef":
+  values:
+    - [ "capital", "0,0", "50" ]
+
+"subs/attsub.c a088dbbb":
+  values:
+    - [ "fb   fishing boat (#3)", "12" ]
+
+"subs/attsub.c 9b603ec2":
+  values:
+    - [ "attack", "cav", " cavalry #3 in 2,0", "~", "100" ]
+    - [ "board", "linf", "light infantry #7 on fb   fishing boat", "#3)", "(a 80" ]
+
+"subs/attsub.c 4e911e2b":
+  values:
+    - [ "cav  cavalry #3", "~", "100" ]
+
+"subs/attsub.c 11166414":
+  values:
+    - [ "0,0", "25" ]
+
+"subs/control.c d6f10c8b":
+  values:
+    - [ "0,0" ]
+
+"subs/move.c 0b38002a":
+  values:
+    - [ "127.0", "c", "0,0" ]
+  command: move
+
+"subs/paths.c d0dffaf6":
+  untranslated: "No caller passes showdes, so the server never prints this form."
+
+"subs/paths.c a95109ea":
+  values:
+    - [ "3", "2,0" ]
+  command: fly
+
+"subs/snxtitem.c 005721e9":
+  values:
+    - [ "ship" ]
+    - [ "plane" ]
+    - [ "land" ]
+    - [ "nuke" ]
+    - [ "nat" ]
+    - [ "loan" ]
+
+"subs/unitsub.c 3ddf3e7c":
+  values:
+    - [ "40.0", "20.0", "3,1" ]
+  command: navigate

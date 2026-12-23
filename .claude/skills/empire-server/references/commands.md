@@ -37,11 +37,7 @@ country's status, in an array that must stay parallel to `enum nat_status`
 | `STAT_GOD` | `GOD` `NORM` `NONVIS` `CAP` `MONEY` |
 
 then `MONEY` if solvent, `CAP` if active with a capital, `TESTING` under the
-test suite — and finally, unconditionally for everyone:
-
-```c
-pl->nstat |= EXEC;
-```
+test suite. Last, everyone gets `EXEC`, whatever their status.
 
 A command whose bits the player lacks is simply absent, so the reply is the
 same as for a word that names no command: `"move" is not a legal command`
@@ -50,7 +46,7 @@ sanctuary typing any `NORM` command, a broke country typing `build` or
 `explore` (`MONEY`), and a country without a working capital typing `spy`
 (`CAP`). `list` marks `MONEY` commands with `$` and `CAP` commands with `c`.
 
-That last line is why `execute` is the one command a player can reach that has
+That last bit is why `execute` is the one command a player can reach that has
 nothing to do with the game. Nesting is prevented by clearing `EXEC` inside a
 batch block, not by withholding it.
 

@@ -39,7 +39,7 @@ full account: what came from Empire, where it is, and why.
   the site needs.
 - **Ask the running server instead** of working out its answer here, through
   the gateway. Where the app needs data from Empire's source, generate it at
-  build time into a file git ignores, as `command_table:generate` does.
+  build time into a file git ignores, as `empire_files:generate` does.
 - **Be strictest with JavaScript.** Pages and scripts sent to browsers are
   copies handed out, which is when the GPL's terms apply, and one adapted
   script could be argued to reach every script that imports it.
@@ -488,7 +488,7 @@ The few items that don't fit any of the above:
 
 - Dev DB connects via TCP (`host: localhost`), not Unix socket — Docker Postgres has no socket at `/tmp`.
 - `.env` file required: `cp .env.example .env` (gitignored; see `.env.example` for vars).
-- `config/empire/command_table.json` is generated from the public empserver-docker repository and gitignored, because it is GPL material (D-2); the app doesn't boot without it. `bin/setup` makes it. Run `bin/rails command_table:generate` again after changing `GameContainers::Docker::PRODUCTION_IMAGE`.
+- The command list, manual pages, ship types and question list come from Empire's source, so they are generated from the public empserver-docker repository and gitignored (D-2, `EmpireFiles::PATHS`); the app doesn't boot without them. `bin/setup` makes them. Run `bin/rails empire_files:generate` again after changing `GameContainers::Docker::PRODUCTION_IMAGE`.
 - `.mcp.json` is project-scoped and gitignored. Copy `.mcp.json.example` if MCP servers aren't configured.
 - Never edit a file in place with `ruby -i` (or `ruby -pi`, `-0pi`, and so on). Ruby empties the file before the script runs, so if the script raises, the file is left empty or cut short, and only a git commit or a backup can bring the contents back. Use the Edit tool. For a scripted edit, read the file, build the new text, check it, and only then write it back (`File.write`, or Python's `open(f, "w")`). Checked 2026-10-04 on Ruby 4.0.5: `perl -i` and macOS `sed -i ''` left the original intact when the script failed.
 - CI runs its checks in `RAILS_ENV=test`, apart from the `lint` job's class-loading check (development). A check that passes only in development has found a difference worth chasing, not a configuration worth adopting — see the `rails-testing` skill § "CI runs its checks in `RAILS_ENV=test`".

@@ -12,10 +12,15 @@ current should cite them.
 
 ---
 
-### 2026-12-23 — Empire's command list comes from its own repository
-`lib/empire_commands/command_table.rb` was generated from Empire's source and
-committed. The list is now a data file git ignores, made at setup, in CI and in
-the Docker build from the empserver-docker commit the games run (D-2, D-45).
+### 2026-12-23 — What comes from Empire's source is no longer committed
+The command table, the manual pages, the ship types and the questions Empire
+asks were generated or copied from Empire's source and committed. They are now
+made at setup, in CI and in the Docker build by one task,
+`empire_files:generate`, from the empserver-docker commit the games run (D-2,
+R-174). It replaces `manual:generate` and `bin/empire-prompts sync`.
+`prompt_catalog.yml` became `prompt_examples.yml`, which holds only what was
+written here. A ship's speed, range and guns were worked out in `ShipFigures`
+from Empire's formulas; the gateway now reads them from `sstat`.
 
 ### 2026-12-23 — The play page stops estimating mobility
 The map worked out what a typed `move`, `test` or `explore` would cost, in

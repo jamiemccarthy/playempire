@@ -114,13 +114,9 @@ Four more, each detailed in a reference:
 ## Reading the command table
 
 `src/lib/player/empmod.c` holds `struct cmndstr player_coms[]` — 183 entries,
-one per line pair:
-
-```c
-{"announce",
- 0, c_telegram, C_MOD, 0},
-/*  ^form      ^BTU  ^function ^flags ^permission bits */
-```
+usually two lines each: the form string, then the BTU cost, the C function, the
+flags and the permission bits. The app's own copy is
+`EmpireCommands::CommandTable`, generated from it.
 
 To extract it, flatten the two-line entries first; a regex over the raw file
 silently drops entries whose form string contains a brace or a quote.
@@ -145,12 +141,15 @@ are all `c_telegram`, distinguished by `player->argp[0]`.
 | Writing a spec for code that calls `EmpireGateway`: recording real replies instead of writing them by hand | `references/testing-with-recorded-replies.md` |
 
 **Questions asked partway through a command** (the gateway's argument
-prompts) are listed in `lib/empire_commands/prompt_catalog.yml`, one entry per
-prompt format, each with a sample of the exact server text. The play page
+prompts) are listed by `bin/empire-prompts list`, one per prompt format. They
+are Empire's text, so they are generated (`config/empire/prompt_questions.json`,
+D-2); `lib/empire_commands/prompt_examples.yml` holds the values that fill in
+their blanks to make samples of the exact server text. The play page
 explains each one through `EmpireCommands::PromptTranslator`, whose rules are
-grouped by the C file that asks. `bin/empire-prompts todo` lists questions with
-no rule; after a server upgrade, `bin/empire-prompts sync` re-reads the C
-(`PromptInventory`) and reports questions added or gone. Write a new rule from
+grouped by the C file that asks. After a server upgrade, run `bin/rails
+empire_files:generate`, then `bin/empire-prompts todo`, which lists questions
+with no rule or no example values, and examples whose question is gone.
+Write a new rule from
 the code around the prompt, not from its wording: what an empty or negative
 answer does is often not what the words suggest.
 

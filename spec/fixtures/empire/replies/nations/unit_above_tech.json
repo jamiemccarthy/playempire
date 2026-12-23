@@ -8,7 +8,7 @@
         "journal_after": 0
       },
       "result": {
-        "id": "a98faf84b95d8a6b0c7f259fdc4218fd",
+        "id": "74265e42791df50d27ac5d75e5642bb9",
         "game": "alpha",
         "country": "NationPrize",
         "deity": false,
@@ -17,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-11-08T02:49:50Z"
+        "opened_at": "2026-12-23T16:44:49Z"
       }
     },
     {
@@ -45,8 +45,8 @@
           "access": 0,
           "milreserve": 0,
           "money": 25000,
-          "login": 1794106190,
-          "logout": 1794106190,
+          "login": 1798044289,
+          "logout": 1798044289,
           "newstim": 0,
           "annotim": 0,
           "tech": 0.0,
@@ -65,8 +65,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 0,
-            "opx": -32,
-            "opy": -30,
+            "opx": 5,
+            "opy": -19,
             "mission": "none",
             "radius": 0,
             "fleet": "",
@@ -95,10 +95,6 @@
             ],
             "type_frnge": 0,
             "type_stats": {
-              "speed": 10,
-              "frnge": 0,
-              "glim": 0,
-              "tech": 0,
               "nplanes": 0,
               "nchoppers": 0,
               "nxlight": 0,
@@ -119,6 +115,11 @@
                 "uw": 15,
                 "rad": 0
               }
+            },
+            "figures": {
+              "speed": 10,
+              "firing_range": 0,
+              "guns": 0
             }
           }
         ],
@@ -133,8 +134,8 @@
             "mobil": 0,
             "off": 0,
             "tech": 50,
-            "opx": -32,
-            "opy": -30,
+            "opx": 5,
+            "opy": -19,
             "mission": "none",
             "radius": 0,
             "wing": "",

@@ -50,10 +50,10 @@ jobs:
       - name: Check skills and CLAUDE.md
         run: bin/check-skills
 
-      # config/empire/command_table.json isn't in the repository (D-2), and the
-      # app doesn't boot in CI without it.
-      - name: Generate Empire's command list
-        run: bin/rails command_table:generate
+      # Empire's command list, manual and ship types aren't in the repository
+      # (D-2), and the app doesn't boot in CI without them.
+      - name: Generate the files that come from Empire's source
+        run: bin/rails empire_files:generate
 
       # Eager loading builds every configured Active Storage service, and CI
       # has no .env, so the S3 service would try the EC2 instance-metadata
@@ -104,10 +104,10 @@ jobs:
       - name: Set up Ruby
         uses: ./.github/actions/setup-ruby
 
-      # config/empire/command_table.json isn't in the repository (D-2), and the
-      # app doesn't boot in CI without it.
-      - name: Generate Empire's command list
-        run: bin/rails command_table:generate
+      # Empire's command list, manual and ship types aren't in the repository
+      # (D-2), and the app doesn't boot in CI without them.
+      - name: Generate the files that come from Empire's source
+        run: bin/rails empire_files:generate
 
       # dartsass compiles SCSS ahead of time and app/assets/builds/ is gitignored,
       # so a fresh checkout has no CSS until something builds it. `db:test:prepare`
@@ -164,10 +164,10 @@ jobs:
       - name: Set up Ruby
         uses: ./.github/actions/setup-ruby
 
-      # config/empire/command_table.json isn't in the repository (D-2), and the
-      # app doesn't boot in CI without it.
-      - name: Generate Empire's command list
-        run: bin/rails command_table:generate
+      # Empire's command list, manual and ship types aren't in the repository
+      # (D-2), and the app doesn't boot in CI without them.
+      - name: Generate the files that come from Empire's source
+        run: bin/rails empire_files:generate
 
       # database_consistency boots the app through config/environment, so it
       # reads RAILS_ENV like anything else and needs a migrated database to
@@ -213,10 +213,10 @@ jobs:
       - name: Set up Ruby
         uses: ./.github/actions/setup-ruby
 
-      # config/empire/command_table.json isn't in the repository (D-2), and the
-      # app doesn't boot in CI without it.
-      - name: Generate Empire's command list
-        run: bin/rails command_table:generate
+      # Empire's command list, manual and ship types aren't in the repository
+      # (D-2), and the app doesn't boot in CI without them.
+      - name: Generate the files that come from Empire's source
+        run: bin/rails empire_files:generate
 
       # See the test job above for why this step exists.
       - name: Build CSS

@@ -6,7 +6,7 @@ require "rails_helper"
 # new one has to be classified before the suite passes.
 RSpec.describe "Commands the app sends on its own" do
   # Sent on the player's own session, so Empire would charge that country.
-  def player_session_commands = %w[version map bmap xdump starvation bestpath]
+  def player_session_commands = %w[version map bmap xdump starvation bestpath sstat]
   # Sent only on the deity session, which Empire never charges (`player->god`
   # in src/lib/player/dispatch.c).
   def deity_session_commands = %w[reload edit xdump]

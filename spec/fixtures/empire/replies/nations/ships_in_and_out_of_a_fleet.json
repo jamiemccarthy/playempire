@@ -8,7 +8,7 @@
         "journal_after": 0
       },
       "result": {
-        "id": "6b1254e5aab141e71dd8d971f1e12e7c",
+        "id": "49e8b2e11ffb9f059f95b833bc9951d8",
         "game": "alpha",
         "country": "NationFleets",
         "deity": false,
@@ -17,7 +17,7 @@
         "question": null,
         "command": null,
         "btus": null,
-        "opened_at": "2026-11-08T02:49:50Z"
+        "opened_at": "2026-12-23T16:44:49Z"
       }
     },
     {
@@ -25,7 +25,7 @@
       "arguments": {},
       "result": {
         "country": {
-          "cnum": 3,
+          "cnum": 4,
           "flags": [
             "flash",
             "beep",
@@ -45,8 +45,8 @@
           "access": 0,
           "milreserve": 0,
           "money": 25000,
-          "login": 1794106190,
-          "logout": 1794106190,
+          "login": 1798044289,
+          "logout": 1798044289,
           "newstim": 0,
           "annotim": 0,
           "tech": 0.0,
@@ -56,8 +56,8 @@
         },
         "ships": [
           {
-            "uid": 1,
-            "owner": 3,
+            "uid": 3,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 0,
@@ -66,7 +66,7 @@
             "off": 0,
             "tech": 0,
             "opx": 23,
-            "opy": -5,
+            "opy": -25,
             "mission": "none",
             "radius": 0,
             "fleet": "a",
@@ -95,10 +95,6 @@
             ],
             "type_frnge": 0,
             "type_stats": {
-              "speed": 10,
-              "frnge": 0,
-              "glim": 0,
-              "tech": 0,
               "nplanes": 0,
               "nchoppers": 0,
               "nxlight": 0,
@@ -119,11 +115,16 @@
                 "uw": 15,
                 "rad": 0
               }
+            },
+            "figures": {
+              "speed": 10,
+              "firing_range": 0,
+              "guns": 0
             }
           },
           {
-            "uid": 2,
-            "owner": 3,
+            "uid": 4,
+            "owner": 4,
             "xloc": 0,
             "yloc": 0,
             "type": 0,
@@ -132,7 +133,7 @@
             "off": 0,
             "tech": 0,
             "opx": 23,
-            "opy": -5,
+            "opy": -25,
             "mission": "none",
             "radius": 0,
             "fleet": "",
@@ -161,10 +162,6 @@
             ],
             "type_frnge": 0,
             "type_stats": {
-              "speed": 10,
-              "frnge": 0,
-              "glim": 0,
-              "tech": 0,
               "nplanes": 0,
               "nchoppers": 0,
               "nxlight": 0,
@@ -185,6 +182,11 @@
                 "uw": 15,
                 "rad": 0
               }
+            },
+            "figures": {
+              "speed": 10,
+              "firing_range": 0,
+              "guns": 0
             }
           }
         ],
