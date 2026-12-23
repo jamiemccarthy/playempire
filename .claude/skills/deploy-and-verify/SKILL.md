@@ -50,7 +50,7 @@ services the verification steps below lean on are both in use here:
   `config/initializers/sentry.rb` reports from production only.
 - **BetterStack** — logs only, no traces. The app holds no token for it; logs
   leave the VM through a Vector service, so the check is
-  `ssh root@192.0.2.1 systemctl is-active vector`.
+  `ssh root@"$(cat .kamal/host)" systemctl is-active vector`.
 
 ## Post-Deploy Verification
 
@@ -95,7 +95,7 @@ traffic, so traces would exhaust it in days.
 So the check is that the shipper is alive:
 
 ```bash
-ssh root@192.0.2.1 systemctl is-active vector
+ssh root@"$(cat .kamal/host)" systemctl is-active vector
 ```
 
 `.kamal/hooks/post-deploy` re-patches Vector's config on every deploy, so a

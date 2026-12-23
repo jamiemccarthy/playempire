@@ -16,9 +16,8 @@
 # serving, the throttles keep running, and they simply stop protecting
 # anything. This script is the check.
 #
-# IP and domain default to `servers.web[0]` (or `servers.web.hosts[0]`, the
-# shape a role takes once it carries options) and `proxy.host` in
-# config/deploy.yml.
+# IP defaults to $DEPLOY_HOST, or the address in .kamal/host. Domain defaults to
+# `proxy.host` in config/deploy.yml.
 #
 # HCLOUD_TOKEN (a read-only Hetzner API token is enough) reads the firewall
 # rules directly. That is the only check that catches a firewall which exists
@@ -59,7 +58,7 @@ UNKNOWN=0
 
 # --- inputs ------------------------------------------------------------------
 
-read_deploy() { # $1 = dotted key path, e.g. servers.web.0 -- data only, no code
+read_deploy() { # $1 = dotted key path, e.g. proxy.host -- data only, no code
   ruby -ryaml -e '
     begin
       node = YAML.safe_load(File.read("config/deploy.yml"), aliases: true)
@@ -78,14 +77,11 @@ read_deploy() { # $1 = dotted key path, e.g. servers.web.0 -- data only, no code
   ' "$1" 2>/dev/null
 }
 
-# Kamal accepts two shapes for a role: a bare list of hosts, or a hash with
-# `hosts:` alongside role options such as `network-alias`. Try both.
-[ -n "$IP" ]     || IP=$(read_deploy servers.web.0 | grep -E '^[0-9a-fA-F:.]+$')
-[ -n "$IP" ]     || IP=$(read_deploy servers.web.hosts.0 | grep -E '^[0-9a-fA-F:.]+$')
+[ -n "$IP" ]     || IP=${DEPLOY_HOST:-$(cat .kamal/host 2>/dev/null)}
 [ -n "$DOMAIN" ] || DOMAIN=$(read_deploy proxy.host)
 
 if [ -z "$IP" ]; then
-  echo "Could not read the origin IP from config/deploy.yml." >&2
+  echo "DEPLOY_HOST is not set and .kamal/host is missing or empty." >&2
   echo "Pass it explicitly:  bin/check-origin-firewall --ip 1.2.3.4 --domain example.com" >&2
   exit 2
 fi

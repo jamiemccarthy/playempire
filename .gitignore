@@ -57,6 +57,9 @@
 /.kamal/secrets
 /.kamal/secrets.*
 
+# The server's address, read by config/deploy.yml.
+/.kamal/host
+
 # Ignore rspec coverage
 /coverage/*
 

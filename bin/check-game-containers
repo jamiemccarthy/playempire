@@ -20,7 +20,7 @@
 # container, which runs the tools image with no capabilities. It prints no
 # container environment.
 #
-# The host defaults to `servers.web.hosts[0]` in config/deploy.yml, and the
+# The host defaults to $DEPLOY_HOST, or the address in .kamal/host, and the
 # probe's image to GameContainers::Docker::PRODUCTION_TOOLS_IMAGE.
 #
 # Exit: 0 every check passed, 1 something failed, 2 could not check (no SSH,
@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$HOST" ]; then
-  HOST=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).dig("servers", "web", "hosts", 0)' "$ROOT/config/deploy.yml")
+  HOST="${DEPLOY_HOST:-$(cat "$ROOT/.kamal/host")}"
 fi
 TOOLS=$(grep -o 'PRODUCTION_TOOLS_IMAGE = "[^"]*"' "$ROOT/game_containers/lib/game_containers/docker.rb" | cut -d'"' -f2)
 if [ -z "$HOST" ] || [ -z "$TOOLS" ]; then

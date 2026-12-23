@@ -89,8 +89,8 @@ Compare hashes instead — enough to tell two known tokens apart, useless
 to anyone reading the output:
 
 ```bash
-# on the host
-ssh root@192.0.2.1 'python3 -c "
+# reads the host
+ssh root@"$(cat .kamal/host)" 'python3 -c "
 import json,base64,hashlib
 c=json.load(open(\"/root/.docker/config.json\"))
 tok=base64.b64decode(c[\"auths\"][\"ghcr.io\"][\"auth\"]).decode().split(\":\",1)[1]

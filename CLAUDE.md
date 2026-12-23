@@ -219,7 +219,10 @@ Facts specific to this deployment. Credentials live in 1Password and in GitHub
 Actions environment secrets (`.github/workflows/ci.yml` names each one);
 nothing secret is in the repo.
 
-- **VM**: Hetzner CX23 at 192.0.2.1, Ubuntu 26.04, x86_64. Ports 80 and
+- **VM**: Hetzner CX23, Ubuntu 26.04, x86_64. Its address is kept out of the
+  repo: `.kamal/host` (gitignored) holds it on the laptop, and the
+  `DEPLOY_HOST` secret in CI. Connect with
+  `ssh root@"$(cat .kamal/host)"`. Ports 80 and
   443 accept Cloudflare ranges only; 22 is open to any, because GitHub Actions
   runner addresses change daily. Port 80 must stay open **to Cloudflare** —
   Let's Encrypt renewal traverses the proxy, so closing it breaks renewal about

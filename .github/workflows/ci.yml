@@ -287,6 +287,9 @@ jobs:
           # ghcr.io push uses the built-in GITHUB_TOKEN with packages:write
           # (granted above). No separate registry PAT in GHA secrets.
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          # Where config/deploy.yml deploys to. A secret rather than a variable
+          # so that GitHub masks it in this job's log.
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           # Keep this list, .kamal/secrets-common, and config/deploy.yml in
           # agreement — a name has to be in all three to reach the container.
           RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
@@ -314,7 +317,7 @@ jobs:
           # and would fail at runtime instead of here. Two lists on purpose: the
           # first is what the app cannot serve a request without, the second is
           # services that go inert without stopping the site.
-          for n in RAILS_MASTER_KEY DATABASE_URL DATABASE_URL_NEON_UNPOOLED \
+          for n in DEPLOY_HOST RAILS_MASTER_KEY DATABASE_URL DATABASE_URL_NEON_UNPOOLED \
                    SIGNUP_SHARED_SECRET EMAIL_HMAC_KEY RECAPTCHA_SITE_KEY \
                    RECAPTCHA_SECRET_KEY ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY \
                    ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY \

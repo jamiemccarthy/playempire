@@ -10,7 +10,7 @@ the container's own log.
 ## Measuring an hour
 
 ```sh
-ssh root@192.0.2.1 'docker logs --since 1h $(docker ps -q -f label=service=playempire -f label=role=web | head -1) 2>&1' \
+ssh root@"$(cat .kamal/host)" 'docker logs --since 1h $(docker ps -q -f label=service=playempire -f label=role=web | head -1) 2>&1' \
   | ruby .claude/skills/deploy-and-verify/references/log_summary.rb
 ```
 

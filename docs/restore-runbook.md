@@ -11,7 +11,8 @@ same one.
 
 ## What you need
 
-- SSH access to the VM (`root@192.0.2.1`).
+- SSH access to the VM, as `root`. Its address is in `.kamal/host`, which git
+  ignores; on a new laptop, copy it from the Hetzner console.
 - The game's id. Its container is `playempire-game-<id>` and its volumes are
   `playempire-game-<id>-config`, `-data` and `-backup` (`GameContainers`).
 - The image the game was created from, which may be older than the one new
@@ -31,7 +32,7 @@ The commands below set these first, with the game's id and the tools image
 from the file:
 
 ```bash
-ssh root@192.0.2.1
+ssh root@"$(cat .kamal/host)"
 GAME=playempire-game-7
 IMAGE=$(docker inspect --format '{{.Config.Image}}' $GAME)
 TOOLS=ghcr.io/jamiemccarthy/empserver:tools-sha-...

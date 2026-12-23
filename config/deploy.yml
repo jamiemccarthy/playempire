@@ -7,10 +7,13 @@ builder:
   # Hetzner VMs are x86_64; building from Apple Silicon requires this.
   arch: amd64
 
+# The server's address isn't committed. CI sets DEPLOY_HOST from the production
+# environment's secrets; on a laptop it is the one line in .kamal/host, which
+# git ignores.
 servers:
   web:
     hosts:
-      - 192.0.2.1
+      - <%= ENV["DEPLOY_HOST"] || File.read(".kamal/host").strip %>
     options:
       # A name on the kamal network that survives a deploy. Container names
       # carry the deploy version, so without this the gateway would have no
@@ -41,7 +44,7 @@ servers:
   # a Rack app on Puma. `proxy: false` keeps it off the internet entirely.
   gateway:
     hosts:
-      - 192.0.2.1
+      - <%= ENV["DEPLOY_HOST"] || File.read(".kamal/host").strip %>
     cmd: bin/gateway
     proxy: false
     options:
@@ -74,7 +77,7 @@ servers:
   # checks the role still reaches Docker.
   game-containers:
     hosts:
-      - 192.0.2.1
+      - <%= ENV["DEPLOY_HOST"] || File.read(".kamal/host").strip %>
     cmd: bin/game-containers
     proxy: false
     options:
