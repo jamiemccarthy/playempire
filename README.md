@@ -6,11 +6,7 @@ computer strategy game *Empire*.
 Cities build armies and fleets, the map stays dark until someone sails into it,
 and the world keeps moving whether or not you are watching.
 
-**Status: pre-launch.** The site is deployed at
-[playempire.net](https://playempire.net/) behind a launch gate — the root path
-serves a coming-soon page and every other path returns 404 until the
-`:f202608_launched` feature flag is turned on. Admins can create and run games
-there meanwhile.
+The site is live at [playempire.net](https://playempire.net/).
 
 ## Getting started
 
@@ -62,7 +58,7 @@ bin/brakeman                       # security scan
 
 ## Stack
 
-Ruby 4.0.10 and Rails 8.1.3, PostgreSQL 18 with pgvector, server-rendered views
+Ruby 4.0.10 and Rails 8.1.4, PostgreSQL 18 with pgvector, server-rendered views
 with Hotwire, SCSS through dartsass-rails, and RSpec with FactoryBot. Solid
 Queue, Solid Cache, and Solid Cable all run on the primary Postgres database
 rather than Redis, and jobs run inside the Puma process rather than a separate
@@ -127,3 +123,16 @@ As of 2026-09-14; each provider's console is authoritative.
 
 The repo carries its own skills under `.claude/skills/`, loaded on demand.
 `CLAUDE.md`'s "Gotchas — where to look" table says which one to load for what.
+
+## License
+
+Play Empire is not offered under any license.
+Copyright © 2026 James R. McCarthy. All rights reserved.
+
+*Empire* itself is a separate program under the GNU General Public License,
+version 3 or later. Its source, with the changes made for this site, is in
+[`empserver-docker`](https://github.com/jamiemccarthy/empserver-docker).
+`bin/setup` fetches the manual pages and other files the site takes from
+Empire, and they are not part of this repository. Decision D-2 in
+[`docs/RATIONALE.md`](docs/RATIONALE.md) has the details, and the site's
+[credits page](https://playempire.net/credits) names Empire's authors.

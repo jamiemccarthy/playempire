@@ -108,7 +108,7 @@ When you discover a gotcha, fix, or non-obvious pattern worth remembering, the f
 Then ask: is this knowledge project-specific, or would any project built from the forty-dollar-rails template benefit? (This project was made from it; `rails-base` in older commits is its former name.)
 
 - **Project-specific** (this app's domain models, business logic, one-off ops choices) → update the relevant skill in this repo and commit.
-- **Generic / stack-level** (Rails 8 behavior, gem interactions, Postgres, Kamal, Cloudflare, the testing harness, anything in the template's default stack) → fix it here if it is hurting this project, then offer to report it upstream as a GitHub issue on `jamiemccarthy/forty-dollar-rails`. Raise it at the next pause point rather than interrupting. The issue is public, so the `forty-dollar-upgrade` skill § "Report what belongs upstream as an issue" has the steps: draft it, strip everything that belongs to this project, and file it only once the user approves the exact text.
+- **Generic / stack-level** (Rails 8 behavior, gem interactions, Postgres, Kamal, Cloudflare, the testing harness, anything in the template's default stack) → fix it here if it is hurting this project, then offer to report it upstream as a GitHub issue on `jamiemccarthy/forty-dollar-rails`. Raise it at the next pause point rather than interrupting. Write the issue as public, whatever that repository's visibility is now; the `forty-dollar-upgrade` skill § "Report what belongs upstream as an issue" has the steps: draft it, strip everything that belongs to this project, and file it only once the user approves the exact text.
 
 To find what is worth documenting, count the tool calls that failed in past sessions. How to do that, and how to keep what each session loads small, is in the `rails-stack` skill's `references/claude-sessions.md`; read it before writing or splitting a skill.
 
@@ -282,7 +282,8 @@ The site is gated behind the `:f202608_launched` Flipper flag, checked in
 `ApplicationController`. While the flag is off, the root path renders the
 coming-soon page and every other path returns 404, except to a signed-in admin
 (so they can set up games and turn the flag on) and in development, where the
-gate never applies. `/up` is exempt because
+gate never applies. The gate is open in production (as of 2026-12-23; to
+check, see whether the live homepage links to signup). `/up` is exempt because
 `Rails::HealthController` descends from `ActionController::Base` rather than
 `ApplicationController`; a spec pins that so it stays true.
 
@@ -320,11 +321,10 @@ sessions, 2FA, OAuth, magic links, passkeys, admin tooling. Sessions already
 track `ip_address` / `user_agent` / `last_used_at` so a Security tab is a pure
 addition later, no migration needed.
 
-The homepage (`app/views/homepage/coming_soon.html.erb`) does not link to
-signup/signin — its copy ("There is nothing to sign up for yet") stays
-accurate until the launch gate actually opens, and every auth route 404s in
-production until then anyway (see Launch gate below). Wire up the links when
-the site actually launches.
+The homepage (`app/views/homepage/coming_soon.html.erb`) links to signup and
+signin only while the launch gate is open (`launched?`). With the gate closed it
+says "There is nothing to sign up for yet", and every auth route answers 404 in
+production (see Launch gate above).
 
 ## Known gaps
 
@@ -333,7 +333,9 @@ Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
 - **`SimpleCov.minimum_coverage` is 0** in `spec/rails_helper.rb`. Raise it to
   about 40 once there are a handful of models and controllers, and 80-90 when
   the app is real.
-- **Branch protection is not enabled** on `main`; it needs a GitHub Team plan.
+- **Branch protection is not enabled** on `main`. GitHub refuses it on a private
+  repository on the free plan and allows it on a public one (checked
+  2026-12-23), so turn it on when this repository is made public.
 - **`strict_loading` is not enabled.** Bullet is on in development and is enough
   for now; Rails' built-in `strict_loading` is the next step and needs no gem.
   Turn it on per model or per association rather than globally.
