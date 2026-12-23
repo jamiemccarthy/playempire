@@ -87,7 +87,7 @@ RSpec.describe "Sector inspector", type: :system do
 
     within("#sector-inspector") do
       expect(page).to have_css("dt", count: 3 + 14 + 5)
-      expect(page.all("button").map { |button| button.text.downcase }).to eq([ "designate" ])
+      expect(page.all("button").map { |button| button.text.downcase }).to eq([ "[-]", "designate" ])
     end
     overflow = page.evaluate_script(<<~JS)
       (() => {
@@ -141,8 +141,8 @@ RSpec.describe "Sector inspector", type: :system do
   end
 
   # R-95
-  it "is on the page beside the map from the start, blank, with no Close button" do
-    expect(page.find("#sector-inspector").text.strip).to eq("")
+  it "is on the page beside the map from the start, blank but for its [-], with no Close button" do
+    expect(page.find("#sector-inspector").text.strip).to eq("[-]")
     expect(page).to have_no_css("#sector-inspector button", text: "Close")
     expect(page).to have_no_css("#sector-inspector h4")
     inspector = page.evaluate_script("document.querySelector('#sector-inspector').getBoundingClientRect().left")
@@ -184,7 +184,7 @@ RSpec.describe "Sector inspector", type: :system do
     within("#sector-inspector") do
       expect(page).to have_text("In sight")
       expect(page).to have_no_css("dt")
-      expect(page).to have_no_button
+      expect(page.all("button").map(&:text)).to eq([ "[-]" ])
     end
   end
 
@@ -196,7 +196,7 @@ RSpec.describe "Sector inspector", type: :system do
     cell(2, 2).click
 
     expect(page).to have_css("#sector-inspector h4", text: /sector 2,2/i)
-    expect(page.find("#sector-inspector").text.strip).to match(/\Asector 2,2\z/i)
+    expect(page.find("#sector-inspector").text.strip).to match(/\A\[-\]\s+sector 2,2\z/i)
   end
 
   # R-95
@@ -402,7 +402,7 @@ RSpec.describe "Sector inspector", type: :system do
         expect(destroyer).to have_xpath(".//dt[normalize-space()='Mob']/following-sibling::dd[1][normalize-space()='71']")
         expect(destroyer).to have_xpath(".//dt[normalize-space()='Food']/following-sibling::dd[1][normalize-space()='12']")
         expect(destroyer).to have_css(".pe-inspector__unit-note", text: "Planes aboard: #11 Sopwith Camel")
-        expect(page).to have_no_button
+        expect(page.all("button").map(&:text)).to eq([ "[-]" ])
       end
     end
 

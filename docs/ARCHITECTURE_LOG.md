@@ -12,6 +12,10 @@ current should cite them.
 
 ---
 
+### 2026-12-22 — The play page's panes collapse
+The sidebar, map and sector inspector were always shown. Each can now be
+collapsed to a bar (D-92, R-171).
+
 ### 2026-12-22 — A game can close for part of the day
 Every game ran around the clock, and players could give commands at any hour.
 A creator can now choose hours of play: no updates and no commands outside

@@ -1485,7 +1485,7 @@ the number of games.
 **linked coordinates**, **transcript links**, **hidden-tab alerts**, **sector inspector**,
 **map layers**, **distribution layer**, **units on the map**, **map navigation**, **sector table**,
 **warnings pane**, **budget pane**, **news and relations**, **while you were away**,
-**question choices** and **first-session checklist**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
+**question choices**, **first-session checklist** and **collapsible panes**. Each one shows, suggests or prefills (a button prefills through `command#prefill`); the player
 still sends every command (D-57). None runs a command that costs BTUs (D-58,
 `R-105`). They read only what the player's own
 session can see (G-2), and any that asks Empire for data goes through a
@@ -1591,11 +1591,22 @@ notifications: a checkbox in the Messages pane, kept in this browser's localStor
   line raises one titled with the game name and a fixed body by kind, never Empire's text
 ```
 
+**collapsible panes** — *Serves: G-3.* (D-92, `R-171`). The sidebar, the map and
+the sector inspector each have a [-] at the top right that collapses them to a
+blank bar with a [+], leaving the transcript and the command field.
+```
+sidebar → a bar at the left edge; map → a bar above the transcript; inspector → a bar at the right edge
+map collapsed, inspector open → the inspector keeps its column, beside the transcript
+at phone width every bar runs across the page
+collapsed_panes cookie, for every game in that browser: the page is drawn from it and renews it
+a collapsed pane is invisible, not removed: it still refreshes, keeps its scroll, and its modal still opens
+```
+
 **sector inspector** — *Serves: G-5.* (`R-95`). A panel always present to the
 right of the map (below it at phone width) shows what the map pane already
 carries for the selected sector, and the player's ships, planes and land units
-there from the Nation pane (`SectorUnits`). Its one button, for a sector the player owns, prefills
-`designate x,y`. No new Empire call.
+there from the Nation pane (`SectorUnits`). Its one button besides the [-]
+(**collapsible panes**), for a sector the player owns, prefills `designate x,y`. No new Empire call.
 ```
 panel: inside the map dialog, so it shows inline and when the map is opened full-size;
   a fixed size, so the layout never moves, but never taller than the map's scrolling space

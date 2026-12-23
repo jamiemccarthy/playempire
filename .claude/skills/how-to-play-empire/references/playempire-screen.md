@@ -23,6 +23,13 @@ to run a command that costs BTUs (the Budget pane and `budget`).
 - **Footer**: the command box, its **Send**/**Answer** button, the player's
   BTU count, and a status line for refusals.
 
+The sidebar, the map and the sector box each have a **[-]** at the top right
+that collapses them to a narrow bar; **[+]** on the bar opens them again. With
+all three collapsed only the transcript and the command box are left. The
+browser remembers the choice for every game. Links to Messages in the
+transcript still work, but the unread count, Warnings and the pages `info`
+shows in Command help are out of sight while the sidebar is collapsed.
+
 ## Game clock
 
 **Turn** is the game's update count; it shows "—" until the site has read a

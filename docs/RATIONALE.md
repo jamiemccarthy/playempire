@@ -262,6 +262,12 @@ C source (`~/Projects/empserver-docker`).
 - **Why fixed in UTC:** `every 24 hours` in Empire's schedule is a fixed length of time, so following daylight saving time would mean rewriting every such game's schedule twice a year.
 - **Alternatives:** `game_hours` with each player's panes saved as the game closes, which needs a read of every country in the moments after the last update and shows nothing when one fails; one `every N minutes` line with a `skip` for each update in the night, which has no end.
 
+### D-92 The play page's panes can be collapsed — *Decided*
+- **Decided by Jamie [D]:** the sidebar, the map and the sector inspector each collapse to a bar, to the left, up and to the right, for players who want only the command field and the scrollback (G-3). The choice outlasts the browser being closed.
+- **Proposed by Claude [P]:** the choice covers every game in that browser rather than one; collapsed panes go on refreshing, so they are current when opened.
+- **Why a cookie, when the page's other choices are in browser storage:** the server can read it, so the page arrives already collapsed instead of showing every pane for a moment first.
+- **Alternatives:** a column on the user, which would follow the player to a phone, where a different choice is likely.
+
 ### D-39 The Empire image is public on ghcr.io — *Decided*
 - **Why:** the VM holds no long-lived registry credential (CLAUDE.md § Production topology), and a public package needs none. The GPL also wants the source offered; the image is built from a public repo.
 

@@ -6,12 +6,14 @@
 
 <%# asking-value: reloading the page mid-question must not send the panes off
     to fetch something the server cannot answer until the player replies. %>
-<div class="pe-shell" data-controller="command seen" data-seen-url-value="<%= game_play_seen_path(@game) %>"
+<div class="pe-shell" data-controller="command seen collapsible-panes"
+     data-collapsed="<%= collapsed_panes.join(" ") %>" data-seen-url-value="<%= game_play_seen_path(@game) %>"
      data-command-asking-value="<%= @session.awaiting_argument? %>"
      data-command-history-value="<%= Command.history_lines(@country).to_json %>">
   <%= render "shared/masthead" %>
 
   <aside class="pe-shell__sidebar">
+    <%= pane_toggle "sidebar" %>
     <div class="pe-shell__context">
       <h1><%= @game.name %></h1>
       <p>
@@ -144,6 +146,7 @@
                 data-action="click->modal#clickout close->modal#closed">
           <div class="pe-map-layout">
             <div class="pe-map-layout__map">
+              <%= pane_toggle "map" %>
               <%= render "maps/controls", food: @country.starvation_can_happen? %>
               <%# While the checklist's sector table step is open, watch for the
                   player scrolling down to the table (R-104). %>

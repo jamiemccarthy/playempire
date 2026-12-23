@@ -43,6 +43,10 @@ class PlaysController < ApplicationController
     # Summarize what was missed from the stored visit, then record this one.
     @away = AwaySummary.for(country: @country, game: @game)
     @country.mark_seen!(turn: @game.turn)
+
+    # Renewed on each visit. Safari drops a cookie set by JavaScript, as this
+    # one is, after 7 days, but keeps one the server sets.
+    cookies.permanent[:collapsed_panes] = cookies[:collapsed_panes] if cookies[:collapsed_panes].present?
   end
 
   def create

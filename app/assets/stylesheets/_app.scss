@@ -740,6 +740,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--pe-space-6);
+  position: relative;
 }
 
 .pe-shell__context h1 {
@@ -907,6 +908,159 @@ textarea {
 
   .pe-shell__sidebar {
     max-height: 40vh;
+  }
+}
+
+// ── Collapsing the play screen's panes (R-171) ────────────────────────────
+//
+// data-collapsed on .pe-shell names the collapsed panes: sidebar, map,
+// inspector (collapsible_panes_controller.js). Each becomes a blank bar with
+// its [+]: the sidebar to the left, the map up, the sector box to the right.
+// What is in it turns invisible rather than leaving the layout, which keeps
+// its scroll position and the sizes the map's overlays are drawn from.
+
+.pe-shell { --pane-bar: var(--pe-space-8); }
+
+.pe-pane-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: var(--pane-bar);
+  height: var(--pane-bar);
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--pe-font-mono);
+  font-size: var(--pe-text-sm);
+  color: var(--pe-text-secondary);
+  cursor: pointer;
+
+  &:hover { color: var(--pe-text-primary); }
+}
+
+// Room for the toggle beside whatever else is on the pane's top line.
+.pe-shell__sidebar > .pe-shell__context { padding-right: var(--pe-space-4); }
+.pe-map-layout__map > .pe-map-controls { padding-right: var(--pane-bar); }
+
+// Full-size, the map has its own Close.
+.pe-modal:modal .pe-map-layout__map {
+  > .pe-pane-toggle { display: none; }
+  > .pe-map-controls { padding-right: 0; }
+}
+
+.pe-shell[data-collapsed~="sidebar"] .pe-shell__sidebar,
+.pe-shell[data-collapsed~="map"] .pe-map-layout__map,
+.pe-shell[data-collapsed~="inspector"] .pe-inspector {
+  > :not(.pe-pane-toggle) { visibility: hidden; }
+}
+
+// A collapsed sidebar's Messages and manual windows still open.
+.pe-modal:modal { visibility: visible; }
+
+.pe-shell[data-collapsed~="sidebar"] {
+  grid-template-columns: var(--pane-bar) minmax(0, 1fr);
+
+  .pe-shell__sidebar {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+    padding: 0;
+  }
+}
+
+.pe-shell[data-collapsed~="inspector"] {
+  .pe-map-layout { grid-template-columns: minmax(0, 1fr) var(--pane-bar); }
+
+  .pe-inspector {
+    // Its hidden contents don't count toward its size, only the row's height.
+    contain: size;
+    align-self: stretch;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    padding: 0;
+  }
+}
+
+// Stays at the top of the bar however far the pane was scrolled.
+.pe-shell[data-collapsed~="sidebar"] .pe-shell__sidebar > .pe-pane-toggle,
+.pe-shell[data-collapsed~="inspector"] .pe-inspector > .pe-pane-toggle {
+  position: sticky;
+  flex: none;
+  display: block;
+  width: 100%;
+}
+
+// The transcript moves up into the map's place, beside the sector box, which
+// keeps its column. The boxes around the map and the sector box step aside
+// (display: contents) so both can be placed in the same grid as the transcript.
+.pe-shell[data-collapsed~="map"] {
+  .pe-shell__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: var(--pe-space-4);
+  }
+
+  .pe-shell__map,
+  .pe-shell__map-body,
+  .pe-shell__map-body > .pe-modal[open]:not(:modal),
+  .pe-map-layout { display: contents; }
+
+  .pe-away { grid-area: 1 / 1 / auto / -1; }
+
+  .pe-map-layout__map {
+    grid-area: 2 / 1;
+    height: var(--pane-bar);
+    margin-bottom: var(--pe-space-2);
+    // Not hidden, which could still be scrolled by the page itself, by a click
+    // on a coordinate in the transcript for one.
+    overflow: clip;
+    background-color: var(--pe-surface-raised);
+    border-radius: var(--pe-radius-sm);
+  }
+
+  .pe-inspector { grid-area: 2 / 2 / span 2; }
+  .pe-transcript { grid-area: 3 / 1; }
+}
+
+.pe-shell[data-collapsed~="map"][data-collapsed~="inspector"] .pe-shell__main {
+  grid-template-columns: minmax(0, 1fr) var(--pane-bar);
+}
+
+// Stacked in one column, every bar runs across the page.
+@media (max-width: 48rem) {
+  .pe-shell[data-collapsed~="sidebar"] {
+    grid-template-columns: minmax(0, 1fr);
+
+    .pe-shell__sidebar { height: var(--pane-bar); }
+  }
+
+  .pe-shell[data-collapsed~="inspector"] {
+    .pe-map-layout { grid-template-columns: minmax(0, 1fr); }
+    .pe-inspector { height: var(--pane-bar); }
+  }
+
+  .pe-shell[data-collapsed~="sidebar"] .pe-shell__sidebar > .pe-pane-toggle,
+  .pe-shell[data-collapsed~="inspector"] .pe-inspector > .pe-pane-toggle {
+    width: var(--pane-bar);
+    margin-left: auto;
+    align-self: flex-end;
+  }
+
+  .pe-shell[data-collapsed~="map"] {
+    .pe-shell__main,
+    &[data-collapsed~="inspector"] .pe-shell__main {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+    }
+
+    .pe-inspector {
+      grid-area: 3 / 1;
+      margin-bottom: var(--pe-space-2);
+    }
+
+    .pe-transcript { grid-area: 4 / 1; }
   }
 }
 
@@ -2366,6 +2520,7 @@ textarea {
   height: 100%;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 // The selected cell is boxed in the same dotted line as the inspector's
@@ -2382,6 +2537,7 @@ textarea {
   height: min(70vh, 32rem);
   max-height: 100%;
   overflow-y: auto;
+  position: relative;
   padding: var(--pe-space-3) var(--pe-space-2);
 
   @media (max-width: 48rem) {
