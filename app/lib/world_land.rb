@@ -25,10 +25,20 @@ class WorldLand
   # lost for each time the width fits into the height beyond the first.
   TALL_LOSS = 0.18
 
-  def initialize(world_x:, world_y:, num_countries:)
+  # [T] Every small island takes room for at least this many sectors, however
+  # few it has, because of the shore around it. With that, 4,600 worlds at the
+  # limit all succeeded, with up to six small islands of 1 to 6 sectors for
+  # each country and coasts up to 50% jagged (2026-12-24). Much more jagged
+  # coasts than that need more room than this allows them.
+  ISLAND_ROOM = 4
+
+  def initialize(world_x:, world_y:, num_countries:, islands: GameOptions::DEFAULTS[:islands_per_country],
+                 island_size: GameOptions::DEFAULTS[:island_size])
     @world_x = world_x
     @world_y = world_y
     @num_countries = num_countries
+    @islands = islands
+    @island_size = island_size
   end
 
   # Half of all x,y pairs are sectors: only those where x + y is even.
@@ -38,7 +48,9 @@ class WorldLand
   # there is no room at all.
   def largest_per_country
     root = SPACING * shape * Math.sqrt(@world_x * @world_y / 2.0 / @num_countries) - SHORE
-    root.positive? ? (root**2).floor : 0
+    return 0 unless root.positive?
+
+    [ (root**2).floor - @islands * [ ISLAND_ROOM - @island_size, 0 ].max, 0 ].max
   end
 
   private

@@ -46,8 +46,9 @@ RSpec.describe "Choosing a new game's land", type: :system do
       expect(find_field("Sectors per country").value).to eq("34")
       expect(world_size).to eq([ 72, 36 ])
       # Exact, so it has no "Recommended size": the defaults are the recommendation.
-      expect(advice).to have_text("Land covers about 16% of the world. Room for a full economy. Open seas: " \
-                                  "about 6 sectors of sea between neighbors, too wide to bridge and out of " \
+      expect(advice).to have_text("Land covers about 16% of the world. Each country's home island has 30 sectors, " \
+                                  "with 3 mountains. Each also has 2 small islands of about 2 sectors nearby. " \
+                                  "Room for a full economy. Open seas: about 6 sectors of sea between neighbors, too wide to bridge and out of " \
                                   "fortress range, so reaching a rival takes ships.", exact: true)
       expect([ "Number of countries", "World width", "World height", "Sectors per country" ].map { |label| slider_value(label) })
         .to eq([ 6, 72, 36, 34 ])
@@ -123,13 +124,13 @@ RSpec.describe "Choosing a new game's land", type: :system do
 
     # R-152
     it "says when countries are cramped, small or large" do
-      choose(width: 128, height: 128, countries: 4, sectors: 19)
-      expect(advice).to have_text("Cramped: a country hasn't room for one of each kind of sector")
-      choose(sectors: 20)
+      choose(width: 128, height: 128, countries: 4, sectors: 25)
+      expect(advice).to have_text("Cramped: a home island hasn't room for one of each kind of sector")
+      choose(sectors: 26)
       expect(advice).to have_text("Small countries")
-      choose(sectors: 30)
+      choose(sectors: 32)
       expect(advice).to have_text("Room for a full economy")
-      choose(sectors: 80)
+      choose(sectors: 81)
       expect(advice).to have_text("Large countries")
     end
 
@@ -148,9 +149,13 @@ RSpec.describe "Choosing a new game's land", type: :system do
     # R-152
     it "agrees with the server on the most land that fits, and won't submit more" do
       [ [ 64, 32, 10 ], [ 32, 64, 10 ], [ 48, 64, 7 ], [ 128, 128, 20 ], [ 90, 50, 13 ] ].each do |width, height, countries|
-        largest = WorldLand.new(world_x: width, world_y: height, num_countries: countries).largest_per_country
+        islands, island_size = countries.odd? ? [ 6, 1 ] : [ 3, 5 ]
+        largest = WorldLand.new(world_x: width, world_y: height, num_countries: countries,
+                                islands: islands, island_size: island_size).largest_per_country
 
         choose(width: width, height: height, countries: countries, sectors: largest)
+        slide("Small islands per country", islands)
+        slide("Sectors per small island", island_size)
         expect(valid?("Sectors per country")).to be(true), "#{largest} refused on #{width}x#{height} for #{countries}"
 
         choose(sectors: largest + 1)
@@ -162,6 +167,42 @@ RSpec.describe "Choosing a new game's land", type: :system do
       click_button "Create game"
       expect(page).to have_current_path(new_game_path)
       expect(Game.where(name: "too-much-land")).not_to exist
+    end
+
+    # R-178
+    it "says what mountains, coasts and small islands do to the land, without changing the world's size" do
+      slide("Mountains (% of each home island)", 30)
+      expect(advice).to have_text("home island has 30 sectors, with 9 mountains.")
+      expect(advice).to have_text("Small countries")
+      slide("Mountains (% of each home island)", 0)
+      expect(advice).to have_text("with no mountains.")
+
+      slide("Small islands per country", 1)
+      slide("Sectors per small island", 10)
+      expect(advice).to have_text("home island has 24 sectors, with no mountains. Each also has 1 small island of about 10 sectors")
+      slide("Small islands per country", 0)
+      expect(advice).to have_text("home island has 34 sectors")
+      expect(advice).to have_no_text("small island")
+      expect(world_size).to eq([ 72, 36 ])
+
+      # Two rivals with long coasts come closer than two with short ones.
+      choose(width: 128, height: 128, countries: 2, sectors: 600)
+      slide("Jagged coasts (%)", 0)
+      round = advice.text[/about (\d+) sectors of sea/, 1].to_i
+      slide("Jagged coasts (%)", 50)
+      expect(advice.text[/about (\d+) sectors of sea/, 1].to_i).to be < round
+    end
+
+    # R-178
+    it "won't submit small islands that leave no room for a home island" do
+      choose(sectors: 40)
+      slide("Small islands per country", 5)
+      slide("Sectors per small island", 7)
+      expect(advice).to have_text("Too little land: the small islands take 35 of each country's sectors")
+      expect(advice).to have_text("Choose at least 41 sectors per country")
+      expect(valid?("Sectors per country")).to be(false)
+      choose(sectors: 41)
+      expect(valid?("Sectors per country")).to be(true)
     end
 
     # R-152
@@ -185,11 +226,17 @@ RSpec.describe "Choosing a new game's land", type: :system do
     it "creates a game with the sectors chosen" do
       fill_in "Name", with: "big-islands"
       choose(width: 64, height: 64, countries: 4, sectors: 60)
+      slide("Mountains (% of each home island)", 20)
+      slide("Jagged coasts (%)", 35)
+      slide("Small islands per country", 3)
+      slide("Sectors per small island", 4)
       click_button "Create game"
 
       expect(page).to have_text("Your game is being set up")
-      expect(page).to have_text("60 sectors per country")
-      expect(Game.find_by!(name: "big-islands").sectors_per_country).to eq(60)
+      expect(page).to have_text("60 sectors per country: a 48-sector home island with 9 mountains, and 3 small islands of about 4 sectors")
+      expect(Game.find_by!(name: "big-islands").settings)
+        .to include("sectors_per_country" => 60, "mountain_percent" => 20, "coast_percent" => 35,
+                    "islands_per_country" => 3, "island_size" => 4)
     end
   end
 

@@ -130,8 +130,8 @@ RSpec.describe GameOptions, type: :service do
   end
 
   describe "#fairland_args" do
-    it "is one continent per country and two islands per continent, as strings" do
-      expect(GameOptions.new(name: "alpha", num_countries: 6).fairland_args).to eq(%w[6 30 12 2])
+    it "is one continent per country, the islands, how jagged coasts are and the mountains, as strings" do
+      expect(GameOptions.new(name: "alpha", num_countries: 6).fairland_args).to eq(%w[6 30 12 2 10 10])
     end
   end
 
@@ -238,7 +238,8 @@ RSpec.describe GameOptions, type: :service do
         max_btus: 640,
         update_minutes: 120,
         blitz: false,
-        settings: { "uses_food" => false, "sectors_per_country" => 34 },
+        settings: { "uses_food" => false, "sectors_per_country" => 34, "mountain_percent" => 10, "coast_percent" => 10,
+                    "islands_per_country" => 2, "island_size" => 2 },
         status: "pending",
         ending_rule: "admin_declared"
       )
@@ -339,15 +340,40 @@ end
 # R-152
 RSpec.describe GameOptions, "sectors per country", type: :service do
   it "gives the home island every sector the small islands don't take" do
-    expect(GameOptions.new(name: "alpha", num_countries: 5, sectors_per_country: 60).fairland_args).to eq(%w[5 56 10 2])
+    expect(GameOptions.new(name: "alpha", num_countries: 5, sectors_per_country: 60).fairland_args).to eq(%w[5 56 10 2 10 10])
   end
 
-  it "refuses fewer sectors than fairland's smallest home island and the small islands need" do
-    least = GameOptions::MIN_SECTORS_PER_COUNTRY
+  it "refuses fewer sectors than the smallest home island and the small islands need" do
+    expect(GameOptions.new(name: "alpha", sectors_per_country: 10).country_land.home_island).to eq(GameOptions::MIN_HOME_ISLAND)
+    expect { GameOptions.new(name: "alpha", sectors_per_country: 9) }
+      .to raise_error(GameOptions::Invalid, /sectors_per_country must be at least 10, 4 for the small islands and 6 for a home island/)
+    expect(GameOptions.new(name: "alpha", sectors_per_country: 6, islands_per_country: 0).fairland_args[1]).to eq("6")
+    expect { GameOptions.new(name: "alpha", sectors_per_country: 65, islands_per_country: 6, island_size: 10) }
+      .to raise_error(GameOptions::Invalid, /must be at least 66/)
+  end
+end
 
-    expect(GameOptions.new(name: "alpha", num_countries: 1, sectors_per_country: least).fairland_args).to eq(%w[1 2 2 2])
-    expect { GameOptions.new(name: "alpha", sectors_per_country: least - 1) }
-      .to raise_error(GameOptions::Invalid, /sectors_per_country must be at least 6/)
+# R-178
+RSpec.describe GameOptions, "the shape of the land", type: :service do
+  let(:shape) { { mountain_percent: 25, coast_percent: 40, islands_per_country: 3, island_size: 5 } }
+
+  it "reaches fairland's arguments and the game's settings, and survives the trip through the provisioning job" do
+    options = GameOptions.new(name: "alpha", num_countries: 4, sectors_per_country: 60, **shape)
+
+    expect(options.fairland_args).to eq(%w[4 45 12 5 40 25])
+    expect(options.game_attributes[:settings]).to include(shape.stringify_keys)
+    expect(GameOptions.restore(**options.to_h).fairland_args).to eq(options.fairland_args)
+  end
+
+  it "can be no mountains, round coasts and no small islands" do
+    options = GameOptions.new(name: "alpha", mountain_percent: 0, coast_percent: 0, islands_per_country: 0)
+
+    expect(options.fairland_args).to eq(%w[6 34 0 2 0 0])
+  end
+
+  it "refuses numbers fairland wouldn't take, naming each" do
+    expect { GameOptions.new(name: "alpha", mountain_percent: 101, coast_percent: -1, islands_per_country: nil, island_size: 0) }
+      .to raise_error(GameOptions::Invalid, /mountain_percent must be 0..100.*coast_percent.*islands_per_country.*island_size must be 1..99/)
   end
 end
 
@@ -359,7 +385,7 @@ RSpec.describe GameOptions, "hours of play", type: :service do
     expect(GameOptions.new(name: "alpha", **hours).game_attributes[:settings])
       .to include("opens_utc_hour" => 13, "closes_utc_hour" => 3)
     expect(GameOptions.new(name: "alpha", opens_utc_hour: 5, closes_utc_hour: 5).game_attributes[:settings].keys)
-      .to contain_exactly("uses_food", "sectors_per_country")
+      .not_to include("opens_utc_hour", "closes_utc_hour")
   end
 
   it "survive the trip through the provisioning job's options" do

@@ -15,6 +15,10 @@ class PlayerGameCreation
     world_x: 16..128,
     world_y: 16..128,
     sectors_per_country: 10..1000,
+    mountain_percent: 0..30,
+    coast_percent: 0..50,
+    islands_per_country: 0..6,
+    island_size: 1..10,
     update_minutes: 10..10_080,
     etu_per_update: 1..1000,
     max_btus: 1..10_000,
@@ -76,12 +80,13 @@ class PlayerGameCreation
     # On more land than this fairland fails, and the game never finishes
     # setting up.
     largest = WorldLand.new(world_x: options.world_x, world_y: options.world_y,
-                            num_countries: options.num_countries).largest_per_country
+                            num_countries: options.num_countries, islands: options.islands_per_country,
+                            island_size: options.island_size).largest_per_country
     if options.sectors_per_country > largest
       refusals << "A #{options.world_x}\u00d7#{options.world_y} world with #{options.num_countries} " \
                   "#{"country".pluralize(options.num_countries)} has room for at most #{largest} sectors of land " \
                   "per country (got #{options.sectors_per_country}). " \
-                  "Make the world bigger, or choose fewer countries or sectors."
+                  "Make the world bigger, or choose fewer countries, sectors or small islands."
     end
 
     # GameOptions stores a blank start, or one in the last hour, as nil.
@@ -116,6 +121,10 @@ class PlayerGameCreation
       world_x: "World width",
       world_y: "World height",
       sectors_per_country: "Sectors per country",
+      mountain_percent: "Mountains",
+      coast_percent: "Jagged coasts",
+      islands_per_country: "Small islands per country",
+      island_size: "Sectors per small island",
       update_minutes: "Minutes between updates",
       etu_per_update: "ETUs per update",
       max_btus: "Maximum BTUs",

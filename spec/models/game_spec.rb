@@ -56,6 +56,9 @@ RSpec.describe Game, type: :model do
       expect(FactoryBot.build(:game, settings: { "uses_food" => "yes" })).not_to be_valid
       expect(FactoryBot.build(:game, settings: { "sectors_per_country" => "34" })).not_to be_valid
       expect(FactoryBot.build(:game, settings: { "sectors_per_country" => 0 })).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "mountain_percent" => "10" })).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "coast_percent" => -1 })).not_to be_valid
+      expect(FactoryBot.build(:game, settings: { "island_size" => 0 })).not_to be_valid
     end
   end
 

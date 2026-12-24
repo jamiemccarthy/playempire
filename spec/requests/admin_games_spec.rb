@@ -11,6 +11,7 @@ RSpec.describe "Admin game actions", type: :request do
 
   def valid_game_params(overrides = {})
     { name: "alpha", num_countries: 4, world_x: 64, world_y: 32, sectors_per_country: 34,
+      mountain_percent: 10, coast_percent: 10, islands_per_country: 2, island_size: 2,
       etu_per_update: 60, max_btus: 1200, update_minutes: 10, blitz: "0",
       reminder_offset_minutes: 1440 }.merge(overrides)
   end
@@ -79,7 +80,7 @@ RSpec.describe "Admin game actions", type: :request do
     it "creates a game that uses food when the box is ticked" do
       game = create_game("hungry", uses_food: "1")
 
-      expect(game.settings).to eq({ "uses_food" => true, "sectors_per_country" => 34 })
+      expect(game.settings).to include("uses_food" => true)
       expect(game).to be_uses_food
       expect(container_manager).to have_received(:write_config)
         .with(game.container_name, hash_including("econfig" => a_string_matching(/^NOFOOD 0$/)))
@@ -90,7 +91,7 @@ RSpec.describe "Admin game actions", type: :request do
     it "creates a game that doesn't use food when the box is left alone" do
       game = create_game("well-fed", {})
 
-      expect(game.settings).to eq({ "uses_food" => false, "sectors_per_country" => 34 })
+      expect(game.settings).to include("uses_food" => false)
       expect(game).not_to be_uses_food
       expect(container_manager).to have_received(:write_config)
         .with(game.container_name, hash_including("econfig" => a_string_matching(/^NOFOOD 1$/)))

@@ -50,7 +50,7 @@ RSpec.describe GameProvisioner, type: :service do
 
       provisioner.call
 
-      expect(container_manager).to have_received(:create_world).with(container_name, %w[3 30 6 2])
+      expect(container_manager).to have_received(:create_world).with(container_name, %w[3 30 6 2 10 10])
     end
 
     it "builds the world before it creates the server's container" do

@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-12-24 — New games have mountains, and their creator shapes the land
+fairland was given four numbers and left to its defaults for the rest, so no
+game had mountains, every coast was 10% jagged and each country had two small
+islands of about two sectors. All of these are now chosen on the new-game forms
+(D-95, R-178), with 10% mountains by default. `POST /games/:id/world` takes six
+numbers instead of four. The most land a world is allowed fell by 4 sectors per
+country at the default islands, because each small island now counts as at least
+`WorldLand::ISLAND_ROOM`.
+
 ### 2026-12-24 — A finished game's map shows the whole world, and its replay plays
 The final map and the timeline drew a square grid with a dot for each owned
 sector and nothing for the rest. They are now a hex map of every sector (D-94,

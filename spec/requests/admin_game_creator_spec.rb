@@ -12,6 +12,7 @@ RSpec.describe "An admin creating a game", type: :request do
     stub_const("Game::MAX_PENDING_OR_RUNNING_GAMES", 0)
 
     post admin_games_path, params: { game: { name: "huge", num_countries: 40, world_x: 256, world_y: 100, sectors_per_country: 1200,
+                                            mountain_percent: 60, coast_percent: 80, islands_per_country: 8, island_size: 20,
                                              etu_per_update: 60, max_btus: 640, update_minutes: 1,
                                              blitz: "1", reminder_offset_minutes: 0 } }
 

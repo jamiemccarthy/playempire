@@ -17,6 +17,10 @@ class GameOptions
     update_minutes: 120,
     num_countries: 6,
     sectors_per_country: 34,
+    mountain_percent: 10,
+    coast_percent: 10,
+    islands_per_country: 2,
+    island_size: 2,
     opens_utc_hour: 0,
     closes_utc_hour: 0,
     reminder_offset_minutes: 240
@@ -25,12 +29,9 @@ class GameOptions
   PRIVNAME = "playempire"
   PRIVLOG = "deity@mail.playempire.net"
   BACKUP_KEEP = "288"
-  # Besides its home island, each country's share of the land includes this many
-  # small islands, of this many sectors on average, that nobody owns at first.
-  ISLANDS_PER_COUNTRY = 2
-  ISLAND_SIZE = 2
-  # fairland's smallest home island is the two sectors a country starts on.
-  MIN_SECTORS_PER_COUNTRY = 2 + ISLANDS_PER_COUNTRY * ISLAND_SIZE
+  # [T] The smallest home island a country can have. fairland's own limit is the
+  # two sectors a country starts on.
+  MIN_HOME_ISLAND = 6
   # [D] The new-game form's start time when it loads: this far ahead, rounded
   # up to the next DEFAULT_START_ROUNDING. Set in the browser, in its zone.
   DEFAULT_START_AHEAD = 1.hour
@@ -41,7 +42,8 @@ class GameOptions
 
   attr_reader :name, :world_x, :world_y, :etu_per_update, :max_btus,
               :blitz, :uses_food, :update_minutes, :starts_at, :ends_at,
-              :num_countries, :sectors_per_country, :opens_utc_hour, :closes_utc_hour,
+              :num_countries, :sectors_per_country, :mountain_percent, :coast_percent,
+              :islands_per_country, :island_size, :opens_utc_hour, :closes_utc_hour,
               :ending_rule, :reminder_offset_minutes
 
   # Rebuilds options that were already checked when the game was created, as
@@ -65,6 +67,10 @@ class GameOptions
     @ends_at = opts[:ends_at]
     @num_countries = opts.fetch(:num_countries, DEFAULTS[:num_countries])
     @sectors_per_country = opts.fetch(:sectors_per_country, DEFAULTS[:sectors_per_country])
+    @mountain_percent = opts.fetch(:mountain_percent, DEFAULTS[:mountain_percent])
+    @coast_percent = opts.fetch(:coast_percent, DEFAULTS[:coast_percent])
+    @islands_per_country = opts.fetch(:islands_per_country, DEFAULTS[:islands_per_country])
+    @island_size = opts.fetch(:island_size, DEFAULTS[:island_size])
     @opens_utc_hour = opts.fetch(:opens_utc_hour, DEFAULTS[:opens_utc_hour])
     @closes_utc_hour = opts.fetch(:closes_utc_hour, DEFAULTS[:closes_utc_hour])
     @ending_rule = opts[:ending_rule] || default_ending_rule
@@ -94,12 +100,19 @@ class GameOptions
     }
   end
 
+  # The land each country gets (D-86, D-95).
+  def country_land
+    CountryLand.new(sectors: sectors_per_country, islands: islands_per_country, island_size: island_size,
+                    mountain_percent: mountain_percent)
+  end
+
   # fairland's arguments: the number of continents, their size, the number of
-  # islands, their size. One continent, the home island, per country, and the
+  # islands, their size, how jagged coasts are and how much land is mountain,
+  # both as percentages. One continent, the home island, per country, and the
   # number of islands must be a multiple of the number of continents.
   def fairland_args
-    home_island = sectors_per_country - ISLANDS_PER_COUNTRY * ISLAND_SIZE
-    [ num_countries, home_island, num_countries * ISLANDS_PER_COUNTRY, ISLAND_SIZE ].map(&:to_s)
+    [ num_countries, country_land.home_island, num_countries * islands_per_country, island_size,
+      coast_percent, mountain_percent ].map(&:to_s)
   end
 
   # The rendered econfig file: config/empire/econfig.erb with each EMPIRE_*
@@ -123,7 +136,8 @@ class GameOptions
       name: name, world_x: world_x, world_y: world_y, etu_per_update: etu_per_update,
       max_btus: max_btus, blitz: blitz, uses_food: uses_food, update_minutes: update_minutes,
       starts_at: starts_at, ends_at: ends_at, num_countries: num_countries,
-      sectors_per_country: sectors_per_country,
+      sectors_per_country: sectors_per_country, mountain_percent: mountain_percent, coast_percent: coast_percent,
+      islands_per_country: islands_per_country, island_size: island_size,
       opens_utc_hour: opens_utc_hour, closes_utc_hour: closes_utc_hour,
       ending_rule: ending_rule, reminder_offset_minutes: reminder_offset_minutes
     }
@@ -155,7 +169,9 @@ class GameOptions
   # The hours are left out of a game open around the clock, which is what a
   # game without them gets (Game#play_hours).
   def settings
-    settings = { "uses_food" => uses_food, "sectors_per_country" => sectors_per_country }
+    settings = { "uses_food" => uses_food, "sectors_per_country" => sectors_per_country,
+                 "mountain_percent" => mountain_percent, "coast_percent" => coast_percent,
+                 "islands_per_country" => islands_per_country, "island_size" => island_size }
     return settings if play_hours.around_the_clock?
 
     settings.merge("opens_utc_hour" => opens_utc_hour, "closes_utc_hour" => closes_utc_hour)
@@ -167,6 +183,21 @@ class GameOptions
     return time unless time.respond_to?(:iso8601)
     return time if time > Time.current
     time >= Time.current - PAST_START_LIMIT ? nil : time
+  end
+
+  # fairland refuses numbers outside these.
+  def land_errors
+    ranges = { mountain_percent: 0..100, coast_percent: 0..100, islands_per_country: 0..99, island_size: 1..99 }
+    errors = ranges.filter_map do |attr, range|
+      value = public_send(attr)
+      "#{attr} must be #{range} (got: #{value.inspect})" unless value.is_a?(Integer) && range.cover?(value)
+    end
+    return errors << "sectors_per_country must be a whole number (got: #{sectors_per_country.inspect})" unless sectors_per_country.is_a?(Integer)
+    return errors if errors.any? || country_land.home_island >= MIN_HOME_ISLAND
+
+    errors << "sectors_per_country must be at least #{country_land.small_islands + MIN_HOME_ISLAND}, " \
+              "#{country_land.small_islands} for the small islands and #{MIN_HOME_ISLAND} for a home island " \
+              "(got: #{sectors_per_country})"
   end
 
   def default_ending_rule
@@ -200,9 +231,7 @@ class GameOptions
       errors << "num_countries must be 1..99 (got: #{num_countries.inspect})"
     end
 
-    unless sectors_per_country.is_a?(Integer) && sectors_per_country >= MIN_SECTORS_PER_COUNTRY
-      errors << "sectors_per_country must be at least #{MIN_SECTORS_PER_COUNTRY} (got: #{sectors_per_country.inspect})"
-    end
+    errors.concat(land_errors)
 
     unless [ true, false ].include?(blitz)
       errors << "blitz must be boolean (got: #{blitz.inspect})"

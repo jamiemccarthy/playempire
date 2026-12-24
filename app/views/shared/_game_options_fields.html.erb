@@ -29,6 +29,8 @@
     world_land_spacing_value: WorldLand::SPACING,
     world_land_shore_value: WorldLand::SHORE,
     world_land_tall_loss_value: WorldLand::TALL_LOSS,
+    world_land_island_room_value: WorldLand::ISLAND_ROOM,
+    world_land_least_home_value: GameOptions::MIN_HOME_ISLAND,
     world_land_max_side_ratio_value: PlayerGameCreation::MAX_SIDE_RATIO,
     world_land_enforce_value: bounds.present?
   }
@@ -37,7 +39,20 @@
   # A box can take numbers past its slider's ends: the admin's size, and
   # sectors per country, where a slider over the whole range would be too coarse.
   slider_range = ->(key, admin_range) { bounds ? bounds.fetch(key) : admin_range }
-  sectors_slider_range = min_for.call(:sectors_per_country, GameOptions::MIN_SECTORS_PER_COUNTRY)..200
+  # The rest of what fairland can be told about the land (D-95): the setting,
+  # its name in world_land_controller.js, its label, the range of the admin's
+  # box, and what it does. The sliders cover a player's range on both forms.
+  shape_fields = [
+    [ :mountain_percent, "mountains", "Mountains (% of each home island)", 0..100,
+      "The highest land of every home island becomes mountain (^): costly to cross, with room for only a tenth of the usual people, but with gold in the ground. Every country gets the same number." ],
+    [ :coast_percent, "coast", "Jagged coasts (%)", 0..100,
+      "0 makes round islands. Higher numbers make ragged ones, with more coast, more bays and more narrow necks of land." ],
+    [ :islands_per_country, "islands", "Small islands per country", 0..99,
+      "Nobody owns them at first, and they lie across water, so more of them give players a reason to put to sea early." ],
+    [ :island_size, "islandSize", "Sectors per small island", 1..99,
+      "About this many: they vary, and come out smaller where the world is crowded. The sectors come out of each country's land, so the more there are, the smaller the home islands." ]
+  ]
+  sectors_slider_range = min_for.call(:sectors_per_country, GameOptions::MIN_HOME_ISLAND)..200
   slider = lambda do |key, field, label, range, step|
     tag.input type: "range", min: range.min, max: range.max, step: step, value: val.call(key),
               autocomplete: "off", aria: { label: "#{label} slider" },
@@ -95,11 +110,23 @@
   <div class="pe-slider-field">
     <%= slider.call(:sectors_per_country, "sectors", "Sectors per country", sectors_slider_range, 1) %>
     <%= form.number_field :sectors_per_country, value: val.call(:sectors_per_country),
-          min: min_for.call(:sectors_per_country, GameOptions::MIN_SECTORS_PER_COUNTRY), max: max_for.call(:sectors_per_country),
+          min: min_for.call(:sectors_per_country, GameOptions::MIN_HOME_ISLAND), max: max_for.call(:sectors_per_country),
           required: true, aria: { describedby: "game_land_advice" }, data: land_input.call("sectors") %>
   </div>
-  <p class="pe-field-hint"><%= range_hint.call(:sectors_per_country) %> Type a number to go past the slider's <%= sectors_slider_range.max %>. Land for each country: its home island, and <%= GameOptions::ISLANDS_PER_COUNTRY %> small unowned islands sharing <%= GameOptions::ISLANDS_PER_COUNTRY * GameOptions::ISLAND_SIZE %> of the sectors. The rest of the world, width × height ÷ 2 sectors in all, is sea.</p>
+  <p class="pe-field-hint"><%= range_hint.call(:sectors_per_country) %> Type a number to go past the slider's <%= sectors_slider_range.max %>. Land for each country: its home island and its share of the small islands. The rest of the world, width × height ÷ 2 sectors in all, is sea.</p>
 </div>
+
+<% shape_fields.each do |key, field, label, admin_range, hint| %>
+  <div>
+    <%= form.label key, label %>
+    <div class="pe-slider-field">
+      <%= slider.call(key, field, label, PlayerGameCreation::BOUNDS.fetch(key), 1) %>
+      <%= form.number_field key, value: val.call(key), min: min_for.call(key, admin_range.min), max: max_for.call(key, admin_range.max),
+            required: true, data: land_input.call(field) %>
+    </div>
+    <p class="pe-field-hint"><%= range_hint.call(key) %> <%= hint %></p>
+  </div>
+<% end %>
 
 <div class="pe-land-advice">
   <p class="pe-label">What this world would be like</p>

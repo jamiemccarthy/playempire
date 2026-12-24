@@ -108,6 +108,17 @@ class Game < ApplicationRecord
   # islands together (D-86). Games created before it was a choice all had 34.
   def sectors_per_country = settings.fetch("sectors_per_country", 34)
 
+  # How that land is divided (D-95). A game created before these were choices
+  # has two small islands of about two sectors for each country, and no
+  # mountains.
+  def country_land
+    CountryLand.new(sectors: sectors_per_country, islands: settings.fetch("islands_per_country", 2),
+                    island_size: settings.fetch("island_size", 2), mountain_percent: settings.fetch("mountain_percent", 0))
+  end
+
+  # How jagged its coasts are, from 0 (round islands) to 100.
+  def coast_percent = settings.fetch("coast_percent", 10)
+
   # When the game is open each day (D-91). A game without the keys is open
   # around the clock.
   def play_hours
@@ -372,6 +383,11 @@ class Game < ApplicationRecord
     end
     unless sectors_per_country.is_a?(Integer) && sectors_per_country.positive?
       errors.add(:settings, "sectors_per_country must be a positive whole number")
+    end
+    land = country_land
+    unless [ land.islands, land.mountain_percent, coast_percent ].all? { |number| number.is_a?(Integer) && !number.negative? } &&
+        land.island_size.is_a?(Integer) && land.island_size.positive?
+      errors.add(:settings, "islands_per_country, mountain_percent and coast_percent must be whole numbers from 0, and island_size from 1")
     end
     unless [ play_hours.opens, play_hours.closes ].all? { |hour| hour.is_a?(Integer) && PlayHours::HOURS.cover?(hour) }
       errors.add(:settings, "opens_utc_hour and closes_utc_hour must be whole numbers from 0 to 23")

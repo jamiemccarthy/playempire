@@ -87,7 +87,7 @@ has no Docker access: it asks the game-containers service (`ContainerManager`).
 | `max_btus` | integer > 0 | written into econfig as `max_btus` |
 | `update_minutes` | integer > 0, nullable | the schedule's repeating interval; shown to players as the update frequency, in minutes under an hour and in hours from there up (when nil, shown as "every <`etu_per_update`> ETUs"); kept in step by **edit schedule** |
 | `blitz` | boolean | econfig `BLITZ`; always written out explicitly |
-| `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `uses_food` (`uses_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve. `sectors_per_country` (`sectors_per_country`, 34 when absent, which every game had before it was a choice): the land each country was given when the world was built (D-86). `opens_utc_hour`, `closes_utc_hour` (`play_hours`, a `PlayHours`; around the clock when absent): the whole hours UTC between which the game is open each day (D-91) |
+| `settings` | jsonb object | free-form settings that change how the game plays (D-72), read through a method per key that names its default. `uses_food` (`uses_food?`, false when absent): econfig `NOFOOD` (0 when true, 1 when false), always written out (D-71); whether anyone can starve. `sectors_per_country` (`sectors_per_country`, 34 when absent, which every game had before it was a choice): the land each country was given when the world was built (D-86). `mountain_percent` (0 when absent), `coast_percent` (10), `islands_per_country` (2), `island_size` (2): how that land was shaped (D-95), read through `country_land`, a `CountryLand`, and `coast_percent`. `opens_utc_hour`, `closes_utc_hour` (`play_hours`, a `PlayHours`; around the clock when absent): the whole hours UTC between which the game is open each day (D-91) |
 | `starts_at` | datetime, nullable | first scheduled update; the countdown and reminder time come from it |
 | `ends_at` | datetime, nullable | the schedule's `until`; used by the `scheduled` ending rule |
 | `reminder_offset_minutes` | integer ≥ 0 | how long before `starts_at` the reminder mail goes out |
@@ -247,7 +247,7 @@ file is an Active Storage attachment.
 
 *Serves: G-8.* Used while creating a game, then not read again.
 
-- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `uses_food`, `update_minutes`, `num_countries`, `sectors_per_country`, `opens_utc_hour`, `closes_utc_hour`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `uses_food`, `sectors_per_country` and, for a game not open around the clock, the two hours go into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
+- **GameOptions**: name, world size, `etu_per_update`, `max_btus`, `blitz`, `uses_food`, `update_minutes`, `num_countries`, `sectors_per_country`, `mountain_percent`, `coast_percent`, `islands_per_country`, `island_size`, `opens_utc_hour`, `closes_utc_hour`, `starts_at`, `ends_at`, `ending_rule`, `reminder_offset_minutes`. Defaults are `GameOptions::DEFAULTS`. Renders four things: the container environment, fairland's arguments, the econfig file, and the `Game` attributes; `uses_food`, `sectors_per_country`, the four that shape the land and, for a game not open around the clock, the two hours go into the game's `settings`. `update_minutes` reaches the container, the schedule and the `Game` row.
 - **Capital plan**: table `planned_capitals` (`game_id`, `number`, `x`, `y`; unique per game and number), one row per capital fairland placed. Copied once, when the game is created, from the `newcap_script` fairland writes into the game's data volume, since nothing else records the placements (`CapitalPlan.parse` takes the coordinates and ignores the script's placeholder passwords). **Set up game** reads it; after that the capitals are on `countries` too.
 - **Config volume**: `<name>-config`, holding `econfig`, `ship_types` and `schedule`, mounted read-only into a container the app creates. `ContainerManager#write_config` fills it from a short-lived container; **edit schedule** reads and rewrites the schedule the same way. `ship_types` is `config/empire/ship_types`, the same for every game: Empire's ship table without the type D-84 leaves out, named by econfig's `custom_tables`.
 
@@ -631,8 +631,9 @@ queue GameProvisionJob(game, options.to_h)   # the request returns here
 write econfig, ship_types and schedule to the config volume, and their copies (GameConfig.write)
 unless the data volume has newcap_script:   # fairland writes it last
   run `files -f`, then `fairland` with options.fairland_args, each in a short-lived container of the game image
-    # per country: one home island of sectors_per_country - ISLANDS_PER_COUNTRY * ISLAND_SIZE sectors,
-    # and ISLANDS_PER_COUNTRY small islands averaging ISLAND_SIZE
+    # per country: one home island of sectors_per_country - islands_per_country * island_size sectors,
+    # and islands_per_country small islands averaging island_size, fewer where the world is crowded;
+    # floor(size * mountain_percent / 100) of each island's sectors are mountains, its highest ones
 unless a container with the game's name exists:
   ContainerManager#create(game id, env from options)   # the service adds label, volumes, limits, network or port
 game.container_name = container name; empire_host, empire_port = ContainerManager.endpoint_for(id); start it
@@ -678,22 +679,29 @@ take the name and shows it under the field, or says the name is available. A
 name with a problem is invalid, so the browser won't submit it. **Create game**
 checks the same rules again. At most 60 checks a minute per user.
 
-**choose land** — *Serves: G-8.* (D-86, `R-152`, `R-153`) On both new-game forms the
-number of countries, the width, the height and the sectors per country each
-have a slider beside the number box that is submitted. Changing the countries, by either, sets the
+**choose land** — *Serves: G-8.* (D-86, D-95, `R-152`, `R-153`, `R-178`) On both new-game forms the
+number of countries, the width, the height, the sectors per country, the
+percentage of mountains, how jagged coasts are, and the number and size of small
+islands each have a slider beside the number box that is submitted. Changing the countries, by either, sets the
 world to the recommended size; width and height can then be changed freely
-until the countries change again. Changing the sectors leaves the size alone.
+until the countries change again. Changing the land leaves the size alone.
 The form loads with `GameOptions::DEFAULTS`, whose world is the size
-recommended for its countries. A box below says what the countries, size and sectors
-per country mean together, and is rewritten as any of them changes
+recommended for its countries. A box below says what the countries, size and land
+mean together, and is rewritten as any of them changes
 (`world_land_controller.js`):
 ```
 largest = WorldLand#largest_per_country
         = floor((SPACING * shape * sqrt(world_x * world_y / 2 / num_countries) - SHORE) ** 2), 0 if the root is negative
           shape = 1, or 1 - TALL_LOSS * (world_y / world_x - 1) when world_y > world_x
+          - islands_per_country * (ISLAND_ROOM - island_size) when island_size < ISLAND_ROOM
+home island = sectors - islands_per_country * island_size
+home island < GameOptions::MIN_HOME_ISLAND → "Too little land", invalid on both forms
 sectors > largest → "Too much land for this world: it has room for at most <largest> sectors per country."
 otherwise → the share of the world that is land
-          + the size of a country: cramped under 20 sectors, small under 30, room for a full economy, large from 80
+          + the home island's sectors and mountains, and the small islands
+          + how roomy that is, by the home island's sectors that aren't mountains:
+              cramped under 20, small under 26, room for a full economy, large from 70
+          + (the sea below is narrower for a jagged coast, by about a sector at 50% on a 40-sector island)
           + with two or more countries, the sea between neighboring home islands, estimated:
               up to 2.5 sectors: can be bridged, in fortress range from the start; up to 5: too wide to bridge,
               in fortress range with enough technology; beyond: neither; wide ocean from 12
@@ -705,7 +713,8 @@ recommended size = the world leaving RECOMMENDED_SEA (6) sectors of sea between 
 ```
 The sliders cover `PlayerGameCreation::BOUNDS` for a player, except that the
 sectors slider stops at 200, where its box goes on. The admin's go to 99
-countries, 256 a side and 200 sectors, and the size and sectors boxes take more.
+countries, 256 a side and 200 sectors, and to a player's range for the rest; the
+admin's boxes for size, sectors, mountains, coasts and small islands take more.
 The browser and `WorldLand` make the same calculation from the same constants.
 On the player's form too much land, and a world with one side more than
 `MAX_SIDE_RATIO` times the other, are invalid and won't submit; the admin is
@@ -2016,11 +2025,11 @@ The code constant is the source. Refer to these by name.
 
 | Constant | Value | Unit | What it bounds |
 |---|---|---|---|
-| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 120 min updates, 6 countries, 34 sectors per country, open around the clock, 240 min reminder | | a new game's defaults |
+| `GameOptions::DEFAULTS` | world 72×36, 60 ETU/update, 640 BTUs, blitz off, no food, 120 min updates, 6 countries, 34 sectors per country, 10% mountains, coasts 10% jagged, 2 small islands of 2 sectors, open around the clock, 240 min reminder | | a new game's defaults |
 | `GameOptions::PAST_START_LIMIT` | 1 hour | time | how far in the past a start time may be and still mean "start now"; earlier is refused |
-| `GameOptions::ISLANDS_PER_COUNTRY` / `ISLAND_SIZE` | 2 / 2 | islands / sectors | the small islands in each country's share of land; its home island is the rest |
-| `GameOptions::MIN_SECTORS_PER_COUNTRY` | 6 | sectors | the least any game can have: a two-sector home island and the small islands |
+| `GameOptions::MIN_HOME_ISLAND` | 6 | sectors | the smallest home island in any game, once the small islands have their share |
 | `WorldLand::SPACING` / `SHORE` / `TALL_LOSS` | 0.88 / 2.3 / 0.18 | | the most land per country fairland reliably places (**choose land**) |
+| `WorldLand::ISLAND_ROOM` | 4 | sectors | the least room a small island takes, for the shore around it |
 | `GameOptions::BACKUP_KEEP` | 288 | archives | archives kept on the volume and in R2 |
 | `GameBackupRemovalJob::WAIT` | 5 | minutes | between destroying a game and deleting its archives, so an upload under way finishes first |
 | `Country::EMPIRE_PASSWORD_LENGTH` | 16 | characters | generated Empire passwords |
@@ -2031,7 +2040,7 @@ The code constant is the source. Refer to these by name.
 | `Game::IDLE_WARNING_AFTER` / `IDLE_END_AFTER` | 7 / 10 | days | without a command before a running game's creator is warned, and before it is ended |
 | `Game::PLAYER_CREATIONS_PER_DAY` | 5 | games per 24 h | games one player can create, ended or not |
 | `users.max_pending_or_running_games` default | 2 | games | one player's pending or running games; per user, from the console |
-| `PlayerGameCreation::BOUNDS` | countries 1..20, width and height 16..128, sectors per country 10..1000, update 10..10080 min, ETU 1..1000, BTUs 1..10000, reminder 0..10080 min | | a player's choices for a new game |
+| `PlayerGameCreation::BOUNDS` | countries 1..20, width and height 16..128, sectors per country 10..1000, mountains 0..30%, jagged coasts 0..50%, small islands 0..6 of 1..10 sectors, update 10..10080 min, ETU 1..1000, BTUs 1..10000, reminder 0..10080 min | | a player's choices for a new game |
 | `PlayerGameCreation::MAX_SIDE_RATIO` | 2 | | how many times one side of a player's world can be the other |
 | `PlayerGameCreation::EARLIEST_START` | 10 | minutes | how soon a player's game can start; a player must choose a start |
 | `PlayerGameCreation::LATEST_START` | 30 | days | how far ahead a player can set the start |
@@ -2188,7 +2197,7 @@ through `ContainerManager`.
 | `GET /games/:id/logs?since=` | its log as text | 422 bad window |
 | `PUT /games/:id/config` `{files, executable}` | write up to five named text files to the config volume → 204 | 422 |
 | `GET /games/:id/config/:file`, `/newcap_script` | one file as text | 404 absent |
-| `POST /games/:id/world` `{fairland_args}` | `files -f`, then fairland with four whole numbers → 204 | 422 |
+| `POST /games/:id/world` `{fairland_args}` | `files -f`, then fairland with six whole numbers → 204 | 422 |
 | `GET /games/:id/archives`, `/archives/newest` | `{names}` newest first; the newest archive's bytes, named in `x-archive-name`, or 204 | |
 
 Docker's refusal is a 502 carrying Docker's message.

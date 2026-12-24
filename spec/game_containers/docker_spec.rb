@@ -239,7 +239,7 @@ RSpec.describe GameContainers::Docker do
     end
 
     it "runs files -f and then fairland straight from the game image, with no shell" do
-      manager.create_world("playempire-game-7", %w[3 30 6 2])
+      manager.create_world("playempire-game-7", %w[3 30 6 2 10 20])
 
       volumes = [ "-v", "playempire-game-7-config:/usr/local/etc/empire:ro", "-v", "playempire-game-7-data:/usr/local/var/empire" ]
       expect(Open3).to have_received(:capture2e).with(
@@ -249,16 +249,16 @@ RSpec.describe GameContainers::Docker do
       expect(Open3).to have_received(:capture2e).with(
         "docker", "create", "--name", "playempire-game-7-task-beef", "--network", "none", "--memory", "64m",
         *described_class::SECURITY_OPTIONS, *volumes, "empserver:test",
-        "/usr/local/sbin/fairland", "-q", "-s", "/usr/local/var/empire/newcap_script", "3", "30", "6", "2"
+        "/usr/local/sbin/fairland", "-q", "-s", "/usr/local/var/empire/newcap_script", "3", "30", "6", "2", "10", "20"
       ).ordered
     end
 
     it "refuses a bad container name or fairland arguments, without calling Docker" do
-      expect { manager.create_world("other-game-7", %w[3 30 6 2]) }
+      expect { manager.create_world("other-game-7", %w[3 30 6 2 10 20]) }
         .to raise_error(GameContainers::Docker::Error, /not an app-created game container/)
-      expect { manager.create_world("playempire-game-7", [ "3", "30", "6", "2; rm -rf /" ]) }
+      expect { manager.create_world("playempire-game-7", [ "3", "30", "6", "2", "10", "2; rm -rf /" ]) }
         .to raise_error(GameContainers::Docker::Error, /Refusing fairland arguments/)
-      expect { manager.create_world("playempire-game-7", %w[3 30 6]) }
+      expect { manager.create_world("playempire-game-7", %w[3 30 6 2]) }
         .to raise_error(GameContainers::Docker::Error, /Refusing fairland arguments/)
       expect(Open3).not_to have_received(:capture2e)
     end
@@ -300,7 +300,7 @@ RSpec.describe GameContainers::Docker do
         manager.write_config("playempire-game-7", { "schedule" => "every 10 minutes\n" })
         manager.read_config("playempire-game-7", "schedule")
         manager.read_newcap_script("playempire-game-7")
-        manager.create_world("playempire-game-7", %w[3 30 6 2])
+        manager.create_world("playempire-game-7", %w[3 30 6 2 10 20])
       end
 
       expect(creates.size).to eq(5)

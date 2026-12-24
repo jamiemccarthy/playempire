@@ -60,7 +60,7 @@ RSpec.describe PlayerGameCreation, type: :service do
     it "accepts 10 to 1000 sectors per country and refuses more or fewer" do
       user.update!(max_pending_or_running_games: 5)
       expect(refusal(sectors_per_country: 10)).to be_nil
-      expect(refusal(sectors_per_country: 9)).to include("Sectors per country must be from 10 to 1000")
+      expect(refusal(sectors_per_country: 9, islands_per_country: 0)).to include("Sectors per country must be from 10 to 1000")
       expect(refusal(world_x: 128, world_y: 128, num_countries: 2, sectors_per_country: 1000)).to be_nil
       expect(refusal(world_x: 128, world_y: 128, num_countries: 2, sectors_per_country: 1001))
         .to include("Sectors per country must be from 10 to 1000")
@@ -73,6 +73,19 @@ RSpec.describe PlayerGameCreation, type: :service do
       expect(refusal(**crowded, sectors_per_country: largest)).to be_nil
       expect(refusal(**crowded, sectors_per_country: largest + 1))
         .to include("A 64\u00d732 world with 10 countries has room for at most #{largest} sectors of land per country")
+      # Six islands of one sector need more shore than two of two.
+      expect(refusal(**crowded, sectors_per_country: largest, islands_per_country: 6, island_size: 1))
+        .to include("has room for at most #{largest - 14} sectors of land per country")
+    end
+
+    it "bounds the mountains, the coasts and the small islands" do
+      user.update!(max_pending_or_running_games: 5)
+      roomy = { world_x: 128, world_y: 128, num_countries: 2, sectors_per_country: 100 }
+      expect(refusal(**roomy, mountain_percent: 30, coast_percent: 50, islands_per_country: 6, island_size: 10)).to be_nil
+      expect(refusal(**roomy, mountain_percent: 0, coast_percent: 0, islands_per_country: 0, island_size: 1)).to be_nil
+      expect(refusal(**roomy, mountain_percent: 31, coast_percent: 51, islands_per_country: 7, island_size: 11))
+        .to include("Mountains must be from 0 to 30", "Jagged coasts must be from 0 to 50",
+                    "Small islands per country must be from 0 to 6", "Sectors per small island must be from 1 to 10")
     end
 
     it "refuses a blank start, and one in the last hour, which GameOptions stores blank" do

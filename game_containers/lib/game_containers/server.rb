@@ -124,8 +124,8 @@ module GameContainers
 
     def fairland_args(payload)
       args = payload["fairland_args"]
-      unless args.is_a?(Array) && args.size == 4 && args.all? { |arg| arg.is_a?(String) && arg.match?(/\A\d{1,4}\z/) }
-        raise Refused, "fairland_args must be four whole numbers"
+      unless args.is_a?(Array) && args.size == 6 && args.all? { |arg| arg.is_a?(String) && arg.match?(/\A\d{1,4}\z/) }
+        raise Refused, "fairland_args must be six whole numbers"
       end
       args
     end

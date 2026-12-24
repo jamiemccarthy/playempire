@@ -331,11 +331,10 @@ module GameContainers
     # newcap_script. Each runs in its own short-lived container of the game
     # image, which has no shell to run a script with. `files -f` starts the
     # world over, so call this only for a data volume with no newcap_script.
-    # `fairland_args` are fairland's four counts and sizes, from
-    # GameOptions#fairland_args.
+    # `fairland_args` are fairland's six numbers, from GameOptions#fairland_args.
     def create_world(container_name, fairland_args)
       refuse_unless_game_container(container_name, "create a world for")
-      unless fairland_args.size == 4 && fairland_args.all? { |arg| arg.to_s.match?(/\A\d+\z/) }
+      unless fairland_args.size == 6 && fairland_args.all? { |arg| arg.to_s.match?(/\A\d+\z/) }
         raise Error, "Refusing fairland arguments #{fairland_args.inspect}"
       end
 

@@ -97,13 +97,13 @@ RSpec.describe GameContainers::Server do
       expect(client.get("/games/7/config/sub/file", auth).status).to eq(422)
     end
 
-    it "builds a world only from four whole numbers" do
+    it "builds a world only from six whole numbers" do
       allow(docker).to receive(:create_world)
 
-      expect(send_json("POST", "/games/7/world", { fairland_args: %w[3 30 6 2] }).status).to eq(204)
-      expect(docker).to have_received(:create_world).with("playempire-game-7", %w[3 30 6 2])
+      expect(send_json("POST", "/games/7/world", { fairland_args: %w[3 30 6 2 10 10] }).status).to eq(204)
+      expect(docker).to have_received(:create_world).with("playempire-game-7", %w[3 30 6 2 10 10])
 
-      [ %w[3 30 6], [ "3", "30", "6", "2; rm -rf /" ], [ 3, 30, 6, 2 ], %w[3 30 6 99999] ].each do |args|
+      [ %w[3 30 6 2], [ "3", "30", "6", "2", "10", "2; rm -rf /" ], [ 3, 30, 6, 2, 10, 10 ], %w[3 30 6 2 10 99999] ].each do |args|
         expect(send_json("POST", "/games/7/world", { fairland_args: args }).status).to eq(422), "accepted #{args.inspect}"
       end
     end

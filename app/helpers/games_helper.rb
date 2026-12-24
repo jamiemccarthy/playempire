@@ -3,6 +3,14 @@
 # country first — the server itself has no notion of a winner, so "first" is
 # simply "holds the most land when the game ends" (D-33).
 module GamesHelper
+  # What land each country got, from a CountryLand.
+  def country_land_in_words(land)
+    home = "a #{land.home_island}-sector home island"
+    home += " with #{pluralize(land.mountains, 'mountain')}" if land.mountains.positive?
+    small = "#{pluralize(land.islands, 'small island')} of about #{pluralize(land.island_size, 'sector')}" if land.islands.positive?
+    "#{pluralize(land.sectors, 'sector')} per country: #{[ home, small ].compact.join(', and ')}"
+  end
+
   # Standings for a finished game: each country's name, number, and sector
   # count, ranked by sectors owned at the final snapshot. Falls back to the
   # standings recorded at finish time when no snapshot is available.
