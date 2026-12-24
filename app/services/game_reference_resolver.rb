@@ -6,30 +6,18 @@
 # reimplemented: an embed of a finished game is public; of a running game it is
 # admin-only. A non-admin who embeds a running game just sees the tag.
 class GameReferenceResolver
-  SECTOR_RADIUS = 3
-
   # Returns a payload hash for the embed, or nil if the reference cannot be
   # resolved or the viewer may not see it. `viewer` is the signed-in user or nil.
   def self.resolve(ref, viewer: nil)
     new(ref, viewer: viewer).resolve
   end
 
-  # The reconstructed world at `turn`, windowed to a square within
-  # SECTOR_RADIUS of (cx, cy), with its owner map. Shared by the static sector
-  # embed and the animated slice renderer so one windowing
-  # implementation feeds both. Returns nil when the turn has no captured state.
-  #
-  # Result: { state, sects, owners, grid } where `sects` is the full captured
-  # sect table, `owners` maps cnum → country name, and `grid` is rows of
-  # [x, y, sector-or-nil] in rendering order.
-  def self.window_state(game, cx, cy, turn)
+  # What the map shows around (x, y) at `turn`, as a WorldPicture. The sector
+  # embed and the animated slice both use it, so they show the same window.
+  # Returns nil when the turn has no captured state.
+  def self.window(game, x, y, turn)
     state = WorldSnapshot.reconstruct(game: game, turn: turn)
-    return nil if state.nil?
-
-    sects = state["sect"] || []
-    owners = Array(state["nat"]).to_h { |n| [ n["cnum"].to_i, n["cname"] ] }
-
-    { state: state, sects: sects, owners: owners, grid: window_grid(sects, cx, cy) }
+    WorldPicture.new(state, around: [ x, y ], world: [ game.world_x, game.world_y ]) if state
   end
 
   def initialize(ref, viewer:)
@@ -56,21 +44,14 @@ class GameReferenceResolver
     game.history_visible_to?(@viewer)
   end
 
-  # The world window around a sector at a turn: centre coordinates, a cnum →
-  # country map, and the grid. Nil when there is no captured state at the turn,
-  # or a centre that lands outside the world.
+  # The world window around a sector at a turn. Nil when there is no captured
+  # state at the turn, or a centre that lands outside the world.
   def sector_payload(game)
     turn = @ref.turn || WorldSnapshot.last_turn(game)
-    window = self.class.window_state(game, @ref.x, @ref.y, turn)
-    return nil if window.nil?
+    picture = self.class.window(game, @ref.x, @ref.y, turn)
+    return nil if picture.nil? || picture.sectors.none? { |sector| sector.x == @ref.x && sector.y == @ref.y }
 
-    centre = window[:sects].find { |s| s["xloc"].to_i == @ref.x && s["yloc"].to_i == @ref.y }
-    return nil if centre.nil?
-
-    {
-      kind: :sector, game: game, turn: turn,
-      centre: [ @ref.x, @ref.y ], owners: window[:owners], grid: window[:grid]
-    }
+    { kind: :sector, game: game, turn: turn, centre: [ @ref.x, @ref.y ], picture: picture }
   end
 
   # The unit at a turn: the record plus cnum → country map for its owner's
@@ -120,15 +101,5 @@ class GameReferenceResolver
     SliceRenderJob.perform_later(slice) unless slice.file.attached?
 
     { kind: :slice, game: game, slice: slice }
-  end
-  private_class_method def self.window_grid(sects, cx, cy)
-    by_xy = sects.index_by { |s| [ s["xloc"].to_i, s["yloc"].to_i ] }
-    (-SECTOR_RADIUS..SECTOR_RADIUS).map do |dy|
-      (-SECTOR_RADIUS..SECTOR_RADIUS).map do |dx|
-        x = cx + dx
-        y = cy + dy
-        [ x, y, by_xy[[ x, y ]] ]
-      end
-    end
   end
 end

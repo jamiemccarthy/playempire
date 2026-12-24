@@ -53,24 +53,21 @@ RSpec.describe GameReferenceResolver, type: :service do
 
   # R-50
   describe "sector window" do
-    it "returns the centre, owner map and a bounded grid around the sector" do
+    it "returns the centre and a picture of the sectors around it" do
       capture_sect([
         sect(1, 1, owner: 1),
-        sect(10, 1, owner: 2),
-        sect(1, 2, owner: 2)
+        sect(11, 1, owner: 2),
+        sect(13, 1, owner: 2),
+        sect(1, 7, owner: 2)
       ])
       payload = described_class.resolve(ref("sector:1,1"), viewer: nil)
 
       expect(payload[:kind]).to eq(:sector)
       expect(payload[:centre]).to eq([ 1, 1 ])
       expect(payload[:turn]).to eq(1)
-      expect(payload[:owners][1]).to eq("Freedonia")
-      expect(payload[:owners][2]).to eq("Sylvania")
-      # A 7×7 window around (1,1): captures (1..4) plus the far-away sector is
-      # outside the radius, and absent cells are nil.
-      cell_at = ->(x, y) { payload[:grid].flatten(1).find { |c| c[0] == x && c[1] == y } }
-      expect(cell_at.(1, 1).last["owner"]).to eq(1)
-      expect(cell_at.(10, 1)).to be_nil
+      expect(payload[:picture].countries.map(&:name)).to eq(%w[Freedonia Sylvania])
+      expect(payload[:picture].sectors.map { |sector| [ sector.x, sector.y, sector.owner ] })
+        .to eq([ [ 1, 1, 1 ], [ 11, 1, 2 ] ])
     end
 
     it "resolves to the last captured turn when none is given" do

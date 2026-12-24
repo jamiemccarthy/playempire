@@ -50,8 +50,8 @@ class GamesController < ApplicationController
     @reservation = @game.reservation_for(current_user)
 
     if @game.finished?
-      @final_turn = WorldSnapshot.last_turn(@game)
-      @final_state = WorldSnapshot.reconstruct(game: @game, turn: @final_turn) if @final_turn
+      @turns = WorldSnapshot.where(game: @game).pick(Arel.sql("MIN(turn)"), Arel.sql("MAX(turn)"))
+      @final_state = WorldSnapshot.reconstruct(game: @game, turn: @turns.last) if @turns.last
     end
   end
 

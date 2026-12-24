@@ -98,6 +98,24 @@ RSpec.describe "Timelines", type: :request do
       expect(Capybara.string(response.body)).to have_content("Turn 2 of 2")
     end
 
+    it "goes back to the last captured turn when the one asked for is missing" do
+      game = finished_game_with_history
+      WorldSnapshot.find_by!(game: game, turn: 2).update_column(:turn, 5)
+
+      get game_timeline_path(game, turn: 4)
+
+      expect(Capybara.string(response.body)).to have_content("Turn 1 of 5")
+    end
+
+    it "answers the replay's request for a turn's commands with those alone" do
+      game = finished_game_with_history
+
+      get game_timeline_path(game, turn: 1), headers: { "Turbo-Frame" => "timeline-commands" }
+
+      expect(response.body).to include("census")
+      expect(response.body).not_to include("pe-world")
+    end
+
     it "says so when the game has no history" do
       game = FactoryBot.create(:game, status: "finished", finished_at: Time.current)
 

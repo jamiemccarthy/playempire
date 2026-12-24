@@ -6,6 +6,16 @@ import { Controller } from "@hotwired/stimulus"
 // hover instead. Positioned in the fixed viewport rather than anchored to
 // the cell, so it's never clipped by the pane's own overflow:auto scrolling.
 export default class extends Controller {
+  // What has hover text, and what it says. world_map_controller.js has its own.
+  cellSelector = "[data-tooltip]"
+
+  // The player's ships there, by fleet, go under the sector's own lines
+  // (map_interaction_controller.js sets data-unit-tooltip).
+  textFor(cell) {
+    const units = cell.dataset.unitTooltip
+    return units ? `${cell.dataset.tooltip}\n${units}` : cell.dataset.tooltip
+  }
+
   connect() {
     this.tooltip = document.createElement("div")
     this.tooltip.className = "pe-map__tooltip"
@@ -28,13 +38,10 @@ export default class extends Controller {
   }
 
   onOver(event) {
-    const cell = event.target.closest("[data-tooltip]")
+    const cell = event.target.closest(this.cellSelector)
     if (!cell) return
 
-    // The player's ships there, by fleet, under the sector's own lines
-    // (map_interaction_controller.js sets data-unit-tooltip).
-    const units = cell.dataset.unitTooltip
-    this.tooltip.textContent = units ? `${cell.dataset.tooltip}\n${units}` : cell.dataset.tooltip
+    this.tooltip.textContent = this.textFor(cell)
     this.tooltip.hidden = false
     this.position(event)
   }
@@ -44,7 +51,7 @@ export default class extends Controller {
   }
 
   onOut(event) {
-    const cell = event.target.closest("[data-tooltip]")
+    const cell = event.target.closest(this.cellSelector)
     if (!cell || (event.relatedTarget && cell.contains(event.relatedTarget))) return
 
     this.tooltip.hidden = true

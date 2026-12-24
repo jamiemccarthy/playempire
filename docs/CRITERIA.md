@@ -124,7 +124,7 @@ table disagree.
 | R-39 | typed command words | `EmpireCommandLimit.for` matches each limited command by prefix from the minimum abbreviation `PrefixResolver` computes, and nothing shorter | automated |
 | R-40 | snapshots across turns | first and every `FULL_INTERVAL`th are full, the rest deltas; reconstruct(turn) equals the captured world at that turn; no `passwd` stored; one per (game, turn); the capture job runs once per update | automated |
 | R-41 | snapshots and journal | **read world at a time** returns the last snapshot at or before the time and the commands after it; at a turn, that turn's commands | automated |
-| R-42 | a viewer and a game | snapshots, timeline, slices and forum embeds are visible when finished or to an admin; otherwise 404 or literal text | automated |
+| R-42 | a viewer and a game | snapshots, timeline, movie, slices and forum embeds are visible when finished or to an admin; otherwise 404 or literal text | automated |
 
 ### Communication
 
@@ -140,6 +140,8 @@ table disagree.
 | R-80 | forum writes | a player past the thread or reply limit is refused and nothing is stored, while other players can still post; one address past the `forum/ip` throttle is refused across accounts | automated |
 | R-50 | game reference tokens | well-formed tokens parsed; unresolvable or invisible ones left as literal text, never an error | automated |
 | R-51 | a slice request | one row per key; rendered once in a job; a missing turn draws a blank frame; served only under R-42 | automated |
+| R-176 | a captured world | the map on a finished game's page has every sector, reached or not, with its type, owner and efficiency, brighter for efficiency and for what it holds in a country, for rich ground on land nobody owns and for shallow water at sea, a marker for each kind of unit, and each country's name in the sea near a capital it still holds, in the same place whatever else changes, or over as little land as possible where it doesn't fit; a window wraps at the world's edges; hovering a sector says what it is and whose; sector types come from the generated table, and generating it fails if one is missing | automated |
+| R-177 | a game's snapshots, and its replay in a browser | the movie has a frame per captured turn, the first whole and the rest only what changed, and ends on the last snapshot's world; its headlines come most important first; it is fetched once, plays to the last turn, scrubs both ways, and loads the commands of the turn it rests on; a failed load says so and can be tried again | automated |
 
 ### Backups
 
@@ -266,9 +268,9 @@ R-69 has not been assigned.
 
 ---
 
-## Status (2026-12-22)
+## Status (2026-12-24)
 
-**Not yet covered**: X-1, X-3 (no game has finished yet).
+**Not yet covered**: X-1, X-3 (it needs someone who wasn't in a finished game).
 
 **Manual only**: R-54, R-66, U-1, U-3, U-4, X-2.
 

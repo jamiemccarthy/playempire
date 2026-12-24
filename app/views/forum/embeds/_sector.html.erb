@@ -1,22 +1,10 @@
-<%# A window of the world map at a turn (D-42). Reuses the timeline's
-   ownership-chart cells: a sector someone owns is a dot elsewhere blank. %>
-<figure class="pe-embed">
-  <div class="pe-map__scroll">
-    <table class="pe-map" aria-label="<%= "#{payload[:game].name}, turn #{payload[:turn]}, around (#{payload[:centre][0]},#{payload[:centre][1]})" %>">
-      <tbody>
-        <% payload[:grid].each do |row| %>
-          <tr>
-            <% row.each do |x, y, sect| %>
-              <td class="pe-map__cell <%= timeline_cell_class(sect) %>"
-                  data-x="<%= x %>" data-y="<%= y %>"
-                  title="<%= timeline_cell_tooltip(sect, x, y, payload[:owners]) %>">
-                <%= sect && sect["owner"].to_i > 0 ? "•" : "" %>
-              </td>
-            <% end %>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
+<%# A window of the world map at a turn (D-42), drawn as the replay draws it. %>
+<figure class="pe-embed" data-controller="world-map"
+        data-world-map-countries-value="<%= world_map_countries(payload[:picture]).to_json %>"
+        data-world-map-types-value="<%= EmpireSectorTypes::NAMES.to_json %>">
+  <div class="pe-world pe-world--window">
+    <%= render "world_maps/map", picture: payload[:picture],
+          label: "#{payload[:game].name}, turn #{payload[:turn]}, around (#{payload[:centre][0]},#{payload[:centre][1]})" %>
   </div>
   <figcaption class="pe-embed__caption">
     <span class="pe-label"><%= payload[:game].name %></span> ·

@@ -218,8 +218,8 @@ RSpec.describe "Forum", type: :request do
       get forum_category_thread_path(category, thread)
 
       expect(response.body).to include("turn 5", "around (2, 2)")
-      # The ownership-coloured cell for the owned sector.
-      expect(response.body).to include("pe-map__cell--own")
+      owned = Capybara.string(response.body).find(".pe-embed .pe-world__sector")
+      expect(owned["data-owner"]).to eq("1")
     end
 
     # R-50
@@ -353,10 +353,10 @@ RSpec.describe "Forum", type: :request do
         expect(response.body).to_not include("PEEMBEDTOKEN")
       end
 
-      # A sector cell's tooltip names the owner, taken from the game server's
-      # own country table rather than the Country model, so no name rule
-      # applies to it. With a string-form gsub, the \` in the name would paste
-      # the post's text into the middle of the title attribute, and the quotes
+      # The map carries each country's name for its hover text and as a label,
+      # taken from the game server's own country table rather than the Country
+      # model, so no name rule applies to it. With a string-form gsub, the \` in
+      # the name would paste the post's text into the attribute, and the quotes
       # in that text would close the attribute and add an event handler. Smart
       # punctuation curls quotes in ordinary text, so the post puts them in a
       # code span, where they stay straight.
@@ -366,7 +366,7 @@ RSpec.describe "Forum", type: :request do
           game: rogue_game, turn: 5,
           tables: {
             "sect"  => [ { "xloc" => 2, "yloc" => 2, "owner" => 1, "effic" => 100 } ],
-            "nat"   => [ { "cnum" => 1, "cname" => "Evil\\`" } ],
+            "nat"   => [ { "cnum" => 1, "cname" => "Evil\\`", "xcap" => 2, "ycap" => 2 } ],
             "ship"  => [],
             "plane" => [],
             "land"  => [],
@@ -379,8 +379,9 @@ RSpec.describe "Forum", type: :request do
         get forum_category_thread_path(category, thread)
 
         page = Nokogiri::HTML5::Document.parse(response.body)
-        cell = page.at_css('.pe-embed td[data-x="2"][data-y="2"]')
-        expect(cell["title"]).to eq("(2, 2)\nowned by Evil\\`\neffic 100%")
+        countries = JSON.parse(page.at_css(".pe-embed")["data-world-map-countries-value"])
+        expect(countries.dig("1", "name")).to eq("Evil\\`")
+        expect(page.at_css(".pe-embed .pe-world__name").text).to eq("Evil\\`")
         expect(page.css(".pe-embed [onmouseover]")).to be_empty
       end
     end

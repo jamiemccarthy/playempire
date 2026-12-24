@@ -38,7 +38,7 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
     expect(page).to have_css("figure.pe-embed")
     expect(page).to have_text(/around \(2, 2\)/i)
     expect(page).to have_text("turn 5")
-    expect(page).to have_css("figure.pe-embed td.pe-map__cell--own")
+    expect(page).to have_css("figure.pe-embed .pe-world__sector[data-owner='1']")
     # The embed replaces the reference; the tag's own markup must not leak out.
     expect(page).to have_no_text("[[game:epic|sector:2,2@5]]")
   end

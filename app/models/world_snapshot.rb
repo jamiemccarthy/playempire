@@ -17,6 +17,8 @@ require "json"
 # proves that invariant.
 class WorldSnapshot < ApplicationRecord
   FULL_INTERVAL = 10
+  # How many snapshots `each_state` holds in memory at once.
+  BATCH_SIZE = 50
 
   TABLES = %w[sect nat ship plane land nuke].freeze
 
@@ -80,33 +82,43 @@ class WorldSnapshot < ApplicationRecord
     base = where(game: game, kind: :full).where("turn <= ?", turn).order(turn: :desc).first
     return nil if base.nil?
 
-    state = {}
-    base.parsed_data.each do |table, records|
-      state[table] = index_by_key(table, records)
-    end
-
+    state = base.apply_to({})
     where(game: game, kind: :delta)
       .where(turn: (base.turn + 1)..turn)
       .order(:turn)
-      .each do |delta|
-        delta.parsed_data.each do |table, changes|
-          state[table] ||= {}
-          changes.each do |key, record|
-            if record.nil?
-              state[table].delete(key)
-            else
-              state[table][key] = record
-            end
-          end
-        end
-      end
+      .each { |delta| state = delta.apply_to(state) }
 
     state.transform_values(&:values)
+  end
+
+  # Yields every snapshot of the game in turn order, each with the full world
+  # state at its turn, as `reconstruct` returns it. Reads each snapshot once, so
+  # it is the way to go through a whole game.
+  def self.each_state(game:)
+    state = nil
+    where(game: game).find_each(cursor: [ :turn, :id ], batch_size: BATCH_SIZE) do |snapshot|
+      next if state.nil? && snapshot.delta?
+
+      state = snapshot.apply_to(state || {})
+      yield snapshot, state.transform_values(&:values)
+    end
   end
 
   # The turn of the most recent snapshot for this game, or nil if none.
   def self.last_turn(game)
     where(game: game).maximum(:turn)
+  end
+
+  # The world after this snapshot, given the one before it: table name → key →
+  # record. A full snapshot replaces the world and a delta changes it in place.
+  def apply_to(state)
+    return parsed_data.to_h { |table, records| [ table, self.class.index_by_key(table, records) ] } if full?
+
+    parsed_data.each do |table, changes|
+      records = (state[table] ||= {})
+      changes.each { |key, record| record.nil? ? records.delete(key) : records[key] = record }
+    end
+    state
   end
 
   def parsed_data
@@ -170,5 +182,4 @@ class WorldSnapshot < ApplicationRecord
       [ key, record ]
     end
   end
-  private_class_method :index_by_key
 end

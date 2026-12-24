@@ -314,6 +314,26 @@ RSpec.describe "Games", type: :request do
       expect(response.body.index("Freedonia")).to be < response.body.index("Ruritania")
     end
 
+    # R-176
+    it "maps every sector of a finished game's world, with land nobody reached and each capital's name" do
+      finished = FactoryBot.create(:game, name: "old-game", status: "finished", finished_at: Time.current)
+      WorldSnapshot.capture!(game: finished, turn: 1, tables: {
+        "sect" => [ { "xloc" => 0, "yloc" => 0, "des" => 5, "owner" => 1, "effic" => 100 },
+                    { "xloc" => 2, "yloc" => 0, "des" => 0, "owner" => 0, "effic" => 0 },
+                    { "xloc" => 4, "yloc" => 0, "des" => 4, "owner" => 0, "effic" => 0 } ],
+        "nat"  => [ { "cnum" => 1, "cname" => "Freedonia", "xcap" => 0, "ycap" => 0 } ],
+        "ship" => [ { "uid" => 1, "owner" => 1, "xloc" => 2, "yloc" => 0 } ]
+      })
+
+      get game_path(finished)
+
+      map = Capybara.string(response.body).find(".pe-world__map")
+      expect(map.all(".pe-world__sector").map { |sector| [ sector["data-glyph"], sector["data-owner"] ] })
+        .to eq([ [ "c", "1" ], [ ".", "0" ], [ "-", "0" ] ])
+      expect(map).to have_css(".pe-world__name", text: "Freedonia")
+      expect(map).to have_css(".pe-world__unit", count: 1)
+    end
+
     it "shows reservation form for a pending game with seats available" do
       pending_game = FactoryBot.create(:game, name: "pending-show", status: "pending",
                                                set_up_at: Time.current,

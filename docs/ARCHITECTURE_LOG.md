@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-12-24 — A finished game's map shows the whole world, and its replay plays
+The final map and the timeline drew a square grid with a dot for each owned
+sector and nothing for the rest. They are now a hex map of every sector (D-94,
+R-176), bright where a country's land is efficient and full, and the replay plays in the browser from one JSON document (R-177),
+where each turn used to be a request for a page. Forum embeds and slices use
+the same picture, and their window grew from three sectors each way
+(`SECTOR_RADIUS`). `empire_files:generate` also makes the sector types.
+
 ### 2026-12-23 — What comes from Empire's source is no longer committed
 The command table, the manual pages, the ship types and the questions Empire
 asks were generated or copied from Empire's source and committed. They are now

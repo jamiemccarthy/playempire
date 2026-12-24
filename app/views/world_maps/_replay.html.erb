@@ -1,0 +1,40 @@
+<%# The world at one turn, with the controls that play the whole game over it.
+    Locals: `game`, `picture`, `turn` (the turn it shows) and `turns` (the first
+    and last captured). A block adds to the end of it, inside the same
+    controllers. %>
+<div class="pe-world" data-controller="world-map world-movie"
+     data-world-map-countries-value="<%= world_map_countries(picture).to_json %>"
+     data-world-map-types-value="<%= EmpireSectorTypes::NAMES.to_json %>"
+     data-world-movie-url-value="<%= game_movie_path(game) %>"
+     data-world-movie-commands-url-value="<%= game_timeline_path(game) %>"
+     data-world-movie-turn-value="<%= turn %>">
+  <%= render "world_maps/map", picture: picture,
+        label: "Map of the whole world of #{game.name} at turn #{turn}" %>
+
+  <p class="pe-world__news" data-world-movie-target="news"></p>
+
+  <div class="pe-world__controls">
+    <button type="button" class="pe-btn pe-btn-secondary" data-world-movie-target="play"
+            data-action="world-movie#toggle">Play</button>
+    <input type="range" class="pe-world__slider" name="turn" aria-label="Turn"
+           min="<%= turns.first %>" max="<%= turns.last %>" value="<%= turn %>"
+           data-world-movie-target="slider"
+           data-action="input->world-movie#scrub change->world-movie#settle">
+    <p class="pe-world__turn">
+      Turn <strong data-world-movie-target="turn"><%= turn %></strong> of <%= turns.last %>
+    </p>
+  </div>
+
+  <ul class="pe-world__countries">
+    <% picture.countries.each do |country| %>
+      <li data-color="<%= country.color %>">
+        <span class="pe-world__swatch" aria-hidden="true"></span>
+        <span data-world-movie-target="name" data-country="<%= country.number %>"><%= country.name %></span>
+        <span class="pe-world__count"><span data-world-movie-target="count" data-country="<%= country.number %>"><%= country.sectors %></span> held</span>
+      </li>
+    <% end %>
+  </ul>
+  <p class="pe-world__key">A country's land is brighter the more efficient it is and the more people, soldiers and goods it holds. Gray land is unclaimed, and paler where the ground is richer. Paler sea is shallower.</p>
+
+  <%= yield %>
+</div>

@@ -112,6 +112,8 @@ Rails.application.routes.draw do
     get  "snapshots/:turn", to: "snapshots#show", as: :snapshot
 
     get  "timeline", to: "timelines#show", as: :timeline
+    # The whole history as JSON, which the replay plays.
+    get  "movie", to: "movies#show", as: :movie
 
     # A cached animated slice, served as an image (D-42); gated by the shared
     # history-visibility rule.

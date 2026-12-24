@@ -1,10 +1,10 @@
-# The replay timeline for a finished game: a scrub bar over the game's turns,
-# showing the world at that turn and the commands that ran during it.
+# The replay of a finished game: its map, which plays through every turn in the
+# browser (WorldMovie), and the commands given during the turn it rests on.
 #
 # Gated by the same GameHistoryAccess rule as snapshots — public once the game
-# is finished, admin-only while it runs, 404 otherwise. The map frame re-renders
-# with a `?turn=` navigation, which is one request per scrub stop, never one per
-# frame of an animation.
+# is finished, admin-only while it runs, 404 otherwise. When the replay comes
+# to rest on another turn, the page asks for that turn's commands alone, in a
+# Turbo Frame; the map needs no request.
 class TimelinesController < ApplicationController
   include GameHistoryAccess
 
@@ -14,22 +14,19 @@ class TimelinesController < ApplicationController
     @game = Game.find_by!(name: params[:game_name])
     require_history_access!
 
-    latest_turn = WorldSnapshot.last_turn(@game)
-    if latest_turn.nil?
-      @no_history = true
-      return
-    end
+    turns = WorldSnapshot.where(game: @game).order(:turn).pluck(:turn)
+    return if turns.empty?
 
-    @snapshots = WorldSnapshot.where(game: @game).order(:turn)
-    @turn = choose_turn(latest_turn)
-    @chapter = WorldReader.at_turn(game: @game, turn: @turn)
+    @turns = [ turns.first, turns.last ]
+    @chapter = WorldReader.at_turn(game: @game, turn: choose_turn(turns))
+    render partial: "timelines/commands", locals: { chapter: @chapter } if turbo_frame_request_id == "timeline-commands"
   end
 
   private
 
-  # Defaults to the most recent turn; clamps an out-of-range request to it.
-  def choose_turn(latest_turn)
-    requested = params[:turn].to_i
-    requested >= 1 && requested <= latest_turn ? requested : latest_turn
+  # The last captured turn at or before the one asked for. Without a turn, or
+  # with one before the first, the latest.
+  def choose_turn(turns)
+    turns.reverse.find { |turn| turn <= params[:turn].to_i } || turns.last
   end
 end

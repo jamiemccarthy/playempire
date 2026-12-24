@@ -1428,7 +1428,7 @@ textarea {
 
 // ── The game show page ────────────────────────────────────────────────────
 
-.pe-game-show {
+.pe-game-show > :not(.pe-game-show__section--world) {
   max-width: var(--pe-width-prose);
 }
 
@@ -1443,7 +1443,7 @@ textarea {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--pe-space-1) var(--pe-space-4);
-  margin: 0 0 var(--pe-space-5);
+  margin: 0 0 var(--pe-space-8);
 
   dt {
     font-size: var(--pe-text-sm);
@@ -1458,7 +1458,7 @@ textarea {
 }
 
 .pe-game-show__section {
-  margin-bottom: var(--pe-space-5);
+  margin-bottom: var(--pe-space-8);
 }
 
 .pe-game-show__detail {
@@ -1588,38 +1588,150 @@ textarea {
 }
 
 
-// ── The replay timeline ─────────────────────────────────────────────────────
+// ── The map of a finished game ─────────────────────────────────────────────
 //
-// The scrub bar sits above a world-ownership chart (reuses .pe-map) and the
-// list of commands that ran during the selected turn. Layout only: the tokens
-// and the .pe-map cells do the visual work, and the map's own visual language
-// remains the documented open item rather than being settled here.
+// The whole world in hexes, as an SVG (world_maps/_map), and the replay that
+// plays over it. Sea is paler the shallower it is, land nobody owns is a quiet
+// gray, paler where the ground is richer, and a country's land takes its color,
+// brighter the more there is on it. SliceRenderer repeats the mixing below for
+// GIFs.
+//
+// Each sector carries --pe-level, how bright it is (WorldPicture::Sector), as a
+// percentage, and data-color, its owner's color.
 
-.pe-timeline {
-  display: grid;
-  gap: var(--pe-space-4);
-  align-items: start;
+@for $country from 1 through 8 {
+  .pe-world [data-color="#{$country}"] { --pe-owner: var(--pe-world-country-#{$country}); }
 }
 
-.pe-timeline__scrub {
+.pe-world {
+  display: grid;
+  gap: var(--pe-space-3);
+}
+
+// On a phone the map keeps a size its letters can be read at, and scrolls.
+.pe-world__scroll { overflow-x: auto; }
+
+.pe-world__map {
+  display: block;
+  width: 100%;
+  min-width: 40rem;
+  max-height: 85vh;
+  background-color: var(--pe-world-sea-deep);
+  border: var(--pe-line-width) solid var(--pe-world-line);
+  font-family: var(--pe-font-mono);
+  text-anchor: middle;
+  cursor: default;
+  user-select: none;
+
+  .pe-world--window & { min-width: 0; max-width: 26rem; }
+}
+
+.pe-world__sector {
+  --pe-ink: color-mix(in srgb, var(--pe-world-land) 80%, var(--pe-world-sea-deep));
+  fill: color-mix(in srgb, var(--pe-world-land) calc(10% + 0.42 * var(--pe-level)), var(--pe-world-sea-deep));
+  stroke: color-mix(in srgb, var(--pe-world-land) 52%, var(--pe-world-sea-deep));
+  stroke-width: 0.6;
+
+  > text {
+    font-size: 9px;
+    fill: var(--pe-ink);
+    stroke: none;
+    transform: translateY(3.2px);
+  }
+
+  &[data-glyph="."] {
+    --pe-water: color-mix(in srgb, var(--pe-world-sea-shallow) calc(8% + 0.62 * var(--pe-level)), var(--pe-world-sea-deep));
+    --pe-ink: color-mix(in srgb, var(--pe-world-sea-shallow) 50%, var(--pe-water));
+    fill: var(--pe-water);
+    stroke: color-mix(in srgb, var(--pe-world-line) 60%, var(--pe-water));
+  }
+
+  &[data-color] {
+    // Pale letters up to a level of 55%, and dark ones on anything brighter.
+    --pe-ink: color-mix(in srgb, var(--pe-world-sea-deep) clamp(0%, (var(--pe-level) - 55%) * 100, 100%), var(--pe-world-ink));
+    fill: color-mix(in srgb, var(--pe-owner) calc(16% + 0.78 * var(--pe-level)), var(--pe-world-sea-deep));
+    stroke: color-mix(in srgb, var(--pe-owner) 90%, var(--pe-world-sea-deep));
+  }
+
+  &:hover { stroke: var(--pe-world-ink); }
+
+  &[data-flash="claimed"] { animation: pe-claimed 1.4s linear; }
+  &[data-flash="battle"] { animation: pe-battle 1.1s linear; }
+}
+
+// Mixed like the fills they fade to: a browser can't fade evenly from a plain
+// color to a color-mix().
+@keyframes pe-claimed { from { fill: color-mix(in srgb, var(--pe-world-claimed) 85%, var(--pe-world-sea-deep)); } }
+@keyframes pe-battle { from { fill: color-mix(in srgb, var(--pe-world-battle) 85%, var(--pe-world-sea-deep)); } }
+
+.pe-world__unit {
+  fill: color-mix(in srgb, var(--pe-world-ink) 35%, var(--pe-owner));
+  stroke: var(--pe-world-sea-deep);
+  stroke-width: 0.8;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+.pe-world__name {
+  font-size: 8px;
+  transform: translateY(2.8px); // the middle of the letters, not their foot
+  font-weight: bold;
+  fill: color-mix(in srgb, var(--pe-world-ink) 35%, var(--pe-owner));
+  stroke: var(--pe-world-sea-deep);
+  stroke-width: 2.5;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+// Holds its line while empty, so the controls don't jump.
+.pe-world__news {
   display: flex;
   flex-wrap: wrap;
+  gap: 0 var(--pe-space-6);
+  min-height: calc(1em * var(--pe-leading-normal));
+  max-width: none;
+  margin: 0;
+  font-size: var(--pe-text-sm);
+
+  strong { color: var(--pe-owner); }
+}
+
+.pe-world__controls {
+  display: flex;
   align-items: center;
   gap: var(--pe-space-4);
 }
 
-.pe-timeline__caption {
-  margin: 0;
+.pe-world__slider { flex: 1; min-width: 0; accent-color: var(--pe-text-accent); }
+.pe-world__turn { margin: 0; white-space: nowrap; }
 
-  .pe-text-secondary {
-    margin-left: var(--pe-space-3);
-  }
-}
-
-.pe-timeline__nav {
+.pe-world__countries {
   display: flex;
-  gap: var(--pe-space-4);
+  flex-wrap: wrap;
+  gap: var(--pe-space-2) var(--pe-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pe-text-sm);
 }
+
+.pe-world__swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: var(--pe-space-1);
+  background-color: var(--pe-owner);
+}
+
+.pe-world__count,
+.pe-world__key { color: var(--pe-text-secondary); }
+
+.pe-world__key {
+  margin: 0;
+  font-size: var(--pe-text-xs);
+}
+
+// ── The replay's list of commands ──────────────────────────────────────────
 
 .pe-timeline__commands-heading {
   margin: var(--pe-space-4) 0 0;
@@ -1649,8 +1761,8 @@ textarea {
 // ── Game-reference embeds in forum posts ───────────────────────────────────
 //
 // A figure dropped into a post body when a player references a finished game
-// (D-42). Reuses the timeline's .pe-map ownership cells for a sector
-// window; the unit record and the command-and-output embeds are small tables
+// (D-42). A sector window is the finished game's map, .pe-world, close up;
+// the unit record and the command-and-output embeds are small tables
 // on raised panels, ledger rather than chart.
 
 .pe-embed {
@@ -1658,14 +1770,12 @@ textarea {
   padding: var(--pe-space-2) var(--pe-space-3);
   background-color: var(--pe-surface-raised);
   border-radius: var(--pe-radius-sm);
+  // A post keeps its author's line breaks; an embed's are only its markup's.
+  white-space: normal;
 
-  .pe-map,
   .pe-embed__record {
     font-family: var(--pe-font-mono);
     font-size: var(--pe-text-sm);
-  }
-
-  .pe-embed__record {
     border-collapse: collapse;
 
     th,

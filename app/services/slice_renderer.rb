@@ -4,36 +4,35 @@ require "vips"
 # window of the world over a turn range, one frame per turn, served from cache
 # rather than rendered on a page view.
 #
-# The pixels come from the captured snapshots (`GameReferenceResolver.window_state`,
-# itself fed by `WorldSnapshot.reconstruct`), never from a live game. Frames are
-# stacked with libvips and written as an animated GIF.
+# Each frame is the picture a page's map shows (WorldPicture). Every shape and
+# letter becomes a small grayscale mask once, and libvips paints a color through
+# it wherever it goes. Drawing the frame as an SVG would be simpler, but Active
+# Storage turns off libvips's SVG reader, which isn't safe with uploaded files.
 #
-# The palette below repeats the `--pe-palette-*` pigments from the styleguide.
-# Those tokens exist for SCSS components; an animated image is content, not a
-# component, so it carries its own copy of the chart-appropriate colours. This
-# is the one intended exception to "never use a palette value in a component" —
-# a rendered image cannot read a CSS variable.
+# The colors below repeat the `--pe-world-*` tokens and the mixing in
+# `.pe-world__sector`, because an image can't read a CSS variable. This is the
+# one intended exception to "never use a palette value in a component".
 class SliceRenderer
-  # Pixels per sector cell and the graticule gap around each cell, so a 7×7
-  # window renders at a legible size without scaling.
-  CELL = 22
-  GAP = 2
+  # Image pixels to one unit of WorldPicture's.
+  SCALE = 1.8
+  FRAME_MS = 500
 
-  # One colour per country, assigned by cnum; unclaimed sectors are the sea.
-  COUNTRY_COLOURS = %i[cyan ochre magenta amber paper signal_red pencil].freeze
-  COLOURS = {
-    cyan: [  78, 197, 217 ],
-    ochre: [ 193, 154,  79 ],
-    magenta: [ 255,  61, 139 ],
-    amber: [ 232, 163,  61 ],
-    paper: [ 216, 207, 184 ],
-    signal_red: [ 228,  72,  63 ],
-    pencil: [ 143, 150, 131 ],
-    graticule: [  34,  48,  74 ],
-    sea: [   7,  12,  20 ]
-  }.freeze
+  # Debian's libvips package brings DejaVu; the first is used where it exists.
+  FONT = "IBM Plex Mono, DejaVu Sans Mono, monospace"
+  LETTER_SIZE = 9
+  NAME_SIZE = 8
+  # How finely a mask's edges are smoothed: this many samples each way a pixel.
+  SAMPLES = 4
 
-  GIF_DELAY = 500 # centiseconds per frame
+  BASE = [ 7, 12, 20 ].freeze
+  PAPER = [ 216, 207, 184 ].freeze
+  LINE = [ 34, 48, 74 ].freeze
+  SEA_SHALLOW = [ 38, 96, 120 ].freeze
+  LAND = [ 143, 150, 131 ].freeze
+  COUNTRIES = [
+    [ 78, 197, 217 ], [ 232, 163, 61 ], [ 111, 125, 255 ], [ 216, 207, 184 ],
+    [ 228, 120, 95 ], [ 185, 140, 220 ], [ 170, 200, 80 ], [ 214, 140, 170 ]
+  ].freeze
 
   # Returns animated GIF bytes for the window over the inclusive turn range.
   def self.render(game:, centre_x:, centre_y:, turn_from:, turn_to:)
@@ -47,66 +46,123 @@ class SliceRenderer
     @centre_y = centre_y
     @turn_from = turn_from
     @turn_to = turn_to
-    cells = 2 * GameReferenceResolver::SECTOR_RADIUS + 1
-    @side = cells * CELL + (cells + 1) * GAP
+    # The same for every frame, whatever sectors a frame has.
+    reach_x = (WorldPicture::WINDOW_X + 1) * WorldPicture::STEP_X
+    reach_y = WorldPicture::WINDOW_Y * WorldPicture::STEP_Y + WorldPicture::RADIUS
+    @left = centre_x * WorldPicture::STEP_X - reach_x
+    @top = centre_y * WorldPicture::STEP_Y - reach_y
+    @width = (2 * reach_x * SCALE).round
+    @height = (2 * reach_y * SCALE).round
+    @masks = {}
   end
 
   def render
     frames = (@turn_from..@turn_to).map { |turn| frame_image(turn) }
     raise ArgumentError, "a slice needs at least one turn" if frames.empty?
 
-    stacked = Vips::Image.arrayjoin(frames, across: 1)
-    stacked.set_type(Vips::ARRAY_INT_TYPE, "gif-delay", [ GIF_DELAY ] * frames.size)
-    stacked.write_to_buffer(".gif", page_height: @side, dither: 0)
+    stacked = Vips::Image.arrayjoin(frames, across: 1).mutate do |image|
+      image.set_type!(Vips::ARRAY_INT_TYPE, "delay", [ FRAME_MS ] * frames.size)
+    end
+    stacked.write_to_buffer(".gif", page_height: @height, dither: 0)
   end
 
   private
 
-  # One turn's window as an RGB image. A turn the game never captured — so
-  # reconstructing would silently reuse a neighbouring state — draws a distinct
-  # blank sea frame. That keeps a missing turn visible rather than replaying the
-  # picture before it, and keeps consecutive frames non-identical so the GIF
-  # writer keeps them as separate pages.
+  # One turn's window as an RGB image. A turn the game never captured draws as
+  # empty sea, which keeps it visible rather than replaying the picture before.
   def frame_image(turn)
     captured = WorldSnapshot.exists?(game: @game, turn: turn)
-    return blank_image if !captured
+    picture = GameReferenceResolver.window(@game, @centre_x, @centre_y, turn) if captured
+    blank = Vips::Image.black(@width, @height).new_from_image(BASE).cast("uchar").copy(interpretation: "srgb")
+    return blank if picture.nil?
 
-    state = GameReferenceResolver.window_state(@game, @centre_x, @centre_y, turn)
-    colours = state ? state[:grid].map { |row| row.map { |_x, _y, sect| cell_colour(sect) } } : nil
+    blank.mutate { |image| draw(image, picture) }
+  end
 
-    pixels = (0...@side).flat_map do |py|
-      (0...@side).flat_map do |px|
-        if in_gap?(py) || in_gap?(px)
-          COLOURS[:graticule]
-        elsif colours
-          row, col = grid_index(py), grid_index(px)
-          colours.dig(row, col) || COLOURS[:sea]
-        else
-          COLOURS[:sea]
+  def draw(image, picture)
+    picture.sectors.each { |sector| draw_sector(image, sector) }
+    picture.names.each do |name|
+      draw_edged(image, text_mask(name.text, "bold", NAME_SIZE), light(name.owner), name.left, name.top)
+    end
+    picture.units.each do |unit|
+      shape = WorldPicture::UNIT_SHAPES.fetch(unit.kind)
+      draw_edged(image, shape_mask(shape), light(unit.owner), unit.left, unit.top)
+    end
+  end
+
+  # The hex in its edge's color, a slightly smaller one inside it, the letter.
+  def draw_sector(image, sector)
+    fill, edge, ink = colors(sector)
+    paint(image, shape_mask([ WorldPicture::HEX ]), edge, sector.left, sector.top)
+    paint(image, shape_mask([ WorldPicture::HEX ], size: 0.93), fill, sector.left, sector.top)
+    paint(image, text_mask(sector.glyph, "", LETTER_SIZE), ink, sector.left, sector.top)
+  end
+
+  # With a dark line around it, so it shows on any color.
+  def draw_edged(image, mask, color, left, top)
+    [ -1, 0, 1 ].product([ -1, 0, 1 ]).each { |across, down| paint(image, mask, BASE, left, top, across, down) }
+    paint(image, mask, color, left, top)
+  end
+
+  # Paints the color through the mask, centered on a place in the picture.
+  def paint(image, mask, color, left, top, across = 0, down = 0)
+    image.draw_mask!(color, mask,
+                     ((left - @left) * SCALE - mask.width / 2.0).round + across,
+                     ((top - @top) * SCALE - mask.height / 2.0).round + down)
+  end
+
+  def text_mask(text, weight, size)
+    @masks[[ text, weight ]] ||=
+      Vips::Image.text(ERB::Util.html_escape(text), font: "#{FONT} #{weight} #{size}", dpi: (72 * SCALE).round).copy_memory
+  end
+
+  # Polygons around 0,0 as a mask, whose center is 0,0.
+  def shape_mask(polygons, size: 1)
+    @masks[[ polygons, size ]] ||= begin
+      reach = (polygons.flatten.map(&:abs).max * SCALE * size).ceil
+      cells = -reach...reach
+      pixels = cells.flat_map do |down|
+        cells.map do |across|
+          inside = samples.count do |x, y|
+            polygons.any? { |points| inside?(points, (across + x) / (SCALE * size), (down + y) / (SCALE * size)) }
+          end
+          inside * 255 / samples.size
         end
       end
+      Vips::Image.new_from_memory_copy(pixels.pack("C*"), cells.size, cells.size, 1, "uchar")
     end
-
-    Vips::Image.new_from_memory(pixels.pack("C*"), @side, @side, 3, "uchar")
   end
 
-  def blank_image
-    pixels = [ COLOURS[:sea] ] * (@side * @side)
-    Vips::Image.new_from_memory(pixels.flatten.pack("C*"), @side, @side, 3, "uchar")
+  def samples
+    @samples ||= Array.new(SAMPLES) { |i| (i + 0.5) / SAMPLES }.then { |steps| steps.product(steps) }
   end
 
-  def cell_colour(sect)
-    owner = sect && sect["owner"].to_i
-    return COLOURS[:sea] if owner.nil? || owner <= 0
-
-    COLOURS[COUNTRY_COLOURS[owner - 1] || COUNTRY_COLOURS[0]]
+  # Whether a line going right from x, y crosses the polygon's edges an odd
+  # number of times.
+  def inside?(points, x, y)
+    points.each_with_index.count do |(x1, y1), i|
+      x2, y2 = points[i - 1]
+      (y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1).to_f + x1
+    end.odd?
   end
 
-  def in_gap?(pos)
-    pos % (CELL + GAP) >= CELL
+  # A sector's fill, edge and letter.
+  def colors(sector)
+    level = sector.level / 100.0
+    if sector.owner.positive?
+      color = country(sector.owner)
+      [ mix(BASE, color, 0.16 + 0.78 * level), mix(BASE, color, 0.9), level > 0.55 ? BASE : PAPER ]
+    elsif sector.glyph == WorldPicture::SEA
+      fill = mix(BASE, SEA_SHALLOW, 0.08 + 0.62 * level)
+      [ fill, mix(fill, LINE, 0.6), mix(fill, SEA_SHALLOW, 0.5) ]
+    else
+      [ mix(BASE, LAND, 0.1 + 0.42 * level), mix(BASE, LAND, 0.52), mix(BASE, LAND, 0.8) ]
+    end
   end
 
-  def grid_index(pos)
-    pos / (CELL + GAP)
-  end
+  def country(number) = COUNTRIES.fetch(WorldPicture.color(number) - 1)
+  def light(number) = mix(country(number), PAPER, 0.35)
+
+  # `amount` of `over` painted on `under`.
+  def mix(under, over, amount) = under.zip(over).map { |u, o| (u + (o - u) * amount).round }
 end

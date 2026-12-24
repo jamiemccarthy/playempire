@@ -1,0 +1,18 @@
+<%# The world as a WorldPicture shows it. Locals: `picture`, and `label`, what
+    the drawing is for someone who can't see it. The world-map controller on an
+    element around it shows each sector's hover text; world-movie redraws the
+    marked groups. %>
+<div class="pe-world__scroll">
+  <svg class="pe-world__map" viewBox="<%= picture.bounds.join(" ") %>" role="img" aria-label="<%= label %>"
+       data-world-movie-target="map">
+    <defs>
+      <polygon id="pe-world-hex" points="<%= WorldMapsHelper::HEX_POINTS %>" />
+      <% WorldMapsHelper::UNIT_PATHS.each do |kind, path| %>
+        <path id="pe-world-<%= kind %>" d="<%= path %>" />
+      <% end %>
+    </defs>
+    <g><%= safe_join(picture.sectors.map { |sector| world_map_sector(sector) }) %></g>
+    <g data-world-movie-target="mapNames"><%= safe_join(picture.names.map { |name| world_map_name(name) }) %></g>
+    <g data-world-movie-target="units"><%= safe_join(picture.units.map { |unit| world_map_unit(unit) }) %></g>
+  </svg>
+</div>

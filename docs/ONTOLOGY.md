@@ -255,7 +255,7 @@ file is an Active Storage attachment.
 
 *Serves: G-5.* (`R-174`). Made from Empire's source by `bin/rails
 empire_files:generate` (`EmpireFiles`), at the commit the server image is built
-from. Git ignores all four (D-2). `bin/setup`, CI and the Docker build make
+from. Git ignores every one (D-2). `bin/setup`, CI and the Docker build make
 them, and the app doesn't boot without them.
 
 | Data | Where | Read by |
@@ -263,6 +263,7 @@ them, and the app doesn't boot without them.
 | Command table (183 commands: name, form, cost, permit bits) | `config/empire/command_table.json` | `EmpireCommands::CommandTable` |
 | Questions (every one a player can be asked) | `config/empire/prompt_questions.json` | `EmpireCommands::PromptCatalog`, for specs and `bin/empire-prompts` |
 | Ship types (D-84) | `config/empire/ship_types` | `GameOptions#ship_types_content` |
+| Sector types: number, map character, name | `config/empire/sector_types.json` | `EmpireSectorTypes`, for maps of finished games |
 | Manual pages | `app/views/manual/pages/` | `ManualController` |
 
 Hand-written alongside: the placeholder glossary (`EmpireCommands::Glossary`),
@@ -1064,8 +1065,42 @@ nil if there's no full.
 time, plus the commands issued since. No reconstruction between turns.
 
 **see history** — *Serves: G-2, G-7.* `Game#history_visible_to?(viewer)` =
-finished, or viewer is an admin. Snapshots, timeline, slices and forum embeds
-all call it. Refusal is a 404.
+finished, or viewer is an admin. Snapshots, timeline, movie, slices and forum
+embeds all call it. Refusal is a 404.
+
+**picture the world** — *Serves: G-7.* (`R-176`, D-94) `WorldPicture`: what a
+map of a captured world shows, from the deity's snapshot, whether or not any
+player reached it. The finished game's page, the replay, the sector embed and
+the slice all draw from it.
+```
+every sector, as a hex: its type's map character;
+  a country's land in its color; brightness = half its efficiency, half what is in it
+    (each of HOLDINGS adds up to its points, by the square root of its share of plenty; 100 at most)
+  land nobody owns in a neutral gray, brighter the richer the ground (GROUND: iron, gold, fertility, oil, uranium)
+  sea brighter the shallower it is
+  brightness goes in steps of LEVEL_STEP, so small changes aren't redrawn in a replay
+one marker per sector for each of ships, planes and land units, in the owner's color
+each country's name, while it still holds its capital: in the sea as near the capital as it fits (NameSpots),
+  else over as little land as possible; nearer its own landmass than another large one; under the units' markers
+  a name's spot depends on coastline, capital and name only, so it stays put through a replay
+countries take WorldPicture::COLORS colors in order of number, then the same again
+a window (embed, slice) = the sectors within WINDOW_X, WINDOW_Y of a center, wrapping at the world's edges
+```
+
+**replay** — *Serves: G-7.* (`R-177`, D-94) `WorldMovie` turns a game's
+snapshots into one JSON document: the first turn whole, then only what changed
+at each later one, with at most `MOST_HEADLINES` headlines a turn. A finished
+game's is cached for good.
+```
+the map opens on a turn: the last one on the game's page, ?turn= on the timeline
+Play, or the slider → fetch the movie once, then draw every turn in the browser,
+  each country called by the name it ended with
+playing: a turn where nothing changed passes quicker; newly claimed land flashes green, land that changed hands red
+headlines, most important first: a country's last sector lost, a capital taken, sanctuary broken,
+  land taken, lost or claimed, the first ship, plane, land unit and nuclear weapon
+at rest on a turn, on the timeline: load that turn's commands (Turbo frame `timeline-commands`)
+a turn that wasn't captured → the last captured one before it
+```
 
 ### 4.6 Communication
 
@@ -1116,8 +1151,9 @@ past that the post is refused with a note. Rack-attack's `forum/ip` throttle
 limits all forum writes from one address, across accounts (D-54).
 
 **render slice** — *Serves: G-7.* `Slice.for` finds or creates the row for
-the key; `SliceRenderJob` renders once from snapshots and attaches the GIF.
-A turn with no snapshot draws a blank sea frame.
+the key; `SliceRenderJob` renders once from snapshots and attaches the GIF,
+each frame the **picture the world** window around the center. A turn with no
+snapshot draws a blank sea frame.
 
 ### 4.7 Backups
 
@@ -2055,8 +2091,14 @@ The code constant is the source. Refer to these by name.
 | `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |
 | `ContainerManager::LIST_TIMEOUT` | 10 | s | listing game containers, which the admin dashboard waits on |
 | `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
-| `GameReferenceResolver::SECTOR_RADIUS` | 3 | sectors | embed window |
-| `SliceRenderer::CELL` / `GAP` | 22 / 2 | px | slice frame size |
+| `WorldPicture::WINDOW_X` / `WINDOW_Y` | 10 / 5 | steps of x / y | how far an embed's or slice's window reaches from its center |
+| `WorldPicture::COLORS` | 8 | colors | country colors before they repeat |
+| `WorldPicture::HOLDINGS` | see the constant | points, amount | how much each thing in a country's sector brightens it, and how much of it counts as plenty |
+| `WorldPicture::RICHEST` | 3 | resources at 100 | ground as rich as the map can show |
+| `WorldPicture::LEVEL_STEP` | 5 | of 100 | the smallest change in a sector's brightness |
+| `WorldMovie::MOST_HEADLINES` | 3 | headlines | a turn, in the replay |
+| `world_movie_controller.js` `MOVIE_MS`, `FASTEST_TURN_MS`, `SLOWEST_TURN_MS` | 40000; 70; 700 | ms | about how long a replay lasts, and the limits on one turn |
+| `SliceRenderer::SCALE` / `FRAME_MS` | 1.8 / 500 | px per unit / ms | slice frame size and pace |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |
 
 ---
@@ -2069,7 +2111,7 @@ The code constant is the source. Refer to these by name.
 |---|---|---|
 | `GET /games` | signed in | pending (set up), running and finished games |
 | `GET /games/new`, `POST /games` | signed in | **player creates a game** |
-| `GET /games/:name` | finished: anyone; else signed in | facts, roster; final map and standings, each country with its player's display name, when finished; to its creator, the end form |
+| `GET /games/:name` | finished: anyone; else signed in | facts, roster; the final map with its **replay**, and standings, each country with its player's display name, when finished; to its creator, the end form |
 | `POST /games/:name/ending` | the game's creator, pending or running game | **creator ends a game** |
 | `GET/POST /games/:name/rename` | owner, flag on | **free rename** |
 | `POST/DELETE /games/:name/reservation` | signed in, pending game | **reserve / cancel** |
@@ -2089,7 +2131,7 @@ The code constant is the source. Refer to these by name.
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **sent list**, **send message**, mark read, pause or resume alerts, toggle mask |
 | `GET/PATCH /account` | signed in | the player's **display name** and **player record** |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
-| `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/slices/:id` | **see history** | snapshots, replay, slice image |
+| `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/movie`, `/slices/:id` | **see history** | snapshots, **replay** with each turn's commands, the replay's data (JSON), slice image |
 | `GET /manual`, `/manual/:name` | anyone | **manual** |
 | `GET /credits` | anyone | **credits page** |
 | `/forum/...` | read: anyone; post: signed in | **post to the forum** |
@@ -2173,6 +2215,6 @@ One stream per country: `EmpireOutputBroadcast.stream_name` =
 ### 7.7 What a client may and may not do
 
 - The play page never fetches Empire data except through the routes above; panes reload one at a time, after output lands, never on a timer. The exceptions are a pane whose first load failed, which retries at most `PANE_RETRY_LIMIT` times, and a pane read refused by its rate limit, tried again after its `Retry-After` at most `PANE_REFUSED_LIMIT` times in a row (D-18). A page in a hidden tab reads no panes until it is shown.
-- Nothing in a browser receives an Empire password, a deity record, or another country's session data.
+- Nothing in a browser receives an Empire password or another country's session data, nor a deity record except through **see history**.
 - Command help, autocomplete, route drawing and the route check run without contacting Empire.
-- No page shows a player where any country's capital is, except their own through the Nation pane's `xdump` (G-2, `R-115`). Capitals come from fairland's plan, which only the deity knows.
+- While a game runs, no page shows a player where any country's capital is, except their own through the Nation pane's `xdump` (G-2, `R-115`). Capitals come from fairland's plan, which only the deity knows.

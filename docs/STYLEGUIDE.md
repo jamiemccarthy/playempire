@@ -238,6 +238,24 @@ pull at their attention.
   once as the headline appears, stays still, and fades. A nuclear strike's is
   larger and heavier, and is the one thing not dimmed behind the text.
 
+### The map of a finished game
+
+`.pe-world` is the same hex chart at full strength, because here it is what the
+page is about (D-94). The finished game's page, the replay and forum embeds
+share it, and `SliceRenderer` repeats its colors for GIFs.
+
+- **Its colors are the `--pe-world-*` tokens**, mixed toward the page's surface.
+  Shallow sea is paler. Land nobody owns is pencil gray, paler where the ground
+  is richer, and stays quiet beside a country's.
+- **A country's land takes its color**, brighter the more efficient it is and the
+  more it holds. Letters turn from pale to dark where the land is bright. The
+  viewer isn't one of the countries, so the allegiance colors don't apply, and
+  none is magenta.
+- **Color is never the only signal**: countries are named in the sea beside
+  their land, in the list under the map and in each sector's hover text.
+- **Green flashes for land newly claimed and red for land that changed hands**,
+  as on the homepage. It moves only when someone presses Play.
+
 ---
 
 ## What not to do
@@ -265,6 +283,6 @@ pull at their attention.
   makes; everything else is served from the origin or from
   `assets.playempire.net`. Self-hosting both families to R2 would remove it —
   see the `r2-upload` skill.
-- **The map's own visual language is not designed yet.** Terrain, unit glyphs,
+- **The play page's map has no visual language of its own yet.** Terrain, unit glyphs,
   and the character grid itself need their own pass once the game exists. The
   tokens here are meant to be the input to that, not a substitute for it.

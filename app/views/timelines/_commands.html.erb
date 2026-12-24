@@ -1,0 +1,20 @@
+<%# The commands players gave during one turn. The replay loads it again when
+    it comes to rest on another turn. Locals: `chapter`, as WorldReader.at_turn
+    returns it. %>
+<%= turbo_frame_tag "timeline-commands", data: { world_movie_target: "commands" } do %>
+  <h2 class="pe-timeline__commands-heading">Commands during turn <%= chapter[:turn] %></h2>
+  <p class="pe-text-secondary">Map captured <%= local_time_tag(chapter[:captured_at]) %></p>
+  <% if chapter[:commands].any? %>
+    <ol class="pe-timeline__commands">
+      <% chapter[:commands].each do |c| %>
+        <li>
+          <span class="pe-label"><%= c[:country] %></span>
+          <code><%= c[:command] %></code>
+          <%= local_time_tag(c[:issued_at], format: :time) %>
+        </li>
+      <% end %>
+    </ol>
+  <% else %>
+    <p class="pe-text-secondary">Nothing was commanded this turn.</p>
+  <% end %>
+<% end %>

@@ -130,26 +130,13 @@
     <% end %>
 
     <% if @game.finished? %>
-      <section class="pe-game-show__section">
+      <section class="pe-game-show__section pe-game-show__section--world">
         <h2>Final world</h2>
         <% if @final_state %>
-          <% owners = timeline_owner_names(@final_state) %>
-          <% xs, ys, grid = timeline_grid(@final_state["sect"]) %>
-          <div class="pe-map__scroll" data-controller="map">
-            <table class="pe-map">
-              <tbody>
-                <% grid.each_with_index do |row, i| %>
-                  <tr>
-                    <% row.each_with_index do |sect, j| %>
-                      <td class="pe-map__cell <%= timeline_cell_class(sect) %>"
-                          data-x="<%= xs[j] %>" data-y="<%= ys[i] %>"
-                          data-tooltip="<%= timeline_cell_tooltip(sect, xs[j], ys[i], owners) %>"><%= sect && sect["owner"].to_i > 0 ? "•" : "" %></td>
-                    <% end %>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
+          <%= render layout: "world_maps/replay", locals: { game: @game, picture: WorldPicture.new(@final_state),
+                                                             turn: @turns.last, turns: @turns } do %>
+            <p class="pe-game-show__detail"><%= link_to "Replay it with the commands of each turn", game_timeline_path(@game) %></p>
+          <% end %>
         <% else %>
           <p class="pe-game-show__detail">No snapshot was captured for this game.</p>
         <% end %>

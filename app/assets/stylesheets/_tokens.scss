@@ -32,6 +32,14 @@
   --pe-palette-blue:       #6f7dff;  // economic units on the map
   --pe-palette-foreshore:  #6fae7a;  // chart convention: ground the tide uncovers
 
+  // Only for the map of a finished game: shallow sea, and tints for a fifth
+  // country on.
+  --pe-palette-shallows:   #266078;
+  --pe-palette-coral:      #e4785f;
+  --pe-palette-violet:     #b98cdc;
+  --pe-palette-lichen:     #aac850;
+  --pe-palette-rose:       #d68caa;
+
   // ── Surfaces ────────────────────────────────────────────────────────────
   // Depth comes from luminance alone. There are no shadows in this system: a
   // chart is flat, and a drop shadow would be the first thing to make it look
@@ -103,6 +111,25 @@
   --pe-background-game-explored:  var(--pe-palette-foreshore);
   --pe-background-game-battle:    var(--pe-palette-signal-red);
   --pe-background-game-marker:    var(--pe-palette-paper);
+
+  // ── The map of a finished game ──────────────────────────────────────────
+  // Sea by depth, a neutral for land nobody owns, and a tint for each country,
+  // none of them the visitor. .pe-world mixes them; SliceRenderer repeats them for GIFs.
+  --pe-world-sea-deep:    var(--pe-surface-base);
+  --pe-world-sea-shallow: var(--pe-palette-shallows);
+  --pe-world-land:        var(--pe-palette-pencil);
+  --pe-world-line:        var(--pe-line-hairline);
+  --pe-world-ink:         var(--pe-palette-paper);
+  --pe-world-claimed:     var(--pe-palette-foreshore);
+  --pe-world-battle:      var(--pe-palette-signal-red);
+  --pe-world-country-1:   var(--pe-palette-cyan);
+  --pe-world-country-2:   var(--pe-palette-amber);
+  --pe-world-country-3:   var(--pe-palette-blue);
+  --pe-world-country-4:   var(--pe-palette-paper);
+  --pe-world-country-5:   var(--pe-palette-coral);
+  --pe-world-country-6:   var(--pe-palette-violet);
+  --pe-world-country-7:   var(--pe-palette-lichen);
+  --pe-world-country-8:   var(--pe-palette-rose);
 
   // ── Type ────────────────────────────────────────────────────────────────
   // Two families, one job each. Spectral is the printed title of the piece;

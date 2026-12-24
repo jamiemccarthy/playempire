@@ -45,6 +45,7 @@
 /config/empire/command_table.json
 /config/empire/prompt_questions.json
 /config/empire/ship_types
+/config/empire/sector_types.json
 /app/views/manual/pages/
 
 # Ignore key files for decrypting credentials and more.

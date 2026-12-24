@@ -7,6 +7,7 @@ require "tmpdir"
 
 require_relative "empire_commands/empmod_parser"
 require_relative "empire_commands/prompt_inventory"
+require_relative "empire_files/sector_types"
 require_relative "empire_files/ship_types"
 require_relative "empire_manual/generator"
 
@@ -28,6 +29,7 @@ module EmpireFiles
     command_table: "config/empire/command_table.json",
     prompt_questions: "config/empire/prompt_questions.json",
     ship_types: "config/empire/ship_types",
+    sector_types: "config/empire/sector_types.json",
     manual: "app/views/manual/pages"
   }.freeze
 
@@ -49,6 +51,10 @@ module EmpireFiles
 
       File.write(paths[:ship_types], ShipTypes.from(read(source, "src/lib/global/ship.config")))
       yield "ship types in #{PATHS[:ship_types]}"
+
+      types = SectorTypes.from(read(source, "src/lib/global/sect.config"))
+      write_json(paths[:sector_types], commit, sector_types: types)
+      yield "#{types.size} sector types in #{PATHS[:sector_types]}"
 
       pages = EmpireManual::Generator.new(
         source_dir: File.join(source, "info"), output_dir: paths[:manual],
