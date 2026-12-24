@@ -333,9 +333,9 @@ Real work that is deliberately unfinished, so nobody rediscovers these as bugs:
 - **`SimpleCov.minimum_coverage` is 0** in `spec/rails_helper.rb`. Raise it to
   about 40 once there are a handful of models and controllers, and 80-90 when
   the app is real.
-- **Branch protection is not enabled** on `main`. GitHub refuses it on a private
-  repository on the free plan and allows it on a public one (checked
-  2026-12-23), so turn it on when this repository is made public.
+- **CI isn't required before a push to `main`.** The "Protect main" ruleset only
+  refuses force-pushes and deleting the branch, because Jamie pushes to `main`
+  directly. A failing CI run still stops the deploy.
 - **`strict_loading` is not enabled.** Bullet is on in development and is enough
   for now; Rails' built-in `strict_loading` is the next step and needs no gem.
   Turn it on per model or per association rather than globally.
