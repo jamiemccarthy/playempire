@@ -13,7 +13,7 @@ class SlicesController < ApplicationController
     @game = Game.find_by!(name: params[:game_name])
     require_history_access!
 
-    slice = Slice.find(params[:id])
+    slice = @game.slices.find(params[:id])
     if slice.drawn?
       redirect_to url_for(slice.file)
     else

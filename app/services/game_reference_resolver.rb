@@ -47,10 +47,17 @@ class GameReferenceResolver
   # state at the turn, or a centre that lands outside the world.
   def sector_payload(game)
     turn = @ref.turn || WorldSnapshot.last_turn(game)
-    picture = self.class.window(game, @ref.x, @ref.y, turn)
-    return nil if picture.nil? || picture.sectors.none? { |sector| sector.x == @ref.x && sector.y == @ref.y }
+    picture = picture_at(game, turn)
+    return nil if picture.nil?
 
     { kind: :sector, game: game, turn: turn, centre: [ @ref.x, @ref.y ], picture: picture }
+  end
+
+  # The window around the reference's sector at a turn. Nil when nothing was
+  # captured by then, or the world has no such sector.
+  def picture_at(game, turn)
+    picture = self.class.window(game, @ref.x, @ref.y, turn)
+    picture if picture&.sectors&.any? { |sector| sector.x == @ref.x && sector.y == @ref.y }
   end
 
   # The unit at a turn: the record plus cnum → country map for its owner's
@@ -83,13 +90,13 @@ class GameReferenceResolver
   # The window animated over a range of turns: its `Slice`, found or created,
   # with the job that draws it enqueued if it hasn't been drawn. The range ends
   # at the game's last captured turn, however far the reference asks. Nil when
-  # it ends before it begins or nothing was captured by its first turn. Drawing
-  # never blocks the request.
+  # it ends before it begins, nothing was captured by its first turn, or the
+  # world has no such sector. Drawing never blocks the request.
   def animation_payload(game)
     turn_from = @ref.turn
     turn_to = [ @ref.turn_to, WorldSnapshot.last_turn(game).to_i ].min
     return nil if turn_from > turn_to
-    return nil if WorldSnapshot.reconstruct(game: game, turn: turn_from).nil?
+    return nil if picture_at(game, turn_from).nil?
 
     slice = Slice.for(game: game, centre_x: @ref.x, centre_y: @ref.y, turn_from: turn_from, turn_to: turn_to)
     SliceRenderJob.perform_later(slice) unless slice.drawn?

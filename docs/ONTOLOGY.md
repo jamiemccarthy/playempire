@@ -386,7 +386,7 @@ is never run on a timer.
 
 `[[game:NAME|KIND:TARGET[@TURN]]]`, with KIND one of `sector:X,Y`,
 `unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces). A `sector` also takes
-`@FROM..TO`, which animates it over those turns. A token that
+`@FROM..TO`, which animates it over those turns. X and Y have at most four digits, other numbers six. A token that
 doesn't match exactly, or can't be resolved, or isn't visible to the reader,
 stays as literal text. The grammar is `GameReference::TOKEN`.
 

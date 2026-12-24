@@ -174,13 +174,23 @@ RSpec.describe GameReferenceResolver, type: :service do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
       capture_sect([ sect(1, 1, owner: 2) ], turn: 2)
 
-      expect(described_class.resolve(ref("sector:1,1@1..99999999999"), viewer: nil)[:slice].turn_to).to eq(2)
+      expect(described_class.resolve(ref("sector:1,1@1..999999"), viewer: nil)[:slice].turn_to).to eq(2)
     end
 
     it "returns nil for a range that ends before it begins, or begins after the last turn" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
       expect(described_class.resolve(ref("sector:1,1@2..1"), viewer: nil)).to be_nil
-      expect(described_class.resolve(ref("sector:1,1@99999999999..99999999999"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:1,1@999998..999999"), viewer: nil)).to be_nil
+    end
+
+    it "returns nil for a sector the world doesn't have, and stores nothing" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+
+      [ "2,1", "9999,1", "1,-9999" ].each do |place|
+        expect(described_class.resolve(ref("sector:#{place}@1..1"), viewer: nil)).to be_nil
+        expect(described_class.resolve(ref("sector:#{place}@1"), viewer: nil)).to be_nil
+      end
+      expect(Slice.count).to eq(0)
     end
 
     it "returns nil when the first turn has no snapshot" do

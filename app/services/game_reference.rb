@@ -11,7 +11,8 @@
 #   unit:TYPE:UID      one unit (TYPE in ship/plane/land/nuke) by its uid
 #   command:NAT:SEQ    one command by country name and its per-country sequence
 #
-# Every number is digits only (X and Y may be negative), and NAT is a country
+# X and Y have at most four digits and may be negative; every other number has
+# at most six. That keeps them all within what the database can look up. NAT is a country
 # name: letters and digits with single spaces between words (NameFormat). A tag that does not fit exactly is not a reference: it is
 # not returned, and the caller leaves it as the poster's literal text.
 #
@@ -29,10 +30,10 @@ module GameReference
   # Each kind has its own TARGET pattern; `kind` and `arg` name whichever
   # alternative matched.
   TOKEN = %r{\[\[game:(?<game>[A-Za-z0-9_-]+)\|
-              (?:(?<kind>sector):(?<arg>-?\d+,-?\d+)(?:@(?<turn>\d+)(?:\.\.(?<turn_to>\d+))?)?
-               | (?:(?<kind>unit):(?<arg>(?:ship|plane|land|nuke):\d+)
-                  | (?<kind>command):(?<arg>[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*:\d+))
-                 (?:@(?<turn>\d+))?)\]\]}x
+              (?:(?<kind>sector):(?<arg>-?\d{1,4},-?\d{1,4})(?:@(?<turn>\d{1,6})(?:\.\.(?<turn_to>\d{1,6}))?)?
+               | (?:(?<kind>unit):(?<arg>(?:ship|plane|land|nuke):\d{1,6})
+                  | (?<kind>command):(?<arg>[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*:\d{1,6}))
+                 (?:@(?<turn>\d{1,6}))?)\]\]}x
 
   # All references in `text`, in order of appearance. A token that is not a
   # well-formed reference is simply not returned; the caller leaves it as text.

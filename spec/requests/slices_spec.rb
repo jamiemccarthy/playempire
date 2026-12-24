@@ -44,4 +44,10 @@ RSpec.describe "Slices", type: :request do
 
     expect(response).to redirect_to(url_for(slice.file))
   end
+
+  it "answers 404 for a running game's slice asked for under a finished game's name" do
+    get game_slice_path(game, slice_for(running))
+
+    expect(response).to have_http_status(:not_found)
+  end
 end
