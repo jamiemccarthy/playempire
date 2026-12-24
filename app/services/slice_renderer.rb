@@ -9,7 +9,7 @@ require "vips"
 # it wherever it goes. Drawing the frame as an SVG would be simpler, but Active
 # Storage turns off libvips's SVG reader, which isn't safe with uploaded files.
 #
-# The colors below repeat the `--pe-world-*` tokens and the mixing in
+# The colors below repeat the `--pe-world-*` and `--pe-text-secondary` tokens and the mixing in
 # `.pe-world__sector`, because an image can't read a CSS variable. This is the
 # one intended exception to "never use a palette value in a component".
 class SliceRenderer
@@ -21,11 +21,16 @@ class SliceRenderer
   FONT = "IBM Plex Mono, DejaVu Sans Mono, monospace"
   LETTER_SIZE = 9
   NAME_SIZE = 8
+  CAPTION_SIZE = 6.5
+  # The strip under the map that says which turn it is, in image pixels.
+  CAPTION_HEIGHT = 24
+  CAPTION_LEFT = 8
   # How finely a mask's edges are smoothed: this many samples each way a pixel.
   SAMPLES = 4
 
   BASE = [ 7, 12, 20 ].freeze
   PAPER = [ 216, 207, 184 ].freeze
+  CAPTION = [ 143, 150, 131 ].freeze
   LINE = [ 34, 48, 74 ].freeze
   SEA_SHALLOW = [ 38, 96, 120 ].freeze
   LAND = [ 143, 150, 131 ].freeze
@@ -52,7 +57,8 @@ class SliceRenderer
     @left = centre_x * WorldPicture::STEP_X - reach_x
     @top = centre_y * WorldPicture::STEP_Y - reach_y
     @width = (2 * reach_x * SCALE).round
-    @height = (2 * reach_y * SCALE).round
+    @map_height = (2 * reach_y * SCALE).round
+    @height = @map_height + CAPTION_HEIGHT
     @masks = {}
   end
 
@@ -74,9 +80,26 @@ class SliceRenderer
     captured = WorldSnapshot.exists?(game: @game, turn: turn)
     picture = GameReferenceResolver.window(@game, @centre_x, @centre_y, turn) if captured
     blank = Vips::Image.black(@width, @height).new_from_image(BASE).cast("uchar").copy(interpretation: "srgb")
-    return blank if picture.nil?
 
-    blank.mutate { |image| draw(image, picture) }
+    blank.mutate do |image|
+      draw(image, picture) if picture
+      draw_caption(image, turn)
+    end
+  end
+
+  # Drawn into the picture because a page can't tell which frame a GIF is on.
+  # The turn is padded to the width of the last one, and the font gives every
+  # character the same width, so only the number changes from frame to frame.
+  def draw_caption(image, turn)
+    rest = " · turn #{turn.to_s.rjust(@turn_to.to_s.size)} · around (#{@centre_x}, #{@centre_y})"
+    mask = text_mask("#{@game.name.truncate(caption_room - rest.size, omission: "…")}#{rest}", "", CAPTION_SIZE)
+    image.draw_rect!(BASE, 0, @map_height, @width, CAPTION_HEIGHT, fill: true)
+    image.draw_mask!(CAPTION, mask, CAPTION_LEFT, @map_height + (CAPTION_HEIGHT - mask.height) / 2)
+  end
+
+  # How many characters fit across the strip.
+  def caption_room
+    @caption_room ||= ((@width - 2 * CAPTION_LEFT) * 20 / text_mask("M" * 20, "", CAPTION_SIZE).width.to_f).floor
   end
 
   def draw(image, picture)

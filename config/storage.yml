@@ -29,3 +29,7 @@ cloudflare:
   # behavior of sending a checksum only where the operation requires one.
   request_checksum_calculation: when_required
   response_checksum_validation: when_required
+  # Every upload gets a random name and never changes, so browsers and Cloudflare
+  # may keep it for a year.
+  upload:
+    cache_control: "public, max-age=31536000, immutable"

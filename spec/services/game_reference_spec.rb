@@ -46,23 +46,14 @@ RSpec.describe GameReference, type: :service do
     expect(ref.country_name).to eq("New Freedonia")
   end
 
-  it "parses a slice reference with a turn range" do
-    ref = described_class.extract("[[game:alpha|slice:2,2@5..20]]").first
+  it "parses a sector reference with a range of turns" do
+    ref = described_class.extract("[[game:alpha|sector:2,2@5..20]]").first
 
-    expect(ref.kind).to eq("slice")
+    expect(ref.kind).to eq("sector")
     expect(ref.x).to eq(2)
     expect(ref.y).to eq(2)
     expect(ref.turn).to eq(5)
     expect(ref.turn_to).to eq(20)
-  end
-
-  it "leaves a slice without a full turn range as an invalid reference" do
-    ref = described_class.extract("[[game:alpha|slice:2,2@5]]").first
-
-    # A single turn, no range end: recognised as a slice but turn_to is nil.
-    expect(ref.kind).to eq("slice")
-    expect(ref.turn).to eq(5)
-    expect(ref.turn_to).to be_nil
   end
 
   it "finds every reference in a post, in order" do
@@ -91,7 +82,11 @@ RSpec.describe GameReference, type: :service do
     "[[game:alpha|sector:2abc,2]]",
     "[[game:alpha|sector:2]]",
     "[[game:alpha|sector]]",
-    "[[game:alpha|slice:2,2@5..2x0]]",
+    "[[game:alpha|sector:2,2@5..2x0]]",
+    "[[game:alpha|sector:2,2@5..]]",
+    "[[game:alpha|slice:2,2@5..20]]",
+    "[[game:beta|unit:ship:1@5..20]]",
+    "[[game:beta|command:Freedonia:1@5..20]]",
     "[[game:beta|unit:ship:1`2]]",
     "[[game:beta|unit:nat:1]]",
     "[[game:beta|unit:ship]]",

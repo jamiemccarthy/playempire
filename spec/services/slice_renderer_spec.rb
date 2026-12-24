@@ -29,8 +29,29 @@ RSpec.describe SliceRenderer, type: :service do
     image = Vips::Image.new_from_buffer(gif, "")
     expect(image.get("n-pages")).to eq(2)
     expect(image.get("delay")).to eq([ described_class::FRAME_MS ] * 2)
-    # A row of WINDOW_X + 1 whole hexes, and WINDOW_Y rows either side of the middle one.
-    expect([ image.width, image.height ]).to eq([ 343, 306 ])
+    # A row of WINDOW_X + 1 whole hexes, and WINDOW_Y rows either side of the middle one, and the caption.
+    expect([ image.width, image.height ]).to eq([ 343, 330 ])
+  end
+
+  it "counts the turns in the caption, moving nothing but the number" do
+    (9..11).each { |turn| capture_turn(turn, [ sect(1, 1, owner: 1) ]) }
+    gif = described_class.render(game: game, centre_x: -15, centre_y: 9, turn_from: 9, turn_to: 11)
+
+    frames = Vips::Image.new_from_buffer(gif, "", n: -1).extract_band(0, n: 3)
+    strips = Array.new(3) { |i| frames.crop(0, i * 330 + 306, 343, 24) }
+    changed = strips.each_cons(2).map { |before, after| (before != after).bandor.find_trim(threshold: 1, background: 0) }
+
+    number = strips.first.width / 50.0 * 3
+    expect(changed.map { |_left, _top, width, _height| width }).to all(be_between(1, number))
+  end
+
+  it "shortens a long game name rather than running off the edge" do
+    game.update!(name: "a-very-long-name-for-a-game-ok")
+    capture_turn(1, [ sect(1, 1, owner: 1) ])
+    strip = Vips::Image.new_from_buffer(described_class.render(game: game, centre_x: -64, centre_y: -32, turn_from: 1, turn_to: 1), "")
+                       .crop(343 - described_class::CAPTION_LEFT + 1, 306, described_class::CAPTION_LEFT - 1, 24)
+
+    expect(strip.extract_band(0, n: 3).hist_find.max).to eq(strip.width * strip.height)
   end
 
   it "omits a turn the game has no snapshot for, drawing a blank frame in its place" do

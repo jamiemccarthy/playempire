@@ -3,14 +3,13 @@
 # A reference is a single inline token a poster writes that the renderer
 # resolves to an embed of a piece of a finished game. The grammar:
 #
-#   [[game:NAME|KIND:TARGET[@TURN[..TURN_END]]]]
+#   [[game:NAME|KIND:TARGET[@TURN]]]
 #
 # KIND:TARGET is one of:
-#   sector:X,Y         a window of the world map centred on sector (X,Y)
+#   sector:X,Y         a window of the world map centred on sector (X,Y);
+#                      with @FROM..TO, animated over those turns
 #   unit:TYPE:UID      one unit (TYPE in ship/plane/land/nuke) by its uid
 #   command:NAT:SEQ    one command by country name and its per-country sequence
-#   slice:X,Y          a window of the map animated over a turn range,
-#                      written as @FROM..TO (both required for a slice)
 #
 # Every number is digits only (X and Y may be negative), and NAT is a country
 # name: letters and digits with single spaces between words (NameFormat). A tag that does not fit exactly is not a reference: it is
@@ -30,10 +29,10 @@ module GameReference
   # Each kind has its own TARGET pattern; `kind` and `arg` name whichever
   # alternative matched.
   TOKEN = %r{\[\[game:(?<game>[A-Za-z0-9_-]+)\|
-              (?:(?<kind>sector|slice):(?<arg>-?\d+,-?\d+)
-               | (?<kind>unit):(?<arg>(?:ship|plane|land|nuke):\d+)
-               | (?<kind>command):(?<arg>[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*:\d+))
-              (?:@(?<turn>\d+)(?:\.\.(?<turn_to>\d+))?)?\]\]}x
+              (?:(?<kind>sector):(?<arg>-?\d+,-?\d+)(?:@(?<turn>\d+)(?:\.\.(?<turn_to>\d+))?)?
+               | (?:(?<kind>unit):(?<arg>(?:ship|plane|land|nuke):\d+)
+                  | (?<kind>command):(?<arg>[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*:\d+))
+                 (?:@(?<turn>\d+))?)\]\]}x
 
   # All references in `text`, in order of appearance. A token that is not a
   # well-formed reference is simply not returned; the caller leaves it as text.
@@ -51,7 +50,7 @@ module GameReference
     }
 
     case match[:kind]
-    when "sector", "slice"
+    when "sector"
       x, y = arg.split(",").map(&:to_i)
       attrs.merge!(x: x, y: y)
     when "unit"

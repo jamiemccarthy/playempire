@@ -1,4 +1,5 @@
-# Serves a cached animated slice (D-42) as an image. Gated by the same
+# Serves an animated sector embed (D-42) as an image, for a page that can't link
+# straight to the public file (ForumEmbedsHelper#slice_image_url). Gated by the same
 # GameHistoryAccess rule as snapshots and the timeline (D-36): a finished game's
 # slice is public, a running game's is admin-only. The redirect points the
 # browser at the file wherever Active Storage stored it — R2 in dev and prod,
@@ -13,7 +14,7 @@ class SlicesController < ApplicationController
     require_history_access!
 
     slice = Slice.find(params[:id])
-    if slice.file.attached?
+    if slice.drawn?
       redirect_to url_for(slice.file)
     else
       # Not rendered yet; the job is (or was) enqueued when the reference was

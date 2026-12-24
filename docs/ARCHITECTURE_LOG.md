@@ -12,6 +12,15 @@ current should cite them.
 
 ---
 
+### 2026-12-24 — The forum's `slice` reference is gone; `sector` takes a range of turns
+`[[game:NAME|slice:X,Y@A..B]]` is now `[[game:NAME|sector:X,Y@A..B]]`, and a
+post with the old form shows it as text. A range on a `sector` used to be
+ignored after its first turn, and one on a `unit` or `command` still parsed. The
+animation carries its own caption, counting the turns (D-42, R-51). Its file is
+linked at the assets domain with a name Cloudflare caches, where it used to be
+reached through two redirects to a signed R2 address. Files drawn before this
+are drawn again when next seen (`Slice::FOLDER`).
+
 ### 2026-12-24 — New games have mountains, and their creator shapes the land
 fairland was given four numbers and left to its defaults for the rest, so no
 game had mountains, every coast was 10% jagged and each country had two small

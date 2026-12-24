@@ -291,26 +291,40 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to include("turn 5")
     end
 
-    it "renders a slice embed as an <img> to the gated endpoint once the GIF is cached" do
+    it "renders a sector over a range of turns as an image once it is drawn" do
       slice = Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
-      slice.file.attach(io: StringIO.new("gif-bytes"), filename: "slice.gif", content_type: "image/gif")
-      post_body = "watch [[game:epic|slice:2,2@5..5]]"
+      slice.attach_gif("gif-bytes")
+      post_body = "watch [[game:epic|sector:2,2@5..5]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
 
       expect(response.body).to include("/games/epic/slices/#{slice.id}")
-      expect(response.body).to include('class="pe-embed__slice"')
+      expect(response.body).to include('class="pe-embed__animation"')
     end
 
-    it "shows a preparing line for a slice whose GIF is not rendered yet" do
+    it "links a finished game's animation straight to the public file, and a running game's to the gated one" do
+      allow(Rails.application.config.active_storage).to receive(:asset_host).and_return("https://assets.example.com")
+      running = FactoryBot.create(:game, status: "running")
+      public_one, private_one = [ finished_game, running ].map do |game|
+        Slice.create!(game: game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5).tap { |slice| slice.attach_gif("gif") }
+      end
+      controller = ApplicationController.new
+      controller.request = ActionDispatch::TestRequest.create
+      helper = controller.view_context
+
+      expect(helper.slice_image_url(public_one)).to match(%r{\Ahttps://assets\.example\.com/sector-animations/2/\w{28}\.gif\z})
+      expect(helper.slice_image_url(private_one)).to eq("/games/#{running.name}/slices/#{private_one.id}")
+    end
+
+    it "shows a preparing line for an animation that is not drawn yet" do
       Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
-      post_body = "watch [[game:epic|slice:2,2@5..5]]"
+      post_body = "watch [[game:epic|sector:2,2@5..5]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
 
-      expect(response.body).to include("Preparing animated slice")
+      expect(response.body).to include("Preparing the animation")
     end
 
     context "when embedded game data contains a backslash sequence" do

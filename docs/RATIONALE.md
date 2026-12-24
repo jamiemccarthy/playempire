@@ -17,6 +17,7 @@ C source (`~/Projects/empserver-docker`).
 - **Alternatives:** Rails as the Empire client directly; Rails reading the data files.
 - **Why:** Empire allows one playing connection per country, commands stop mid-way to ask questions, and sessions receive unsolicited messages and time out. None of that fits a request/response web process. The data files are binary with no cross-process locking, so only the server may touch them (G-3).
 - **Evidence:** Checked 2026-08-16: a second connection is refused with `country in use`.
+- **Allowed by Jamie [D]:** Rails may read Empire's data from a backup archive, which is a copy the server has finished with. The code that reads it is our own (D-2).
 
 ### D-2 The process boundary is the licensing line — *Decided*
 - **Alternatives:** porting Empire logic or structs into Ruby.
@@ -307,6 +308,10 @@ C source (`~/Projects/empserver-docker`).
 
 ### D-42 The forum shares moderation and embeds pieces of finished games — *Decided*
 - **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
+- **Decided by Jamie [D]:** one kind, `sector`, for a still map and an animated one; the animation counts its turns, and the rest of the line stays put.
+- **Why the caption is part of the image:** a page can't tell which frame a GIF is on, so text beside it couldn't keep in step.
+- **Why the file's name ends in `.gif`:** Cloudflare decides what to cache by the extension in the address, not by the type of the file (its Default Cache Behavior page, 2026-12-24). A file at the assets domain without one was fetched from R2 every time.
+- **Not cached by Cloudflare:** a still map, which is drawn into the forum page itself so that its sectors can be pointed at.
 
 ### D-43 A few free commands are rate-limited here — *Decided*
 - **Why:** Empire's BTU cost is the throttle for most commands. These cost nothing (or, for `declare`, too little) and either read the container's files, put text everyone sees, or read whole tables. The free maps and listings (`map`, `census`, `dump` and the rest) are ordinary play when typed, but scripted they write a steady stream of large broadcasts to the database every game shares; they share one generous allowance, so a player can't get more by switching between them. The limits are per country so moving to another address buys nothing, and they apply only at a command prompt, because at a question the first word is prose.
@@ -510,7 +515,6 @@ C source (`~/Projects/empserver-docker`).
 - **Why SVG and not a canvas, as on the homepage:** the server draws the first picture, so the map is there without JavaScript and a spec can read it; the hover text comes from the elements; and a turn changes few hexes.
 - **Why the movie is data and not a video:** one small file (23 KB before compression for a 49-turn game with one active player, 2026-12-24) gives every turn, both directions and any screen size, with nothing to render or store.
 - **Why the slice paints through masks:** Active Storage turns off libvips's SVG reader because it isn't safe with uploaded files, and turning it back on would do so for uploads too.
-- **Known limit:** a slice rendered before this change keeps its old look, because each is rendered once.
 
 ---
 

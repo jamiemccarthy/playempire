@@ -227,7 +227,8 @@ size of `archive` unzipped). The text only grows, so a byte offset into it, a
 
 **Slice** (`slices`): an animated GIF of a window of a game over a turn
 range. Key `(game, centre_x, centre_y, turn_from, turn_to)` is unique; the
-file is an Active Storage attachment.
+file is an Active Storage attachment, kept under `Slice::FOLDER`, which names
+the look it was drawn in. A post asks for one with a `sector` reference.
 
 ### 1.9 Communication and moderation
 
@@ -383,8 +384,9 @@ is never run on a timer.
 
 ### 3.5 Game references (forum)
 
-`[[game:NAME|KIND:TARGET[@TURN[..TURN_END]]]]`, with KIND one of `sector:X,Y`,
-`unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces), `slice:X,Y@FROM..TO`. A token that
+`[[game:NAME|KIND:TARGET[@TURN]]]`, with KIND one of `sector:X,Y`,
+`unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces). A `sector` also takes
+`@FROM..TO`, which animates it over those turns. A token that
 doesn't match exactly, or can't be resolved, or isn't visible to the reader,
 stays as literal text. The grammar is `GameReference::TOKEN`.
 
@@ -1163,6 +1165,13 @@ limits all forum writes from one address, across accounts (D-54).
 the key; `SliceRenderJob` renders once from snapshots and attaches the GIF,
 each frame the **picture the world** window around the center. A turn with no
 snapshot draws a blank sea frame.
+```
+the range ends at the game's last captured turn, however far the reference asks
+under each frame's map: "GAME · turn N · around (X, Y)", N padded so nothing else moves; a long name is cut short
+Slice.drawn? = its file is in Slice::FOLDER; one drawn in an older look is drawn again when next seen
+a finished game's image is linked at active_storage.asset_host, cacheable for a year;
+  a running game's (admins only) goes through GET /games/:name/slices/:id
+```
 
 ### 4.7 Backups
 

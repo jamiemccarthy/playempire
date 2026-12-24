@@ -43,18 +43,18 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
     expect(page).to have_no_text("[[game:epic|sector:2,2@5]]")
   end
 
-  it "renders a cached slice embed as an image to the gated endpoint" do
+  it "renders a sector over a range of turns as an image" do
     capture_finished_world
     slice = Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
-    slice.file.attach(io: StringIO.new("gif-bytes"), filename: "slice.gif", content_type: "image/gif")
+    slice.attach_gif("gif-bytes")
     FactoryBot.create(:forum_post, thread: thread, author: author,
-                                   body: "watch [[game:epic|slice:2,2@5..5]]")
+                                   body: "watch [[game:epic|sector:2,2@5..5]]")
 
     visit forum_category_thread_path(category, thread)
 
-    img = page.find("img.pe-embed__slice", visible: :all)
+    img = page.find("img.pe-embed__animation", visible: :all)
     expect(img["src"]).to match(%r{/games/epic/slices/\d+})
-    expect(page).to have_text("turns 5")
+    expect(img["alt"]).to include("turns 5 to 5 around (2, 2)")
   end
 
   it "shows a player the embed they just posted, after the browser round-trip" do

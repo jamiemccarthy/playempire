@@ -143,38 +143,48 @@ RSpec.describe GameReferenceResolver, type: :service do
   end
 
   # R-51
-  describe "slice" do
+  describe "sector over a range of turns" do
     it "finds or creates the cached Slice and enqueues its render job" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+      capture_sect([ sect(1, 1, owner: 2) ], turn: 2)
 
       queued_before = ActiveJob::Base.queue_adapter.enqueued_jobs.count
-      payload = described_class.resolve(ref("slice:1,1@1..2"), viewer: nil)
+      payload = described_class.resolve(ref("sector:1,1@1..2"), viewer: nil)
       enqueued = ActiveJob::Base.queue_adapter.enqueued_jobs.drop(queued_before)
 
       expect(Slice.count).to eq(1)
       expect(enqueued.map { |job| job[:job] }).to include(SliceRenderJob)
-      expect(payload[:kind]).to eq(:slice)
+      expect(payload[:kind]).to eq(:animation)
       expect(payload[:slice].turn_from).to eq(1)
       expect(payload[:slice].turn_to).to eq(2)
     end
 
-    it "does not enqueue again once the file is attached" do
+    it "does not enqueue again once it is drawn" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+      capture_sect([ sect(1, 1, owner: 2) ], turn: 2)
       slice = Slice.create!(game: game, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 2)
-      slice.file.attach(io: StringIO.new("fake"), filename: "slice.gif", content_type: "image/gif")
+      slice.attach_gif("fake")
 
       queued_before = ActiveJob::Base.queue_adapter.enqueued_jobs.count
-      described_class.resolve(ref("slice:1,1@1..2"), viewer: nil)
+      described_class.resolve(ref("sector:1,1@1..2"), viewer: nil)
       expect(ActiveJob::Base.queue_adapter.enqueued_jobs.drop(queued_before)).to be_empty
     end
 
-    it "returns nil for a slice with no turn range end (nothing to animate)" do
+    it "stops at the last captured turn, however far the reference asks" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
-      expect(described_class.resolve(ref("slice:1,1@5"), viewer: nil)).to be_nil
+      capture_sect([ sect(1, 1, owner: 2) ], turn: 2)
+
+      expect(described_class.resolve(ref("sector:1,1@1..99999999999"), viewer: nil)[:slice].turn_to).to eq(2)
+    end
+
+    it "returns nil for a range that ends before it begins, or begins after the last turn" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+      expect(described_class.resolve(ref("sector:1,1@2..1"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:1,1@99999999999..99999999999"), viewer: nil)).to be_nil
     end
 
     it "returns nil when the first turn has no snapshot" do
-      expect(described_class.resolve(ref("slice:1,1@1..2"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:1,1@1..2"), viewer: nil)).to be_nil
     end
   end
 end

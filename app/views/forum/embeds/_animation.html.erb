@@ -1,0 +1,14 @@
+<%# A window of the world map over a range of turns (D-42), as an animated image
+   whose own caption counts the turns. Until the job has drawn it, a short line
+   says so. %>
+<figure class="pe-embed">
+  <% slice = payload[:slice] %>
+  <% if slice.drawn? %>
+    <%= link_to game_timeline_path(payload[:game], turn: slice.turn_from) do %>
+      <%= image_tag slice_image_url(slice), class: "pe-embed__animation",
+            alt: "#{payload[:game].name}, turns #{slice.turn_from} to #{slice.turn_to} around (#{slice.centre_x}, #{slice.centre_y}), animated" %>
+    <% end %>
+  <% else %>
+    <span class="pe-text-secondary">Preparing the animation. Reload in a moment.</span>
+  <% end %>
+</figure>

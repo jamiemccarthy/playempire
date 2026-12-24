@@ -30,4 +30,11 @@ RSpec.describe SliceRenderJob, type: :job do
 
     expect(slice.reload.file.blob.id).to eq(first)
   end
+
+  it "draws it again when the file is from an older look" do
+    slice.file.attach(io: StringIO.new("old"), filename: "slice.gif", content_type: "image/gif")
+    described_class.perform_now(slice)
+
+    expect(slice.reload.file.key).to match(%r{\A#{Slice::FOLDER}/\w+\.gif\z})
+  end
 end

@@ -1,11 +1,11 @@
 # Renderers for embeds of a finished game's history (D-42), and the bridge that
 # substitutes them into a rendered forum post.
 #
-# The four embeds:
-#   sector  — a window of the world map at a turn, ownership-coloured
-#   unit    — one unit's record at a turn
-#   command — one journaled command and the output it produced
-#   slice   — the window animated over a turn range, as an image
+# The embeds:
+#   sector    — a window of the world map at a turn, ownership-coloured
+#   animation — the same window over a range of turns, as an image
+#   unit      — one unit's record at a turn
+#   command   — one journaled command and the output it produced
 #
 # Each renders from snapshot/journal data (WorldSnapshot/Command) with no live
 # game. The HTML is re-inserted into the forum post *after* markdown and the
@@ -25,11 +25,22 @@ module ForumEmbedsHelper
     return nil if payload.nil?
 
     html = case payload[:kind]
-    when :sector  then render "forum/embeds/sector",  payload: payload
-    when :unit    then render "forum/embeds/unit",    payload: payload
-    when :command then render "forum/embeds/command", payload: payload
-    when :slice   then render "forum/embeds/slice",   payload: payload
+    when :sector    then render "forum/embeds/sector",    payload: payload
+    when :animation then render "forum/embeds/animation", payload: payload
+    when :unit      then render "forum/embeds/unit",      payload: payload
+    when :command   then render "forum/embeds/command",   payload: payload
     end
     html&.html_safe
+  end
+
+  # Where a browser gets an animation. A finished game's comes straight from the
+  # public assets domain, which Cloudflare caches. A running game's, which only
+  # an admin may see, goes through SlicesController, as does every one where
+  # there is no assets domain (test).
+  def slice_image_url(slice)
+    host = Rails.application.config.active_storage.asset_host
+    return game_slice_path(slice.game, slice) unless host && slice.game.finished?
+
+    "#{host}/#{slice.file.key}"
   end
 end

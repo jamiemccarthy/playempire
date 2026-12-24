@@ -13,7 +13,7 @@ class GameReferenceResolver
   end
 
   # What the map shows around (x, y) at `turn`, as a WorldPicture. The sector
-  # embed and the animated slice both use it, so they show the same window.
+  # embed and its animation both use it, so they show the same window.
   # Returns nil when the turn has no captured state.
   def self.window(game, x, y, turn)
     state = WorldSnapshot.reconstruct(game: game, turn: turn)
@@ -31,10 +31,9 @@ class GameReferenceResolver
     return nil unless visible?(game)
 
     case @ref.kind
-    when "sector"    then sector_payload(game)
+    when "sector"    then @ref.turn_to ? animation_payload(game) : sector_payload(game)
     when "unit"      then unit_payload(game)
     when "command"   then command_payload(game)
-    when "slice"     then slice_payload(game)
     end
   end
 
@@ -81,25 +80,20 @@ class GameReferenceResolver
     { kind: :command, game: game, command: command }
   end
 
-  # The animated slice: the cached `Slice` record for this window and turn
-  # range, found or created, with its render job enqueued when the GIF is not
-  # attached yet. Nil when the range is malformed or no snapshot exists at the
-  # first turn (nothing to animate). The render never blocks the request path.
-  def slice_payload(game)
+  # The window animated over a range of turns: its `Slice`, found or created,
+  # with the job that draws it enqueued if it hasn't been drawn. The range ends
+  # at the game's last captured turn, however far the reference asks. Nil when
+  # it ends before it begins or nothing was captured by its first turn. Drawing
+  # never blocks the request.
+  def animation_payload(game)
     turn_from = @ref.turn
-    turn_to = @ref.turn_to
-    return nil if turn_from.nil? || turn_to.nil? || turn_from > turn_to
-
-    # A slice needs a captured state at its first turn to be meaningful.
+    turn_to = [ @ref.turn_to, WorldSnapshot.last_turn(game).to_i ].min
+    return nil if turn_from > turn_to
     return nil if WorldSnapshot.reconstruct(game: game, turn: turn_from).nil?
 
-    slice = Slice.for(
-      game: game,
-      centre_x: @ref.x, centre_y: @ref.y,
-      turn_from: turn_from, turn_to: turn_to
-    )
-    SliceRenderJob.perform_later(slice) unless slice.file.attached?
+    slice = Slice.for(game: game, centre_x: @ref.x, centre_y: @ref.y, turn_from: turn_from, turn_to: turn_to)
+    SliceRenderJob.perform_later(slice) unless slice.drawn?
 
-    { kind: :slice, game: game, slice: slice }
+    { kind: :animation, game: game, slice: slice }
   end
 end

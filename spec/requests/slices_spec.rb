@@ -15,7 +15,7 @@ RSpec.describe "Slices", type: :request do
 
   def slice_for(target = game)
     slice = Slice.create!(game: target, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 1)
-    slice.file.attach(io: StringIO.new("fake-gif"), filename: "slice.gif", content_type: "image/gif")
+    slice.attach_gif("fake-gif")
     slice
   end
 
