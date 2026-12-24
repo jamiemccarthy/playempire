@@ -182,7 +182,8 @@ Open the old and new zones side by side and copy the old zone's settings:
 - **Email Address Obfuscation off.** It's on by default, and rewrites
   addresses in pages.
 - **The cache rule** that bypasses the cache when a session cookie is present.
-- **Any WAF, rate-limit, Bot Fight Mode or Transform rules.**
+- **Any WAF, rate-limit, Bot Fight Mode or Transform rules.** The custom rule
+  that guards the bucket names the assets hostname, so it needs the new one: § 6.
 - **The `www` → apex redirect.** Build it by hand: **If**
   `http.host eq "www.new.tld"`; **Then** a **Dynamic** redirect to
   `concat("https://new.tld", http.request.uri.path)`, 301, preserve query
@@ -210,6 +211,10 @@ anything below TLS 1.2, so match the old zone and move on.
 
 ### 6. R2
 
+- **First, create the custom rule that guards the bucket in the new zone, with
+  `assets.new.tld` in it.** The `r2-upload` skill has its text (§ "What the
+  public can read"). Without it, the new hostname serves everything in the
+  bucket, game backups included (#129).
 - **Bucket → Settings → Custom Domains → add `assets.new.tld`.** This creates
   the DNS record too.
 - **Add `https://new.tld` to the CORS policy's `AllowedOrigins`.** Keep the old
@@ -217,7 +222,9 @@ anything below TLS 1.2, so match the old zone and move on.
 - **The development bucket needs nothing.** It serves from its `r2.dev`
   address.
 
-An empty production bucket can still be checked. Request a missing key from
+An empty production bucket can still be checked. On the new host,
+`/backups/0/x.tar.gz` should return 403. Then request a missing key under
+`/sector-animations/`, the one folder the rule allows, from
 both the old and new asset hosts with an `Origin: https://new.tld` header: both
 should return the same 404, with `access-control-allow-origin: https://new.tld`.
 An `OPTIONS` preflight to each should return 204.

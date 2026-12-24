@@ -207,8 +207,11 @@ are present:
   Don't delete the zone or let the domain lapse.
 - **Cloudflare R2** — S3-compatible storage behind Active Storage. Buckets
   `playempire-development-2` and `playempire-production-2`, both in Western
-  Europe. Production files are served from `https://assets.playempire.net`.
-  For uploading static assets, see the `r2-upload` skill.
+  Europe. Production files are served from `https://assets.playempire.net`,
+  which makes the whole production bucket public. A Cloudflare rule blocks every
+  folder there but `/sector-animations/`, and is all that keeps game backups
+  from being read (#129). Before serving files from another folder, or uploading
+  static assets, see the `r2-upload` skill.
 - **Flipper** — feature flags: `Flipper.enable(:feature)` /
   `Flipper.enabled?(:feature, current_user)`. The launch gate is
   `:f202608_launched`; see "Launch gate" below.

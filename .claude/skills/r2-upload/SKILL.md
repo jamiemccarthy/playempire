@@ -23,6 +23,38 @@ jurisdiction; a bucket that has one is reachable only at
 
 Assets are served via a custom domain (typically `assets.playempire.net`). Static images live under the `/images/` prefix in the bucket.
 
+## What the public can read
+
+The whole production bucket is public at `assets.playempire.net`: anyone who
+has or guesses a file's address can read it, unless Cloudflare blocks the
+request. Never put a private file there. Game backups are in it until they move
+to a private bucket (#129).
+
+A Cloudflare custom rule in the `playempire.net` zone (Security → Security
+rules) blocks every path on that hostname except `/sector-animations/`:
+
+```
+(http.host eq "assets.playempire.net" and not starts_with(http.request.uri.path, "/sector-animations/"))
+```
+
+**Before linking to files in any other folder, `/images/` included, add it to
+the rule.** Until then every request for them gets a 403:
+
+```
+(http.host eq "assets.playempire.net" and not starts_with(http.request.uri.path, "/sector-animations/") and not starts_with(http.request.uri.path, "/images/"))
+```
+
+Leave the production bucket's `r2.dev` address (Public Development URL) off,
+because the rule doesn't apply to it. The development bucket's is on, since
+development serves files from it.
+
+As of 2026-12-24; the Cloudflare dashboard is authoritative. To check:
+
+```bash
+curl -sI https://assets.playempire.net/backups/0/x.tar.gz | head -1          # 403, blocked
+curl -sI https://assets.playempire.net/sector-animations/2/x.gif | head -1   # 404, allowed but no such file
+```
+
 ## Storage in this project
 
 `config/storage.yml` defines `cloudflare` as an `S3` service pointed at
@@ -74,7 +106,7 @@ The endpoint URL is the same for both buckets — only the bucket name in the S3
 
 ## Accessing Uploaded Files
 
-After upload, files are available at:
+After upload, and once the rule in § "What the public can read" allows the folder, files are available at:
 ```
 https://assets.playempire.net/images/filename.jpg
 ```

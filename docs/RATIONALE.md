@@ -251,6 +251,7 @@ C source (`~/Projects/empserver-docker`).
 ### D-38 Per-update archives from Empire's own hook, copied to R2 — *Decided*
 - **Alternatives:** Hetzner volume snapshots; `empdump` exports.
 - **Why:** the hook runs inside the update, when files are consistent. It always exits 0 because a non-zero exit makes Empire skip the update and stop the game's clock. Copies go to R2 so a lost VM loses nothing; everything else is reproducible from git, Neon and ghcr.io. Volume snapshots would be less frequent and harder to time. Archives contain every country's password, so `/backup` and the R2 prefix are as sensitive as the game itself.
+- **Known gap:** the archives are in the bucket that serves the site's public files, where only a Cloudflare rule on the assets hostname keeps them from being read (the `r2-upload` skill has it). They need a private bucket of their own (#129).
 - **Evidence:** `docs/backup-retention.md` (sizes, 2026-09-13). `docs/restore-runbook.md`: rebuilding a game after losing its container and volumes was rehearsed in development on 2026-12-22; no production game has been restored.
 
 ### D-88 Each game's row records the image it runs — *Decided*
