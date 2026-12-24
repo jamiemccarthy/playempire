@@ -16,6 +16,10 @@
       <p>No game is running yet.</p>
     <% end %>
 
+    <% if @pending_games.any? || @running_games.any? %>
+      <p>When you reserve a country or join a game, we'll email you when the game starts and when it ends.</p>
+    <% end %>
+
     <% unless @pending_games.empty? %>
       <h2 class="pe-games__section">Starting soon</h2>
       <ul class="pe-games">

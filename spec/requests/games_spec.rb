@@ -138,6 +138,18 @@ RSpec.describe "Games", type: :request do
       expect(response.body).to include("Reserve")
     end
 
+    # R-175
+    it "says players are emailed at the start and the end, when there is a game to play in" do
+      sign_in
+      FactoryBot.create(:game, name: "bravo", status: "finished", finished_at: 1.day.ago)
+      get games_path
+      expect(response.body).not_to include("we'll email you")
+
+      FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current, starts_at: 1.day.from_now)
+      get games_path
+      expect(response.body).to include("we'll email you when the game starts and when it ends")
+    end
+
     it "shows the player's existing reservation with a cancel button" do
       pending = FactoryBot.create(:game, name: "pending-game", status: "pending",
                                           set_up_at: Time.current,
@@ -326,6 +338,48 @@ RSpec.describe "Games", type: :request do
 
       expect(response.body).to include("Freedonia")
       expect(response.body).to include("Cancel reservation")
+    end
+
+    # R-175
+    describe "the note about email" do
+      let(:note) { "We'll email you when the game" }
+
+      it "is under the reservation form, and stays once the player has reserved" do
+        sign_in
+        game = FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current, starts_at: 1.day.from_now)
+        FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
+
+        get game_path(game)
+        expect(response.body).to include("#{note} starts and when it ends.")
+
+        FactoryBot.create(:game_reservation, game: game, user: user, country_name: "Freedonia")
+        get game_path(game)
+        expect(response.body).to include("#{note} starts and when it ends.")
+      end
+
+      it "is left out when no seat is free" do
+        sign_in
+        game = FactoryBot.create(:game, name: "alpha", status: "pending", set_up_at: Time.current, starts_at: 1.day.from_now)
+
+        get game_path(game)
+
+        expect(response.body).to include("Full.")
+        expect(response.body).not_to include(note)
+      end
+
+      it "names only the end under the join form, and goes once the game is closed to new players" do
+        sign_in
+        game = FactoryBot.create(:game, name: "alpha", status: "running", set_up_at: Time.current)
+        FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
+
+        get game_path(game)
+        expect(response.body).to include("#{note} ends.")
+
+        FactoryBot.create(:country, game: game, user: FactoryBot.create(:user), number: 2, name: "Sylvania",
+                                    broke_sanctuary_at: Time.current)
+        get game_path(game)
+        expect(response.body).not_to include(note)
+      end
     end
 
     it "links back to the games list" do

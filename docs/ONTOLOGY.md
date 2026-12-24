@@ -813,6 +813,14 @@ No repair: a failed setup is recovered by destroying the world and running it ag
 game; refused when `seats_taken ≥ seat_cap` (`seat_cap` = countries created).
 Cancelling stamps `cancelled_at`.
 
+**say we'll email** — *Serves: G-7, G-8.* (`R-175`). The pages where a player
+gets a country say which mails follow: the games list, while a pending or
+running game is on it; a pending game's page, with the reservation form or
+the player's reservation; and a running game's page, with the join form,
+where only the end is still to come. The new-game form says it too, and that
+its creator gets a country only by reserving one, since **start game** and
+**mail the finish** go to players, not to the creator.
+
 **remind** — *Serves: G-8.* `GameReminderJob`: before `starts_at`, mail each
 active reservation with no `reminded_at`, then stamp it.
 

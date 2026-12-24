@@ -76,6 +76,9 @@
         <% else %>
           <p class="pe-game-show__detail">Full.</p>
         <% end %>
+        <% if @reservation || @game.seats_available? %>
+          <p class="pe-game-show__detail">We'll email you when the game starts and when it ends.</p>
+        <% end %>
       </section>
     <% end %>
 
@@ -83,6 +86,9 @@
       <section class="pe-game-show__section">
         <h2>Join</h2>
         <%= render "games/join_form", game: @game %>
+        <% if @game.joinable? %>
+          <p class="pe-game-show__detail">We'll email you when the game ends.</p>
+        <% end %>
       </section>
     <% end %>
 

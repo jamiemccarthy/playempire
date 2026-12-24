@@ -32,6 +32,16 @@ RSpec.describe "Players creating games", type: :request do
       expect(response.body).to include('action="/games"')
     end
 
+    # R-175
+    it "says the creator still has to reserve a country, and that players are emailed" do
+      sign_in_as(player)
+
+      get new_game_path
+
+      expect(response.body).to include("Creating a game doesn't give you a country in it.")
+      expect(response.body).to include("We email everyone who does when the game starts and when it ends.")
+    end
+
     it "shows why in place of the form when every slot is in use" do
       sign_in_as(player)
       2.times { FactoryBot.create(:game, created_by: player, status: "pending") }

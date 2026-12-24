@@ -19,6 +19,8 @@
     <% elsif @site_full %>
       <p>The server is full right now. Try again when a game finishes.</p>
     <% else %>
+      <p>Creating a game doesn't give you a country in it. Once the game is ready, reserve one on its page. We email everyone who does when the game starts and when it ends.</p>
+
       <%= form_with url: games_path, method: :post, scope: :game, local: true,
             data: { controller: "browser-time-zone" } do |form| %>
         <%= render "shared/game_options_fields", form: form, values: p, bounds: PlayerGameCreation::BOUNDS,

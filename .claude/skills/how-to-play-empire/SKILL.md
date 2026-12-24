@@ -757,7 +757,7 @@ fit. A game's page shows it as sectors per country. The start time is required: 
 ahead, the form says how far off it is ("39 hours from now"), and it must be
 at least 10 minutes and at most 30 days away. Players who reserved a country
 are mailed a reminder (4 hours ahead by default) and again when the game
-starts. A player can have two games they created pending or
+starts, and everyone with a country is mailed when it ends. A player can have two games they created pending or
 running at once (an admin can raise that for one player), and the site as a
 whole has a cap. A new game takes a few minutes to be set up before it shows
 in the list or takes reservations. Its creator plays in it like anyone else,
