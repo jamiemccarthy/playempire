@@ -26,6 +26,13 @@ RSpec.describe Block, type: :model do
       expect(Block.count).to eq(1)
     end
 
+    it "does nothing when another request placed the block first" do
+      described_class.place(me, other)
+      allow(Block).to receive(:between?).and_return(false)
+
+      expect { described_class.place(me, other) }.not_to change(Block, :count)
+    end
+
     it "does nothing when asked to block the same person" do
       expect { described_class.place(me, me) }.not_to change(Block, :count)
     end

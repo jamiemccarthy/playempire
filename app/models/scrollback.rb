@@ -15,7 +15,9 @@
 class Scrollback < ApplicationRecord
   belongs_to :country
 
-  validates :country, presence: true, uniqueness: true
+  # No uniqueness validation: the unique index is what `append!` relies on when
+  # two requests create the same row at once, and a validation would raise first.
+  validates :country, presence: true
 
   SWEEP_THRESHOLD = 4.kilobytes
 

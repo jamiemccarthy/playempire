@@ -23,7 +23,11 @@ class Signup::PasswordsController < ApplicationController
     cookies.delete(:signup_session_id)
     start_new_session_for(user)
     redirect_to root_path
-  rescue ActiveRecord::RecordNotUnique
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+    # The account already exists: found by the validation, or by the unique index
+    # when another request created it a moment ago.
+    raise if e.is_a?(ActiveRecord::RecordInvalid) && !e.record.errors.of_kind?(:email_address_id, :taken)
+
     cookies.delete(:signup_session_id)
     redirect_to new_session_path,
                 alert: "An account with this email already exists. Please sign in."

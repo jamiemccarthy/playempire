@@ -60,6 +60,31 @@ Game:
     MissingIndexChecker:
       enabled: false
 
+# These rows are found or created by whichever request gets there first, and the
+# loser recovers from the unique index's error. A uniqueness validation, which
+# UniqueIndexChecker asks for, would raise a different error first. Rails' docs for
+# create_or_find_by say not to define one (Rails 8.1.4.1, checked 2026-12-25).
+Block:
+  index_blocks_on_blocker_id_and_blocked_id:
+    UniqueIndexChecker:
+      enabled: false
+Command:
+  index_commands_on_game_id_and_country_id_and_sequence:
+    UniqueIndexChecker:
+      enabled: false
+EmailAddress:
+  index_email_addresses_on_hmac:
+    UniqueIndexChecker:
+      enabled: false
+Scrollback:
+  index_scrollbacks_on_country_id:
+    UniqueIndexChecker:
+      enabled: false
+Slice:
+  index_slices_on_game_window_and_turns:
+    UniqueIndexChecker:
+      enabled: false
+
 DatabaseConsistencyCheckers:
   # ── Off: opinionated rather than defect-finding ────────────────────────────
 

@@ -6,7 +6,6 @@ class Block < ApplicationRecord
   belongs_to :blocker, class_name: "User"
   belongs_to :blocked, class_name: "User"
 
-  validates :blocked_id, uniqueness: { scope: :blocker_id }
   validate :cannot_block_self
 
   # Whether a block exists between two users in either direction.
@@ -15,12 +14,14 @@ class Block < ApplicationRecord
   end
 
   # Record a block, ignoring nothing-to-do cases (either user absent, or them
-  # being the same person) without raising.
+  # being the same person) without raising. When two requests place the same block
+  # at once, the unique index stops the second and it finds the first's row; a
+  # uniqueness validation would raise before that.
   def self.place(blocker, blocked)
     return if blocker.nil? || blocked.nil? || blocker == blocked
     return if between?(blocker, blocked)
 
-    create!(blocker: blocker, blocked: blocked)
+    create_or_find_by!(blocker: blocker, blocked: blocked)
   end
 
   # Remove any block between two users, in either direction.

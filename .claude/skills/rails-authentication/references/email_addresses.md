@@ -16,7 +16,9 @@ class EmailAddress < ApplicationRecord
 
   has_many :users   # one has_many per table that references an email identity
 
-  validates :hmac, presence: true, uniqueness: true
+  # No uniqueness validation: the unique index is what `for` relies on when two
+  # requests create the same row at once, and a validation would raise first.
+  validates :hmac, presence: true
 
   def self.for(email)
     find_or_create_by!(hmac: EmailIdentity.hmac(email)) { |ea| ea.address = EmailIdentity.canonicalize(email) }

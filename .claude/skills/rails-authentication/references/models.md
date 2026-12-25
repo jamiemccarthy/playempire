@@ -10,7 +10,7 @@ The centralized, encrypted, HMAC-keyed email identity that `User` points at. Ful
 class EmailAddress < ApplicationRecord
   encrypts :address
   has_many :users
-  validates :hmac, presence: true, uniqueness: true
+  validates :hmac, presence: true   # uniqueness is the index's job: see email_addresses.md
 
   def self.for(email)    = find_or_create_by!(hmac: EmailIdentity.hmac(email)) { |ea| ea.address = EmailIdentity.canonicalize(email) }
   def self.lookup(email) = find_by(hmac: EmailIdentity.hmac(email))

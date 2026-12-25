@@ -19,11 +19,10 @@ RSpec.describe Command, type: :model do
     expect(record.parsed_output).to eq(JSON.parse(JSON.generate(output)))
   end
 
-  it "orders a country's commands by sequence, unique per (game, country)" do
+  it "is refused by the unique index, whose error CommandJournal recovers from, when its sequence is taken" do
     described_class.create!(valid_attrs)
 
-    dup = valid_attrs.merge(sequence: 1)
-    expect { described_class.create!(dup) }.to raise_error(ActiveRecord::RecordInvalid, /Sequence/)
+    expect { described_class.create!(valid_attrs) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
   it "requires command, issued_at and output" do

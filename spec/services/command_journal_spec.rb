@@ -58,6 +58,16 @@ RSpec.describe CommandJournal, type: :service do
     expect(again).to eq(Command.find_by(game: game, country: country, sequence: 1))
   end
 
+  it "returns the row another post of the same command wrote first" do
+    attributes = { game: game, country: country, sequence: 1, issued_at: issued_at, command: "map #", output: output }
+    first = described_class.record(**attributes)
+    looks = 0
+    allow(Command).to receive(:find_by).and_wrap_original { |find, *args, **where| find.call(*args, **where) if (looks += 1) > 1 }
+
+    expect(described_class.record(**attributes)).to eq(first)
+    expect(Command.count).to eq(1)
+  end
+
   it "returns nil when the game is unknown" do
     record = described_class.record(
       game: "nope", country: "Freedonia", sequence: 1,

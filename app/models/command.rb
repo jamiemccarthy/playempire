@@ -33,7 +33,9 @@ class Command < ApplicationRecord
   # Deleted with the game, which has them all, rather than command by command.
   has_many :serious_matches, as: :recordable
 
-  validates :sequence, presence: true, uniqueness: { scope: %i[game country] }
+  # No uniqueness validation: the unique index is what `CommandJournal` relies on when
+  # two requests create the same row at once, and a validation would raise first.
+  validates :sequence, presence: true
   validates :issued_at, presence: true
   validates :command, presence: true
   validates :output, presence: true

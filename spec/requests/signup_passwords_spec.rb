@@ -74,16 +74,35 @@ RSpec.describe "Signup::Passwords", type: :request do
       ss = FactoryBot.create(:signup_session, email_address: "new@example.com")
       cookie_for(ss)
 
-      # A real DB race can't be triggered synchronously in a test: the model's
-      # `validates :email_address_id, uniqueness: true` queries first and
-      # raises ActiveRecord::RecordInvalid (not RecordNotUnique) before the
-      # index would ever fire. Stub User.create! to simulate the DB race the
-      # rescue actually exists for.
+      # Only another request adding the account after the uniqueness validation
+      # has looked gets as far as the index, so it is simulated.
       allow(User).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique)
 
       post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
 
       expect(response).to redirect_to(new_session_path)
+    end
+
+    it "redirects to sign in, changing nothing, when the address already has an account" do
+      user = FactoryBot.create(:user, email_address: "new@example.com")
+      cookie_for(FactoryBot.create(:signup_session, email_address: "new@example.com"))
+
+      expect {
+        post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
+      }.not_to change { [ User.count, Session.count, user.reload.password_digest ] }
+
+      expect(response).to redirect_to(new_session_path)
+      expect(flash[:alert]).to include("already exists")
+    end
+
+    it "doesn't say an account exists when the new one is refused for another reason" do
+      cookie_for(FactoryBot.create(:signup_session, email_address: "new@example.com"))
+      invalid = User.new.tap(&:valid?)
+      allow(User).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(invalid))
+
+      post signup_password_path, params: { password: "passwordnjR5ywKTD9IX", password_confirmation: "passwordnjR5ywKTD9IX" }
+
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "the signup_session_id cookie alone does not authorize other controllers" do

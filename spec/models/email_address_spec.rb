@@ -15,6 +15,14 @@ RSpec.describe EmailAddress, type: :model do
     end
   end
 
+  # `create_or_find_by!` is the step `for` takes after finding no row, so calling
+  # it with one there is what happens when another request adds the row between.
+  it "finds the row another request created first" do
+    existing = EmailAddress.for("user@example.com")
+
+    expect(EmailAddress.create_or_find_by!(hmac: existing.hmac) { |ea| ea.address = "user@example.com" }).to eq(existing)
+  end
+
   describe ".lookup" do
     it "finds an existing row without creating one" do
       created = EmailAddress.for("user@example.com")

@@ -17,6 +17,14 @@ RSpec.describe Scrollback, type: :model do
       expect(Scrollback.find_by(country: country).recent).to eq("one\ntwo\n")
     end
 
+    it "appends to the row another request created first" do
+      Scrollback.append!(country: country, text: "one\n")
+      allow(Scrollback).to receive(:find_by).and_return(nil)
+
+      expect(Scrollback.append!(country: country, text: "two\n")).to eq(4...8)
+      expect(Scrollback.sole.recent).to eq("one\ntwo\n")
+    end
+
     it "does nothing for blank text" do
       Scrollback.append!(country: country, text: "")
 

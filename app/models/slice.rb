@@ -23,11 +23,11 @@ class Slice < ApplicationRecord
   has_one_attached :file
 
   validates :centre_x, :centre_y, :size, :turn_from, :turn_to, presence: true
-  validates :centre_x, uniqueness: { scope: %i[game_id centre_y size turn_from turn_to] }
 
   # Find the cached slice for a window/turn range, or create the empty record
   # the render job fills in. The unique index makes a concurrent create a
-  # no-op rather than a second row.
+  # no-op rather than a second row. There is no uniqueness validation, because it
+  # would raise before the index could.
   def self.for(game:, centre_x:, centre_y:, size:, turn_from:, turn_to:)
     find_or_create_by!(
       game: game,

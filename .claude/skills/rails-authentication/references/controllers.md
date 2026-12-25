@@ -300,7 +300,9 @@ class Signup::PasswordsController < ApplicationController
     cookies.delete(:signup_session_id)
     start_new_session_for(user)
     redirect_to "/dashboard"   # or wherever
-  rescue ActiveRecord::RecordNotUnique
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+    raise if e.is_a?(ActiveRecord::RecordInvalid) && !e.record.errors.of_kind?(:email_address_id, :taken)
+
     cookies.delete(:signup_session_id)
     redirect_to new_session_path,
                 alert: "An account with this email already exists. Please sign in."
@@ -322,7 +324,7 @@ end
 
 The non-obvious bit: `User.create!` receives `password_digest:` directly — copied from the SignupSession after `password=` bcrypted it. We don't call `password=` on `User`, which would re-bcrypt. `has_secure_password` on `User` validates `password_digest` presence; that passes (it's present). The min-length check happened at the controller level before `password=` was set on SignupSession.
 
-`ActiveRecord::RecordNotUnique` happens if two SignupSessions for the same email both reach step 3 (race condition), or if a user with this email was already created via another path. Friendly redirect to signin.
+The rescue covers an account that already exists. If it was there before this request, the uniqueness validation on `User` raises `ActiveRecord::RecordInvalid`; if another request created it after that validation looked, the unique index raises `ActiveRecord::RecordNotUnique`. Both redirect to signin. Any other `RecordInvalid` is raised again.
 
 `redirect_if_authenticated` runs **before** `load_signup_session` so an already-signed-in user doesn't waste a query loading the SignupSession.
 

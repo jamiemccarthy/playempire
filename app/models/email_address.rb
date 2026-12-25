@@ -3,7 +3,9 @@ class EmailAddress < ApplicationRecord
 
   has_many :users
 
-  validates :hmac, presence: true, uniqueness: true
+  # No uniqueness validation: the unique index is what `for` relies on when
+  # two requests create the same row at once, and a validation would raise first.
+  validates :hmac, presence: true
   validates :address, presence: true
 
   def self.for(email)
