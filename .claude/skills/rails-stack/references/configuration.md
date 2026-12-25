@@ -157,6 +157,11 @@ skill's `references/job_queue_health/`, and live here:
 | `jobs_controller.rb` | `app/controllers/health/jobs_controller.rb` |
 | `jobs_spec.rb` | `spec/requests/health/jobs_spec.rb` |
 
+The reference copies are the template's, for an app with one worker. This app
+has a second one that only draws animations (`config/queue.yml`), so its
+`JobQueueHealth` doesn't count that worker as the main one, and a stalled job's
+message names its queue. Change the files in `app/` and `spec/`, not the copies.
+
 plus three one-line edits:
 
 - `app/jobs/application_job.rb`: `class_attribute :max_runtime, instance_accessor: false, default: 1.hour`, with a comment saying `GET /up/jobs` reports a run longer than this as stuck.

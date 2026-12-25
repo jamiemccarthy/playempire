@@ -15,8 +15,16 @@ RSpec.describe "Job queues in production" do
     # queue name until one is configured, and go to the default queue.
     names = ActiveJob::Base.descendants.select(&:name).flat_map do |job|
       next ApplicationMailer.descendants.map(&:deliver_later_queue_name) if job <= ActionMailer::MailDeliveryJob
+      next job.queue_name if job.queue_name.is_a?(String)
 
-      job.new.queue_name
+      # The queue is set by a block, which only runs on an instance. A gem's job
+      # can require arguments we don't know, and is skipped.
+      instance = begin
+        job.new
+      rescue ArgumentError
+        next []
+      end
+      instance.queue_name
     end
     used = names.map { |name| name || "default" }.uniq
 
@@ -25,7 +33,7 @@ RSpec.describe "Job queues in production" do
   end
 
   it "draws animations one at a time, on a worker that does nothing else" do
-    queue = SliceRenderJob.new.queue_name
+    queue = SliceRenderJob.queue_name
 
     expect(workers.select { |queues, _| queues.include?(queue) }).to eq([ [ [ queue ], 1 ] ])
   end
