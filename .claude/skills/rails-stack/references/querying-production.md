@@ -12,6 +12,7 @@ wrong.
 | Argument | Value |
 |---|---|
 | `project_id` | `sweet-leaf-37479163` (an identifier, not a credential) |
+| `database_name` | `playempire_production`. Left out, the query goes to `neondb`, which is empty, and fails with `relation ... does not exist` |
 | `sql` | One statement |
 | `max_rows` | 100 unless you raise it (as of 2026-12-16); the answer says `truncated` when it cut rows off |
 
