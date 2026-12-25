@@ -18,8 +18,9 @@ Rails.application.configure do
   # Configure public file server for tests with cache-control for performance.
   config.public_file_server.headers = { "cache-control" => "public, max-age=3600" }
 
-  # Show full error reports.
-  config.consider_all_requests_local = true
+  # Answer an error with the plain error page, as production does. Rails' own
+  # detailed page takes about 100 ms to draw, for every 404 a spec asks for.
+  config.consider_all_requests_local = false
   config.cache_store = :null_store
 
   # Rate limits count through the controller's cache store, and a null store's

@@ -489,8 +489,8 @@ RSpec.describe "Playing a game", type: :system do
       type_command("mov")
       expect(page).to have_css(".pe-cmdhelp__command", text: "move")
 
-      # The sent() method dispatches command:input with empty text
-      type_command("")
+      find_field("command_line").send_keys(:enter)
+      expect(page).to have_field("command_line", with: "")
       expect(page).to have_no_css(".pe-cmdhelp__command")
     end
 

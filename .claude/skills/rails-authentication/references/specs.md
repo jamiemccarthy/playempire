@@ -199,9 +199,9 @@ Once auth exists, system specs type credentials into real forms in headless Chro
   ```
 
   This covers every spec, including one that types a weak password on purpose, such as a signup spec checking the "too short" error.
-- The user factory and `sign_in_as` use credentials in no breach list: `userajqvxmcroxvu#{n}@example.com` / `passwordnjR5ywKTD9IX` (`rails-testing` skill, `references/factories.md`). This covers a browser started without the driver's preference.
+- The user factory and `sign_in_with_form` use credentials in no breach list: `userajqvxmcroxvu#{n}@example.com` / `passwordnjR5ywKTD9IX` (`rails-testing` skill, `references/factories.md`). This covers a browser started without the driver's preference.
 
-The symptoms, the full driver block and `sign_in_as` are in the `rails-turbo` skill's `references/system-specs.md`.
+The symptoms, the full driver block and the two sign-in helpers are in the `rails-turbo` skill's `references/system-specs.md`.
 
 ---
 

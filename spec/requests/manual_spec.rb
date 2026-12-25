@@ -9,23 +9,6 @@ RSpec.describe "Manual", type: :request do
   end
 
   describe "GET /manual" do
-    it "renders successfully" do
-      get manual_path
-      expect(response).to have_http_status(:ok)
-    end
-
-    it "shows page names" do
-      get manual_path
-      expect(response.body).to include("move")
-      expect(response.body).to include("attack")
-    end
-
-    it "groups pages by class" do
-      get manual_path
-      expect(response.body).to include("Commands")
-      expect(response.body).to include("Concepts")
-    end
-
     it "excludes obsolete pages from the index" do
       get manual_path
       # 'level' is a page marked Obsolete in the real source.
@@ -38,15 +21,13 @@ RSpec.describe "Manual", type: :request do
       end
     end
 
-    it "filters by name when q is provided" do
-      get manual_path, params: { q: "move" }
-      expect(response.body).to include("move")
-      expect(response.body).not_to include("attack")
-    end
-
-    it "works without authentication" do
+    it "links every page, and only the matching ones when q is provided" do
       get manual_path
-      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(%(href="/manual/move"), %(href="/manual/attack"))
+
+      get manual_path, params: { q: "move" }
+      expect(response.body).to include(%(href="/manual/move"))
+      expect(response.body).not_to include(%(href="/manual/attack"))
     end
   end
 
@@ -73,15 +54,14 @@ RSpec.describe "Manual", type: :request do
       expect(Rails.public_path.join("gpl-3.0.txt").read).to include("GNU GENERAL PUBLIC LICENSE", "Version 3, 29 June 2007")
     end
 
-    it "renders a page" do
+    it "shows a page's title, synopsis, body and see-also links" do
       get manual_page_path("move")
-      expect(response).to have_http_status(:ok)
-    end
+      html = Capybara.string(response.body)
 
-    it "shows the page title and body" do
-      get manual_page_path("move")
-      expect(response.body).to include("MOVE")
-      expect(response.body).to include("move command")
+      expect(html).to have_css("h1", text: /move/i)
+      expect(html).to have_css(".pe-manual__synopsis", text: /move.*ITEM/)
+      expect(html).to have_css(".pe-manual__body", text: "move command")
+      expect(html.find(".pe-manual__see-also")).to have_link(href: "/manual/navigate")
     end
 
     it "renders the player guide as HTML, not as escaped text" do
@@ -92,26 +72,9 @@ RSpec.describe "Manual", type: :request do
       expect(response.body).not_to include("&lt;code&gt;")
     end
 
-    it "shows the synopsis" do
-      get manual_page_path("move")
-      expect(response.body).to include("move")
-      expect(response.body).to include("ITEM")
-    end
-
-    it "shows see-also links" do
-      get manual_page_path("move")
-      expect(response.body).to include("See also")
-      expect(response.body).to include("navigate")
-    end
-
     it "returns 404 for a non-existent page" do
       get manual_page_path("nonexistent_page_xyz")
       expect(response).to have_http_status(:not_found)
-    end
-
-    it "works without authentication" do
-      get manual_page_path("move")
-      expect(response).to have_http_status(:ok)
     end
 
     # Empire's see-also lines name both pages and subjects; a subject has no

@@ -4,7 +4,6 @@ RSpec.describe "Movies", type: :request do
   let(:game) { FactoryBot.create(:game, status: "running") }
 
   before do
-    Flipper.enable(:f202608_launched)
     WorldSnapshot.capture!(game: game, turn: 3, tables: {
       "sect" => [ { "xloc" => 0, "yloc" => 0, "des" => 4, "owner" => 0, "effic" => 0 } ],
       "nat" => [], "ship" => [], "plane" => [], "land" => [], "nuke" => []

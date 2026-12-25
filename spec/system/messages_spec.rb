@@ -20,7 +20,7 @@ RSpec.describe "Messages arrive live", type: :system do
     allow(EmpireGateway).to receive(:send_line)
   end
 
-  it "delivers a telegram into the recipient's live transcript and unread count" do
+  it "counts a telegram as unread on the recipient's open play page, and adds nothing to the transcript" do
     Capybara.using_session(:recipient) do
       sign_in_as(recipient_user)
       visit game_play_path(game)
@@ -45,7 +45,7 @@ RSpec.describe "Messages arrive live", type: :system do
     end
   end
 
-  it "delivers an announce to a country that is not the author" do
+  it "counts an announce as unread for a country that is not the author" do
     Capybara.using_session(:recipient) do
       sign_in_as(recipient_user)
       visit game_play_path(game)

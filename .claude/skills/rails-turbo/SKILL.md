@@ -43,13 +43,13 @@ import "controllers"
 | `data-turbo-method` link does nothing; Sign out silently fails | Turbo not loaded (importmap pin missing `to:`) | This file (wiring section) |
 | `click_button` / `click_link` / `fill_in` / `send_keys` returns but nothing happens; one example per run, moving with the seed | Chrome's invisible breached-password dialog after a sign-in (possibly the previous example's); the driver must turn off `password_manager_leak_detection` | `system-specs.md` |
 | `accept_confirm` times out with "Unable to find modal dialog" | The click never arrived (the row above), was made from JavaScript, or nothing asks for confirmation any more | `system-specs.md` |
-| `UnknownError: ... Node with given id does not belong to the document` while waiting for something to disappear | Turbo replaced the page between two chromedriver calls; Capybara doesn't retry this error. Wait for something that appears instead | `system-specs.md` § `sign_in_as` |
+| `UnknownError: ... Node with given id does not belong to the document` while waiting for something to disappear | Turbo replaced the page between two chromedriver calls; Capybara doesn't retry this error. Wait for something that appears instead | `system-specs.md` § Sign-in helpers |
 | A wait after a click passes, then the next step races the response | The waited-for element was on the page before the click too | `system-specs.md` § Sync points |
 | A click or fill inside a frame that loads from `src` does nothing, now and then, more often in CI or the full suite | The spec acted before `turbo:frame-load`, and a `frame-load` handler undid the action; wait for `turbo-frame#id[complete]` | `system-specs.md` § Sync points |
-| `sign_in_as` stays on the sign-in page with the breached-password preference already set; form not waiting, password still filled, no flash | The sign-in redirected to a JSON URL that an earlier signed-out fetch saved as the return address; Turbo renders nothing for it | `system-specs.md` § A sign-in that ends on the same page |
+| `sign_in_with_form` stays on the sign-in page with the breached-password preference already set; form not waiting, password still filled, no flash | The sign-in redirected to a JSON URL that an earlier signed-out fetch saved as the return address; Turbo renders nothing for it | `system-specs.md` § A sign-in that ends on the same page |
 | `find_by!` / `reload` / `count` fails right after a click in CI | DB queried before request finished | `system-specs.md` |
 | `have_current_path` passes but assertion sees stale data | Redirect to same URL; page not re-rendered yet | `system-specs.md` |
-| Every `sign_in_as` in a run fails with `expected to find link "Sign out"`, and passes on a rerun; the screenshot shows the form filled in but not submitted, with a reCAPTCHA badge saying localhost isn't supported | The reCAPTCHA site key reached the test page; gate it on `enable_recaptcha == true` | `system-specs.md` § Recaptcha |
+| Every `sign_in_with_form` in a run fails with `expected to find link "Sign out"`, and passes on a rerun; the screenshot shows the form filled in but not submitted, with a reCAPTCHA badge saying localhost isn't supported | The reCAPTCHA site key reached the test page; gate it on `enable_recaptcha == true` | `system-specs.md` § Recaptcha |
 | Turbo confirm dialog text is literal `Delete "#{name}"?` | Single-quoted Ruby string in the ERB | `views-and-forms.md` |
 | After Delete on show page, URL stays on show page | `turbo_stream.remove` finds no matching DOM element | `views-and-forms.md` |
 | `<dialog>` visible in normal flow before `showModal()` | `display: flex` overrides implicit `display: none` | `views-and-forms.md` |
@@ -77,4 +77,4 @@ import "controllers"
 
 ## Helper code
 
-System specs use Capybara's own `click_button`, `click_link` and `fill_in`. forty-dollar-rails ships the driver as `spec/support/capybara.rb`; `sign_in_as` goes in `spec/support/system_authentication_helpers.rb` once the project has sign-in. `references/system-specs.md` shows both.
+System specs use Capybara's own `click_button`, `click_link` and `fill_in`. forty-dollar-rails ships the driver as `spec/support/capybara.rb`; the sign-in helpers go in `spec/support/system_authentication_helpers.rb` once the project has sign-in. `references/system-specs.md` shows both.

@@ -118,7 +118,7 @@ RSpec.describe "Plays", type: :request do
 
       get game_play_path(game)
 
-      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML5(response.body).at_css("#empire-transcript").text).to be_blank
     end
 
     # Reloading mid-question has to come back mid-question. Otherwise the page

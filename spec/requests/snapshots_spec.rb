@@ -10,12 +10,6 @@ RSpec.describe "Snapshots", type: :request do
     post session_path, params: { email_address: user.email_address, password: "passwordnjR5ywKTD9IX" }
   end
 
-  before do
-    # The launch gate is down by default in test. Disable it so the request
-    # reaches the controller.
-    Flipper.enable(:f202608_launched)
-  end
-
   describe "GET /games/:game_name/snapshots" do
     it "returns 404 for a non-admin when the game is running" do
       sign_in_as(player)

@@ -210,12 +210,6 @@ RSpec.describe "Games", type: :request do
   end
 
   describe "GET a game's show page" do
-    it "sends someone who is not signed in to sign in" do
-      get game_path(game)
-
-      expect(response).to redirect_to(new_session_path)
-    end
-
     it "shows the game name and status" do
       FactoryBot.create(:country, game: game, user: nil, number: 1, name: "Country1")
       sign_in

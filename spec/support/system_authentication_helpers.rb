@@ -4,7 +4,21 @@ module SystemAuthenticationHelpers
   # the default wait.
   SIGN_IN_WAIT = 15
 
-  def sign_in_as(user, password: "passwordnjR5ywKTD9IX")
+  # Signs the browser in by giving it the cookie a sign-in would, which is much
+  # quicker than the form. The next `visit` is signed in; the page the browser is
+  # on, if any, doesn't change.
+  def sign_in_as(user)
+    request = ActionDispatch::TestRequest.create
+    request.cookie_jar.signed[:session_id] = user.sessions.create!.id
+    page.driver.browser.execute_cdp(
+      "Network.setCookie",
+      name: "session_id", value: CGI.escape(request.cookie_jar[:session_id]),
+      url: page.server.base_url, httpOnly: true, sameSite: "Lax"
+    )
+  end
+
+  # Signs in by filling in the form, for specs about signing in.
+  def sign_in_with_form(user, password: "passwordnjR5ywKTD9IX")
     allow(RecaptchaVerifier).to receive(:verify).and_return(true)
     visit new_session_path
     fill_in "Email address", with: user.email_address
@@ -33,7 +47,7 @@ module SystemAuthenticationHelpers
     busy = page.has_css?("form[aria-busy='true']", wait: 0) ? "waiting for the server" : "not waiting"
     flashes = page.all(".pe-flash").map(&:text)
     RSpec::Expectations.fail_with(
-      "sign_in_as: no Sign out button at #{page.current_url} after " \
+      "sign_in_with_form: no Sign out button at #{page.current_url} after " \
       "#{SIGN_IN_WAIT}s; password field #{field}; form #{busy}; " \
       "flash: #{flashes.empty? ? 'none' : flashes.join(' | ')}"
     )

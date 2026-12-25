@@ -6,7 +6,7 @@ As of 2026-10-04, four projects removed every JavaScript click and typing workar
 
 One helper file is worth having besides the driver:
 
-- `spec/support/system_authentication_helpers.rb` — `sign_in_as` (see § "`sign_in_as` helper")
+- `spec/support/system_authentication_helpers.rb` — `sign_in_as` and `sign_in_with_form` (see § "Sign-in helpers")
 
 ## Driver setup
 
@@ -82,7 +82,7 @@ When trying out different options, give each variant its own driver name (`drive
 - `click_button "Sign in"` (or any submit) returns, but the form never posts. The server log shows no request.
 - `fill_in` returns, but the field is empty, or holds only the first one or two characters.
 - `click_link`, `hover` or `send_keys` does nothing, and the next assertion times out.
-- `sign_in_as` times out still on the sign-in page: `expected not to find visible field "Password" that is not disabled, found 1 match: ""`. The `""` is the field's text, which is always empty for an `<input>` — it does not mean the password was blank.
+- `sign_in_with_form` times out still on the sign-in page: `expected not to find visible field "Password" that is not disabled, found 1 match: ""`. The `""` is the field's text, which is always empty for an `<input>` — it does not mean the password was blank.
 - Exactly one example fails per run, and which one moves with the seed. The same spec run alone may fail or pass.
 
 **Cause.** When a sign-in form is submitted with a username/password pair that is in Google's breach list, Chrome opens a "Change your password" dialog over the tab. Headless, the dialog is invisible, but the tab ignores all keyboard and mouse input until a navigation to a *different site* closes it; a same-site navigation leaves it open. Nothing in the page reports it: `document.hasFocus()` stays `true`, `visibilityState` stays `"visible"`, `requestAnimationFrame` keeps firing, and changes made from a script still go through. Only input from outside the page is lost.
@@ -120,7 +120,7 @@ To tie a failure to the credentials it used, log the email of every sign-in. A f
 # tmp/sign_in_tracer.rb — run with:
 #   SIGNIN_TRACE=tmp/trace.txt bundle exec rake rspec:claude ARGS="--require ./tmp/sign_in_tracer.rb spec/system"
 module SignInTracer
-  def sign_in_as(user, **options)
+  def sign_in_with_form(user, **options)
     File.open(ENV.fetch("SIGNIN_TRACE", File::NULL), "a") do |file|
       file.puts "#{RSpec.current_example.location} #{user.email_address}"
     end
@@ -215,20 +215,28 @@ expect(Post.exists?(post.id)).to be(true)
 
 If it times out with `Capybara::ModalNotFound: Unable to find modal dialog`, either the click never arrived (§ "Clicks and keystrokes silently ignored"), or it was made from JavaScript — a confirm that opens while chromedriver is still running an `execute_script` is not known to reach Capybara — or nothing on the page asks for confirmation any more.
 
-## `sign_in_as` helper
+## Sign-in helpers
 
-`spec/support/system_authentication_helpers.rb` is the lasting copy. It waits for
-the Sign out button, and when that never appears its failure message says whether
-the password field was emptied, whether the form was still waiting for the server,
-and what flash the page showed.
+`spec/support/system_authentication_helpers.rb` has two:
+
+- **`sign_in_as(user)`** creates a `Session` and gives the browser its signed
+  cookie, without opening the sign-in page. Use it in every spec that only needs
+  someone signed in. It saved about 50 of 188 seconds over 261 browser specs
+  (2026-12-24, one run each way). It doesn't load a page, so follow it with
+  `visit`.
+- **`sign_in_with_form(user)`** fills in the form. Use it only in specs about
+  signing in (`spec/system/signup_flow_spec.rb`). It waits for the Sign out
+  button, and when that never appears its failure message says whether the
+  password field was emptied, whether the form was still waiting for the server,
+  and what flash the page showed.
 
 Load it from `spec/rails_helper.rb` with `require_relative "support/system_authentication_helpers"`, next to the line that loads `support/capybara`.
 
 Wait for something that appears, not for the sign-in form to disappear. `expect(page).to have_no_field("Password")` keeps finding the old field and asking chromedriver about it; when Turbo replaces the page between those two calls, chromedriver 154 can answer `Selenium::WebDriver::Error::UnknownError: ... Node with given id does not belong to the document`. Capybara 3.40 retries a stale-element error but not `UnknownError` (`invalid_element_errors` in `capybara/selenium/driver.rb`), so the example fails. One project saw this in about 5% of sign-ins with real clicks; others never did. A query for something on the signed-in page finds nothing on the old page, so it never holds a node Turbo is about to remove.
 
-This is the step that types credentials into a real browser, so it depends on the driver preference in § "Driver setup".
+`sign_in_with_form` types credentials into a real browser, so it depends on the driver preference in § "Driver setup".
 
-### Reading a `sign_in_as` failure
+### Reading a `sign_in_with_form` failure
 
 The message tells "the server answered with the form again" apart from "the submit never left the page". For the finer cases below, record browser events too: before the click, use `page.execute_script` to add capturing listeners on `document` for `click`, `submit`, `turbo:submit-start`, `turbo:submit-end` and `turbo:fetch-request-error` that append to an array on `window`, and read the array back when the sign-in fails. Turbo Drive keeps `window` when it swaps pages, so the record survives. (The template's copy of the helper does this: `git show forty-dollar-rails/main:.claude/skills/rails-turbo/references/system-specs.md`.) The last event recorded is the last point that saw the sign-in:
 
@@ -249,7 +257,7 @@ If the form is no longer waiting, the password is still filled in, no flash show
 
 The usual way a sign-in ends up redirecting to JSON is the saved "return to" address. The Authentication concern saves the URL of a signed-out request so that sign-in can send the user back to it. If a JSON fetch from the previous example's page reaches the server signed out, its URL becomes the redirect target. Capybara's reset makes that likely. It deletes the cookies first and only then leaves the page, so a fetch fired by a timer in between (a debounced search or help lookup, a pane refresh) arrives signed out. The new session cookie it gets back carries over into the next example. If the next example creates a record with the same name, the URL is valid again, and the sign-in is redirected to it.
 
-To check: visit the JSON URL while signed out, then call `sign_in_as`. It fails the same way every time. The fix belongs in the app, because a real user whose session expires with the page open hits the same thing: save the address only for a page load (`request.format.html?` and not `turbo_frame_request?`). See the `rails-authentication` skill's Authentication concern.
+To check: visit the JSON URL while signed out, then call `sign_in_with_form`. It fails the same way every time. The fix belongs in the app, because a real user whose session expires with the page open hits the same thing: save the address only for a page load (`request.format.html?` and not `turbo_frame_request?`). See the `rails-authentication` skill's Authentication concern.
 
 The `RecaptchaVerifier.verify` stub is on the class itself — both the test thread and the Puma server thread see it (same Ruby class object, shared across threads in the process).
 
@@ -265,7 +273,7 @@ expect(page).to have_link("Next step")      # also there before the save: passes
 expect(page).to have_text("Saved: Monday")  # only the save's response renders this
 ```
 
-In one project the racing step was a click that opened a modal, and the save's Turbo Stream response, arriving just after, emptied the modal's frame again. With a JavaScript click the race fired in 2 runs of 5; a real click happened to wait long enough. The fix was the wait, not the kind of click. The same applies to waiting for something to *disappear*: prefer a positive sign of the new state (§ "`sign_in_as` helper").
+In one project the racing step was a click that opened a modal, and the save's Turbo Stream response, arriving just after, emptied the modal's frame again. With a JavaScript click the race fired in 2 runs of 5; a real click happened to wait long enough. The fix was the wait, not the kind of click. The same applies to waiting for something to *disappear*: prefer a positive sign of the new state (§ "Sign-in helpers").
 
 ### When the right outcome is that nothing changes, wait for an event
 
@@ -610,7 +618,7 @@ return "" unless Rails.application.config.x.enable_recaptcha == true
 
 `recaptcha_verifier.rb` already does `== true`. The view-side gate must match. If it doesn't, in test the recaptcha `<script>` tag is rendered, Selenium's Chrome actually fetches Google's recaptcha API (WebMock can't intercept browser fetches), `grecaptcha` becomes globally defined, and the recaptcha Stimulus controller intercepts form submits with stuck `grecaptcha.execute()` promises — manifesting as a sign-in form that never submits.
 
-What it looks like: `sign_in_as` fails with `expected to find link "Sign out"`,
+What it looks like: `sign_in_with_form` fails with `expected to find link "Sign out"`,
 and the failure screenshot shows the form filled in and not submitted, with a
 reCAPTCHA badge in the corner saying localhost is not a supported domain. It
 comes and goes in batches (all 22 sign-ins in one full run, none on the rerun,

@@ -18,30 +18,8 @@ RSpec.describe "Manual link graph" do
     expect(pages).not_to be_empty, "No generated manual pages found in #{pages_dir}"
   end
 
-  it "has no broken see-also links" do
-    # The generated pages' see-also entries reference conceptual topics from the
-    # original Empire info system (Nations, Ships, Combat, LandUnits, etc.) that
-    # were not converted to individual HTML pages. These are pre-existing issues
-    # in the generated source, which cannot be hand-edited. Marking as pending
-    # keeps the check active — if the missing topics are ever added as pages,
-    # this will fail as an unexpected pass, prompting removal of the pending.
-    pending "Generated pages reference conceptual topics not converted to individual pages"
-
-    broken = []
-
-    pages.each do |page|
-      (page[:front_matter]["see_also"] || []).each do |topic|
-        target = topic.downcase
-        unless page_names.include?(target)
-          broken << "  #{page[:name]}: see-also '#{topic}' -> pages/#{target}.html.erb (not found)"
-        end
-      end
-    end
-
-    expect(broken).to be_empty,
-      "Broken see-also links found (#{broken.count}):\n#{broken.join("\n")}"
-  end
-
+  # See-also links are checked in spec/requests/manual_spec.rb: many name a
+  # subject, which has no page file of its own.
   it "has no broken body links" do
     broken = []
 

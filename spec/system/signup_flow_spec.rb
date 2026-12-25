@@ -38,7 +38,7 @@ RSpec.describe "Signup, signin, and password reset", type: :system do
   it "signs an existing user in and out" do
     user = FactoryBot.create(:user, email_address: "signin-test@example.com", password: "passwordnjR5ywKTD9IX")
 
-    sign_in_as(user)
+    sign_in_with_form(user)
     expect(user.sessions.count).to eq(1)
 
     # No protected page exists yet to host a visible sign-out control, so

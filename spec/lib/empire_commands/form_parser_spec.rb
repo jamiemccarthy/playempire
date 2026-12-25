@@ -51,17 +51,8 @@ RSpec.describe EmpireCommands::FormParser do
     describe "optional arguments" do
       let(:result) { described_class.parse("accept  [as-COUNTRY]") }
 
-      it "parses one argument" do
-        expect(result.arguments.length).to eq(1)
-      end
-
-      it "marks it as optional" do
-        expect(result.arguments[0][:optional]).to be(true)
-      end
-
-      it "preserves the name as-is (no angle brackets means literal)" do
-        expect(result.arguments[0][:name]).to eq("as-COUNTRY")
-        expect(result.arguments[0][:type]).to eq(:literal)
+      it "parses a name with no angle brackets as one optional literal" do
+        expect(result.arguments).to eq([ { name: "as-COUNTRY", type: :literal, optional: true, repeatable: false } ])
       end
     end
 
@@ -94,16 +85,8 @@ RSpec.describe EmpireCommands::FormParser do
     describe "repeatable arguments" do
       let(:result) { described_class.parse("telegram <NATS>...") }
 
-      it "parses one argument" do
-        expect(result.arguments.length).to eq(1)
-      end
-
-      it "marks it as repeatable" do
-        expect(result.arguments[0][:repeatable]).to be(true)
-      end
-
-      it "marks it as required" do
-        expect(result.arguments[0][:optional]).to be(false)
+      it "parses one required, repeatable argument" do
+        expect(result.arguments).to eq([ { name: "NATS", type: :placeholder, optional: false, repeatable: true } ])
       end
     end
 
@@ -131,10 +114,6 @@ RSpec.describe EmpireCommands::FormParser do
 
     describe "quoted literals in choices" do
       let(:result) { described_class.parse(form_of("show")) }
-
-      it "parses three arguments" do
-        expect(result.arguments.length).to eq(3)
-      end
 
       it "strips quotes from the alternatives" do
         expect(result.arguments[1][:type]).to eq(:choice)
@@ -189,13 +168,7 @@ RSpec.describe EmpireCommands::FormParser do
 
     # R-59
     describe "parsing all 183 forms from the command table" do
-      it "parses every form without raising" do
-        EmpireCommands::CommandTable::ALL.each do |cmd|
-          expect { described_class.parse(cmd.form) }.not_to raise_error
-        end
-      end
-
-      it "extracts a non-empty name for every command" do
+      it "extracts every command's name" do
         EmpireCommands::CommandTable::ALL.each do |cmd|
           result = described_class.parse(cmd.form)
           expect(result.name).to eq(cmd.name)

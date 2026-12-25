@@ -39,20 +39,25 @@ RSpec.describe "Admin", type: :request do
       expect(response).to redirect_to(new_session_path)
     end
 
-    it "returns 404 for a non-admin while the launch gate is down" do
-      # The launch gate is down by default in test (Flipper flag off).
-      # Development is exempt, but test is not development.
+    # Both sign in first: the sign-in page is behind the launch gate too.
+    it "returns 404 for every page to a non-admin while the launch flag is off" do
       sign_in_as(non_admin)
-      get admin_root_path
+      Flipper.disable(:f202608_launched)
 
-      expect(response).to have_http_status(:not_found)
+      [ admin_root_path, games_path ].each do |path|
+        get path
+        expect(response).to have_http_status(:not_found), path
+      end
     end
 
-    it "lets an admin through while the launch gate is down" do
+    it "lets an admin reach every page while the launch flag is off" do
       sign_in_as(admin)
-      get admin_root_path
+      Flipper.disable(:f202608_launched)
 
-      expect(response).to have_http_status(:ok)
+      [ admin_root_path, games_path ].each do |path|
+        get path
+        expect(response).to have_http_status(:ok), path
+      end
     end
   end
 
