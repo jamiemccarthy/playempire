@@ -41,8 +41,14 @@ class Slice < ApplicationRecord
   # Cloudflare caches a file by the extension its address ends in, so the key
   # has one. The random part gives a file drawn again a new address, so nobody is
   # shown a cached copy of the old one.
+  #
+  # The file is stored before it is attached, so a slice is never drawn without
+  # its file: `file.attach(io: ...)` would save the attachment first.
   def attach_gif(gif)
-    file.attach(io: StringIO.new(gif), key: "#{FOLDER}/#{SecureRandom.base58(28)}.gif",
-                filename: "sector.gif", content_type: "image/gif")
+    blob = ActiveStorage::Blob.create_and_upload!(
+      io: StringIO.new(gif), key: "#{FOLDER}/#{SecureRandom.base58(28)}.gif",
+      filename: "sector.gif", content_type: "image/gif"
+    )
+    file.attach(blob)
   end
 end

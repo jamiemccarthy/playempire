@@ -567,6 +567,77 @@ RSpec.describe "Forum", type: :request do
       end
     end
 
+    # An embed is a figure with links of its own, so it can't go in an attribute or
+    # inside another link.
+    # R-50
+    context "when a reference is part of a link" do
+      let(:tag) { "[[game:epic|sector:2,2|turn:5]]" }
+
+      def post_with(body)
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: body)
+        get forum_category_thread_path(category, thread)
+        Capybara.string(response.body)
+      end
+
+      it "leaves one in the address as typed" do
+        page = post_with("[click](https://example.com/#{tag}) after")
+
+        expect(page).to have_no_css(".pe-embed")
+        link = page.find("a", exact_text: "click")
+        expect(CGI.unescape(link["href"])).to eq("https://example.com/#{tag}")
+        expect(page).to have_css("p", exact_text: "click after")
+      end
+
+      it "leaves one in the title as typed" do
+        page = post_with(%([click](https://example.com/ "see #{tag}") after))
+
+        expect(page).to have_no_css(".pe-embed")
+        expect(page.find("a", exact_text: "click")["title"]).to eq("see #{tag}")
+        expect(page).to have_css("p", exact_text: "click after")
+      end
+
+      it "leaves one in the link's words as typed" do
+        page = post_with("[see #{tag} here](https://example.com/) after")
+
+        expect(page).to have_no_css(".pe-embed")
+        expect(page).to have_css("a[href='https://example.com/']", exact_text: "see #{tag} here")
+      end
+
+      it "leaves one in a bare address as typed" do
+        page = post_with("https://example.com/#{tag} after")
+
+        expect(page).to have_no_css(".pe-embed")
+        expect(page).to have_css("p", exact_text: "https://example.com/#{tag} after")
+      end
+
+      it "leaves one in an address that is defined apart from its link as typed" do
+        page = post_with("[click][1] after\n\n[1]: https://example.com/#{tag}")
+
+        expect(page).to have_no_css(".pe-embed")
+        expect(CGI.unescape(page.find("a", exact_text: "click")["href"])).to eq("https://example.com/#{tag}")
+      end
+
+      # The space keeps Markdown from reading this as a link, until the reference
+      # is swapped for a placeholder that has none.
+      it "leaves one with a space in it as typed where an address would go" do
+        country = FactoryBot.create(:country, game: finished_game, name: "Ur Kish")
+        Command.create!(game: finished_game, country: country, sequence: 1, issued_at: Time.current, turn: 5,
+                        command: "census", output: Command.gzip(JSON.generate([])))
+        body = "[click](https://example.com/[[game:epic|command:Ur Kish:1]])"
+        page = post_with(body)
+
+        expect(page).to have_no_css(".pe-embed")
+        expect(page).to have_css("p", exact_text: body)
+      end
+
+      it "still embeds one beside a link" do
+        page = post_with("[click](https://example.com/) #{tag}")
+
+        expect(page).to have_css(".pe-embed", count: 1)
+        expect(page).to have_css("a[href='https://example.com/']", exact_text: "click")
+      end
+    end
+
     it "embeds a command whose country name contains a space" do
       country = FactoryBot.create(:country, game: finished_game, name: "Ur Kish")
       Command.create!(

@@ -47,6 +47,32 @@ RSpec.describe SliceRenderJob, type: :job do
     expect(slice.reload.file.key).to match(%r{\A#{Slice::FOLDER}/\w+\.gif\z})
   end
 
+  it "leaves a slice whose upload failed not drawn, and draws it next time" do
+    storage = ActiveStorage::Blob.service
+    allow(storage).to receive(:upload).and_raise(ActiveStorage::Error, "storage is down")
+    expect { described_class.perform_now(slice) }.to raise_error(ActiveStorage::Error)
+    expect(slice.reload).to_not be_drawn
+
+    allow(storage).to receive(:upload).and_call_original
+    described_class.perform_now(slice)
+    expect(slice.reload).to be_drawn
+    expect(storage.exist?(slice.file.key)).to be(true)
+  end
+
+  # A post shows a drawn slice's image, and Cloudflare would remember that a file
+  # which isn't there yet couldn't be found.
+  it "isn't drawn until the file is stored" do
+    drawn_during_upload = nil
+    allow(ActiveStorage::Blob.service).to receive(:upload).and_wrap_original do |upload, *args, **options|
+      drawn_during_upload = Slice.find(slice.id).drawn?
+      upload.call(*args, **options)
+    end
+    described_class.perform_now(slice)
+
+    expect(drawn_during_upload).to be(false)
+    expect(slice.reload).to be_drawn
+  end
+
   it "waits or runs at most once for each slice, and can be queued again after it finishes" do
     other = Slice.create!(game: game, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 2)
     allow(described_class).to receive(:queue_adapter).and_return(ActiveJob::QueueAdapters::SolidQueueAdapter.new)

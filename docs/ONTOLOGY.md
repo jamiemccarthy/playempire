@@ -1166,7 +1166,7 @@ a report or serious match. Nothing is deleted.
 posting needs a session and a **display name**, and each author is shown by
 that name, never by their account (`R-117`). Markdown through `commonmarker`, then `sanitize`;
 a post's first game reference outside code is taken out before sanitizing and
-its embed put back after, and any others stay as text (`R-50`). A post has at
+its embed put back after; one inside a link, and any others, stay as text (`R-50`). A post has at
 most `ForumPost::MAX_LENGTH` characters and a title
 `ForumThread::MAX_TITLE_LENGTH` (`R-181`). Each player may start `Forum::ThreadsController::THREAD_LIMIT` threads
 an hour and post `Forum::PostsController::POST_LIMIT` replies in 10 minutes;
@@ -1186,6 +1186,7 @@ a game with Slice::MOST_PER_GAME slices gets no new ones; a reference that needs
 one job per slice waits or runs at a time; another asked for meanwhile is thrown away
 each snapshot in the range is read once
 under each frame's map: "GAME · turn N · around (X, Y)", N padded so nothing else moves; a long name is cut short
+the file is stored before it is attached, so a failed upload leaves the slice not drawn, to be tried when next seen
 Slice.drawn? = its file is in Slice::FOLDER; one drawn in an older look is drawn again when next seen
 the image is linked at active_storage.asset_host, cacheable for a year
 ```

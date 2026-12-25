@@ -25,7 +25,7 @@ module ForumHelper
   # A post embeds one game reference, the first that isn't in code, and any
   # others stay as text: resolving one rebuilds the game's whole world, and a
   # thread shows all of its posts at once. A reference that can't be resolved
-  # stays as text too, and isn't an error.
+  # stays as text too, and so does one inside a link. Neither is an error.
   #
   # The reference is replaced by a unique placeholder before masking and
   # rendering, and its embed HTML is substituted back in *after* the sanitizer —
@@ -33,38 +33,49 @@ module ForumHelper
   # embed HTML comes from resolved game data, never from the poster's text, so
   # inserting it post-sanitizer cannot carry markup through.
   def forum_markdown(text, mask_words: true)
-    working = text.to_s.dup
-    start, ref = ForumHelper.reference_to_embed(working)
+    source = text.to_s
+    start, ref = ForumHelper.reference_to_embed(source)
     embed_html = game_reference_embed(ref) if ref
-    if embed_html
-      # Random per render, so a poster cannot type a placeholder into their post
-      # and have an embed swapped in there. Letters and digits only, so Markdown,
-      # masking, and the sanitizer all pass it through as one plain word.
-      placeholder = "PEEMBEDTOKEN#{SecureRandom.hex(8)}X"
-      working.bytesplice(start, ref.raw.bytesize, placeholder)
-    end
+    return forum_html(source, mask_words: mask_words) if embed_html.nil?
 
-    if mask_words
-      working = Masking.mask(working, mask_words: mask_words)
-    end
-
-    html = Commonmarker.to_html(working, options: MARKDOWN_OPTIONS)
-    html = sanitize(
-      html,
-      tags: %w[p br strong em del a ul ol li code pre blockquote h1 h2 h3 hr],
-      attributes: %w[href title]
-    )
+    # Random per render, so a poster cannot type a placeholder into their post
+    # and have an embed swapped in there. Letters and digits only, so Markdown,
+    # masking, and the sanitizer all pass it through as one plain word.
+    placeholder = "PEEMBEDTOKEN#{SecureRandom.hex(8)}X"
+    html = forum_html(source.dup.tap { |copy| copy.bytesplice(start, ref.raw.bytesize, placeholder) }, mask_words: mask_words)
+    return forum_html(source, mask_words: mask_words) if ForumHelper.in_link?(html, placeholder)
 
     # Keep the block form: gsub inserts the block's value exactly as it is. A
     # string replacement would read \0, \& and \` in the embed — which carries
     # player-typed game data — as references to the match, pasting in the
     # placeholder or the post text before it.
-    html = html.gsub(placeholder) { embed_html } if embed_html
+    html = html.gsub(placeholder) { embed_html }
     # `gsub` on a SafeBuffer returns a plain String, so the assembled result
     # loses its safe flag and `<%= %>` would re-escape every embed. The pieces
     # are all safe — the markdown went through `sanitize`, and each embed is an
     # already-escaped partial — so marking the assembly safe is correct.
     html.html_safe
+  end
+
+  # A post's Markdown as sanitized HTML, with no embed.
+  def forum_html(source, mask_words:)
+    source = Masking.mask(source, mask_words: mask_words) if mask_words
+    sanitize(
+      Commonmarker.to_html(source, options: MARKDOWN_OPTIONS),
+      tags: %w[p br strong em del a ul ol li code pre blockquote h1 h2 h3 hr],
+      attributes: %w[href title]
+    )
+  end
+
+  # Whether `word` is in a link's words or in any attribute of `html`, where an
+  # embed can't go: it is a figure, with quotation marks and links of its own.
+  # This looks at the finished HTML because only that says what became a link: an
+  # address can also be bare, or defined on another line of the post.
+  def self.in_link?(html, word)
+    Nokogiri::HTML5.fragment(html).css("*").any? do |element|
+      element.attribute_nodes.any? { |attribute| attribute.value.include?(word) } ||
+        (element.name == "a" && element.text.include?(word))
+    end
   end
 
   # The first game reference in `text` that isn't in code, with the byte it
