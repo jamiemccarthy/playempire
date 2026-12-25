@@ -33,8 +33,8 @@ Assets are served via a custom domain (typically `assets.playempire.net`). Stati
 
 The whole production bucket is public at `assets.playempire.net`: anyone who
 has or guesses a file's address can read it, unless Cloudflare blocks the
-request. Never put a private file there. Game backups made before 2026-12-24
-are in it until they are moved to the private bucket (#129).
+request. Never put a private file there. Game backups have private buckets of
+their own (D-38).
 
 A Cloudflare custom rule in the `playempire.net` zone (Security → Security
 rules) blocks every path on that hostname except `/sector-animations/`:
