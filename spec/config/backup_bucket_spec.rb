@@ -6,7 +6,7 @@ require "rails_helper"
 RSpec.describe "The bucket for game backups" do
   it "is a different one from the public bucket, in production" do
     template = Rails.root.join("config/deploy.yml").read
-    env = YAML.safe_load(ERB.new(template, trim_mode: "-").result).dig("env", "clear")
+    env = template.scan(/^    (AWS_BUCKET|BACKUP_BUCKET): (.*)$/).to_h
 
     expect(env["BACKUP_BUCKET"]).to be_present
     expect(env["BACKUP_BUCKET"]).not_to eq(env["AWS_BUCKET"])

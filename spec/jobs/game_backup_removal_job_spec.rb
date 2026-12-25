@@ -5,8 +5,10 @@ RSpec.describe GameBackupRemovalJob, type: :job do
   let(:s3_client) { instance_double(Aws::S3::Client) }
 
   before do
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with("BACKUP_BUCKET").and_return("private-bucket")
     allow(Aws::S3::Client).to receive(:new).and_return(s3_client)
-    allow(s3_client).to receive(:list_objects_v2).with(hash_including(prefix: "backups/7/"))
+    allow(s3_client).to receive(:list_objects_v2).with(bucket: "private-bucket", prefix: "backups/7/")
       .and_return(double(contents: [ double(key: "backups/7/a.tar.gz"), double(key: "backups/7/b.tar.gz") ]))
   end
 
@@ -16,7 +18,8 @@ RSpec.describe GameBackupRemovalJob, type: :job do
     described_class.perform_now(7)
 
     expect(s3_client).to have_received(:delete_objects).with(
-      hash_including(delete: { objects: [ { key: "backups/7/a.tar.gz" }, { key: "backups/7/b.tar.gz" } ] })
+      bucket: "private-bucket",
+      delete: { objects: [ { key: "backups/7/a.tar.gz" }, { key: "backups/7/b.tar.gz" } ] }
     )
   end
 
