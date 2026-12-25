@@ -2,8 +2,8 @@
 
 Before every update, Empire runs `empire-backup` (its `pre_update_hook`), which
 writes a tar.gz archive of the game's data directory to the game's backup
-volume. `BackupUploadJob` copies the newest one to R2 under
-`backups/<game_id>/`. An archive is the only thing that can restore a game.
+volume. `BackupUploadJob` copies the newest one to R2, in the private bucket
+`playempire-production-backups`, under `backups/<game_id>/`. An archive is the only thing that can restore a game.
 This runbook covers checking that an archive restores, in a throwaway
 container; restoring one in place when a game's data is damaged; and
 rebuilding a game when its container and volumes are gone, on a new VM or the

@@ -24,7 +24,7 @@ few MB per archive.
 | What | How many | How long | Where |
 |---|---|---|---|
 | pre_update_hook archives | `GameOptions::BACKUP_KEEP` (288) | blitz: ~2 days; long-term: ~288 days | `/backup` volume (on-VM) |
-| R2 archive uploads | the same count per game | same | Cloudflare R2 (`backups/<game_id>/`) |
+| R2 archive uploads | the same count per game | same | Cloudflare R2, private bucket `playempire-production-backups` (`backups/<game_id>/`) |
 
 Empire has two game types: a blitz updates every 10 minutes and lasts
 about 24 hours; a long-term game updates daily or every few days and

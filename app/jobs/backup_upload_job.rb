@@ -4,8 +4,8 @@
 # to R2 if it has not been copied yet.
 #
 # Reads archives through the game-containers service, which reads them with a
-# short-lived container, and uploads via the aws-sdk-s3 gem to the same R2
-# bucket Active Storage uses, under a "backups/" prefix.
+# short-lived container, and uploads via the aws-sdk-s3 gem to a private R2
+# bucket, BACKUP_BUCKET, under a "backups/" prefix.
 class BackupUploadJob < ApplicationJob
   queue_as :default
 

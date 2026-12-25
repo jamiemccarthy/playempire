@@ -214,7 +214,7 @@ anything below TLS 1.2, so match the old zone and move on.
 - **First, create the custom rule that guards the bucket in the new zone, with
   `assets.new.tld` in it.** The `r2-upload` skill has its text (§ "What the
   public can read"). Without it, the new hostname serves everything in the
-  bucket, game backups included (#129).
+  bucket, which until #129 is closed includes old game backups.
 - **Bucket → Settings → Custom Domains → add `assets.new.tld`.** This creates
   the DNS record too.
 - **Add `https://new.tld` to the CORS policy's `AllowedOrigins`.** Keep the old

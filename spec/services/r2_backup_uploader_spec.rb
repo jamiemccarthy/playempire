@@ -21,7 +21,8 @@ RSpec.describe R2BackupUploader, type: :service do
     allow(ENV).to receive(:[]).with("AWS_ACCESS_KEY_ID").and_return("key")
     allow(ENV).to receive(:[]).with("AWS_SECRET_ACCESS_KEY").and_return("secret")
     allow(ENV).to receive(:[]).with("CLOUDFLARE_ACCOUNT_ID").and_return("acct")
-    allow(ENV).to receive(:[]).with("AWS_BUCKET").and_return("bucket")
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with("BACKUP_BUCKET").and_return("bucket")
   end
 
   describe "#call" do
@@ -46,6 +47,16 @@ RSpec.describe R2BackupUploader, type: :service do
         content_type: "application/gzip",
         metadata: { "game" => "alpha" }
       )
+    end
+
+    it "raises, and uploads nothing, when no backup bucket is set" do
+      allow(manager).to receive(:read_newest_archive)
+        .and_return({ name: "20260913T142300Z.tar.gz", data: "gzip-data" })
+      allow(ENV).to receive(:fetch).with("BACKUP_BUCKET").and_raise(KeyError)
+      allow(s3_client).to receive(:put_object)
+
+      expect { uploader.call }.to raise_error(KeyError)
+      expect(s3_client).not_to have_received(:put_object)
     end
 
     it "skips upload when the archive is already in R2" do

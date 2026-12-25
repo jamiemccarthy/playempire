@@ -1188,7 +1188,8 @@ newest `GameOptions::BACKUP_KEEP` (passed in as `EMPIRE_BACKUP_KEEP`); cut `serv
 **upload to R2** — *Serves: G-8.* `BackupUploadJob`, every 10 minutes: for
 each running game with a `container_name`, read the newest archive from that
 container's `-backup` volume through the game-containers service, which reads it with a short-lived container, upload to
-`backups/<game.id>/<archive>` unless present, stamp `backup_uploaded_at`,
+`backups/<game.id>/<archive>` in the private bucket `BACKUP_BUCKET` (`R-179`)
+unless present, stamp `backup_uploaded_at`,
 prune to the same count.
 The game-containers service unreachable, a running game with no container,
 and an empty volume are each logged with the reason. An archive that can't be

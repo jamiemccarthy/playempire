@@ -9,12 +9,18 @@ description: >
 
 # Uploading Static Assets to Cloudflare R2
 
-This project uses two R2 buckets, one per environment.
+This project uses two public R2 buckets, one per environment.
 
 - **Dev:** `playempire-development-2` — accessed from the laptop
 - **Prod:** `playempire-production-2` — same endpoint, different bucket name
 
-Both buckets sit behind one S3-compatible endpoint,
+Game backups have a private bucket in each environment
+(`playempire-development-backups`, `playempire-production-backups`), set as
+`BACKUP_BUCKET` and used only by `R2BackupUploader` (D-38). Never give those a
+custom domain or an `r2.dev` address. Each environment's R2 token is limited to
+its own two buckets.
+
+All of them sit behind one S3-compatible endpoint,
 `https://<account id>.r2.cloudflarestorage.com`, built from
 `CLOUDFLARE_ACCOUNT_ID`. These buckets were created without a data-residency
 jurisdiction; a bucket that has one is reachable only at
@@ -27,8 +33,8 @@ Assets are served via a custom domain (typically `assets.playempire.net`). Stati
 
 The whole production bucket is public at `assets.playempire.net`: anyone who
 has or guesses a file's address can read it, unless Cloudflare blocks the
-request. Never put a private file there. Game backups are in it until they move
-to a private bucket (#129).
+request. Never put a private file there. Game backups made before 2026-12-24
+are in it until they are moved to the private bucket (#129).
 
 A Cloudflare custom rule in the `playempire.net` zone (Security → Security
 rules) blocks every path on that hostname except `/sector-animations/`:
@@ -78,6 +84,7 @@ All credentials come from `.env` (development) or Kamal's `env.secret` (producti
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_BUCKET=playempire-development-2   # or playempire-production-2 in prod
+BACKUP_BUCKET=playempire-development-backups   # private; or playempire-production-backups in prod
 CLOUDFLARE_ACCOUNT_ID=...
 ```
 

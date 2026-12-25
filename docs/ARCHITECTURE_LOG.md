@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-24 — Game backups have a private bucket of their own
+Archives were uploaded to the bucket Active Storage uses (`AWS_BUCKET`), which
+is public. They now go to `BACKUP_BUCKET`: `playempire-production-backups`, and
+`playempire-development-backups` in development (D-38, R-179, #129).
+
 ### 2026-12-24 — The forum's `slice` reference is gone; `sector` takes a range of turns
 `[[game:NAME|slice:X,Y@A..B]]` is now `[[game:NAME|sector:X,Y@A..B]]`, and a
 post with the old form shows it as text. A range on a `sector` used to be

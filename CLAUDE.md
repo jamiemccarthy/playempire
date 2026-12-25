@@ -210,8 +210,12 @@ are present:
   Europe. Production files are served from `https://assets.playempire.net`,
   which makes the whole production bucket public. A Cloudflare rule blocks every
   folder there but `/sector-animations/`, and is all that keeps game backups
-  from being read (#129). Before serving files from another folder, or uploading
-  static assets, see the `r2-upload` skill.
+  made before 2026-12-24 from being read until they are moved (#129). Before
+  serving files from another folder, or uploading static assets, see the
+  `r2-upload` skill. Game backups go to private buckets, set as
+  `BACKUP_BUCKET`: `playempire-development-backups` and
+  `playempire-production-backups` (D-38). Never give those a custom domain or
+  an `r2.dev` address.
 - **Flipper** — feature flags: `Flipper.enable(:feature)` /
   `Flipper.enabled?(:feature, current_user)`. The launch gate is
   `:f202608_launched`; see "Launch gate" below.

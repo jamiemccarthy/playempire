@@ -111,7 +111,11 @@ aliases:
 
 env:
   clear:
+    # Everything in this bucket is public, at assets.playempire.net.
     AWS_BUCKET: playempire-production-2
+    # Private: no custom domain and no r2.dev address. Game backups hold every
+    # country's Empire password (D-38).
+    BACKUP_BUCKET: playempire-production-backups
     # config/puma.rb gates `plugin :solid_queue` on this, so jobs run in the
     # web container instead of needing a second one.
     SOLID_QUEUE_IN_PUMA: true
