@@ -184,6 +184,7 @@ RSpec.describe "Admin game actions", type: :request do
 
       expect(response.body).to include("Type alpha to confirm")
       expect(response.body).to include('data-confirm-name-name-value="alpha"')
+      expect(Capybara.string(response.body).find(".pe-admin-danger")).to have_text("purge the cache for assets.playempire.net", normalize_ws: true)
     end
   end
 

@@ -122,6 +122,12 @@
         volumes and backups. A finished game keeps all of that for its page and the forums;
         finish it instead unless it should leave no trace.
       </p>
+      <p>
+        Its forum animations are deleted too, but copies can stay in
+        Cloudflare's cache for up to a year. To remove those, purge the cache for
+        assets.playempire.net in Cloudflare afterwards, or ask whoever has
+        access to do it.
+      </p>
       <%= form_with url: admin_game_path(@game), method: :delete,
             data: { controller: "confirm-name", confirm_name_name_value: @game.name } do |form| %>
         <%= form.label :confirm_name, "Type #{@game.name} to confirm" %>

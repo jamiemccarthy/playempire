@@ -1055,7 +1055,8 @@ serious matches, container restarts), keeps the game's reports with no game, the
 its `-config`, `-data` and `-backup` volumes (`remove_volumes` refuses any name but
 `playempire-game-<id>`), and `GameBackupRemovalJob` to delete its archives from
 R2 `GameBackupRemovalJob::WAIT` later, after any upload under way; it refuses a
-game that still has a row (`R-165`). A job queued for the destroyed game
+game that still has a row (`R-165`). Cloudflare can keep serving the game's animations from its cache for up
+to a year, and the page says to purge `assets.playempire.net` by hand if they matter. A job queued for the destroyed game
 (start, reminder) is dropped when it runs.
 
 **one deity-session user at a time** — *Serves: G-8.* (`R-71`, D-9). Every
