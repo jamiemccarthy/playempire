@@ -591,13 +591,13 @@ RSpec.describe "Forum", type: :request do
       end
 
       it "embeds the first and leaves the others as text, resolving only that one" do
-        expect(GameReferenceResolver).to receive(:resolve).once.and_call_original
+        expect(GameReferenceResolver).to receive(:new).once.and_call_original
 
         expect(embeds_and_text(([ "[[game:epic|sector:2,2|turn:5]]" ] * 3).join(" "))).to eq([ 1, 2 ])
       end
 
       it "leaves them all as text when the first can't be shown" do
-        expect(GameReferenceResolver).to receive(:resolve).once.and_call_original
+        expect(GameReferenceResolver).to receive(:new).once.and_call_original
 
         expect(embeds_and_text("[[game:nowhere|sector:2,2|turn:5]] [[game:epic|sector:2,2|turn:5]]")).to eq([ 0, 1 ])
       end
@@ -611,6 +611,64 @@ RSpec.describe "Forum", type: :request do
     # An embed is a figure with links of its own, so it can't go in an attribute or
     # inside another link.
     # R-50
+    context "when a still map or a unit has been shown before" do
+      before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+
+      def show(tag)
+        titled = FactoryBot.create(:forum_thread, category: category)
+        FactoryBot.create(:forum_post, thread: titled, author: author, body: "Look: #{tag}")
+        get forum_category_thread_path(category, titled)
+        Nokogiri::HTML5(response.body).at_css(".pe-embed")&.to_html
+      end
+
+      def capture(game, turn, ship_owner: 1)
+        WorldSnapshot.capture!(game: game, turn: turn, tables: {
+          "sect" => [ { "xloc" => 2, "yloc" => 2, "owner" => 1, "effic" => 100 } ],
+          "nat" => [ { "cnum" => 1, "cname" => "Freedonia" }, { "cnum" => 2, "cname" => "Sylvania" } ],
+          "ship" => [ { "uid" => 12, "owner" => ship_owner, "xloc" => 2, "yloc" => 2 } ],
+          "plane" => [], "land" => [], "nuke" => []
+        })
+      end
+
+      it "shows the same thing again, in any post, without rebuilding the world" do
+        game = FactoryBot.create(:game, name: "kept", status: "finished", finished_at: Time.current)
+        capture(game, 1)
+        allow(WorldSnapshot).to receive(:reconstruct).and_call_original
+
+        [ "[[game:kept|sector:2,2|turn:1]]", "[[game:kept|unit:ship:12|turn:1]]" ].each do |tag|
+          first = show(tag)
+          expect(first).to include("Freedonia")
+          expect(show(tag)).to eq(first)
+        end
+        expect(WorldSnapshot).to have_received(:reconstruct).twice
+      end
+
+      it "leaves one that can't be shown as text again without rebuilding the world" do
+        game = FactoryBot.create(:game, name: "kept", status: "finished", finished_at: Time.current)
+        capture(game, 1)
+        allow(WorldSnapshot).to receive(:reconstruct).and_call_original
+
+        2.times do
+          expect(show("[[game:kept|unit:ship:99|turn:1]]")).to be_nil
+          expect(response.body).to include("[[game:kept|unit:ship:99|turn:1]]")
+        end
+        expect(WorldSnapshot).to have_received(:reconstruct).once
+      end
+
+      it "shows nothing kept from a destroyed game once another has its name" do
+        tag = "[[game:kept|unit:ship:12|turn:1]]"
+        old = FactoryBot.create(:game, name: "kept", status: "finished", finished_at: Time.current)
+        capture(old, 1)
+        expect(show(tag)).to include("Freedonia")
+
+        old.destroy!
+        expect(show(tag)).to be_nil
+
+        capture(FactoryBot.create(:game, name: "kept", status: "finished", finished_at: Time.current), 1, ship_owner: 2)
+        expect(show(tag)).to include("Sylvania")
+      end
+    end
+
     context "when a reference is part of a link" do
       let(:tag) { "[[game:epic|sector:2,2|turn:5]]" }
 

@@ -52,6 +52,38 @@ RSpec.describe GameReferenceResolver, type: :service do
   end
 
   # R-50
+  describe "#cache_key" do
+    def key(tag, **options) = described_class.new(ref(tag, **options)).cache_key
+
+    before { [ 1, 2 ].each { |turn| capture_sect([ sect(0, 0) ], turn: turn) } }
+
+    it "differs for everything that changes what is shown" do
+      other = FactoryBot.create(:game, name: "beta", status: "finished", finished_at: Time.current)
+      capture_sect([ sect(0, 0) ], target_game: other, turn: 2)
+      tags = %w[sector:1,3 sector:1,3|turn:1 sector:3,1 sector:-1,3 sector:1,3|size:3 unit:ship:1 unit:ship:1|turn:1 unit:ship:2 unit:plane:1]
+      keys = tags.map { |tag| key(tag) } << key("sector:1,3", game_name: "beta")
+
+      expect(keys).to all(be_present)
+      expect(keys.uniq.size).to eq(keys.size)
+    end
+
+    it "is the same however the last turn and the usual size are asked for" do
+      expect(key("sector:1,3")).to eq(key("sector:1,3|size:#{WorldPicture::USUAL_SIZE}|turn:2"))
+    end
+
+    it "changes when another turn is captured" do
+      expect { capture_sect([ sect(0, 0) ], turn: 3) }.to change { key("sector:1,3|turn:9") }
+    end
+
+    it "is nil for a command, an animation, and a game that isn't finished" do
+      expect([ key("command:Freedonia:1"), key("sector:1,3|turn:1..2"), key("sector:1,3", game_name: "nosuch") ]).to all(be_nil)
+
+      game.update!(status: "running", finished_at: nil)
+      expect(key("sector:1,3")).to be_nil
+    end
+  end
+
+  # R-50
   describe "sector window" do
     it "returns the centre and a picture of the sectors around it" do
       capture_sect([

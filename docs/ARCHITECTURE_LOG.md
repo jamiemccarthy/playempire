@@ -12,6 +12,11 @@ current should cite them.
 
 ---
 
+### 2026-12-25 — Forum maps and units are cached
+A `sector` or `unit` reference rebuilt the game's whole world every time its
+post was viewed. Its HTML is now kept in the Rails cache, and so is the answer
+that it can't be shown (D-42, R-50).
+
 ### 2026-12-25 — The word lists cover everything a player types
 They applied to messages, forum posts, a creator's reason for ending a game, and
 ship, game and display names. Thread titles and typed commands are now masked

@@ -19,9 +19,23 @@ class GameReferenceResolver
     @ref = ref
   end
 
+  # What an embed's HTML is cached under, or nil for one that isn't: a command
+  # is masked for each reader, an animation may still be waiting to be drawn, and
+  # neither rebuilds the world. The game's last captured turn is in it because a
+  # reference can name a later turn than that, and shows the last one.
+  def cache_key
+    return if game.nil? || @ref.turn_to
+
+    last_turn = WorldSnapshot.last_turn(game)
+    target = case @ref.kind
+    when "sector" then [ @ref.x, @ref.y, @ref.size ]
+    when "unit"   then [ @ref.unit_type, @ref.uid ]
+    end
+    [ game.id, last_turn, @ref.turn || last_turn, @ref.kind, *target ] if target
+  end
+
   def resolve
-    game = Game.find_by(name: @ref.game_name)
-    return nil unless game&.finished?
+    return nil if game.nil?
 
     case @ref.kind
     when "sector"    then @ref.turn_to ? animation_payload(game) : sector_payload(game)
@@ -31,6 +45,14 @@ class GameReferenceResolver
   end
 
   private
+
+  # The game, if it is finished.
+  def game
+    return @game if defined?(@game)
+
+    found = Game.find_by(name: @ref.game_name)
+    @game = (found if found&.finished?)
+  end
 
   # The world window around a sector at a turn. Nil when there is no captured
   # state at the turn, or a centre that lands outside the world.

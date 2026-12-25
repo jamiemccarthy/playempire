@@ -1180,7 +1180,14 @@ a report or serious match. Nothing is deleted.
 posting needs a session and a **display name**, and each author is shown by
 that name, never by their account (`R-117`). Markdown through `commonmarker`, then `sanitize`;
 a post's first game reference outside code is taken out before sanitizing and
-its embed put back after; one inside a link, and any others, stay as text (`R-50`). A post has at
+its embed put back after; one inside a link, and any others, stay as text (`R-50`). A still
+`sector` or a `unit` is cached once shown, after checking that the game exists and is finished:
+```
+key   = forum-embed, ForumEmbedsHelper::EMBED_VERSION, game id, the game's last captured turn, the turn shown,
+        then sector, x, y, size   or   unit, type, uid
+value = the embed's HTML, or nil if it can't be shown
+```
+A `command` is masked for each reader and an animation has its `Slice`, so neither is. A post has at
 most `ForumPost::MAX_LENGTH` characters and a title
 `ForumThread::MAX_TITLE_LENGTH` (`R-181`). Each player may start `Forum::ThreadsController::THREAD_LIMIT` threads
 an hour and post `Forum::PostsController::POST_LIMIT` replies in 10 minutes;

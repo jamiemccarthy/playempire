@@ -23,8 +23,8 @@ module ForumHelper
   # source.
   #
   # A post embeds one game reference, the first that isn't in code, and any
-  # others stay as text: resolving one rebuilds the game's whole world, and a
-  # thread shows all of its posts at once. A reference that can't be resolved
+  # others stay as text: showing one for the first time rebuilds the game's whole
+  # world, and a thread shows all of its posts at once. A reference that can't be resolved
   # stays as text too, and so does one inside a link. Neither is an error.
   #
   # The reference is replaced by a unique placeholder before masking and

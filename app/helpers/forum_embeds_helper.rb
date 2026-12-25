@@ -16,20 +16,35 @@
 # marked html_safe before being gsub'd into the sanitized post — without that,
 # the SafeBuffer re-escapes every embed.
 module ForumEmbedsHelper
+  # Raise it when a sector's or a unit's embed is drawn differently, whether in
+  # its partial, WorldPicture or WorldMapsHelper, so no cached one is used.
+  EMBED_VERSION = 1
+
   # Renders an embed for a resolved reference, or nil when the reference cannot
-  # be shown. `resolve` refuses a game that isn't finished, so this never leaks a
-  # running one.
+  # be shown. The resolver refuses a game that isn't finished, before the cache is
+  # read, so this never leaks a running one.
+  #
+  # Showing a sector or a unit rebuilds the game's whole world, and a finished
+  # game's never changes, so its HTML is cached. So is nil, for one that can't be
+  # shown, which takes as long to find out.
   def game_reference_embed(ref)
-    payload = GameReferenceResolver.resolve(ref)
+    resolver = GameReferenceResolver.new(ref)
+    key = resolver.cache_key
+    return render_game_reference(resolver)&.html_safe if key.nil?
+
+    Rails.cache.fetch([ "forum-embed", EMBED_VERSION, *key ]) { render_game_reference(resolver)&.to_str }&.html_safe
+  end
+
+  def render_game_reference(resolver)
+    payload = resolver.resolve
     return nil if payload.nil?
 
-    html = case payload[:kind]
+    case payload[:kind]
     when :sector    then render "forum/embeds/sector",    payload: payload
     when :animation then render "forum/embeds/animation", payload: payload
     when :unit      then render "forum/embeds/unit",      payload: payload
     when :command   then render "forum/embeds/command",   payload: payload
     end
-    html&.html_safe
   end
 
   # Where a browser gets an animation: straight from the public assets domain,

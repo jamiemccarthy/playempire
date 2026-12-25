@@ -317,12 +317,14 @@ C source (`~/Projects/empserver-docker`).
 - **Decided by Jamie [D]:** one kind, `sector`, for a still map and an animated one; the animation counts its turns, and the rest of the line stays put.
 - **Decided by Jamie [D]:** an animation covers at most 100 turns, a window has 2 to 10 rows each side of its center, and a game has at most 200 animations.
 - **Decided by Jamie [D]:** a reference's options are named, `|size:3|turn:15..35`, and say "turn", the word the timeline and the captions use.
-- **Why one reference per post:** resolving one rebuilds the game's whole world, about 55 ms at 128×128 (2026-12-24), and a thread shows every post at once. Trying only the first, even when it can't be shown, is what bounds the work.
+- **Why one reference per post:** showing one for the first time rebuilds the game's whole world, and a thread shows every post at once. Trying only the first, even when it can't be shown, is what bounds the work.
 - **Why a reference in a link stays as text:** an embed is a figure with quotation marks and links of its own, so it can't go in an attribute or inside another link.
 - **Why animations have a worker of their own:** a snapshot can only be taken of the current turn, so a queue blocked while a turn passes loses that turn for good. Solid Queue can't be told "every queue but this one", so `config/queue.yml` names them all and a spec checks the list (R-180). The worker is another process, which also keeps the drawing from slowing the other jobs' threads.
 - **Evidence:** drawing 100 turns of a 128×128 world took 9 seconds on a development Mac and made a 3.5 MB file, with every sector in view changing every turn (2026-12-24). At size 10 the same took 34 seconds, 13 MB and about 125 MB of memory (2026-12-25). A real game changes far less.
 - **Accepted cost:** anyone who can post can use up a game's 200 animations, and then nobody can add one.
-- **Known gap:** a thread's page still rebuilds one world per post (#130).
+- **Why still maps and units are cached:** a snapshot can only be read whole, so showing 115 sectors of a 128×128 world meant unpacking all 8,192 each time the page was viewed: 39 ms from a full snapshot and 205 ms with nine deltas on a development Mac, with a made-up world (2026-12-25). A finished game's turns never change.
+- **Why the HTML, not the world:** the world is about 6 MB of JSON at that size, and picking the window out of it and drawing it would still be done each time.
+- **Why the last captured turn is in the key:** a reference can name a turn past the end and shows the last one, and a snapshot already under way can land just after the game finishes.
 - **Why the caption is part of the image:** a page can't tell which frame a GIF is on, so text beside it couldn't keep in step.
 - **Why the file's name ends in `.gif`:** Cloudflare decides what to cache by the extension in the address, not by the type of the file (its Default Cache Behavior page, 2026-12-24). A file at the assets domain without one was fetched from R2 every time.
 - **Not cached by Cloudflare:** a still map, which is drawn into the forum page itself so that its sectors can be pointed at.
