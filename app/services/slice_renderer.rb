@@ -63,8 +63,14 @@ class SliceRenderer
   end
 
   def render
-    frames = (@turn_from..@turn_to).map { |turn| frame_image(turn) }
-    raise ArgumentError, "a slice needs at least one turn" if frames.empty?
+    turns = @turn_from..@turn_to
+    raise ArgumentError, "a slice needs at least one turn" if turns.none?
+
+    drawn = {}
+    WorldSnapshot.each_state(game: @game, turns: turns) do |snapshot, state|
+      drawn[snapshot.turn] = frame_image(snapshot.turn, GameReferenceResolver.window(@game, @centre_x, @centre_y, state))
+    end
+    frames = turns.map { |turn| drawn[turn] || frame_image(turn, nil) }
 
     stacked = Vips::Image.arrayjoin(frames, across: 1).mutate do |image|
       image.set_type!(Vips::ARRAY_INT_TYPE, "delay", [ FRAME_MS ] * frames.size)
@@ -74,11 +80,10 @@ class SliceRenderer
 
   private
 
-  # One turn's window as an RGB image. A turn the game never captured draws as
-  # empty sea, which keeps it visible rather than replaying the picture before.
-  def frame_image(turn)
-    captured = WorldSnapshot.exists?(game: @game, turn: turn)
-    picture = GameReferenceResolver.window(@game, @centre_x, @centre_y, turn) if captured
+  # One turn's window as an RGB image. A turn the game never captured has no
+  # picture and draws as empty sea, which keeps it visible rather than replaying
+  # the picture before.
+  def frame_image(turn, picture)
     blank = Vips::Image.black(@width, @height).new_from_image(BASE).cast("uchar").copy(interpretation: "srgb")
 
     blank.mutate do |image|

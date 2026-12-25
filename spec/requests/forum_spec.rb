@@ -148,6 +148,41 @@ RSpec.describe "Forum", type: :request do
     end
   end
 
+  # R-181
+  describe "the size of a post" do
+    before { sign_in_as(author) }
+
+    def reply(body) = post(forum_category_thread_posts_path(category, thread), params: { forum_post: { body: body } })
+
+    def start_thread(title: "Risky moves", body: "go wide early")
+      post forum_category_threads_path(category), params: { forum_thread: { title: title, body: body } }
+    end
+
+    it "is limited in a reply, counting a line break as the browser does" do
+      longest = "a\r\n" * (ForumPost::MAX_LENGTH / 2 - 1) + "ab"
+      expect { reply(longest) }.to change(ForumPost, :count).by(1)
+      expect { reply("a" * (ForumPost::MAX_LENGTH + 1)) }.not_to change(ForumPost, :count)
+      expect(flash[:alert]).to eq("That's too long. A post can have at most 10,000 characters.")
+    end
+
+    it "is limited in a new thread, which keeps what was typed and says why" do
+      typed = "a" * (ForumPost::MAX_LENGTH + 1)
+      expect { start_thread(body: typed) }.not_to change(ForumThread, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Capybara.string(response.body)
+      expect(page).to have_css(".pe-flash", text: "That's too long.")
+      expect(page).to have_field("Title", with: "Risky moves")
+      expect(page.find_field("First post").value.strip).to eq(typed)
+    end
+
+    it "is limited in a title" do
+      expect { start_thread(title: "a" * ForumThread::MAX_TITLE_LENGTH) }.to change(ForumThread, :count).by(1)
+      expect { start_thread(title: "a" * (ForumThread::MAX_TITLE_LENGTH + 1)) }.not_to change(ForumThread, :count)
+      expect(Capybara.string(response.body)).to have_css(".pe-flash", text: "That title is too long.")
+    end
+  end
+
   # R-49
   describe "the shared moderation" do
     it "records a serious word in a forum post for the admin queue" do
@@ -505,39 +540,29 @@ RSpec.describe "Forum", type: :request do
       end
     end
 
-    # Each embedded reference is swapped for a placeholder shorter than itself,
-    # so every later position in the post moves left. The references after the
-    # first embed must still be found, and still be checked against the code
-    # spans at their original positions.
+    # R-50
     context "when a post has more than one reference" do
-      it "embeds two references a few characters apart" do
-        post_body = "[[game:epic|sector:2,2@5]] [[game:epic|sector:2,2@5]]"
-        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
-
+      def embeds_and_text(body)
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: body)
         get forum_category_thread_path(category, thread)
-
-        expect(response).to have_http_status(:ok)
-        expect(response.body.scan('<figure class="pe-embed"').size).to eq(2)
+        [ response.body.scan('<figure class="pe-embed"').size, response.body.scan("[[game:epic|sector:2,2@5]]").size ]
       end
 
-      it "keeps a reference in a code span after an embed as literal text" do
-        post_body = "[[game:epic|sector:2,2@5]] and some more words `see: [[game:epic|sector:2,2@5]]`"
-        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+      it "embeds the first and leaves the others as text, resolving only that one" do
+        expect(GameReferenceResolver).to receive(:resolve).once.and_call_original
 
-        get forum_category_thread_path(category, thread)
-
-        expect(response.body).to include("<code>see: [[game:epic|sector:2,2@5]]</code>")
-        expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
+        expect(embeds_and_text(([ "[[game:epic|sector:2,2@5]]" ] * 3).join(" "))).to eq([ 1, 2 ])
       end
 
-      it "embeds a reference that follows a code span after an embed" do
-        post_body = "[[game:epic|sector:2,2@5]] then `code here` [[game:epic|sector:2,2@5]]"
-        FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
+      it "leaves them all as text when the first can't be shown" do
+        expect(GameReferenceResolver).to receive(:resolve).once.and_call_original
 
-        get forum_category_thread_path(category, thread)
+        expect(embeds_and_text("[[game:nowhere|sector:2,2@5]] [[game:epic|sector:2,2@5]]")).to eq([ 0, 1 ])
+      end
 
-        expect(response.body).to include("<code>code here</code>")
-        expect(response.body.scan('<figure class="pe-embed"').size).to eq(2)
+      it "passes over one in code to embed the first that isn't" do
+        expect(embeds_and_text("`[[game:epic|sector:2,2@5]]` is [[game:epic|sector:2,2@5]]")).to eq([ 1, 1 ])
+        expect(response.body).to include("<code>[[game:epic|sector:2,2@5]]</code>")
       end
     end
 

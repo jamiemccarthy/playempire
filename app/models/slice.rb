@@ -12,6 +12,10 @@ class Slice < ApplicationRecord
   # SliceRenderer draws differently, and each slice is drawn again when next seen.
   FOLDER = "sector-animations/2".freeze
 
+  # The most turns one covers, so the most frames it has. The size of a frame is
+  # fixed (WorldPicture::WINDOW_X and WINDOW_Y, SliceRenderer::SCALE).
+  MAX_TURNS = 100
+
   belongs_to :game
   has_one_attached :file
 

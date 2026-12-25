@@ -177,6 +177,22 @@ RSpec.describe GameReferenceResolver, type: :service do
       expect(described_class.resolve(ref("sector:1,1@1..999999"), viewer: nil)[:slice].turn_to).to eq(2)
     end
 
+    it "covers at most Slice::MAX_TURNS turns, from the first one asked for" do
+      stub_const("Slice::MAX_TURNS", 2)
+      (1..4).each { |turn| capture_sect([ sect(1, 1, owner: turn) ], turn: turn) }
+
+      slices = [ "2..4", "2..3", "2..2" ].map { |turns| described_class.resolve(ref("sector:1,1@#{turns}"), viewer: nil)[:slice] }
+      expect(slices.map { |slice| [ slice.turn_from, slice.turn_to ] }).to eq([ [ 2, 3 ], [ 2, 3 ], [ 2, 2 ] ])
+    end
+
+    it "doesn't rebuild the world for an animation it has seen before" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+      first = described_class.resolve(ref("sector:1,1@1..1"), viewer: nil)
+      expect(WorldSnapshot).not_to receive(:reconstruct)
+
+      expect(described_class.resolve(ref("sector:1,1@1..1"), viewer: nil)).to eq(first)
+    end
+
     it "returns nil for a range that ends before it begins, or begins after the last turn" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
       expect(described_class.resolve(ref("sector:1,1@2..1"), viewer: nil)).to be_nil

@@ -310,6 +310,11 @@ C source (`~/Projects/empserver-docker`).
 ### D-42 The forum shares moderation and embeds pieces of finished games — *Decided*
 - **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
 - **Decided by Jamie [D]:** one kind, `sector`, for a still map and an animated one; the animation counts its turns, and the rest of the line stays put.
+- **Decided by Jamie [D]:** an animation covers at most 100 turns. The size of its picture was already fixed.
+- **Why one reference per post:** resolving one rebuilds the game's whole world, about 55 ms at 128×128 (2026-12-24), and a thread shows every post at once. Trying only the first, even when it can't be shown, is what bounds the work.
+- **Why animations have a worker of their own:** a snapshot can only be taken of the current turn, so a queue blocked while a turn passes loses that turn for good. Solid Queue can't be told "every queue but this one", so `config/queue.yml` names them all and a spec checks the list (R-180). The worker is another process, which also keeps the drawing from slowing the other jobs' threads.
+- **Evidence:** drawing 100 turns of a 128×128 world took 9 seconds on a development Mac and made a 3.5 MB file, with every sector in view changing every turn (2026-12-24). A real game changes far less.
+- **Known gap:** a thread's page still rebuilds one world per post (#130), and nothing limits how many different animations a game can collect (#131).
 - **Why the caption is part of the image:** a page can't tell which frame a GIF is on, so text beside it couldn't keep in step.
 - **Why the file's name ends in `.gif`:** Cloudflare decides what to cache by the extension in the address, not by the type of the file (its Default Cache Behavior page, 2026-12-24). A file at the assets domain without one was fetched from R2 every time.
 - **Not cached by Cloudflare:** a still map, which is drawn into the forum page itself so that its sectors can be pointed at.

@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-12-24 — Animations have a queue of their own, and forum posts have limits
+`SliceRenderJob` shared three worker threads with every other job, and each view
+of a post queued it again. It now has a worker of its own with one thread, and
+at most one job per slice (D-42, R-180). A slice covers at most
+`Slice::MAX_TURNS` turns, where a range could cover the whole game, and is drawn
+in one pass over the snapshots. A post embeds one game reference instead of all
+of them (R-50), and posts and titles have a longest length (R-181).
+
 ### 2026-12-24 — Game backups have a private bucket of their own
 Archives were uploaded to the bucket Active Storage uses (`AWS_BUCKET`), which
 is public. They now go to `BACKUP_BUCKET`: `playempire-production-backups`, and

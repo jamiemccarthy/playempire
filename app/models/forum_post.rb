@@ -10,7 +10,14 @@ class ForumPost < ApplicationRecord
   has_many :serious_matches, as: :recordable, dependent: :destroy
   has_many :reports, as: :reportable, dependent: :nullify
 
-  validates :body, presence: true
+  MAX_LENGTH = 10_000
+
+  # A browser sends a line break as two characters but counts it as one against
+  # a text area's maxlength.
+  normalizes :body, with: ->(body) { body.gsub("\r\n", "\n") }
+
+  validates :body, presence: { message: "Say something." },
+                   length: { maximum: MAX_LENGTH, message: "That's too long. A post can have at most #{MAX_LENGTH.to_fs(:delimited)} characters." }
 
   # The moderation rows carry game: nil for forum text (there is none).
   def game = nil

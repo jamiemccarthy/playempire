@@ -30,7 +30,7 @@
               scope: :forum_post, class: "pe-messages__compose" do |form| %>
           <p class="pe-messages__body-row">
             <%= form.label :body, "Body", class: "pe-label" %>
-            <%= form.text_area :body, rows: 4 %>
+            <%= form.text_area :body, rows: 4, maxlength: ForumPost::MAX_LENGTH %>
           </p>
           <%= form.submit "Post", class: "pe-btn pe-btn-primary" %>
         <% end %>

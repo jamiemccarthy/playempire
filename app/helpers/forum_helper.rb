@@ -22,48 +22,27 @@ module ForumHelper
   # Rails' sanitizer with a narrow allowlist. Never html_safe on the Markdown
   # source.
   #
-  # Game-reference tags are handled here rather than in the markdown
-  # step: each resolvable reference is replaced by a unique placeholder before
-  # masking and rendering, and its embed HTML is substituted back in *after*
-  # the sanitizer — the sanitizer's whitelist has no <figure>/<table>, which an
-  # embed needs. The embed HTML comes from resolved game data, never from the
-  # poster's text, so inserting it post-sanitizer cannot carry markup through.
-  # References that cannot be resolved stay as literal text, not an error.
+  # A post embeds one game reference, the first that isn't in code, and any
+  # others stay as text: resolving one rebuilds the game's whole world, and a
+  # thread shows all of its posts at once. A reference that can't be resolved
+  # stays as text too, and isn't an error.
+  #
+  # The reference is replaced by a unique placeholder before masking and
+  # rendering, and its embed HTML is substituted back in *after* the sanitizer —
+  # the sanitizer's whitelist has no <figure>/<table>, which an embed needs. The
+  # embed HTML comes from resolved game data, never from the poster's text, so
+  # inserting it post-sanitizer cannot carry markup through.
   def forum_markdown(text, mask_words: true)
-    source = text.to_s
-    refs = GameReference.extract(source)
-    code_ranges = ForumHelper.markdown_code_ranges(source)
-    embeds = {}
-    swaps = []
-    # Random per render, so a poster cannot type a placeholder into their post
-    # and have an embed swapped in there. Letters and digits only, so Markdown,
-    # masking, and the sanitizer all pass it through as one plain word.
-    placeholder_key = SecureRandom.hex(8)
-
-    # Every position is a byte offset into `source`, which is never modified,
-    # so it stays comparable with the byte offsets in `code_ranges` however
-    # many references precede it.
-    cursor = 0
-    refs.each_with_index do |ref, i|
-      start = source.byteindex(ref.raw, cursor)
-      cursor = start + ref.raw.bytesize
-
-      # A reference inside a code span, fenced block, or indented code block is
-      # the poster showing the literal tag, so it stays as text, not an embed.
-      next if code_ranges.any? { |range| range.cover?(start) }
-
-      embed_html = game_reference_embed(ref)
-      next if embed_html.nil?
-
-      placeholder = "PEEMBEDTOKEN#{placeholder_key}X#{i}X"
-      swaps << [ start, ref.raw.bytesize, placeholder ]
-      embeds[placeholder] = embed_html
+    working = text.to_s.dup
+    start, ref = ForumHelper.reference_to_embed(working)
+    embed_html = game_reference_embed(ref) if ref
+    if embed_html
+      # Random per render, so a poster cannot type a placeholder into their post
+      # and have an embed swapped in there. Letters and digits only, so Markdown,
+      # masking, and the sanitizer all pass it through as one plain word.
+      placeholder = "PEEMBEDTOKEN#{SecureRandom.hex(8)}X"
+      working.bytesplice(start, ref.raw.bytesize, placeholder)
     end
-
-    # Swapping from the last reference back to the first leaves the positions
-    # of the earlier ones unchanged.
-    working = source.dup
-    swaps.reverse_each { |start, length, placeholder| working.bytesplice(start, length, placeholder) }
 
     if mask_words
       working = Masking.mask(working, mask_words: mask_words)
@@ -80,7 +59,7 @@ module ForumHelper
     # string replacement would read \0, \& and \` in the embed — which carries
     # player-typed game data — as references to the match, pasting in the
     # placeholder or the post text before it.
-    embeds.each { |placeholder, embed_html| html = html.gsub(placeholder) { embed_html } }
+    html = html.gsub(placeholder) { embed_html } if embed_html
     # `gsub` on a SafeBuffer returns a plain String, so the assembled result
     # loses its safe flag and `<%= %>` would re-escape every embed. The pieces
     # are all safe — the markdown went through `sanitize`, and each embed is an
@@ -88,9 +67,27 @@ module ForumHelper
     html.html_safe
   end
 
+  # The first game reference in `text` that isn't in code, with the byte it
+  # starts at, or nil. One in a code span or a code block is the poster showing
+  # the literal tag.
+  def self.reference_to_embed(text)
+    refs = GameReference.extract(text)
+    return if refs.empty?
+
+    code_ranges = markdown_code_ranges(text)
+    cursor = 0
+    refs.each do |ref|
+      start = text.byteindex(ref.raw, cursor)
+      return [ start, ref ] if code_ranges.none? { |range| range.cover?(start) }
+
+      cursor = start + ref.raw.bytesize
+    end
+    nil
+  end
+
   # Byte ranges of `text` that CommonMark renders as code: code blocks (fenced
   # or indented, at any depth inside quotes and lists) and inline code spans.
-  # `forum_markdown` uses these to decide which game-reference tags are the
+  # `reference_to_embed` uses these to tell which game-reference tags are the
   # poster's literal text rather than a request for an embed.
   #
   # Commonmarker reports where each node sits in the source as a line and a

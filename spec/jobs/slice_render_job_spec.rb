@@ -37,4 +37,21 @@ RSpec.describe SliceRenderJob, type: :job do
 
     expect(slice.reload.file.key).to match(%r{\A#{Slice::FOLDER}/\w+\.gif\z})
   end
+
+  it "waits or runs at most once for each slice, and can be queued again after it finishes" do
+    other = Slice.create!(game: game, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 2)
+    allow(described_class).to receive(:queue_adapter).and_return(ActiveJob::QueueAdapters::SolidQueueAdapter.new)
+    waiting = -> { SolidQueue::ReadyExecution.where(queue_name: "animations").count }
+
+    3.times { described_class.perform_later(slice) }
+    expect(waiting.call).to eq(1)
+    described_class.perform_later(other)
+    expect(waiting.call).to eq(2)
+    expect(SolidQueue::Job.count).to eq(2)
+
+    process = SolidQueue::Process.create!(kind: "Worker", last_heartbeat_at: Time.current, pid: 1, name: "worker-spec")
+    SolidQueue::ReadyExecution.claim("animations", 1, process.id).each(&:perform)
+    expect(slice.reload).to be_drawn
+    expect { described_class.perform_later(slice) }.to change(&waiting).by(1)
+  end
 end

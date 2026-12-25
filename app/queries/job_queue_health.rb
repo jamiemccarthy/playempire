@@ -4,7 +4,7 @@ class JobQueueHealth
   # Solid Queue runs all three inside Puma (SOLID_QUEUE_IN_PUMA); each heartbeats every minute.
   REQUIRED_PROCESS_KINDS = %w[Worker Dispatcher Scheduler].freeze
 
-  # A job that is due but hasn't started in this long means every worker thread is busy or stuck.
+  # A job that is due but hasn't started in this long means every worker thread that could run it is busy or stuck.
   MAX_READY_WAIT = 30.minutes
 
   # One line per failed check, empty when all pass.
@@ -19,18 +19,23 @@ class JobQueueHealth
   private
 
   def silent_processes
-    alive = SolidQueue::Process.where(last_heartbeat_at: (@now - SolidQueue.process_alive_threshold)..).distinct.pluck(:kind)
+    alive = SolidQueue::Process.where(last_heartbeat_at: (@now - SolidQueue.process_alive_threshold)..)
+      .reject { |process| draws_animations_only?(process) }.map(&:kind)
     (REQUIRED_PROCESS_KINDS - alive).map do |kind|
       "#{kind}: no heartbeat in the last #{minutes(SolidQueue.process_alive_threshold)} minutes"
     end
   end
 
+  # The worker that only draws animations (config/queue.yml) doesn't stand in for the one that runs everything else.
+  # If it stops, its jobs wait, and stalled_queue reports them.
+  def draws_animations_only?(process) = process.metadata.to_h["queues"] == SliceRenderJob.queue_name
+
   # Ready executions hold only jobs that are due now; one scheduled for later waits in scheduled_executions.
   def stalled_queue
-    oldest = SolidQueue::ReadyExecution.minimum(:created_at)
+    queue, oldest = SolidQueue::ReadyExecution.order(:created_at).pick(:queue_name, :created_at)
     return if oldest.nil? || @now - oldest <= MAX_READY_WAIT
 
-    "Queue stalled: a job has waited #{minutes(@now - oldest)} minutes to start"
+    "Queue stalled: a job in #{queue} has waited #{minutes(@now - oldest)} minutes to start"
   end
 
   # At most one claimed execution per worker thread, so loading them all is cheap.

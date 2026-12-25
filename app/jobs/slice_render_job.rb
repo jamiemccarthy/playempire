@@ -1,13 +1,17 @@
 # Renders an animated slice of a finished game to a GIF and attaches it to its
-# `Slice` record, once. Idempotent: a double-enqueue (two requests surprised the
-# record before either job ran) both find the `Slice`, but only the first to
-# reach the attach attaches — `drawn?` is re-checked under the render so
-# the second write is skipped, not overwritten.
+# `Slice` record, once for each look.
+#
+# Every view of a post asks for this until the slice is drawn. While one job for
+# a slice is waiting or running, Solid Queue throws any other away. The duration
+# is only for a job that dies without letting go: after that long, the next view
+# can queue another.
 class SliceRenderJob < ApplicationJob
-  queue_as :default
+  # Its worker has one thread and takes nothing else (config/queue.yml).
+  queue_as :animations
+  limits_concurrency to: 1, key: ->(slice) { slice }, duration: 1.hour, on_conflict: :discard
 
   def perform(slice)
-    return if slice.drawn? # already rendered, or another job is doing it
+    return if slice.drawn?
 
     gif = SliceRenderer.render(
       game: slice.game,

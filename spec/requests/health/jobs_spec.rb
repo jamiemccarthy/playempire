@@ -59,6 +59,16 @@ RSpec.describe "GET /up/jobs", type: :request do
     expect_unhealthy("Worker: no heartbeat in the last 5 minutes")
   end
 
+  # R-180
+  it "doesn't take the worker that only draws animations for the one that runs everything else" do
+    heartbeating("Worker").update!(metadata: { queues: "animations" })
+    worker.destroy!
+
+    get "/up/jobs"
+
+    expect_unhealthy("Worker: no heartbeat in the last 5 minutes")
+  end
+
   it "fails when the dispatcher or scheduler is missing" do
     SolidQueue::Process.where(kind: %w[Dispatcher Scheduler]).delete_all
 
@@ -73,7 +83,7 @@ RSpec.describe "GET /up/jobs", type: :request do
 
     get "/up/jobs"
 
-    expect_unhealthy("Queue stalled: a job has waited 31 minutes to start")
+    expect_unhealthy("Queue stalled: a job in default has waited 31 minutes to start")
   end
 
   it "ignores a job scheduled for later" do

@@ -33,15 +33,18 @@ module Forum
       # The first post is created after the thread is saved: a post's
       # `belongs_to :thread` cannot pass against a not-yet-persisted thread, so
       # validating the two together would always fail.
-      if @thread.valid? && body.present?
+      @post = ForumPost.new(body: body, author: current_user)
+      @post.valid?
+      problems = (@thread.valid? ? [] : @thread.errors.messages.values.flatten) + @post.errors.messages[:body]
+
+      if problems.empty?
         ForumThread.transaction do
           @thread.save!
-          @post = @thread.posts.create!(author: current_user, body: body)
+          @post.update!(thread: @thread)
         end
         redirect_to forum_category_thread_path(@category, @thread)
       else
-        @thread.errors.add(:base, "Say something.") if body.blank?
-        @post = ForumPost.new(body: body)
+        flash.now[:alert] = problems.join(" ")
         render :new, status: :unprocessable_content
       end
     end

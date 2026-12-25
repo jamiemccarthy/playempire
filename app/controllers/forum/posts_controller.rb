@@ -22,7 +22,7 @@ module Forum
       if @post.save
         redirect_to forum_category_thread_path(@category, @thread)
       else
-        redirect_to forum_category_thread_path(@category, @thread), alert: "Say something."
+        redirect_to forum_category_thread_path(@category, @thread), alert: @post.errors.messages[:body].first
       end
     end
 

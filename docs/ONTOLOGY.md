@@ -388,7 +388,7 @@ is never run on a timer.
 `unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces). A `sector` also takes
 `@FROM..TO`, which animates it over those turns. X and Y have at most four digits, other numbers six. A token that
 doesn't match exactly, or can't be resolved, or isn't visible to the reader,
-stays as literal text. The grammar is `GameReference::TOKEN`.
+stays as literal text, and so does every reference in a post after the first. The grammar is `GameReference::TOKEN`.
 
 ---
 
@@ -1155,8 +1155,10 @@ a report or serious match. Nothing is deleted.
 **post to the forum** — *Serves: G-6, G-7.* Reading is open to anyone;
 posting needs a session and a **display name**, and each author is shown by
 that name, never by their account (`R-117`). Markdown through `commonmarker`, then `sanitize`;
-game references are taken out before sanitizing and their embeds put back
-after. Each player may start `Forum::ThreadsController::THREAD_LIMIT` threads
+a post's first game reference outside code is taken out before sanitizing and
+its embed put back after, and any others stay as text (`R-50`). A post has at
+most `ForumPost::MAX_LENGTH` characters and a title
+`ForumThread::MAX_TITLE_LENGTH` (`R-181`). Each player may start `Forum::ThreadsController::THREAD_LIMIT` threads
 an hour and post `Forum::PostsController::POST_LIMIT` replies in 10 minutes;
 past that the post is refused with a note. Rack-attack's `forum/ip` throttle
 limits all forum writes from one address, across accounts (D-54).
@@ -1164,9 +1166,13 @@ limits all forum writes from one address, across accounts (D-54).
 **render slice** — *Serves: G-7.* `Slice.for` finds or creates the row for
 the key; `SliceRenderJob` renders once from snapshots and attaches the GIF,
 each frame the **picture the world** window around the center. A turn with no
-snapshot draws a blank sea frame.
+snapshot draws a blank sea frame. The job has a queue and a worker thread of its
+own, so animations can't hold up the jobs games depend on (`R-180`).
 ```
-the range ends at the game's last captured turn, however far the reference asks
+the range ends after Slice::MAX_TURNS turns or at the game's last captured turn, however far the reference asks
+a picture's size is fixed: WINDOW_X, WINDOW_Y and SCALE
+one job per slice waits or runs at a time; another asked for meanwhile is thrown away
+each snapshot in the range is read once
 under each frame's map: "GAME · turn N · around (X, Y)", N padded so nothing else moves; a long name is cut short
 Slice.drawn? = its file is in Slice::FOLDER; one drawn in an older look is drawn again when next seen
 a finished game's image is linked at active_storage.asset_host, cacheable for a year;
@@ -2117,6 +2123,9 @@ The code constant is the source. Refer to these by name.
 | `WorldPicture::LEVEL_STEP` | 5 | of 100 | the smallest change in a sector's brightness |
 | `WorldMovie::MOST_HEADLINES` | 3 | headlines | a turn, in the replay |
 | `world_movie_controller.js` `MOVIE_MS`, `FASTEST_TURN_MS`, `SLOWEST_TURN_MS` | 40000; 70; 700 | ms | about how long a replay lasts, and the limits on one turn |
+| `Slice::MAX_TURNS` | 100 | turns | the most one slice covers |
+| `ForumPost::MAX_LENGTH` | 10000 | characters | a forum post |
+| `ForumThread::MAX_TITLE_LENGTH` | 150 | characters | a forum thread's title |
 | `SliceRenderer::SCALE` / `FRAME_MS` | 1.8 / 500 | px per unit / ms | slice frame size and pace |
 | econfig `m_m_p_d`, `max_idle` | 1440, 1440 | min | Empire's own daily-time and idle limits, turned off |
 

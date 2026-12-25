@@ -191,6 +191,34 @@ RSpec.describe WorldSnapshot, type: :model do
     end
   end
 
+  # R-40
+  describe ".each_state" do
+    before do
+      (1..14).each do |turn|
+        next if turn == 7 # never captured
+
+        described_class.capture!(game: game, turn: turn, tables: tables(sect: [ sect_record(0, 0, owner: turn) ]))
+      end
+    end
+
+    def owners(**range)
+      seen = {}
+      described_class.each_state(game: game, **range) { |snapshot, state| seen[snapshot.turn] = state["sect"].sole["owner"] }
+      seen
+    end
+
+    it "yields the world at every captured turn" do
+      turns = (1..14).without(7)
+      expect(owners).to eq(turns.index_with(&:itself))
+    end
+
+    it "yields only the turns in a range, starting between two full snapshots and crossing one" do
+      expect(described_class.full.pluck(:turn)).to eq([ 1, 12 ])
+      expect(owners(turns: 5..13)).to eq([ 5, 6, 8, 9, 10, 11, 12, 13 ].index_with(&:itself))
+      expect(owners(turns: 7..7)).to eq({})
+    end
+  end
+
   # R-78
   describe "password safety" do
     it "does not store the passwd field in nat records" do

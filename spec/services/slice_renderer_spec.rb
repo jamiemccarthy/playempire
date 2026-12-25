@@ -65,6 +65,17 @@ RSpec.describe SliceRenderer, type: :service do
     expect(Vips::Image.new_from_buffer(gif, "").get("n-pages")).to eq(3)
   end
 
+  it "reads each snapshot once, however many turns it draws" do
+    (1..4).each { |turn| capture_turn(turn, [ sect(1, 1, owner: turn) ]) }
+    expect(WorldSnapshot).not_to receive(:reconstruct)
+    unzipped = 0
+    allow(WorldSnapshot).to receive(:gunzip).and_wrap_original { |original, *args| unzipped += 1; original.call(*args) }
+
+    described_class.render(game: game, centre_x: 1, centre_y: 1, turn_from: 2, turn_to: 4)
+
+    expect(unzipped).to eq(4) # turn 1 is the full snapshot that the others build on
+  end
+
   it "colors land nobody owns apart from the sea and from a country's" do
     capture_turn(1, [ sect(1, 1, owner: 1).merge("des" => 4), sect(5, 1).merge("des" => 4), sect(9, 1).merge("des" => 0) ])
 

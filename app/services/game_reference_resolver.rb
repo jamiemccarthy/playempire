@@ -12,12 +12,10 @@ class GameReferenceResolver
     new(ref, viewer: viewer).resolve
   end
 
-  # What the map shows around (x, y) at `turn`, as a WorldPicture. The sector
-  # embed and its animation both use it, so they show the same window.
-  # Returns nil when the turn has no captured state.
-  def self.window(game, x, y, turn)
-    state = WorldSnapshot.reconstruct(game: game, turn: turn)
-    WorldPicture.new(state, around: [ x, y ], world: [ game.world_x, game.world_y ]) if state
+  # What the map shows around (x, y) in a captured world, as a WorldPicture. The
+  # sector embed and its animation both use it, so they show the same window.
+  def self.window(game, x, y, state)
+    WorldPicture.new(state, around: [ x, y ], world: [ game.world_x, game.world_y ])
   end
 
   def initialize(ref, viewer:)
@@ -56,8 +54,11 @@ class GameReferenceResolver
   # The window around the reference's sector at a turn. Nil when nothing was
   # captured by then, or the world has no such sector.
   def picture_at(game, turn)
-    picture = self.class.window(game, @ref.x, @ref.y, turn)
-    picture if picture&.sectors&.any? { |sector| sector.x == @ref.x && sector.y == @ref.y }
+    state = WorldSnapshot.reconstruct(game: game, turn: turn)
+    return nil if state.nil?
+
+    picture = self.class.window(game, @ref.x, @ref.y, state)
+    picture if picture.sectors.any? { |sector| sector.x == @ref.x && sector.y == @ref.y }
   end
 
   # The unit at a turn: the record plus cnum → country map for its owner's
@@ -89,16 +90,21 @@ class GameReferenceResolver
 
   # The window animated over a range of turns: its `Slice`, found or created,
   # with the job that draws it enqueued if it hasn't been drawn. The range ends
-  # at the game's last captured turn, however far the reference asks. Nil when
-  # it ends before it begins, nothing was captured by its first turn, or the
-  # world has no such sector. Drawing never blocks the request.
+  # after Slice::MAX_TURNS turns or at the game's last captured one, however far
+  # the reference asks. Nil when it ends before it begins, nothing was captured
+  # by its first turn, or the world has no such sector. An existing `Slice` has
+  # passed those checks, so the world isn't rebuilt to make them again. Drawing
+  # never blocks the request.
   def animation_payload(game)
     turn_from = @ref.turn
-    turn_to = [ @ref.turn_to, WorldSnapshot.last_turn(game).to_i ].min
+    turn_to = [ @ref.turn_to, turn_from + Slice::MAX_TURNS - 1, WorldSnapshot.last_turn(game).to_i ].min
     return nil if turn_from > turn_to
-    return nil if picture_at(game, turn_from).nil?
 
-    slice = Slice.for(game: game, centre_x: @ref.x, centre_y: @ref.y, turn_from: turn_from, turn_to: turn_to)
+    window = { centre_x: @ref.x, centre_y: @ref.y, turn_from: turn_from, turn_to: turn_to }
+    slice = game.slices.find_by(window)
+    return nil if slice.nil? && picture_at(game, turn_from).nil?
+
+    slice ||= Slice.for(game: game, **window)
     SliceRenderJob.perform_later(slice) unless slice.drawn?
 
     { kind: :animation, game: game, slice: slice }

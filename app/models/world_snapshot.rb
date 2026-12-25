@@ -91,16 +91,22 @@ class WorldSnapshot < ApplicationRecord
     state.transform_values(&:values)
   end
 
-  # Yields every snapshot of the game in turn order, each with the full world
-  # state at its turn, as `reconstruct` returns it. Reads each snapshot once, so
-  # it is the way to go through a whole game.
-  def self.each_state(game:)
+  # Yields every snapshot of the game in turn order, or only those in a range of
+  # turns, each with the full world state at its turn, as `reconstruct` returns
+  # it. Reads each snapshot once, so it is the way to go through many turns.
+  def self.each_state(game:, turns: nil)
+    snapshots = where(game: game)
+    if turns
+      base = snapshots.full.where(turn: ..turns.first).maximum(:turn)
+      snapshots = snapshots.where(turn: (base || turns.first)..turns.last)
+    end
+
     state = nil
-    where(game: game).find_each(cursor: [ :turn, :id ], batch_size: BATCH_SIZE) do |snapshot|
+    snapshots.find_each(cursor: [ :turn, :id ], batch_size: BATCH_SIZE) do |snapshot|
       next if state.nil? && snapshot.delta?
 
       state = snapshot.apply_to(state || {})
-      yield snapshot, state.transform_values(&:values)
+      yield snapshot, state.transform_values(&:values) if turns.nil? || turns.cover?(snapshot.turn)
     end
   end
 
