@@ -2,7 +2,7 @@
 <figure class="pe-embed" data-controller="world-map"
         data-world-map-countries-value="<%= world_map_countries(payload[:picture]).to_json %>"
         data-world-map-types-value="<%= EmpireSectorTypes::NAMES.to_json %>">
-  <div class="pe-world pe-world--window">
+  <div class="pe-world pe-world--window" style="--pe-window-size: <%= payload[:size] %>">
     <%= render "world_maps/map", picture: payload[:picture],
           label: "#{payload[:game].name}, turn #{payload[:turn]}, around (#{payload[:centre][0]},#{payload[:centre][1]})" %>
   </div>

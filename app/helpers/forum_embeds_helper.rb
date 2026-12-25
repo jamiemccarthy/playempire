@@ -17,11 +17,10 @@
 # the SafeBuffer re-escapes every embed.
 module ForumEmbedsHelper
   # Renders an embed for a resolved reference, or nil when the reference cannot
-  # be shown. `resolve` already applied the visibility rule (finished games
-  # public, running games admin-only), so this never leaks a running game to a
-  # player in it.
-  def game_reference_embed(ref, viewer: current_user)
-    payload = GameReferenceResolver.resolve(ref, viewer: viewer)
+  # be shown. `resolve` refuses a game that isn't finished, so this never leaks a
+  # running one.
+  def game_reference_embed(ref)
+    payload = GameReferenceResolver.resolve(ref)
     return nil if payload.nil?
 
     html = case payload[:kind]
@@ -33,14 +32,10 @@ module ForumEmbedsHelper
     html&.html_safe
   end
 
-  # Where a browser gets an animation. A finished game's comes straight from the
-  # public assets domain, which Cloudflare caches. A running game's, which only
-  # an admin may see, goes through SlicesController, as does every one where
-  # there is no assets domain (test).
+  # Where a browser gets an animation: straight from the public assets domain,
+  # which Cloudflare caches, or from Active Storage where there isn't one (test).
   def slice_image_url(slice)
     host = Rails.application.config.active_storage.asset_host
-    return game_slice_path(slice.game, slice) unless host && slice.game.finished?
-
-    "#{host}/#{slice.file.key}"
+    host ? "#{host}/#{slice.file.key}" : url_for(slice.file)
   end
 end

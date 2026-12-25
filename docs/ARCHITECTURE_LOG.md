@@ -12,6 +12,16 @@ current should cite them.
 
 ---
 
+### 2026-12-25 — Forum references name their options, take a size, and show finished games only
+`[[game:NAME|sector:X,Y@A..B]]` is now `[[game:NAME|sector:X,Y|turn:A..B]]`, for
+units and commands too, and a post with the old form shows it as text. `size:N`
+sets how much of the map a `sector` shows, where every window reached 5 rows
+(D-42, R-50). A game has at most `Slice::MOST_PER_GAME` animations (R-51).
+References to a running game used to resolve for admins, whose animations were
+served by `GET /games/:name/slices/:id`; that route and `SlicesController` are
+gone (D-36, #136). A country's name no longer covers the sector a window is
+around, so animations are drawn again when next seen (`Slice::FOLDER`).
+
 ### 2026-12-24 — Animations have a queue of their own, and forum posts have limits
 `SliceRenderJob` shared three worker threads with every other job, and each view
 of a post queued it again. It now has a worker of its own with one thread, and

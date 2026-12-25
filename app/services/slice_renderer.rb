@@ -13,7 +13,9 @@ require "vips"
 # `.pe-world__sector`, because an image can't read a CSS variable. This is the
 # one intended exception to "never use a palette value in a component".
 class SliceRenderer
-  # Image pixels to one unit of WorldPicture's.
+  # Image pixels to one unit of WorldPicture's, at the usual size and above. A
+  # larger window makes a larger image. A smaller one makes an image as wide as
+  # the usual, with everything in it drawn larger.
   SCALE = 1.8
   FRAME_MS = 500
 
@@ -40,24 +42,26 @@ class SliceRenderer
   ].freeze
 
   # Returns animated GIF bytes for the window over the inclusive turn range.
-  def self.render(game:, centre_x:, centre_y:, turn_from:, turn_to:)
-    new(game: game, centre_x: centre_x, centre_y: centre_y,
+  def self.render(game:, centre_x:, centre_y:, turn_from:, turn_to:, size: WorldPicture::USUAL_SIZE)
+    new(game: game, centre_x: centre_x, centre_y: centre_y, size: size,
         turn_from: turn_from, turn_to: turn_to).render
   end
 
-  def initialize(game:, centre_x:, centre_y:, turn_from:, turn_to:)
+  def initialize(game:, centre_x:, centre_y:, size:, turn_from:, turn_to:)
     @game = game
     @centre_x = centre_x
     @centre_y = centre_y
+    @size = size
     @turn_from = turn_from
     @turn_to = turn_to
     # The same for every frame, whatever sectors a frame has.
-    reach_x = (WorldPicture::WINDOW_X + 1) * WorldPicture::STEP_X
-    reach_y = WorldPicture::WINDOW_Y * WorldPicture::STEP_Y + WorldPicture::RADIUS
+    reach_x = reach_across(size)
+    reach_y = size * WorldPicture::STEP_Y + WorldPicture::RADIUS
+    @scale = SCALE * [ reach_across(WorldPicture::USUAL_SIZE).fdiv(reach_x), 1 ].max
     @left = centre_x * WorldPicture::STEP_X - reach_x
     @top = centre_y * WorldPicture::STEP_Y - reach_y
-    @width = (2 * reach_x * SCALE).round
-    @map_height = (2 * reach_y * SCALE).round
+    @width = (2 * reach_x * @scale).round
+    @map_height = (2 * reach_y * @scale).round
     @height = @map_height + CAPTION_HEIGHT
     @masks = {}
   end
@@ -68,7 +72,7 @@ class SliceRenderer
 
     drawn = {}
     WorldSnapshot.each_state(game: @game, turns: turns) do |snapshot, state|
-      drawn[snapshot.turn] = frame_image(snapshot.turn, GameReferenceResolver.window(@game, @centre_x, @centre_y, state))
+      drawn[snapshot.turn] = frame_image(snapshot.turn, GameReferenceResolver.window(@game, @centre_x, @centre_y, @size, state))
     end
     frames = turns.map { |turn| drawn[turn] || frame_image(turn, nil) }
 
@@ -79,6 +83,9 @@ class SliceRenderer
   end
 
   private
+
+  # From the center of a window to its side, a whole hex past the last center.
+  def reach_across(size) = (2 * size + 1) * WorldPicture::STEP_X
 
   # One turn's window as an RGB image. A turn the game never captured has no
   # picture and draws as empty sea, which keeps it visible rather than replaying
@@ -97,14 +104,14 @@ class SliceRenderer
   # character the same width, so only the number changes from frame to frame.
   def draw_caption(image, turn)
     rest = " · turn #{turn.to_s.rjust(@turn_to.to_s.size)} · around (#{@centre_x}, #{@centre_y})"
-    mask = text_mask("#{@game.name.truncate(caption_room - rest.size, omission: "…")}#{rest}", "", CAPTION_SIZE)
+    mask = text_mask("#{@game.name.truncate(caption_room - rest.size, omission: "…")}#{rest}", "", CAPTION_SIZE, scale: SCALE)
     image.draw_rect!(BASE, 0, @map_height, @width, CAPTION_HEIGHT, fill: true)
     image.draw_mask!(CAPTION, mask, CAPTION_LEFT, @map_height + (CAPTION_HEIGHT - mask.height) / 2)
   end
 
   # How many characters fit across the strip.
   def caption_room
-    @caption_room ||= ((@width - 2 * CAPTION_LEFT) * 20 / text_mask("M" * 20, "", CAPTION_SIZE).width.to_f).floor
+    @caption_room ||= ((@width - 2 * CAPTION_LEFT) * 20 / text_mask("M" * 20, "", CAPTION_SIZE, scale: SCALE).width.to_f).floor
   end
 
   def draw(image, picture)
@@ -135,24 +142,25 @@ class SliceRenderer
   # Paints the color through the mask, centered on a place in the picture.
   def paint(image, mask, color, left, top, across = 0, down = 0)
     image.draw_mask!(color, mask,
-                     ((left - @left) * SCALE - mask.width / 2.0).round + across,
-                     ((top - @top) * SCALE - mask.height / 2.0).round + down)
+                     ((left - @left) * @scale - mask.width / 2.0).round + across,
+                     ((top - @top) * @scale - mask.height / 2.0).round + down)
   end
 
-  def text_mask(text, weight, size)
-    @masks[[ text, weight ]] ||=
-      Vips::Image.text(ERB::Util.html_escape(text), font: "#{FONT} #{weight} #{size}", dpi: (72 * SCALE).round).copy_memory
+  # The caption is the same size in every image, so it has a scale of its own.
+  def text_mask(text, weight, size, scale: @scale)
+    @masks[[ text, weight, size, scale ]] ||=
+      Vips::Image.text(ERB::Util.html_escape(text), font: "#{FONT} #{weight} #{size}", dpi: (72 * scale).round).copy_memory
   end
 
   # Polygons around 0,0 as a mask, whose center is 0,0.
   def shape_mask(polygons, size: 1)
     @masks[[ polygons, size ]] ||= begin
-      reach = (polygons.flatten.map(&:abs).max * SCALE * size).ceil
+      reach = (polygons.flatten.map(&:abs).max * @scale * size).ceil
       cells = -reach...reach
       pixels = cells.flat_map do |down|
         cells.map do |across|
           inside = samples.count do |x, y|
-            polygons.any? { |points| inside?(points, (across + x) / (SCALE * size), (down + y) / (SCALE * size)) }
+            polygons.any? { |points| inside?(points, (across + x) / (@scale * size), (down + y) / (@scale * size)) }
           end
           inside * 255 / samples.size
         end

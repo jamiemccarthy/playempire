@@ -226,7 +226,7 @@ size of `archive` unzipped). The text only grows, so a byte offset into it, a
 **position**, always names the same place.
 
 **Slice** (`slices`): an animated GIF of a window of a game over a turn
-range. Key `(game, centre_x, centre_y, turn_from, turn_to)` is unique; the
+range. Key `(game, centre_x, centre_y, size, turn_from, turn_to)` is unique; the
 file is an Active Storage attachment, kept under `Slice::FOLDER`, which names
 the look it was drawn in. A post asks for one with a `sector` reference.
 
@@ -308,7 +308,7 @@ Each is checked by the CRITERIA row named.
 - **No Empire password leaves the gateway except to log in** (G-1). Country and deity passwords travel Rails → gateway in the open-session request and gateway → Empire in `pass`, `add` and `edit c … r`. Nothing else: not in output payloads, the transcript, the scrollback, the journal, the trace, a snapshot, or a decoded record. The Empire server itself logs the password of a refused login and, when it crashes, the last commands typed; Vector withholds both before the lines leave the VM (`.kamal/hooks/post-deploy`). `R-78`.
 - **A country's `name` in Postgres is the name Empire has** for that country number (G-3). Rename on the server first, confirm by logging in, then write the row. `R-25`, `R-26`.
 - **Player views come only from that player's own session** (G-2), apart from the game clock G-2 names. Deity-only gateway endpoints refuse a non-deity session. `R-79`.
-- **History is visible only when finished or to an admin**, through one predicate, `Game#history_visible_to?` (G-2, G-7). `R-42`.
+- **History is visible only when finished or to an admin**, through one predicate, `Game#history_visible_to?` (G-2, G-7). A forum page shows a finished game's only, to everyone. `R-42`, `R-50`.
 - **One line in flight per session**, and a synchronous reply never reaches a caller it doesn't belong to. `R-8`.
 - **At most one session per (game, country)** in the gateway; a second open returns the first. `R-9`.
 - **A country belongs to at most one user per game; a user has at most one active reservation per game.** Unique indexes `(game_id, user_id)` on countries, and partial `(game_id, user_id) WHERE cancelled_at IS NULL` on reservations. `R-24`, `R-27`.
@@ -384,11 +384,19 @@ is never run on a timer.
 
 ### 3.5 Game references (forum)
 
-`[[game:NAME|KIND:TARGET[@TURN]]]`, with KIND one of `sector:X,Y`,
-`unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces). A `sector` also takes
-`@FROM..TO`, which animates it over those turns. X and Y have at most four digits, other numbers six. A token that
-doesn't match exactly, or can't be resolved, or isn't visible to the reader,
-stays as literal text, and so does every reference in a post after the first. The grammar is `GameReference::TOKEN`.
+`[[game:NAME|KIND:TARGET|OPTION|OPTION]]`, with KIND one of `sector:X,Y`,
+`unit:TYPE:UID`, `command:COUNTRY:SEQ` (COUNTRY may hold single spaces). The
+options can be left out, and go in either order, each at most once:
+
+- `turn:N`, the turn to show; without it, the last one captured. A `sector` also
+  takes `turn:FROM..TO`, which animates it over those turns.
+- `size:N`, for a `sector` only: how many rows the window has above and below its
+  center, one of `WorldPicture::SIZES`; without it, `USUAL_SIZE`.
+
+X and Y have at most four digits, other numbers six. A token that doesn't match
+exactly, can't be resolved, or names a game that isn't finished stays as literal
+text for every reader, admins included, and so does every reference in a post
+after the first. The grammar is `GameReference::TOKEN`.
 
 ---
 
@@ -1076,8 +1084,9 @@ nil if there's no full.
 time, plus the commands issued since. No reconstruction between turns.
 
 **see history** — *Serves: G-2, G-7.* `Game#history_visible_to?(viewer)` =
-finished, or viewer is an admin. Snapshots, timeline, movie, slices and forum
-embeds all call it. Refusal is a 404.
+finished, or viewer is an admin. Snapshots, timeline and movie all call it.
+Refusal is a 404. Forum embeds and slices are stricter: they show finished games
+only, to admins too.
 
 **picture the world** — *Serves: G-7.* (`R-176`, D-94) `WorldPicture`: what a
 map of a captured world shows, from the deity's snapshot, whether or not any
@@ -1092,10 +1101,11 @@ every sector, as a hex: its type's map character;
   brightness goes in steps of LEVEL_STEP, so small changes aren't redrawn in a replay
 one marker per sector for each of ships, planes and land units, in the owner's color
 each country's name, while it still holds its capital: in the sea as near the capital as it fits (NameSpots),
-  else over as little land as possible; nearer its own landmass than another large one; under the units' markers
-  a name's spot depends on coastline, capital and name only, so it stays put through a replay
+  else over as little land as possible; nearer its own landmass than another large one; under the units' markers;
+  in a window, off the center sector, which is what the window is there to show, unless there is no other room
+  a name's spot depends on coastline, capital, name and window only, so it stays put through a replay
 countries take WorldPicture::COLORS colors in order of number, then the same again
-a window (embed, slice) = the sectors within WINDOW_X, WINDOW_Y of a center, wrapping at the world's edges
+a window (embed, slice) = the sectors within `size` rows and twice as many steps of x of a center, wrapping at the world's edges
 ```
 
 **replay** — *Serves: G-7.* (`R-177`, D-94) `WorldMovie` turns a game's
@@ -1170,13 +1180,14 @@ snapshot draws a blank sea frame. The job has a queue and a worker thread of its
 own, so animations can't hold up the jobs games depend on (`R-180`).
 ```
 the range ends after Slice::MAX_TURNS turns or at the game's last captured turn, however far the reference asks
-a picture's size is fixed: WINDOW_X, WINDOW_Y and SCALE
+a window up to USUAL_SIZE makes an image of the same width, the smaller the window the larger its hexes;
+  a larger window makes a larger image
+a game with Slice::MOST_PER_GAME slices gets no new ones; a reference that needs one stays as text
 one job per slice waits or runs at a time; another asked for meanwhile is thrown away
 each snapshot in the range is read once
 under each frame's map: "GAME · turn N · around (X, Y)", N padded so nothing else moves; a long name is cut short
 Slice.drawn? = its file is in Slice::FOLDER; one drawn in an older look is drawn again when next seen
-a finished game's image is linked at active_storage.asset_host, cacheable for a year;
-  a running game's (admins only) goes through GET /games/:name/slices/:id
+the image is linked at active_storage.asset_host, cacheable for a year
 ```
 
 ### 4.7 Backups
@@ -2116,7 +2127,7 @@ The code constant is the source. Refer to these by name.
 | `ContainerManager::AVAILABILITY_TIMEOUT` | 3 | s | before the game-containers service counts as unreachable; the service gives `docker info` the same (`GameContainers::Docker::AVAILABILITY_TIMEOUT`) |
 | `ContainerManager::LIST_TIMEOUT` | 10 | s | listing game containers, which the admin dashboard waits on |
 | `EmpireGateway::UP_READ_TIMEOUT` | 2 | s | the gateway's health check |
-| `WorldPicture::WINDOW_X` / `WINDOW_Y` | 10 / 5 | steps of x / y | how far an embed's or slice's window reaches from its center |
+| `WorldPicture::SIZES` / `USUAL_SIZE` | 2..10 / 5 | rows | how far an embed's or slice's window reaches above and below its center |
 | `WorldPicture::COLORS` | 8 | colors | country colors before they repeat |
 | `WorldPicture::HOLDINGS` | see the constant | points, amount | how much each thing in a country's sector brightens it, and how much of it counts as plenty |
 | `WorldPicture::RICHEST` | 3 | resources at 100 | ground as rich as the map can show |
@@ -2124,6 +2135,7 @@ The code constant is the source. Refer to these by name.
 | `WorldMovie::MOST_HEADLINES` | 3 | headlines | a turn, in the replay |
 | `world_movie_controller.js` `MOVIE_MS`, `FASTEST_TURN_MS`, `SLOWEST_TURN_MS` | 40000; 70; 700 | ms | about how long a replay lasts, and the limits on one turn |
 | `Slice::MAX_TURNS` | 100 | turns | the most one slice covers |
+| `Slice::MOST_PER_GAME` | 200 | slices | the most a game can have |
 | `ForumPost::MAX_LENGTH` | 10000 | characters | a forum post |
 | `ForumThread::MAX_TITLE_LENGTH` | 150 | characters | a forum thread's title |
 | `SliceRenderer::SCALE` / `FRAME_MS` | 1.8 / 500 | px per unit / ms | slice frame size and pace |
@@ -2159,7 +2171,7 @@ The code constant is the source. Refer to these by name.
 | `GET/POST /games/:name/messages`, `POST …/read`, `…/pause_alerts`, `…/mask` | owner | inbox, **sent list**, **send message**, mark read, pause or resume alerts, toggle mask |
 | `GET/PATCH /account` | signed in | the player's **display name** and **player record** |
 | `POST /games/:name/messages/:id/block`, `/unblock`, `/report` | owner | **block**, **report** |
-| `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/movie`, `/slices/:id` | **see history** | snapshots, **replay** with each turn's commands, the replay's data (JSON), slice image |
+| `GET /games/:name/snapshots`, `/snapshots/:turn`, `/timeline`, `/movie` | **see history** | snapshots, **replay** with each turn's commands, the replay's data (JSON) |
 | `GET /manual`, `/manual/:name` | anyone | **manual** |
 | `GET /credits` | anyone | **credits page** |
 | `/forum/...` | read: anyone; post: signed in | **post to the forum** |

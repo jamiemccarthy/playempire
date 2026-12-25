@@ -1,15 +1,10 @@
 require "rails_helper"
 
 # Resolving a game-reference tag into the data an embed renders:
-# snapshot/journal data with no live game, gated by the same visibility rule as
-# snapshots and the timeline (finished games public, running games admin-only).
+# snapshot/journal data with no live game, and only once the game is finished.
 RSpec.describe GameReferenceResolver, type: :service do
   # The finished game embeds come from: resolvable to everyone.
   let(:game) { FactoryBot.create(:game, name: "alpha", status: "finished", finished_at: Time.current) }
-  # The running game embeds must hide from players.
-  let(:running) { FactoryBot.create(:game, name: "live", status: "running") }
-  let(:admin) { FactoryBot.create(:user, :admin) }
-  let(:player) { FactoryBot.create(:user) }
 
   def sect(x, y, owner: 0)
     { "xloc" => x, "yloc" => y, "owner" => owner, "effic" => 100 }
@@ -32,22 +27,27 @@ RSpec.describe GameReferenceResolver, type: :service do
   end
 
   # R-50
-  describe "visibility (shared with GameHistoryAccess)" do
-    it "keeps a running game's reference as text for a player in it" do
-      capture_sect([ sect(0, 0) ], target_game: running)
-      r = ref("sector:0,0", game_name: "live")
-      expect(described_class.resolve(r, viewer: player)).to be_nil
-    end
+  describe "a game that isn't finished" do
+    it "resolves nothing, and stores and draws nothing" do
+      %w[pending running stopped].each do |status|
+        unfinished = FactoryBot.create(:game, name: status, status: status)
+        country = FactoryBot.create(:country, game: unfinished, name: "Freedonia")
+        Command.create!(game: unfinished, country: country, sequence: 1, issued_at: Time.current, turn: 1, command: "map #", output: "ok")
+        WorldSnapshot.capture!(
+          game: unfinished, turn: 1,
+          tables: { "sect" => [ sect(0, 0) ], "nat" => [ nat_record(1, "Freedonia") ],
+                    "ship" => [ { "uid" => 12, "owner" => 1, "xloc" => 0, "yloc" => 0 } ],
+                    "plane" => [], "land" => [], "nuke" => [] }
+        )
+        refs = [ "sector:0,0", "sector:0,0|turn:1..1", "unit:ship:12", "command:Freedonia:1" ].map { |tag| ref(tag, game_name: status) }
 
-    it "resolves a finished game for a non-admin" do
-      capture_sect([ sect(0, 0) ])
-      expect(described_class.resolve(ref("sector:0,0"), viewer: player)).to be_present
-    end
+        expect(refs.map { |r| described_class.resolve(r) }).to all(be_nil)
+        expect(Slice.count).to eq(0)
 
-    it "resolves a running game for an admin" do
-      capture_sect([ sect(0, 0) ], target_game: running)
-      r = ref("sector:0,0", game_name: "live")
-      expect(described_class.resolve(r, viewer: admin)).to be_present
+        unfinished.update!(status: "finished", finished_at: Time.current)
+        expect(refs.map { |r| described_class.resolve(r) }).to all(be_present)
+        Slice.delete_all
+      end
     end
   end
 
@@ -60,7 +60,7 @@ RSpec.describe GameReferenceResolver, type: :service do
         sect(13, 1, owner: 2),
         sect(1, 7, owner: 2)
       ])
-      payload = described_class.resolve(ref("sector:1,1"), viewer: nil)
+      payload = described_class.resolve(ref("sector:1,1"))
 
       expect(payload[:kind]).to eq(:sector)
       expect(payload[:centre]).to eq([ 1, 1 ])
@@ -70,21 +70,28 @@ RSpec.describe GameReferenceResolver, type: :service do
         .to eq([ [ 1, 1, 1 ], [ 11, 1, 2 ] ])
     end
 
+    it "reaches as many rows and twice as many steps across as the size asks for" do
+      capture_sect([ sect(1, 1, owner: 1), sect(5, 1), sect(1, 3), sect(7, 1), sect(1, 4) ])
+      sectors = described_class.resolve(ref("sector:1,1|size:2"))[:picture].sectors
+
+      expect(sectors.map { |sector| [ sector.x, sector.y ] }).to eq([ [ 1, 1 ], [ 5, 1 ], [ 1, 3 ] ])
+    end
+
     it "resolves to the last captured turn when none is given" do
       capture_sect([ sect(0, 0, owner: 1) ], turn: 1)
       capture_sect([ sect(0, 0, owner: 2) ], turn: 2)
-      payload = described_class.resolve(ref("sector:0,0"), viewer: nil)
+      payload = described_class.resolve(ref("sector:0,0"))
 
       expect(payload[:turn]).to eq(2)
     end
 
     it "returns nil when the centre is off the captured world" do
       capture_sect([ sect(5, 5) ])
-      expect(described_class.resolve(ref("sector:50,50"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:50,50"))).to be_nil
     end
 
     it "returns nil when there is no snapshot for the game" do
-      expect(described_class.resolve(ref("sector:1,1"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:1,1"))).to be_nil
     end
   end
 
@@ -97,7 +104,7 @@ RSpec.describe GameReferenceResolver, type: :service do
                   "ship" => [ { "uid" => 12, "owner" => 1, "xloc" => 3, "yloc" => 4 } ],
                   "plane" => [], "land" => [], "nuke" => [] }
       )
-      payload = described_class.resolve(ref("unit:ship:12"), viewer: nil)
+      payload = described_class.resolve(ref("unit:ship:12"))
 
       expect(payload[:kind]).to eq(:unit)
       expect(payload[:unit_type]).to eq("ship")
@@ -107,7 +114,7 @@ RSpec.describe GameReferenceResolver, type: :service do
 
     it "returns nil when the uid is not in the table" do
       capture_sect([ sect(0, 0) ])
-      expect(described_class.resolve(ref("unit:ship:99"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("unit:ship:99"))).to be_nil
     end
   end
 
@@ -121,7 +128,7 @@ RSpec.describe GameReferenceResolver, type: :service do
         command: "probe 2,2",
         output: Command.gzip(JSON.generate([ [ { "text" => "probe 2,2" } ] ]))
       )
-      payload = described_class.resolve(ref("command:Freedonia:3"), viewer: nil)
+      payload = described_class.resolve(ref("command:Freedonia:3"))
 
       expect(payload[:kind]).to eq(:command)
       expect(payload[:command].command).to eq("probe 2,2")
@@ -134,11 +141,11 @@ RSpec.describe GameReferenceResolver, type: :service do
         command: "probe 2,2",
         output: Command.gzip(JSON.generate([]))
       )
-      expect(described_class.resolve(ref("command:Freedonia:4"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("command:Freedonia:4"))).to be_nil
     end
 
     it "returns nil when the country is not in the game" do
-      expect(described_class.resolve(ref("command:Nobody:1"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("command:Nobody:1"))).to be_nil
     end
   end
 
@@ -149,7 +156,7 @@ RSpec.describe GameReferenceResolver, type: :service do
       capture_sect([ sect(1, 1, owner: 2) ], turn: 2)
 
       queued_before = ActiveJob::Base.queue_adapter.enqueued_jobs.count
-      payload = described_class.resolve(ref("sector:1,1@1..2"), viewer: nil)
+      payload = described_class.resolve(ref("sector:1,1|turn:1..2"))
       enqueued = ActiveJob::Base.queue_adapter.enqueued_jobs.drop(queued_before)
 
       expect(Slice.count).to eq(1)
@@ -166,7 +173,7 @@ RSpec.describe GameReferenceResolver, type: :service do
       slice.attach_gif("fake")
 
       queued_before = ActiveJob::Base.queue_adapter.enqueued_jobs.count
-      described_class.resolve(ref("sector:1,1@1..2"), viewer: nil)
+      described_class.resolve(ref("sector:1,1|turn:1..2"))
       expect(ActiveJob::Base.queue_adapter.enqueued_jobs.drop(queued_before)).to be_empty
     end
 
@@ -174,43 +181,63 @@ RSpec.describe GameReferenceResolver, type: :service do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
       capture_sect([ sect(1, 1, owner: 2) ], turn: 2)
 
-      expect(described_class.resolve(ref("sector:1,1@1..999999"), viewer: nil)[:slice].turn_to).to eq(2)
+      expect(described_class.resolve(ref("sector:1,1|turn:1..999999"))[:slice].turn_to).to eq(2)
     end
 
     it "covers at most Slice::MAX_TURNS turns, from the first one asked for" do
       stub_const("Slice::MAX_TURNS", 2)
       (1..4).each { |turn| capture_sect([ sect(1, 1, owner: turn) ], turn: turn) }
 
-      slices = [ "2..4", "2..3", "2..2" ].map { |turns| described_class.resolve(ref("sector:1,1@#{turns}"), viewer: nil)[:slice] }
+      slices = [ "2..4", "2..3", "2..2" ].map { |turns| described_class.resolve(ref("sector:1,1|turn:#{turns}"))[:slice] }
       expect(slices.map { |slice| [ slice.turn_from, slice.turn_to ] }).to eq([ [ 2, 3 ], [ 2, 3 ], [ 2, 2 ] ])
     end
 
     it "doesn't rebuild the world for an animation it has seen before" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
-      first = described_class.resolve(ref("sector:1,1@1..1"), viewer: nil)
+      first = described_class.resolve(ref("sector:1,1|turn:1..1"))
       expect(WorldSnapshot).not_to receive(:reconstruct)
 
-      expect(described_class.resolve(ref("sector:1,1@1..1"), viewer: nil)).to eq(first)
+      expect(described_class.resolve(ref("sector:1,1|turn:1..1"))).to eq(first)
+    end
+
+    it "keeps one animation for each size" do
+      capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
+
+      slices = [ "", "|size:5", "|size:3" ].map { |size| described_class.resolve(ref("sector:1,1#{size}|turn:1..1"))[:slice] }
+      expect(slices.map(&:size)).to eq([ 5, 5, 3 ])
+      expect(slices.uniq.size).to eq(2)
+    end
+
+    it "gives a game with Slice::MOST_PER_GAME animations no new ones, and still shows the ones it has" do
+      stub_const("Slice::MOST_PER_GAME", 2)
+      other = FactoryBot.create(:game, name: "beta", status: "finished", finished_at: Time.current)
+      [ game, other ].each { |target| capture_sect([ sect(1, 1, owner: 1), sect(3, 1) ], target_game: target) }
+      asked = [ "sector:1,1", "sector:3,1", "sector:1,1|size:3", "sector:1,1" ]
+
+      resolved = asked.map { |tag| described_class.resolve(ref("#{tag}|turn:1..1")) }
+      expect(resolved.map(&:present?)).to eq([ true, true, false, true ])
+      expect(game.slices.count).to eq(2)
+      expect(described_class.resolve(ref("sector:1,1|size:3|turn:1..1", game_name: "beta"))).to be_present
     end
 
     it "returns nil for a range that ends before it begins, or begins after the last turn" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
-      expect(described_class.resolve(ref("sector:1,1@2..1"), viewer: nil)).to be_nil
-      expect(described_class.resolve(ref("sector:1,1@999998..999999"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:1,1|turn:2..1"))).to be_nil
+      expect(described_class.resolve(ref("sector:1,1|turn:999998..999999"))).to be_nil
     end
 
     it "returns nil for a sector the world doesn't have, and stores nothing" do
       capture_sect([ sect(1, 1, owner: 1) ], turn: 1)
 
       [ "2,1", "9999,1", "1,-9999" ].each do |place|
-        expect(described_class.resolve(ref("sector:#{place}@1..1"), viewer: nil)).to be_nil
-        expect(described_class.resolve(ref("sector:#{place}@1"), viewer: nil)).to be_nil
+        expect(described_class.resolve(ref("sector:#{place}|turn:1..1"))).to be_nil
+        expect(described_class.resolve(ref("sector:#{place}|turn:1"))).to be_nil
       end
       expect(Slice.count).to eq(0)
     end
 
     it "returns nil when the first turn has no snapshot" do
-      expect(described_class.resolve(ref("sector:1,1@1..2"), viewer: nil)).to be_nil
+      expect(described_class.resolve(ref("sector:1,1|turn:1..2"))).to be_nil
     end
   end
 end

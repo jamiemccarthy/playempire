@@ -23,6 +23,15 @@ RSpec.describe SliceRenderJob, type: :job do
     expect(slice.file.byte_size).to be_positive
   end
 
+  it "draws a window of the slice's own size" do
+    widths = [ slice, Slice.create!(game: game, centre_x: 1, centre_y: 1, size: 10, turn_from: 1, turn_to: 1) ].map do |each|
+      described_class.perform_now(each)
+      Vips::Image.new_from_buffer(each.reload.file.download, "").width
+    end
+
+    expect(widths.last).to be > widths.first * 1.5
+  end
+
   it "is a no-op when the file is already attached (double-enqueue safety)" do
     described_class.perform_now(slice)
     first = slice.file.blob.id

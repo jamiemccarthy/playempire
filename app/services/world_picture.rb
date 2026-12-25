@@ -8,8 +8,9 @@
 # forum post (SliceRenderer).
 #
 # `state` is a world as WorldSnapshot.reconstruct returns it. With `around:`
-# and `world:`, only the sectors near [x, y] are shown, and the window wraps at
-# the edges of a world that is `world` ([width, height]) in size.
+# and `world:`, only the sectors near [x, y] are shown, `size:` rows of them each
+# way, and the window wraps at the edges of a world that is `world` ([width,
+# height]).
 class WorldPicture
   # A hex is drawn with its points up and down, RADIUS from its center to a
   # point. Empire numbers the sectors in a row by twos, so one step of x is
@@ -18,10 +19,10 @@ class WorldPicture
   STEP_X = RADIUS * Math.sqrt(3) / 2
   STEP_Y = RADIUS * 1.5
 
-  # How far a window reaches from its center, in steps of x and of y. The two
-  # make it about as wide as it is tall.
-  WINDOW_X = 10
-  WINDOW_Y = 5
+  # How many rows a window has above and below its center. It reaches twice as
+  # many steps of x to each side, which makes it about as wide as it is tall.
+  SIZES = 2..10
+  USUAL_SIZE = 5
 
   # How many colors countries are told apart by. A game with more countries
   # uses them again, and the names on the map say which is which.
@@ -90,9 +91,10 @@ class WorldPicture
 
   def self.color(number) = (number - 1) % COLORS + 1
 
-  def initialize(state, around: nil, world: nil)
+  def initialize(state, around: nil, size: USUAL_SIZE, world: nil)
     @state = state
     @around = around
+    @size = size
     @world = world
   end
 
@@ -130,10 +132,11 @@ class WorldPicture
     end
   end
 
-  # The name of each country that holds its capital, near it.
+  # The name of each country that holds its capital, near it but not over the center
+  # of a window.
   def names
     @names ||= begin
-      spots = NameSpots.new(sectors) if capitals.any?
+      spots = NameSpots.new(sectors, clear: @around) if capitals.any?
       called = countries.to_h { |country| [ country.number, country.name ] }
       capitals.map do |capital|
         left, top = spots.spot(called[capital.owner], capital.left, capital.top)
@@ -173,8 +176,8 @@ class WorldPicture
 
     records = Array(@state["sect"]).index_by { |record| [ record["xloc"], record["yloc"] ] }
     center_x, center_y = @around
-    (-WINDOW_Y..WINDOW_Y).flat_map do |down|
-      (-WINDOW_X..WINDOW_X).filter_map do |across|
+    (-@size..@size).flat_map do |down|
+      (-2 * @size..2 * @size).filter_map do |across|
         next if (across + down).odd?
 
         x, y = center_x + across, center_y + down

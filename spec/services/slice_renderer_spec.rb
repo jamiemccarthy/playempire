@@ -29,8 +29,26 @@ RSpec.describe SliceRenderer, type: :service do
     image = Vips::Image.new_from_buffer(gif, "")
     expect(image.get("n-pages")).to eq(2)
     expect(image.get("delay")).to eq([ described_class::FRAME_MS ] * 2)
-    # A row of WINDOW_X + 1 whole hexes, and WINDOW_Y rows either side of the middle one, and the caption.
+    # A row of 11 whole hexes, 5 rows either side of the middle one, and the caption.
     expect([ image.width, image.height ]).to eq([ 343, 330 ])
+  end
+
+  it "makes a smaller window as wide as the usual one, and a larger window wider" do
+    capture_turn(1, [ sect(1, 1, owner: 1).merge("des" => 4), sect(3, 1) ])
+
+    sizes, hexes = [ 2, 3, 5, 10 ].map do |size|
+      gif = described_class.render(game: game, centre_x: 1, centre_y: 1, turn_from: 1, turn_to: 1, size: size)
+      image = Vips::Image.new_from_buffer(gif, "").extract_band(0, n: 3)
+      middle = image.crop(0, (image.height - described_class::CAPTION_HEIGHT) / 2, image.width, 1)
+      drawn = (middle != described_class::BASE).bandor
+      [ [ image.width, image.height ], drawn.avg / 255 * image.width ]
+    end.transpose
+
+    expect(sizes.map(&:first)).to match([ be_within(1).of(343), be_within(1).of(343), 343, 655 ])
+    expect(sizes.map(&:last)).to all(be_between(300, 640))
+    # The two sectors take up as much of the width as the window's size says.
+    expect(hexes[0]).to be_within(6).of(hexes[2] * 11 / 5)
+    expect(hexes[3]).to be_within(3).of(hexes[2])
   end
 
   it "counts the turns in the caption, moving nothing but the number" do

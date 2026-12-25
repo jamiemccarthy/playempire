@@ -84,4 +84,12 @@ RSpec.describe WorldPicture, type: :service do
     expect(beyond.left).to be > center.left
     expect(beyond.top).to be > center.top
   end
+
+  it "keeps a country's name off the sector a window is around" do
+    world = (-6..6).flat_map { |y| (-12..12).filter_map { |x| sect(x, y, des: 5, owner: 1) if (x + y).even? } }
+    state = { "sect" => world, "nat" => [ nation(1, "Ruritania", xcap: 0, ycap: 0) ] }
+    name = described_class.new(state, around: [ 0, 0 ], size: 2, world: [ 64, 32 ]).names.sole
+
+    expect(name.top).not_to eq(0)
+  end
 end

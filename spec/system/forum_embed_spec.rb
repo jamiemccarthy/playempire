@@ -31,7 +31,7 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
   it "renders a finished game's sector embed on a public read, signed out" do
     capture_finished_world
     FactoryBot.create(:forum_post, thread: thread, author: author,
-                                   body: "the pivot was [[game:epic|sector:2,2@5]]")
+                                   body: "the pivot was [[game:epic|sector:2,2|turn:5]]")
 
     visit forum_category_thread_path(category, thread)
 
@@ -40,7 +40,7 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
     expect(page).to have_text("turn 5")
     expect(page).to have_css("figure.pe-embed .pe-world__sector[data-owner='1']")
     # The embed replaces the reference; the tag's own markup must not leak out.
-    expect(page).to have_no_text("[[game:epic|sector:2,2@5]]")
+    expect(page).to have_no_text("[[game:epic|sector:2,2|turn:5]]")
   end
 
   it "renders a sector over a range of turns as an image" do
@@ -48,12 +48,12 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
     slice = Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
     slice.attach_gif("gif-bytes")
     FactoryBot.create(:forum_post, thread: thread, author: author,
-                                   body: "watch [[game:epic|sector:2,2@5..5]]")
+                                   body: "watch [[game:epic|sector:2,2|turn:5..5]]")
 
     visit forum_category_thread_path(category, thread)
 
     img = page.find("img.pe-embed__animation", visible: :all)
-    expect(img["src"]).to match(%r{/games/epic/slices/\d+})
+    expect(img["src"]).to match(%r{/rails/active_storage/.+\.gif})
     expect(img["alt"]).to include("turns 5 to 5 around (2, 2)")
   end
 
@@ -63,7 +63,7 @@ RSpec.describe "Game-reference embeds render in a browser", type: :system do
     sign_in_as(author)
     visit forum_category_thread_path(category, thread)
     within(".pe-messages__compose") do
-      fill_in "Body", with: "our reply [[game:epic|sector:2,2@5]]"
+      fill_in "Body", with: "our reply [[game:epic|sector:2,2|turn:5]]"
       click_button "Post"
     end
 

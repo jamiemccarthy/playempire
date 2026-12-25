@@ -2422,6 +2422,18 @@ columns:
     comment:
   - *5
   - *15
+  - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
+    serial:
+    identity:
+    generated: ''
+    name: size
+    cast_type: *16
+    sql_type_metadata: *17
+    'null': false
+    default: '5'
+    default_function:
+    collation:
+    comment:
   solid_cable_messages:
   - !ruby/object:ActiveRecord::ConnectionAdapters::PostgreSQL::Column
     serial: true
@@ -4259,12 +4271,13 @@ indexes:
   slices:
   - !ruby/object:ActiveRecord::ConnectionAdapters::IndexDefinition
     table: slices
-    name: idx_on_game_id_centre_x_centre_y_turn_from_turn_to_3fdabe4dc9
+    name: index_slices_on_game_window_and_turns
     unique: true
     columns:
     - game_id
     - centre_x
     - centre_y
+    - size
     - turn_from
     - turn_to
     lengths: {}
@@ -4919,4 +4932,4 @@ indexes:
     nulls_not_distinct: false
     comment:
     valid: true
-version: 20261222140000
+version: 20261225120200

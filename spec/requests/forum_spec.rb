@@ -247,7 +247,7 @@ RSpec.describe "Forum", type: :request do
 
     # R-42
     it "renders a sector-window embed for a finished game, signed out" do
-      post_body = "the pivot was [[game:epic|sector:2,2@5]]"
+      post_body = "the pivot was [[game:epic|sector:2,2|turn:5]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
@@ -270,50 +270,53 @@ RSpec.describe "Forum", type: :request do
 
     # R-50
     it "keeps a reference inside a code span as literal text, not an embed" do
-      post_body = "write it like `[[game:epic|sector:2,2@5]]` to embed"
+      post_body = "write it like `[[game:epic|sector:2,2|turn:5]]` to embed"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
 
       # The backticked tag is the poster showing the syntax, not asking for an
       # embed, so it renders as a code span and no figure appears.
-      expect(response.body).to include("[[game:epic|sector:2,2@5]]")
+      expect(response.body).to include("[[game:epic|sector:2,2|turn:5]]")
       expect(response.body).to_not include("pe-embed")
     end
 
     # R-50
     it "keeps a reference inside a fenced code block as literal text" do
-      post_body = "```\n[[game:epic|sector:2,2@5]]\n```"
+      post_body = "```\n[[game:epic|sector:2,2|turn:5]]\n```"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
 
-      expect(response.body).to include("[[game:epic|sector:2,2@5]]")
+      expect(response.body).to include("[[game:epic|sector:2,2|turn:5]]")
       expect(response.body).to_not include("pe-embed")
     end
 
     # R-42
-    it "keeps a running game's embed hidden from a signed-in player" do
+    it "keeps a running game's reference as text for everyone, an admin included" do
       running = FactoryBot.create(:game, name: "live", status: "running")
       WorldSnapshot.capture!(
         game: running, turn: 1,
         tables: { "sect" => [ { "xloc" => 0, "yloc" => 0, "owner" => 1 } ],
                   "nat" => [], "ship" => [], "plane" => [], "land" => [], "nuke" => [] }
       )
-      FactoryBot.create(:forum_post, thread: thread, author: author,
-                                       body: "[[game:live|sector:0,0]]")
-      sign_in_as(player)
+      [ "sector:0,0", "sector:0,0|turn:1..1" ].each do |reference|
+        FactoryBot.create(:forum_post, thread: thread, author: author, body: "[[game:live|#{reference}]]")
+      end
 
-      get forum_category_thread_path(category, thread)
+      [ nil, player, FactoryBot.create(:user, :admin) ].each do |reader|
+        sign_in_as(reader) if reader
+        get forum_category_thread_path(category, thread)
 
-      # The reference stays textual; no embed leaks a running game.
-      expect(response.body).to include("[[game:live|sector:0,0]]")
-      expect(response.body).to_not include("pe-embed")
+        expect(response.body).to include("[[game:live|sector:0,0]]", "[[game:live|sector:0,0|turn:1..1]]")
+        expect(response.body).to_not include("pe-embed")
+      end
+      expect(Slice.count).to eq(0)
     end
 
     it "masks a replaceable word in the prose around an embed" do
       Word.create!(kind: :replaceable, word: "damn")
-      post_body = "really [[game:epic|sector:2,2@5]] damn now"
+      post_body = "really [[game:epic|sector:2,2|turn:5]] damn now"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       sign_in_as(author)
@@ -329,32 +332,30 @@ RSpec.describe "Forum", type: :request do
     it "renders a sector over a range of turns as an image once it is drawn" do
       slice = Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
       slice.attach_gif("gif-bytes")
-      post_body = "watch [[game:epic|sector:2,2@5..5]]"
+      post_body = "watch [[game:epic|sector:2,2|turn:5..5]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
 
-      expect(response.body).to include("/games/epic/slices/#{slice.id}")
+      expect(response.body).to include(slice.file.signed_id)
       expect(response.body).to include('class="pe-embed__animation"')
     end
 
-    it "links a finished game's animation straight to the public file, and a running game's to the gated one" do
+    it "links an animation straight to the public file" do
       allow(Rails.application.config.active_storage).to receive(:asset_host).and_return("https://assets.example.com")
-      running = FactoryBot.create(:game, status: "running")
-      public_one, private_one = [ finished_game, running ].map do |game|
-        Slice.create!(game: game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5).tap { |slice| slice.attach_gif("gif") }
-      end
-      controller = ApplicationController.new
-      controller.request = ActionDispatch::TestRequest.create
-      helper = controller.view_context
+      slice = Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
+      slice.attach_gif("gif")
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: "[[game:epic|sector:2,2|turn:5..5]]")
 
-      expect(helper.slice_image_url(public_one)).to match(%r{\Ahttps://assets\.example\.com/sector-animations/2/\w{28}\.gif\z})
-      expect(helper.slice_image_url(private_one)).to eq("/games/#{running.name}/slices/#{private_one.id}")
+      get forum_category_thread_path(category, thread)
+
+      expect(Capybara.string(response.body).find(".pe-embed__animation")["src"])
+        .to match(%r{\Ahttps://assets\.example\.com/sector-animations/3/\w{28}\.gif\z})
     end
 
     it "shows a preparing line for an animation that is not drawn yet" do
       Slice.create!(game: finished_game, centre_x: 2, centre_y: 2, turn_from: 5, turn_to: 5)
-      post_body = "watch [[game:epic|sector:2,2@5..5]]"
+      post_body = "watch [[game:epic|sector:2,2|turn:5..5]]"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
@@ -422,7 +423,7 @@ RSpec.describe "Forum", type: :request do
             "nuke"  => []
           }
         )
-        post_body = %(`x" onmouseover="alert(1) y`\n\n[[game:rogue|sector:2,2@5]])
+        post_body = %(`x" onmouseover="alert(1) y`\n\n[[game:rogue|sector:2,2|turn:5]])
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
@@ -439,7 +440,7 @@ RSpec.describe "Forum", type: :request do
     # appears in the rendered post. A poster who could write the placeholder
     # themselves could put an embed anywhere, including inside a link's href.
     it "leaves text shaped like an embed placeholder alone" do
-      post_body = "[[game:epic|sector:2,2@5]]\n\n[x](PEEMBEDTOKEN0X) and PEEMBEDTOKEN0X"
+      post_body = "[[game:epic|sector:2,2|turn:5]]\n\n[x](PEEMBEDTOKEN0X) and PEEMBEDTOKEN0X"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
@@ -458,13 +459,13 @@ RSpec.describe "Forum", type: :request do
       it "places code and embeds correctly after accented words" do
         # Five accented letters, two bytes each: enough extra bytes to shift a
         # position past the end of the short code span.
-        post_body = "Émile et Zoë ont pillé `Montréal à midi [[game:epic|sector:2,2@5]]` " \
-                    "[[game:epic|sector:2,2@5]]"
+        post_body = "Émile et Zoë ont pillé `Montréal à midi [[game:epic|sector:2,2|turn:5]]` " \
+                    "[[game:epic|sector:2,2|turn:5]]"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
 
-        expect(response.body).to include("<code>Montréal à midi [[game:epic|sector:2,2@5]]</code>")
+        expect(response.body).to include("<code>Montréal à midi [[game:epic|sector:2,2|turn:5]]</code>")
         expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
       end
 
@@ -473,12 +474,12 @@ RSpec.describe "Forum", type: :request do
         # extra bytes before the code span, more than the span's own length, so
         # mixing bytes and characters moves the reference out of the span in
         # either direction.
-        post_body = "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧 `[[game:epic|sector:2,2@5]]` [[game:epic|sector:2,2@5]]"
+        post_body = "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧 `[[game:epic|sector:2,2|turn:5]]` [[game:epic|sector:2,2|turn:5]]"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
 
-        expect(response.body).to include("<code>[[game:epic|sector:2,2@5]]</code>")
+        expect(response.body).to include("<code>[[game:epic|sector:2,2|turn:5]]</code>")
         expect(response.body.scan('<figure class="pe-embed"').size).to eq(1)
       end
     end
@@ -488,28 +489,28 @@ RSpec.describe "Forum", type: :request do
     # what Commonmarker actually renders.
     context "when deciding whether a reference is inside Markdown code" do
       it "keeps a reference inside a fenced block within a blockquote as literal text" do
-        post_body = "> ```\n> [[game:epic|sector:2,2@5]]\n> ```"
+        post_body = "> ```\n> [[game:epic|sector:2,2|turn:5]]\n> ```"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
 
-        expect(response.body).to include("[[game:epic|sector:2,2@5]]")
+        expect(response.body).to include("[[game:epic|sector:2,2|turn:5]]")
         expect(response.body).to_not include("pe-embed")
       end
 
       it "keeps a reference inside a code span that wraps onto a second line as literal text" do
-        post_body = "span ``a\nb [[game:epic|sector:2,2@5]]`` end"
+        post_body = "span ``a\nb [[game:epic|sector:2,2|turn:5]]`` end"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
 
-        expect(response.body).to include("<code>a b [[game:epic|sector:2,2@5]]</code>")
+        expect(response.body).to include("<code>a b [[game:epic|sector:2,2|turn:5]]</code>")
         expect(response.body).to_not include("pe-embed")
       end
 
       it "embeds a reference that follows a backslash-escaped backtick" do
         # \` is a literal backtick, so only `real` is code.
-        post_body = "\\`not code [[game:epic|sector:2,2@5]] `real`"
+        post_body = "\\`not code [[game:epic|sector:2,2|turn:5]] `real`"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
@@ -520,7 +521,7 @@ RSpec.describe "Forum", type: :request do
       it "embeds a reference between backtick runs of different lengths" do
         # A code span closes only on a run of exactly as many backticks as opened
         # it, so ``` ... `` is not code at all.
-        post_body = "see ```x [[game:epic|sector:2,2@5]] `` done"
+        post_body = "see ```x [[game:epic|sector:2,2|turn:5]] `` done"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
@@ -531,7 +532,7 @@ RSpec.describe "Forum", type: :request do
       it "embeds a reference in a list item's second paragraph, indented four spaces" do
         # The item's content starts two columns in, so four spaces is a
         # continuation paragraph inside the item, not an indented code block.
-        post_body = "- item\n\n    [[game:epic|sector:2,2@5]]"
+        post_body = "- item\n\n    [[game:epic|sector:2,2|turn:5]]"
         FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
         get forum_category_thread_path(category, thread)
@@ -545,24 +546,24 @@ RSpec.describe "Forum", type: :request do
       def embeds_and_text(body)
         FactoryBot.create(:forum_post, thread: thread, author: author, body: body)
         get forum_category_thread_path(category, thread)
-        [ response.body.scan('<figure class="pe-embed"').size, response.body.scan("[[game:epic|sector:2,2@5]]").size ]
+        [ response.body.scan('<figure class="pe-embed"').size, response.body.scan("[[game:epic|sector:2,2|turn:5]]").size ]
       end
 
       it "embeds the first and leaves the others as text, resolving only that one" do
         expect(GameReferenceResolver).to receive(:resolve).once.and_call_original
 
-        expect(embeds_and_text(([ "[[game:epic|sector:2,2@5]]" ] * 3).join(" "))).to eq([ 1, 2 ])
+        expect(embeds_and_text(([ "[[game:epic|sector:2,2|turn:5]]" ] * 3).join(" "))).to eq([ 1, 2 ])
       end
 
       it "leaves them all as text when the first can't be shown" do
         expect(GameReferenceResolver).to receive(:resolve).once.and_call_original
 
-        expect(embeds_and_text("[[game:nowhere|sector:2,2@5]] [[game:epic|sector:2,2@5]]")).to eq([ 0, 1 ])
+        expect(embeds_and_text("[[game:nowhere|sector:2,2|turn:5]] [[game:epic|sector:2,2|turn:5]]")).to eq([ 0, 1 ])
       end
 
       it "passes over one in code to embed the first that isn't" do
-        expect(embeds_and_text("`[[game:epic|sector:2,2@5]]` is [[game:epic|sector:2,2@5]]")).to eq([ 1, 1 ])
-        expect(response.body).to include("<code>[[game:epic|sector:2,2@5]]</code>")
+        expect(embeds_and_text("`[[game:epic|sector:2,2|turn:5]]` is [[game:epic|sector:2,2|turn:5]]")).to eq([ 1, 1 ])
+        expect(response.body).to include("<code>[[game:epic|sector:2,2|turn:5]]</code>")
       end
     end
 
@@ -586,12 +587,12 @@ RSpec.describe "Forum", type: :request do
     # it is not a reference, so it stays as the poster's text and its backtick
     # pairs up as ordinary Markdown.
     it "never puts an embed inside rendered code when a tag contains a backtick" do
-      post_body = "[[game:epic|sector:2`,2@5]] y `z [[game:epic|sector:2,2@5]]`"
+      post_body = "[[game:epic|sector:2`,2|turn:5]] y `z [[game:epic|sector:2,2|turn:5]]`"
       FactoryBot.create(:forum_post, thread: thread, author: author, body: post_body)
 
       get forum_category_thread_path(category, thread)
 
-      expect(response.body).to include("[[game:epic|sector:2<code>,2@5]] y </code>")
+      expect(response.body).to include("[[game:epic|sector:2<code>,2|turn:5]] y </code>")
       code_elements = response.body.scan(%r{<code>.*?</code>}m)
       expect(code_elements).to_not include(a_string_including("pe-embed"))
     end

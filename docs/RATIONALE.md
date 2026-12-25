@@ -234,7 +234,8 @@ C source (`~/Projects/empserver-docker`).
 - **Why:** the gateway already sees every line, so recording is one more field on a post it already makes. A capture per command would dwarf the game data. The journal skips keepalives, password-bearing commands, and answers to questions (which can be anything, including a telegram body or a password).
 
 ### D-36 History is admin-only while a game runs and public after — *Decided*
-- **Why:** a running game's snapshots or journal would show a player what opponents are doing and planning (G-2). One predicate, `Game#history_visible_to?`, serves every caller.
+- **Why:** a running game's snapshots or journal would show a player what opponents are doing and planning (G-2). One predicate, `Game#history_visible_to?`, serves every page of it.
+- **Decided by Jamie [D]:** a forum reference shows a finished game only, to admins as well. An admin has the timeline for a running game, and an animation's image is stored at a public address, so none is made while the game runs.
 
 ### D-37 Scrollback is one row per country — *Decided*
 - **Why:** a country is already the unique player-and-game pair, and stays the same across a rename. `recent` grows cheaply; a sweep gzips it into `archive` past `Scrollback::SWEEP_THRESHOLD`.
@@ -308,13 +309,15 @@ C source (`~/Projects/empserver-docker`).
 - **Blocking is the moderation between people; muting is not.** A block is placed by one player against another, works both ways and across games, and stops messages and hides forum posts between them. Pausing alerts (`pause_alerts`, the "Pause alerts" button) is a player's own setting that quiets the alerts for messages sent to them; it hides no one.
 
 ### D-42 The forum shares moderation and embeds pieces of finished games — *Decided*
-- **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or aren't visible to the reader, stay as text. Slices are rendered once in a job, keyed on (game, window, turns), and stored in R2, because rendering per page view would sink a small VM.
+- **Why:** one moderation implementation, two callers, so they can't drift. References that can't resolve, or whose game isn't finished, stay as text. Slices are rendered once in a job, keyed on (game, window, size, turns), and stored in R2, because rendering per page view would sink a small VM.
 - **Decided by Jamie [D]:** one kind, `sector`, for a still map and an animated one; the animation counts its turns, and the rest of the line stays put.
-- **Decided by Jamie [D]:** an animation covers at most 100 turns. The size of its picture was already fixed.
+- **Decided by Jamie [D]:** an animation covers at most 100 turns, a window has 2 to 10 rows each side of its center, and a game has at most 200 animations.
+- **Decided by Jamie [D]:** a reference's options are named, `|size:3|turn:15..35`, and say "turn", the word the timeline and the captions use.
 - **Why one reference per post:** resolving one rebuilds the game's whole world, about 55 ms at 128×128 (2026-12-24), and a thread shows every post at once. Trying only the first, even when it can't be shown, is what bounds the work.
 - **Why animations have a worker of their own:** a snapshot can only be taken of the current turn, so a queue blocked while a turn passes loses that turn for good. Solid Queue can't be told "every queue but this one", so `config/queue.yml` names them all and a spec checks the list (R-180). The worker is another process, which also keeps the drawing from slowing the other jobs' threads.
-- **Evidence:** drawing 100 turns of a 128×128 world took 9 seconds on a development Mac and made a 3.5 MB file, with every sector in view changing every turn (2026-12-24). A real game changes far less.
-- **Known gap:** a thread's page still rebuilds one world per post (#130), and nothing limits how many different animations a game can collect (#131).
+- **Evidence:** drawing 100 turns of a 128×128 world took 9 seconds on a development Mac and made a 3.5 MB file, with every sector in view changing every turn (2026-12-24). At size 10 the same took 34 seconds, 13 MB and about 125 MB of memory (2026-12-25). A real game changes far less.
+- **Accepted cost:** anyone who can post can use up a game's 200 animations, and then nobody can add one.
+- **Known gap:** a thread's page still rebuilds one world per post (#130).
 - **Why the caption is part of the image:** a page can't tell which frame a GIF is on, so text beside it couldn't keep in step.
 - **Why the file's name ends in `.gif`:** Cloudflare decides what to cache by the extension in the address, not by the type of the file (its Default Cache Behavior page, 2026-12-24). A file at the assets domain without one was fetched from R2 every time.
 - **Not cached by Cloudflare:** a still map, which is drawn into the forum page itself so that its sectors can be pointed at.
@@ -556,7 +559,7 @@ finishes, and its history becomes public.
 | Reading another country's password through deity output | output of password-bearing `edit` discarded; `passwd` removed in the decoder; journal and trace exclude or redact | R-6, R-7, R-14, R-37, R-78 |
 | Making the gateway write files, run commands or read files | redirection refused at a command prompt; redirect, pipe and execute requests refused | R-4 |
 | Locking a country out by renaming it in Empire | `change` intercepted; renames only through Rails | R-5, R-25, R-26 |
-| Seeing opponents through history or embeds during a game | one history predicate, 404 otherwise | R-42 |
+| Seeing opponents through history or embeds during a game | one history predicate, 404 otherwise; forum references show finished games only | R-42, R-50 |
 | Seeing deity data in a player view | player views use the player's own session; deity endpoints refuse non-deity sessions | R-79 |
 | Two players grabbing the same country | `FOR UPDATE SKIP LOCKED` | R-25 |
 | Spamming someone with relation-change notices | `declare` rate-limited; alerts can be paused | R-38, R-39, R-34 |

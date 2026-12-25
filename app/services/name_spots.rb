@@ -22,8 +22,10 @@ class NameSpots
 
   NEIGHBORS = [ [ -2, 0 ], [ 2, 0 ], [ -1, -1 ], [ 1, -1 ], [ -1, 1 ], [ 1, 1 ] ].freeze
 
-  # `sectors` are a WorldPicture's.
-  def initialize(sectors)
+  # `sectors` are a WorldPicture's. `clear` is a place no name covers unless it
+  # has nowhere else to go: the center of a window, the sector it is there to show.
+  def initialize(sectors, clear: nil)
+    @clear = clear
     @sea = sectors.to_h { |sector| [ place(sector.left, sector.top), sector.sea ] }
     @spots = {}
   end
@@ -47,12 +49,17 @@ class NameSpots
     # the hexes of the row it is in, these many columns away.
     touched = (0..(reach / WorldPicture::STEP_X + 1).ceil - 1).step(2).flat_map { |columns| [ columns, -columns ] }.uniq
     inside = parts.filter_map { |place, part| place if part == parts[capital] }
+    inside = inside.reject { |place| covers_clear?(place, touched) }.presence || inside
     fitting = inside.select { |place| fits?(place, reach, touched, parts[capital]) }
 
     (fitting.presence || inside).min_by do |column, row|
       [ touched.count { |across| @sea[[ column + across, row ]] == false },
         Math.hypot((column - capital.first) * WorldPicture::STEP_X, (row - capital.last) * WorldPicture::STEP_Y) ]
     end
+  end
+
+  def covers_clear?((column, row), touched)
+    @clear.present? && row == @clear.last && touched.include?(@clear.first - column)
   end
 
   # Whether the name stays on the map, and in its own part of it.

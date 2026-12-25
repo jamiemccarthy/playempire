@@ -1623,7 +1623,8 @@ textarea {
   cursor: default;
   user-select: none;
 
-  .pe-world--window & { min-width: 0; max-width: 26rem; }
+  // Up to the usual size (5) a window is this wide, and a larger one wider.
+  .pe-world--window & { min-width: 0; max-width: calc(26rem * max(1, var(--pe-window-size) / 5)); }
 }
 
 .pe-world__sector {

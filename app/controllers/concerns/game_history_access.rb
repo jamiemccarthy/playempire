@@ -1,5 +1,6 @@
 # Ownership rule for a game's history — the world snapshots, the command
-# journal's timeline, slices and forum embeds (D-36).
+# journal's timeline and the replay (D-36). Forum embeds show only finished games,
+# to admins too (GameReferenceResolver).
 #
 # During a running game only admins may inspect a game's history: a player
 # must not be able to read what their opponents are doing. After the game is

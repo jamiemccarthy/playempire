@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_120200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -387,7 +387,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.integer "turn_to", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["game_id", "centre_x", "centre_y", "turn_from", "turn_to"], name: "idx_on_game_id_centre_x_centre_y_turn_from_turn_to_3fdabe4dc9", unique: true
+    t.integer "size", default: 5, null: false
+    t.index ["game_id", "centre_x", "centre_y", "size", "turn_from", "turn_to"], name: "index_slices_on_game_window_and_turns", unique: true
   end
 
   create_table "solid_cable_messages", force: :cascade do |t|

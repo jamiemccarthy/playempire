@@ -15,7 +15,7 @@ class SliceRenderJob < ApplicationJob
 
     gif = SliceRenderer.render(
       game: slice.game,
-      centre_x: slice.centre_x, centre_y: slice.centre_y,
+      centre_x: slice.centre_x, centre_y: slice.centre_y, size: slice.size,
       turn_from: slice.turn_from, turn_to: slice.turn_to
     )
     slice.attach_gif(gif)

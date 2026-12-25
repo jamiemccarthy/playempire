@@ -75,6 +75,20 @@ RSpec.describe NameSpots, type: :service do
     expect(column).to be_between(3, 5)
   end
 
+  it "keeps off a place that has to stay clear, even where that is the best spot" do
+    usual = spot(island, "Freedonia", 10, 2)
+    capital = island.find { |sector| [ sector.x, sector.y ] == [ 10, 2 ] }
+    moved = place(described_class.new(island, clear: usual).spot("Freedonia", capital.left, capital.top))
+
+    expect(touched("Freedonia", moved)).not_to include(usual)
+  end
+
+  it "covers a place that has to stay clear when the map has no room beside it" do
+    row = sectors("#...")
+
+    expect(place(described_class.new(row, clear: [ 2, 0 ]).spot("Ruritania", 0, 0)).last).to eq(0)
+  end
+
   it "counts a bridge as the sea it stands on, so building one moves nothing" do
     sect = island.map { |sector| { "xloc" => sector.x, "yloc" => sector.y, "des" => sector.sea ? 0 : 4, "elev" => sector.sea ? -20 : 20 } }
     before = WorldPicture.new({ "sect" => sect }).sectors
