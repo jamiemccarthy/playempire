@@ -57,11 +57,11 @@ module ForumHelper
     html.html_safe
   end
 
-  # A post's Markdown as sanitized HTML, with no embed.
+  # A post's Markdown as sanitized HTML, with no embed. Serious words are masked
+  # even when `mask_words` is false.
   def forum_html(source, mask_words:)
-    source = Masking.mask(source, mask_words: mask_words) if mask_words
     sanitize(
-      Commonmarker.to_html(source, options: MARKDOWN_OPTIONS),
+      Commonmarker.to_html(Masking.mask(source, mask_words: mask_words), options: MARKDOWN_OPTIONS),
       tags: %w[p br strong em del a ul ol li code pre blockquote h1 h2 h3 hr],
       attributes: %w[href title]
     )

@@ -212,6 +212,19 @@ RSpec.describe "Forum", type: :request do
       expect(ForumPost.last.body).to eq("really damn now")
     end
 
+    it "masks only the serious words for a reader with the mask off" do
+      Word.create!(kind: :replaceable, word: "damn")
+      Word.create!(kind: :serious, word: "bastard")
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: "that damn bastard won")
+      author.update!(mask_language: false)
+
+      sign_in_as(author)
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("that damn XXXXXXX won")
+      expect(response.body).to_not include("bastard")
+    end
+
     it "hides a blocked author's posts from the reader" do
       blocker = FactoryBot.create(:user)
       Block.place(blocker, author)
