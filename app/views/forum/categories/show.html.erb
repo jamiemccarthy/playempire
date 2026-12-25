@@ -17,7 +17,7 @@
       <% @threads.each do |thread| %>
         <li class="pe-games__game">
           <h3 class="pe-games__name">
-            <%= link_to thread.title, forum_category_thread_path(@category, thread), class: "pe-link-nav" %>
+            <%= link_to mask_for_reader(thread.title), forum_category_thread_path(@category, thread), class: "pe-link-nav" %>
           </h3>
           <p class="pe-games__detail">
             <%= forum_author_name(thread.author) %> · <%= thread.posts.size %> posts

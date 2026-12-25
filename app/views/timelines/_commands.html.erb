@@ -9,7 +9,7 @@
       <% chapter[:commands].each do |c| %>
         <li>
           <span class="pe-label"><%= c[:country] %></span>
-          <code><%= c[:command] %></code>
+          <code><%= mask_for_reader(c[:command]) %></code>
           <%= local_time_tag(c[:issued_at], format: :time) %>
         </li>
       <% end %>

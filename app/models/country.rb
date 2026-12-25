@@ -34,6 +34,9 @@ class Country < ApplicationRecord
   validates :empire_password, presence: true
   validates :user_id, uniqueness: { scope: :game_id }, allow_nil: true
   validate :name_is_not_the_deitys
+  # Only for a name a player is taking: an unclaimed country's is a placeholder,
+  # and a word listed later doesn't stop a country that has it from being saved.
+  validate :name_is_not_listed, if: -> { claimed? && will_save_change_to_name? }
 
   before_validation :assign_empire_password, on: :create
 
@@ -101,5 +104,11 @@ class Country < ApplicationRecord
   # names differ only in case would be a needless way to confuse a player.
   def name_is_not_the_deitys
     errors.add(:name, "is reserved") if name.present? && name.casecmp?(Game::DEITY_NAME)
+  end
+
+  # Empire stores the name and shows it to every player, so it can't be masked
+  # for each reader and is refused instead, as a ship's name is (D-41).
+  def name_is_not_listed
+    errors.add(:name, "is not allowed. Choose a different one.") if Masking.listed_prefix?(name)
   end
 end

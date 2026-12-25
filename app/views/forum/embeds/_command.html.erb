@@ -9,10 +9,10 @@
     command <%= payload[:command].sequence %> ·
     turn <%= payload[:command].turn %>
   </figcaption>
-  <pre class="pe-embed__command"><code><%= payload[:command].command %></code></pre>
+  <pre class="pe-embed__command"><code><%= mask_for_reader(payload[:command].command) %></code></pre>
   <% output = payload[:command].parsed_output %>
   <% text = output.is_a?(Array) ? output.filter_map { |line| line.is_a?(Hash) ? line["runs"]&.map { |r| r["text"] }&.join : line }.join("\n") : output.to_s %>
   <% unless text.strip.empty? %>
-    <pre class="pe-embed__output"><%= text %></pre>
+    <pre class="pe-embed__output"><%= mask_for_reader(text) %></pre>
   <% end %>
 </figure>

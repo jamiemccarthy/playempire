@@ -89,7 +89,7 @@
               <p class="pe-messages__from">
                 From <%= delivery.message.sender&.name %>
               </p>
-              <p class="pe-messages__body"><%= Masking.mask(delivery.message.body, mask_words: current_user.mask_language?) %></p>
+              <p class="pe-messages__body"><%= mask_for_reader(delivery.message.body) %></p>
             </article>
           <% end %>
         <% else %>
@@ -123,7 +123,7 @@
                   To <%= message.addressed_to.any? ? message.addressed_to.to_sentence : "a country" %>
                 <% end %>
               </p>
-              <p class="pe-messages__body"><%= Masking.mask(message.body, mask_words: current_user.mask_language?) %></p>
+              <p class="pe-messages__body"><%= mask_for_reader(message.body) %></p>
             </article>
           <% end %>
         <% else %>

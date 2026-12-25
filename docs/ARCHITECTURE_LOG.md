@@ -12,6 +12,14 @@ current should cite them.
 
 ---
 
+### 2026-12-25 — The word lists cover everything a player types
+They applied to messages, forum posts, a creator's reason for ending a game, and
+ship, game and display names. Thread titles and typed commands are now masked
+where others see them and have their serious words recorded, and a country name
+with a listed word is refused when it is reserved, claimed or renamed (D-41,
+R-24, R-47). A forum post used to show serious words to a reader with the mask
+off.
+
 ### 2026-12-25 — Forum references name their options, take a size, and show finished games only
 `[[game:NAME|sector:X,Y@A..B]]` is now `[[game:NAME|sector:X,Y|turn:A..B]]`, for
 units and commands too, and a post with the old form shows it as text. `size:N`

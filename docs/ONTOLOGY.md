@@ -240,9 +240,9 @@ the look it was drawn in. A post asks for one with a `sector` reference.
 | MessageDelivery | `message_id`, `recipient_id` (Country), `read_at` | one per recipient, created at send time, never added or removed afterwards |
 | Block | `blocker_id`, `blocked_id` (User) | either direction blocks both ways; global across games |
 | Report | `reporter_id`, `reportable` (Message or ForumPost), `game_id` (nullable), `body`, `sender_name`, `resolved_at` | body and sender copied at report time |
-| SeriousMatch | `recordable` (Message or ForumPost), `game_id` (nullable), `word`, `resolved_at` | one per distinct serious word in a body |
+| SeriousMatch | `recordable` (Message, Command, ForumThread or ForumPost), `game_id` (nullable), `word`, `resolved_at` | one per distinct serious word in the text |
 | Word | `kind` (`replaceable`, `serious`), `word` | edited by an admin in the console; starts empty |
-| ForumCategory, ForumThread, ForumPost | name; title, author, category; body, author, thread | posts record serious matches like messages |
+| ForumCategory, ForumThread, ForumPost | name; title, author, category; body, author, thread | titles and posts record serious matches like messages |
 
 ### 1.10 Setup-only state
 
@@ -381,6 +381,17 @@ is never run on a timer.
 |---|---|---|---|
 | replaceable | yes, with Xs of the same length | per reader (`mask_language`) | no |
 | serious | yes, always | no | a `SeriousMatch` per distinct word, in the same transaction as the text |
+
+They apply to everything a player types that someone else can see (D-41):
+
+| Text | What happens |
+|---|---|
+| message, forum post, thread title, typed command and what it printed (in the replay and in a forum embed) | masked for each reader (**mask**) |
+| message, forum post, thread title, typed command | serious words recorded (**record serious match**) |
+| display name, game name, country name, ship name | refused if any word of it begins with a word on either list |
+| a creator's reason for ending their game | refused if either list would mask it |
+
+A player's own transcript and command history show what they typed as it is.
 
 ### 3.5 Game references (forum)
 
@@ -864,7 +875,7 @@ refreshes itself every 10 seconds, at most 3 times, until this job has run
 refuse unless set_up; refuse if the user already has a country here
 in a transaction:
   country = lowest-numbered unclaimed, FOR UPDATE SKIP LOCKED   # two claimers get two countries
-  validate the name locally
+  validate the name locally   # a listed word is refused here, and when reserving or renaming (R-24)
   deity: edit c <n> n <name>; Empire's reason (text before its Usage line) → NameRejected
   log in under the new name
   write user, name, claimed_at
@@ -1153,11 +1164,13 @@ can't block yourself.
 **report** — *Serves: G-6.* Copy body, author name and game into a `Report`.
 Nothing is deleted or hidden because of a report.
 
-**mask** — *Serves: G-6.* `Masking.mask(text, mask_words:)` at render; see
-the moderation lists table.
+**mask** — *Serves: G-6.* `Masking.mask(text, mask_words:)` at render, through
+`mask_for_reader`, which takes the reader's switch, or on for someone signed
+out; see the moderation lists table.
 
-**record serious match** — *Serves: G-6.* After a Message or ForumPost is
-created, one `SeriousMatch` per distinct serious word in its body.
+**record serious match** — *Serves: G-6.* After a Message, Command, ForumThread
+or ForumPost is created, one `SeriousMatch` per distinct serious word in its
+body, its command line or its title.
 
 **resolve moderation item** — *Serves: G-6.* An admin stamps `resolved_at` on
 a report or serious match. Nothing is deleted.

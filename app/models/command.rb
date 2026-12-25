@@ -15,6 +15,8 @@ require "json"
 # game turn at ingest, stamped from the Game row; `kind` distinguishes a command
 # forwarded to Empire from one the gateway intercepted and answered itself.
 class Command < ApplicationRecord
+  include RecordsSeriousMatches
+
   # How many of a country's most recent command lines the play page embeds for
   # the command field's up/down history.
   HISTORY_LIMIT = 100
@@ -28,6 +30,8 @@ class Command < ApplicationRecord
 
   belongs_to :game
   belongs_to :country
+  # Deleted with the game, which has them all, rather than command by command.
+  has_many :serious_matches, as: :recordable
 
   validates :sequence, presence: true, uniqueness: { scope: %i[game country] }
   validates :issued_at, presence: true
@@ -68,6 +72,9 @@ class Command < ApplicationRecord
     word = line.to_s.strip.split(/\s+/).first.to_s.downcase
     word.length >= EmpireCommands::PrefixResolver.minimum_abbreviation(BUDGET) && BUDGET.start_with?(word)
   end
+
+  def moderated_text = command
+  def moderation_author_name = country&.name.to_s
 
   # The output as Empire printed it, one line per row, without highlighting.
   def output_text

@@ -60,7 +60,7 @@
               <% if match.resolved_at %><span class="pe-text-secondary">· resolved <%= local_time_tag(match.resolved_at) %></span><% end %>
             </p>
             <% if match.recordable %>
-              <p class="pe-moderation__body"><%= match.recordable.body %></p>
+              <p class="pe-moderation__body"><%= match.recordable.moderated_text %></p>
             <% end %>
           </article>
         <% end %>

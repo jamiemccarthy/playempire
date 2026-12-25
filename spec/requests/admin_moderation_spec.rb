@@ -68,6 +68,19 @@ RSpec.describe "Admin moderation queue", type: :request do
       expect(response.body).to include("bastard", "that bastard won", "Forum post")
     end
 
+    it "shows what was typed when the word is in a thread's title or a command" do
+      Word.create!(kind: :serious, word: "bastard")
+      FactoryBot.create(:forum_thread, title: "That bastard won")
+      country = FactoryBot.create(:country, game: game, name: "Freedonia")
+      Command.create!(game: game, country: country, sequence: 1, issued_at: Time.current, command: "bastard 5",
+                      output: Command.gzip("[]"))
+      sign_in_as(admin)
+
+      get admin_moderation_path
+
+      expect(response.body).to include("That bastard won", "Forum thread", "bastard 5", "Freedonia", "Command")
+    end
+
     it "returns 404 for a signed-in non-admin" do
       sign_in_as(non_admin)
 

@@ -1,4 +1,11 @@
 module ApplicationHelper
+  # Text a player typed, as this reader sees it (D-41): serious words are always
+  # masked, and replaceable ones unless the reader has switched that off. For
+  # every place that shows one person's words to another.
+  def mask_for_reader(text) = Masking.mask(text, mask_words: mask_words?)
+
+  def mask_words? = current_user ? current_user.mask_language? : true
+
   # The time in the viewer's zone (local_time_tag) plus Rails' own relative
   # phrase (relative_time_in_words), so the wording stays the framework's:
   # "Sep 26, 2026, 1:51 AM EDT (about 14 hours ago)". Rails renders the hour

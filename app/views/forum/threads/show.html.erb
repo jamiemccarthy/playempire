@@ -1,4 +1,4 @@
-<% content_for :title, "#{@thread.title} — Forum — Play Empire" %>
+<% content_for :title, "#{mask_for_reader(@thread.title)} — Forum — Play Empire" %>
 
 <div class="pe-page">
   <%= render "shared/masthead" %>
@@ -8,7 +8,7 @@
       <%= link_to "Forum", forum_categories_path, class: "pe-link-nav" %>
       · <%= link_to @category.name, forum_category_path(@category), class: "pe-link-nav" %>
     </p>
-    <h1><%= @thread.title %></h1>
+    <h1><%= mask_for_reader(@thread.title) %></h1>
 
     <% @posts.each do |post| %>
       <article class="pe-messages__item">
@@ -16,7 +16,7 @@
           <span class="pe-label"><%= forum_author_name(post.author) %></span>
           <span class="pe-text-secondary"><%= local_time_tag(post.created_at) %></span>
         </header>
-        <div class="pe-messages__body"><%= forum_markdown(post.body, mask_words: @mask_words) %></div>
+        <div class="pe-messages__body"><%= forum_markdown(post.body, mask_words: mask_words?) %></div>
       </article>
     <% end %>
     <% if @posts.empty? %>

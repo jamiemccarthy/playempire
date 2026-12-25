@@ -39,6 +39,16 @@ RSpec.describe GameReservation, type: :model do
       expect(reservation.errors[:country_name]).to include("is reserved")
     end
 
+    it "rejects a name with a word that begins with a listed one, and can still be cancelled if it is listed later" do
+      kept = GameReservation.create!(game: game, user: user, country_name: "New Darnia")
+      Word.create!(kind: :replaceable, word: "darn")
+      reservation = GameReservation.new(game: game, user: FactoryBot.create(:user), country_name: "Old Darnland")
+
+      expect(reservation).not_to be_valid
+      expect(reservation.errors[:country_name]).to eq([ "is not allowed. Choose a different one." ])
+      expect { kept.cancel! }.to change(kept, :active?).to(false)
+    end
+
     it "rejects a name already used by a country in the same game" do
       FactoryBot.create(:country, game: game, name: "Freedonia", number: 1)
       reservation = GameReservation.new(game: game, user: user, country_name: "Freedonia")

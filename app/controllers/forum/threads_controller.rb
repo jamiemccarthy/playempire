@@ -56,7 +56,6 @@ module Forum
       # author does not see their posts. The thread itself stays, with the
       # poster's words hidden from that reader only.
       @posts = @posts.reject { |post| current_user.blocked_with?(post.author) } if current_user
-      @mask_words = current_user ? current_user.mask_language? : true
       # A separate object, not `@thread.posts.new`: that would add an unsaved
       # post to the same association @posts iterates.
       @post = ForumPost.new(thread: @thread)

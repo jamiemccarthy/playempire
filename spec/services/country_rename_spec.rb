@@ -70,6 +70,13 @@ RSpec.describe CountryRename, type: :service do
   end
 
   describe "when it will not go through" do
+    it "refuses a name on the word lists, sending nothing to the server" do
+      Word.create!(kind: :replaceable, word: "darn")
+
+      expect { rename(name: "Darnland") }.to raise_error(described_class::NameRejected, /not allowed/)
+      expect(sent).to be_empty
+    end
+
     it "refuses a name too long for Empire's 20-character field" do
       expect { rename(name: "A" * 20) }
         .to raise_error(described_class::NameRejected, /too long/)

@@ -129,6 +129,13 @@ RSpec.describe CountryClaim, type: :service do
         .to raise_error(described_class::NameRejected, /too long/)
     end
 
+    it "refuses a name on the word lists, sending nothing to the server" do
+      Word.create!(kind: :replaceable, word: "darn")
+
+      expect { claim(name: "Darnland") }.to raise_error(described_class::NameRejected, /not allowed/)
+      expect(sent).to be_empty
+    end
+
     it "sends nothing to the server when the name fails on this side" do
       expect { claim(name: "Free-donia") }.to raise_error(described_class::NameRejected)
 

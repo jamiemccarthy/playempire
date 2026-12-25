@@ -67,6 +67,22 @@ RSpec.describe "Timelines", type: :request do
     end
   end
 
+  # R-47
+  it "masks listed words in the commands, replaceable ones only while the reader's mask is on" do
+    game = finished_game_with_history
+    Word.create!(kind: :replaceable, word: "damn")
+    Word.create!(kind: :serious, word: "bastard")
+    Command.last.update!(command: "damn bastard")
+
+    get game_timeline_path(game)
+    expect(Capybara.string(response.body)).to have_css("code", exact_text: "XXXX XXXXXXX")
+
+    player.update!(mask_language: false)
+    sign_in_as(player)
+    get game_timeline_path(game)
+    expect(Capybara.string(response.body)).to have_css("code", exact_text: "damn XXXXXXX")
+  end
+
   describe "the replay page" do
     it "defaults to the latest turn" do
       game = finished_game_with_history

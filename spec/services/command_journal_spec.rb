@@ -22,6 +22,17 @@ RSpec.describe CommandJournal, type: :service do
     expect(record.parsed_output).to eq(JSON.parse(JSON.generate(output)))
   end
 
+  it "records each serious word in the command for moderation, and none for other words" do
+    Word.create!(kind: :serious, word: "bastard")
+    Word.create!(kind: :replaceable, word: "damn")
+    record = described_class.record(
+      game: game, country: country, sequence: 1, issued_at: issued_at,
+      command: "tele Sylvania damn bastard", output: output, intercepted: true
+    )
+
+    expect(SeriousMatch.all.map { |match| [ match.recordable, match.word, match.game ] }).to eq([ [ record, "bastard", game ] ])
+  end
+
   it "marks a command the gateway intercepted rather than forwarded" do
     record = described_class.record(
       game: game, country: country, sequence: 1,

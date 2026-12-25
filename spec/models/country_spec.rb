@@ -48,6 +48,30 @@ RSpec.describe Country, type: :model do
   end
 
   # R-24
+  describe "a name with a word that begins with a listed one" do
+    let(:player) { FactoryBot.create(:user) }
+
+    before { Word.create!(kind: :serious, word: "darn") }
+
+    it "is refused for a player's country, whichever word it is and whatever follows" do
+      [ "Darn", "Old Darnland" ].each do |name|
+        country = FactoryBot.build(:country, name: name, user: player)
+
+        expect(country).not_to be_valid
+        expect(country.errors[:name]).to eq([ "is not allowed. Choose a different one." ])
+      end
+      expect(FactoryBot.build(:country, name: "Mydarnland", user: player)).to be_valid
+    end
+
+    it "doesn't stop a country that already had it from being saved" do
+      country = FactoryBot.create(:country, name: "Gosh")
+      Word.create!(kind: :replaceable, word: "gosh")
+
+      expect { country.reload.rotate_empire_password! }.to change { country.reload.empire_password }
+    end
+  end
+
+  # R-24
   describe "the country number" do
     it "has to be unique within a game" do
       game = FactoryBot.create(:game)

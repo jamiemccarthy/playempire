@@ -225,6 +225,34 @@ RSpec.describe "Forum", type: :request do
       expect(response.body).to_not include("bastard")
     end
 
+    it "masks a thread's title in its page, the browser tab and the category's list" do
+      Word.create!(kind: :replaceable, word: "damn")
+      Word.create!(kind: :serious, word: "bastard")
+      titled = FactoryBot.create(:forum_thread, category: category, author: author, title: "That damn bastard")
+      author.update!(mask_language: false)
+
+      [ [ "That XXXX XXXXXXX", nil ], [ "That damn XXXXXXX", author ] ].each do |shown, reader|
+        sign_in_as(reader) if reader
+        get forum_category_thread_path(category, titled)
+        expect(Capybara.string(response.body)).to have_css("h1", exact_text: shown)
+        expect(response.body).to include("<title>#{shown} — Forum")
+        get forum_category_path(category)
+        expect(Capybara.string(response.body)).to have_link(shown, exact: true)
+      end
+    end
+
+    it "records a serious word in a thread's title for the admin queue" do
+      Word.create!(kind: :serious, word: "bastard")
+      sign_in_as(author)
+
+      expect {
+        post forum_category_threads_path(category),
+             params: { forum_thread: { title: "That bastard", body: "won" } }
+      }.to change(SeriousMatch, :count).by(1)
+
+      expect(SeriousMatch.last).to have_attributes(recordable: ForumThread.last, word: "bastard", game: nil)
+    end
+
     it "hides a blocked author's posts from the reader" do
       blocker = FactoryBot.create(:user)
       Block.place(blocker, author)
@@ -663,6 +691,22 @@ RSpec.describe "Forum", type: :request do
       get forum_category_thread_path(category, thread)
 
       expect(response.body).to include("<code>census</code>")
+    end
+
+    # R-47
+    it "masks listed words in an embedded command and what it printed" do
+      Word.create!(kind: :serious, word: "bastard")
+      country = FactoryBot.create(:country, game: finished_game, name: "Freedonia")
+      Command.create!(
+        game: finished_game, country: country, sequence: 1, issued_at: Time.current, turn: 5, command: "bastard 5",
+        output: Command.gzip(JSON.generate([ { kind: "data", runs: [ { text: "bastard is not a command" } ] } ]))
+      )
+      FactoryBot.create(:forum_post, thread: thread, author: author, body: "[[game:epic|command:Freedonia:1]]")
+
+      get forum_category_thread_path(category, thread)
+
+      expect(response.body).to include("XXXXXXX 5", "XXXXXXX is not a command")
+      expect(response.body).to_not include("bastard")
     end
 
     # References are swapped out before rendering, so a reference must never

@@ -10,6 +10,8 @@ class GameReservation < ApplicationRecord
                            format: { with: NameFormat::PATTERN, message: NameFormat::MESSAGE }
 
   validate :country_name_is_not_the_deitys
+  # Not when it is unchanged, so a word listed later doesn't stop a cancellation.
+  validate :country_name_is_not_listed, if: :will_save_change_to_country_name?
   validate :country_name_is_unique_in_game
   validate :one_active_reservation_per_user
 
@@ -29,6 +31,10 @@ class GameReservation < ApplicationRecord
     if country_name.present? && country_name.casecmp?(Game::DEITY_NAME)
       errors.add(:country_name, "is reserved")
     end
+  end
+
+  def country_name_is_not_listed
+    errors.add(:country_name, "is not allowed. Choose a different one.") if Masking.listed_prefix?(country_name)
   end
 
   # Empire's own uniqueness check spans every country including the deity,
