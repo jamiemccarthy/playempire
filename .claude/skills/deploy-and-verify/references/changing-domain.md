@@ -37,7 +37,8 @@ cutover itself to one commit:
 - **DNS:** DNSSEC and nameservers at the registrar; a new Cloudflare zone.
 - **Mail:** the mail provider's domain authentication; Cloudflare Email
   Routing, if the old domain receives mail.
-- **Files:** the R2 custom domain and its CORS policy.
+- **Files:** the R2 custom domain, its CORS policy, and the Cloudflare rule that
+  names the assets hostname.
 - **reCAPTCHA:** the site key's domain list. This is the one most likely to be
   forgotten. reCAPTCHA v3 rejects tokens from an unlisted domain, and
   `RecaptchaVerifier` fails closed, so signup and sign-in refuse everyone on

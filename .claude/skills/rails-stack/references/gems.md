@@ -27,7 +27,9 @@ bundle update <gem> --cooldown 0 --conservative
 
 Use the escape hatch *only* after vetting the patch release notes /
 diff — the cooldown exists for a reason and routinely bypassing it
-defeats the protection.
+defeats the protection. The user decides each time;
+`references/security-updates.md` § "When the cooldown blocks the fix" says what
+to find out for them first.
 
 ## After a gem's major version changes
 
@@ -107,71 +109,6 @@ except `SolidQueue::Batch.enqueue`, which raises
 `SolidQueue::Batch::PendingMigrations`. A fork created on 1.7 or later already
 has them, because `db/queue_schema.rb` includes them and goes into the
 collapsed install migration.
-
-## Security updates from Dependabot
-
-The GitHub repo has Dependabot alerts and security updates turned on
-(checked 2026-10-04 with `gh api repos/{owner}/{repo}/vulnerability-alerts`,
-which answers 204, and `.../automated-security-fixes`). Whether malware alerts
-and grouping are also on is shown at the repo's Settings → Advanced Security.
-There is deliberately **no** `.github/dependabot.yml`: that file only
-configures *version* updates, a PR for every new release, and routine upgrades
-here are done by hand when wanted.
-
-So every Dependabot PR is a security fix. With grouping on, there is one PR per
-package type — one for gems, one for GitHub Actions — covering every vulnerable
-package at once.
-
-**When one arrives:**
-
-1. Let CI run on it. A red PR is not safe to merge because it is a security
-   fix.
-2. Read the diff: `gh pr diff <number>`. A gem PR should change only
-   `Gemfile.lock`; an Actions PR only files under `.github/workflows/`.
-   Anything else is a reason to stop and look.
-3. If the PR moves a gem across a major version, do the matching check in
-   § "After a gem's major version changes" above.
-4. Merge it. Merging to `main` deploys, so the user merges, not Claude.
-   Claude can check the diff and CI results and report back.
-
-**The "compatibility N%" badge on the PR is not about this repo.** It is the
-share of CI runs that passed in *other* public repositories that made the same
-version bump, and it often rests on a handful of runs (the badge doesn't say
-how many). Judge the PR by this repo's own CI and the gem's changelog. A low
-score is a reason to read the changelog, not a reason to hold a security
-update. (GitHub Docs, "About Dependabot security updates" § compatibility
-scores, checked 2026-11-13.)
-
-GitHub closes the PR by itself if the same update lands another way (for
-example a `bundle update --conservative <gem>` committed by hand).
-
-**The cooldown does not protect these PRs.** Dependabot resolves versions with
-its own Bundler, which is not expected to apply this Gemfile's `cooldown: 3`, so
-its PR can lock a version published hours ago. That is exactly the situation
-the cooldown's escape hatch above describes: read the release notes and the
-upstream diff before merging a version less than 3 days old. If CI or a local
-`bundle install` then refuses the version because of the cooldown, that is
-the same escape hatch. Nobody had watched this happen yet when this was
-written (2026-09-23), so treat the first such PR as the test.
-
-**An alert with no PR** means no fixed version exists yet. List them with:
-
-```bash
-gh api repos/{owner}/{repo}/dependabot/alerts --jq '.[] | select(.state=="open") | "\(.security_advisory.severity) \(.dependency.package.name): \(.security_advisory.summary)"'
-```
-
-Read the advisory for a workaround, and check back.
-
-**A malware alert** means a version in the lockfile is known to be
-malicious, not merely buggy. It runs code during `bundle install`, on the
-laptop and in CI, where secrets are reachable. Treat it as an incident:
-remove the version, then follow the `rails-secrets` skill on what that
-code could have read and what to rotate.
-
-**GitHub Actions versions now only move by hand** (or when an advisory
-triggers a PR). Nothing opens a PR for a routine new release, so bump the pins
-in `.github/workflows/` occasionally, and whenever GitHub announces it is
-retiring a version an action depends on.
 
 ## json 3
 
@@ -614,7 +551,53 @@ clue why. Verified against database_consistency 3.0.11 on Postgres 18.
    at all, and switching costs a table rewrite while leaving the mismatch above
    untouched.
 
-**A gem that rewrites SQL in the test environment breaks this checker.** The
+**Rows that code finds or creates: `UniqueIndexChecker` asks for a validation
+that gets in the way.** It wants a uniqueness validation for every unique
+index. `find_or_create_by` and `create_or_find_by` handle two requests creating
+the same row at once by rescuing the index's error, `RecordNotUnique`, and
+reading the other request's row. A uniqueness validation can see that row first,
+and its error is not rescued: the `!` forms raise `RecordInvalid`, and the plain
+ones return an unsaved record. It depends on timing, so specs rarely show it.
+
+Keep the unique index either way. Then:
+
+- **No form shows "has already been taken" for this column:** leave the
+  validation out, as Rails' documentation of
+  [`create_or_find_by`](https://api.rubyonrails.org/classes/ActiveRecord/Relation.html#method-i-create_or_find_by)
+  advises, and turn the checker off for that index in
+  `.database_consistency.yml`. `Block`, `EmailAddress`, `Scrollback` and `Slice`
+  do this here, and so does `Command`, whose `CommandJournal` rescues the index's
+  error itself. This checker is keyed by the index's name, not a column's:
+
+  ```yaml
+  # Tag.find_or_create_by! relies on the index's own error, which a uniqueness
+  # validation would hide.
+  Tag:
+    index_tags_on_name:
+      UniqueIndexChecker:
+        enabled: false
+  ```
+
+- **A form needs that message:** keep the validation, and rescue its error where
+  the code finds or creates the row:
+
+  ```ruby
+  def self.named(name)
+    find_or_create_by!(name: name)
+  rescue ActiveRecord::RecordInvalid => e
+    raise unless e.record.errors.all? { |error| error.type == :taken }
+    find_by(name: name) || raise
+  end
+  ```
+
+  Only do this when the lookup uses the same columns as the validation.
+  Otherwise it can return a different row from the one holding the taken value.
+
+A form's own `save` can lose the same race after its validation passes. Rescue
+`RecordNotUnique` there and show the same message. (Checked with Rails 8.1.4.1
+and database_consistency 3.0.11, 2026-12-27.)
+
+**A gem that rewrites SQL in the test environment breaks `MissingUniqueIndexChecker`.** The
 comparison renders `conditions:` with `.to_sql` and string-matches the
 predicate, and `conditions_where_sql` (`helper.rb:149`) splits on `WHERE` and
 keeps everything after it — so anything appended to the query lands inside the
@@ -652,6 +635,9 @@ MyModel:
       enabled: false
   some_association:           # association-level checkers key off the association
     ForeignKeyChecker:
+      enabled: false
+  index_my_models_on_name:    # index-level checkers key off the index's name
+    UniqueIndexChecker:
       enabled: false
 
 AnotherModel:

@@ -65,12 +65,13 @@ Two weeks is about as long as Solid Cache keeps an entry (its default `max_age`,
 
 ## Specs
 
-See `references/specs.md` § Rate limiting. The four essential request specs:
+See `references/specs.md` § Rate limiting. The five essential request specs:
 
 - Hitting `POST /session` 6× from the same IP gets a 302 to `/rate_limited` on the 6th.
 - Hitting `POST /signup` 4× from the same IP within an hour gets throttled.
 - After `AUTO_BAN[:maxretry]` throttled requests, an ordinary request gets 403, and stops getting it once `bantime` has passed. This is the spec that fails if the auto-ban stops counting.
 - A throttled address can still load `/rate_limited` any number of times without being banned. This is the spec that fails if `/rate_limited` goes back under `req/ip`, which loops a throttled browser through its own redirect until the auto-ban fires.
+- The log line for a throttled request has its path and not its query string. A verification or reset link opened from a throttled address carries a working token there. (`spec/requests/rack_attack_spec.rb`)
 
 Rack::Attack is **on by default, in the test environment too** (the gem's default). It counts in `Rails.cache`, which is `:null_store` in test, so nothing ever counts and no spec trips a throttle by accident — and no throttle spec can pass without its own store. The helper turns rack-attack off for untagged specs and gives tagged ones a fresh memory store.
 

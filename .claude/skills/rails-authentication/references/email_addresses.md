@@ -39,6 +39,15 @@ end
 
 Table: `hmac` (string, unique index, not null), `address` (text, encrypted), `verified_at`, `disabled_at`, `disabled_reason`, timestamps. See `references/migrations.md`.
 
+### No uniqueness validation on `hmac`
+
+When two requests create the same address at once, `find_or_create_by!` rescues
+the unique index's error (`RecordNotUnique`) and returns the other request's
+row. A uniqueness validation would raise `RecordInvalid` first, which it doesn't
+rescue. `.database_consistency.yml` turns off the checker that asks for one
+(`index_email_addresses_on_hmac`). The general rule is in the `rails-stack`
+skill's `references/gems.md` § database_consistency.
+
 ### `encrypts :address` needs three keys before it will run
 
 `encrypts` requires `primary_key`, `deterministic_key` and `key_derivation_salt`
@@ -70,7 +79,7 @@ production keys: the `test` and `system-test` jobs in `.github/workflows/ci.yml`
 set the three `ACTIVE_RECORD_ENCRYPTION_*` names to `dummy` inline, with a
 comment saying why that is safe.
 
-`has_many :users` is written for symmetry with any other table that references an email identity, but in this skill an email maps to **at most one account** — `users.email_address_id` carries a unique index (`references/migrations.md`), so `ea.users` returns zero or one row. That unique index is also the duplicate-signup race guard (`RecordNotUnique` on the second concurrent account).
+`has_many :users` is written for symmetry with any other table that references an email identity, but in this skill an email maps to **at most one account** — `users.email_address_id` carries a unique index (`references/migrations.md`), so `ea.users` returns zero or one row. That unique index also stops two concurrent signups from creating two accounts.
 
 `EmailIdentity` is a tiny standalone module (`app/lib/email_identity.rb`):
 
@@ -118,7 +127,7 @@ def email_address=(value)
 end
 ```
 
-The delegate is the whole seam. Because `user.email_address` and `user.email_address = "x@y.com"` still work, every existing controller, view, mailer, and factory keeps working unchanged — including `User.create!(email_address: session.email_address, ...)`, whose setter transparently routes through `EmailAddress.for`. One factory consequence: because the setter calls `.for` (a `find_or_create_by!`), even `FactoryBot.build(:user)` / `build_stubbed(:user)` creates an `EmailAddress` row — the User factory can't be fully DB-free while it assigns an email. Uniqueness of an address is enforced by `validates :hmac, uniqueness: true` on `EmailAddress`; one-account-per-address by `validates :email_address_id, uniqueness: true` on `User`. Validate the real FK column (`email_address_id`), not the delegated `email_address` attribute — the built-in uniqueness validator needs a backing column. See `references/models.md`.
+The delegate is the whole seam. Because `user.email_address` and `user.email_address = "x@y.com"` still work, every existing controller, view, mailer, and factory keeps working unchanged — including `User.create!(email_address: session.email_address, ...)`, whose setter transparently routes through `EmailAddress.for`. One factory consequence: because the setter calls `.for` (a `find_or_create_by!`), even `FactoryBot.build(:user)` / `build_stubbed(:user)` creates an `EmailAddress` row — the User factory can't be fully DB-free while it assigns an email. Uniqueness of an address is enforced by the unique index on `email_addresses.hmac`; one-account-per-address by the unique index on `users.email_address_id`, with `validates :email_address_id, uniqueness: true` on `User` for the readable error. Validate the real FK column (`email_address_id`), not the delegated `email_address` attribute — the built-in uniqueness validator needs a backing column. See `references/models.md`.
 
 ## Where the identity is materialized
 

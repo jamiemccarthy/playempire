@@ -33,7 +33,7 @@ The generator emits an `email_address` string column. **Replace it** with an FK 
 t.references :email_address, null: false, foreign_key: true, index: { unique: true }   # → email_address_id
 ```
 
-The **unique** index on `email_address_id` is load-bearing: it enforces one account per address, and it's what makes the duplicate-signup race raise `ActiveRecord::RecordNotUnique` (rescued in `Signup::PasswordsController#create`) when two `SignupSession`s for the same new email both reach step 3 — the second `User.create!` collides. Without it, the second racer's `EmailAddress.for` finds the row the first just created and no constraint stops a duplicate `User`.
+The **unique** index on `email_address_id` is load-bearing: it enforces one account per address. When two `SignupSession`s for the same new email both reach step 3, the second `User.create!` fails, either in `User`'s uniqueness validation (`ActiveRecord::RecordInvalid`) or, if both passed that, on this index (`ActiveRecord::RecordNotUnique`). `Signup::PasswordsController#create` handles both. Without it, the second racer's `EmailAddress.for` finds the row the first just created and no constraint stops a duplicate `User`.
 
 Add two columns:
 

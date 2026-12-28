@@ -63,7 +63,7 @@ under the GPL.
   ```bash
   docker run -d --name playempire-postgres-dev \
     -e POSTGRES_PASSWORD=postgres \
-    -p 5436:5432 \
+    -p 127.0.0.1:5436:5432 \
     -v playempire-pgdata:/var/lib/postgresql \
     pgvector/pgvector:pg18
   ```
@@ -370,7 +370,24 @@ If experimental agent teams are enabled in this session (the environment variabl
 
 ## Git Commits
 
-Only commit when explicitly asked. When a chunk of work is done and the user moves on to something else, stop and ask before making further commits. Don't `git push` or trigger deploys — the user does that.
+Only commit when explicitly asked, with one exception: commit a security update to `main` without asking, by itself, as § "Security updates" describes. When a chunk of work is done and the user moves on to something else, stop and ask before making further commits. Don't `git push` or trigger deploys — the user does that.
+
+## Security updates
+
+On the first message of a session, before starting on the request, see whether the last check for security notices was in the past 24 hours:
+
+```bash
+find tmp -maxdepth 1 -name last-security-check -mmin -1440   # prints the file's path if it was
+```
+
+If it prints nothing, read the `rails-stack` skill's `references/security-updates.md` and make the check. It also covers fixing what the check finds. Read it before fixing any vulnerable gem, however you heard about it. These rules always apply:
+
+- **One commit for the fix and nothing else.** Upgrade with `bundle update <gem> --conservative`.
+- **Pause and ask the user how to proceed** if `Gemfile` or `Gemfile.lock` has uncommitted changes, or if the current branch isn't `main` and might not switch cleanly to `main` and back.
+- **After a fix, stop.** Tell the user what was fixed, advise them to push it, and remind them what they originally asked for. Continue when they reply.
+- **Never change the Ruby version without asking**, not even for a point release.
+
+Skip the check in a subagent.
 
 ## Deploying
 
@@ -466,6 +483,8 @@ when the relevant work is happening), rather than living here.
 | Pulling in changes from the forty-dollar-rails template, or reporting a learning upstream | `forty-dollar-upgrade` skill |
 | Anything in `config/`, the Dockerfile, or Kamal/deploy infra | `rails-stack` skill § `configuration.md` |
 | Adding, choosing, or configuring a gem; local dev broken (Postgres, dartsass, `bin/dev`) | `rails-stack` skill |
+| A security notice: a vulnerable gem or Ruby version, a failed Dependency Audit, a Dependabot alert or PR | `rails-stack` skill § `security-updates.md` |
+| Upgrading Ruby | `rails-stack` skill § `configuration.md` |
 | Writing or fixing a migration | `strong-migrations-pg18` skill |
 | Anything Turbo / Hotwire / Stimulus / system specs | `rails-turbo` skill |
 | Running or debugging specs | `rails-testing` skill |

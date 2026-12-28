@@ -51,7 +51,7 @@ class User < ApplicationRecord
 end
 ```
 
-`"email_address_id".humanize` is `"Email address"` (ActiveSupport strips the trailing `_id`), so the uniqueness error reads `"Email address has already been taken"` on the form without any custom message. The validator gives the friendly error in the ordinary case; the **unique index** on `email_address_id` (`references/migrations.md`) is the backstop that turns a true concurrent race into `RecordNotUnique` (rescued in `Signup::PasswordsController#create`) rather than a duplicate row.
+`"email_address_id".humanize` is `"Email address"` (ActiveSupport strips the trailing `_id`), so the uniqueness error reads `"Email address has already been taken"` on the form without any custom message. The validator gives the friendly error in the ordinary case; the **unique index** on `email_address_id` (`references/migrations.md`) is the backstop: when two requests both pass the validation, the second gets `RecordNotUnique` rather than a duplicate row. `Signup::PasswordsController#create` handles both errors.
 
 Format validation (`URI::MailTo::EMAIL_REGEXP`) moves to the point of entry — the signup controller already checks it before creating anything (`references/controllers.md`). `EmailAddress.for` canonicalizes (strip + downcase) on the way in, so no `normalizes` is needed here.
 

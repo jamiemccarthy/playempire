@@ -23,7 +23,7 @@ The development database runs in Docker on **host port 5436**, not the default
 
 ```bash
 docker run -d --name playempire-postgres-dev \
-  -e POSTGRES_PASSWORD=postgres -p 5436:5432 \
+  -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5436:5432 \
   -v playempire-pgdata:/var/lib/postgresql pgvector/pgvector:pg18
 ```
 

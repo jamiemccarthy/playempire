@@ -33,12 +33,44 @@ Consequences:
 
 - CI can run a newer patch than production. Patch releases are bug and
   security fixes, so this is accepted; when CI's log shows a newer patch than
-  `.ruby-version`, that is the cue to bump `.ruby-version` and the `Dockerfile`.
+  `.ruby-version`, that is the cue to suggest upgrading to it.
 - A minor-version upgrade (4.0 → 4.1) is still made in `.ruby-version`, and CI
   follows it.
 - Don't put `ruby-version:` directly on a `ruby/setup-ruby` step, and don't call
   `ruby/setup-ruby` from a workflow without the composite action — either one
   brings back the exact pin.
+
+### Upgrading Ruby
+
+**Ask the user first, every time, even for a point release** (4.0.10 to 4.0.11).
+A minor release (4.0 to 4.1) can break gems and app code, and is a project of
+its own. Read its release notes, check that the gems support it, and don't
+suggest one that is only days old. If the reason is a vulnerable gem that came
+with Ruby, there is usually a smaller fix: `references/security-updates.md`
+§ "When the vulnerable gem came with Ruby".
+
+1. **Check that the production image exists:** `docker.io/library/ruby:<new>-slim`,
+   which the `Dockerfile` builds from.
+2. **Ask before installing it on the user's computer:** `brew upgrade ruby-build`,
+   then `rbenv install <new>`. It compiles Ruby, which takes several minutes and
+   keeps the CPU busy.
+3. **Find every mention of the old version:**
+
+   ```bash
+   git grep -nP '\b4\.0\.10\b'
+   ```
+
+   Change the ones that say what this project runs: `.ruby-version`,
+   `ARG RUBY_VERSION` in the `Dockerfile`, the README, CLAUDE.md, and
+   `docs/PROJECT_ADR.md`. Leave the ones that record what was true at the time
+   ("checked 2026-12-16 on Ruby 4.0.10"), and examples that only show what a
+   version number looks like. For a minor release, search for the old series
+   too: `git grep -nP '\b4\.0\b'`.
+4. **Run `bundle install`, then the specs and linters.**
+5. **Remove `Gemfile` lines that overrode a built-in gem** (`psych`) if the new
+   Ruby ships the fixed version.
+6. **Commit it by itself**, as CLAUDE.md § "Git Commits" allows, and tell the
+   user to push.
 
 ## Active Storage and R2
 

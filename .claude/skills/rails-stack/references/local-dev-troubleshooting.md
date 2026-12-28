@@ -32,6 +32,35 @@ If the user's Docker provider (Docker Desktop / Rancher Desktop /
 Colima) isn't running, the user may need to launch it first — `docker
 ps` will time out or return an error.
 
+### Changing the container's port
+
+A container's published port can't be edited, so remove the container and create
+it again. The data is in the named volume, and the new container picks it up.
+
+1. **Check the data is in a named volume.** This should print
+   `volume playempire-pgdata`. If it doesn't, stop, because removing the container
+   may delete the data:
+
+   ```bash
+   docker inspect "$PG" --format '{{range .Mounts}}{{.Type}} {{.Name}}{{end}}'
+   ```
+
+2. **Re-create it.** Run `docker stop "$PG" && docker rm "$PG"`, then the
+   `docker run` line from CLAUDE.md § Project environment with the new port and
+   the same volume. Keep the `127.0.0.1:` in front of the port: without it, other
+   devices on the network can connect, and the password is `postgres`.
+3. **Change every place the port is written:**
+   - the default in `port:` in both the `development:` and `test:` blocks of
+     `config/database.yml`, never in `default:`, which production inherits
+   - the port and the `docker run` line in CLAUDE.md, and in the README.
+     `git grep -n <old port>` finds any others.
+4. **Check that both environments connect:** `bin/rails db:version` and
+   `RAILS_ENV=test bin/rails db:version`.
+
+Don't make the change only in `PLAYEMPIRE_DEV_DB_PORT`, which overrides
+`database.yml`. It works on the machine that has the variable, nothing fails,
+and every written copy of the port is wrong.
+
 ### Running specs when this checkout has no Postgres of its own
 
 The template itself has no container, and another project's may hold the port.

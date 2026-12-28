@@ -1,6 +1,6 @@
 ---
 name: rails-stack
-description: How this Rails 8 app's dependencies and config are set up and why — Gemfile and gem initializers, `config/`, the Dockerfile, Kamal deploy config, and local dev (Docker Postgres, dartsass, `bin/dev`). Load when adding, removing, updating, or choosing a gem; handling a Dependabot alert; configuring an installed gem (pagy, flipper, rack-attack, sentry-rails, rails_semantic_logger, strong_migrations, database_consistency, mission_control-jobs, bullet, Brevo over SMTP); touching `config/`, the Dockerfile, or `config/deploy.yml`; asking why a setting is the way it is; when local dev is broken; or when outgrowing Postgres-only (Redis, Sidekiq, AnyCable). Casual phrasings count — "should we add something for soft deletion", "why does force_ssl redirect-loop", "my dev database won't start".
+description: How this Rails 8 app's dependencies and config are set up and why — Gemfile and gem initializers, `config/`, the Dockerfile, Kamal deploy config, and local dev (Docker Postgres, dartsass, `bin/dev`). Load when adding, removing, updating, or choosing a gem; checking for security notices, or handling a vulnerable gem or a Dependabot alert; upgrading Ruby; configuring an installed gem (pagy, flipper, rack-attack, sentry-rails, rails_semantic_logger, strong_migrations, database_consistency, mission_control-jobs, bullet, Brevo over SMTP); touching `config/`, the Dockerfile, or `config/deploy.yml`; asking why a setting is the way it is; when local dev is broken; or when outgrowing Postgres-only (Redis, Sidekiq, AnyCable). Casual phrasings count — "should we add something for soft deletion", "why does force_ssl redirect-loop", "my dev database won't start".
 ---
 
 # rails-stack
@@ -47,10 +47,10 @@ before acting on a strongly worded statement here:
 | Deciding whether to add a gem, or which one, for a need the app has just grown | `references/gem-shortlist.md` |
 | Updating gems, or hitting the 3-day publish cooldown / a lockfile `PLATFORMS` change | `references/gems.md` § top |
 | A Solid Queue update logs "Solid Queue has pending database migrations" | `references/gems.md` § Upgrading Solid Queue in an existing fork |
-| A Dependabot security PR, alert, or malware alert arrived | `references/gems.md` § Security updates from Dependabot |
+| The daily check for security notices, a failed Dependency Audit run, a vulnerable gem or Ruby version, or a Dependabot security PR, alert, or malware alert | `references/security-updates.md` |
 | Bumping `json`, a `JSON::ParserError` on a duplicate key, or an `ArgumentError: wrong number of arguments (given 2, expected 1)` from a signed cookie or a `jsonb` column | `references/gems.md` § json 3 |
 | Removing a gem | `references/gems.md` § After removing a gem |
-| Bumping Ruby, or CI fails with `Unavailable version ... for ruby on ubuntu-26.04` | `references/configuration.md` § The Ruby version: pinned locally, a series in CI |
+| Upgrading Ruby, or CI fails with `Unavailable version ... for ruby on ubuntu-26.04` | `references/configuration.md` § The Ruby version: pinned locally, a series in CI |
 | Logged client IPs are Cloudflare addresses, rack-attack banned a real visitor, or an `IpSpoofAttackError` | `references/configuration.md` § Cloudflare and the firewall (the middleware is `references/cloudflare_real_ip.rb`) |
 | Jobs stopped running, `/up/jobs` answers 503, or adding a job that legitimately runs over an hour | `references/configuration.md` § Watching the queue from outside it |
 | Reading a `config.x` setting with a fallback, or a `config.x` value that is never nil | `references/configuration.md` § `config.x` |
@@ -74,6 +74,8 @@ file for a gem or service lands in the right reference.
   aws-sdk-s3, bullet and `strict_loading`, brakeman, rubocop, dotenv-rails;
   opt-in: ahoy_matey, pghero, rails-pg-extras, refrigerator, seed_dump, rotp.
   Also the publish cooldown and `Gemfile.lock` platforms.
+- **`security-updates.md`** — bundler-audit, Dependabot, gems built into Ruby
+  (psych, json, openssl), overriding the cooldown for a fix, malware alerts.
 - **`configuration.md`** — Active Storage and R2, assets in the Docker build,
   background jobs, `database.yml` vs `DATABASE_URL`, `force_ssl` / `config.hosts`
   / `/up`, Cloudflare and the origin firewall, Cloudflare Email Routing and SPF,

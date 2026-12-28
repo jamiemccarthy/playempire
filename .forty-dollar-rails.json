@@ -1,8 +1,8 @@
 {
   "upstream": "https://github.com/jamiemccarthy/forty-dollar-rails",
   "synced_to": {
-    "commit": "0256031311da9558c2566b69d3062bdcf7376445",
-    "date": "2026-12-18"
+    "commit": "2ee9ac6fc61bdf3eab782cec870a9cb8c652d91d",
+    "date": "2026-12-28"
   },
   "options": {
     "app": "full-stack",
@@ -58,6 +58,14 @@
     {
       "date": "2026-12-18",
       "decision": "Don't copy upstream's upgrade notes, its specs for its own scripts (spec/bin/), its placeholder spec/system/smoke_spec.rb, README or LICENSE."
+    },
+    {
+      "date": "2026-12-28",
+      "decision": "Claude checks for security notices daily and may commit a security fix to main without asking. Every other commit still needs a request, and the user does every push."
+    },
+    {
+      "date": "2026-12-28",
+      "decision": "Skip rails-secrets' going-public.md: this repository is already public."
     }
   ],
   "notes": "forty-dollar-rails was called rails-base until December 2026 and was republished as a single commit. 0256031 has the same tree as rails-base 9d05de5417dbc9434e26268fc61682ddcf0804ba, so older history is there. The sync point before this one was rails-base ab9d830e8a7b4b4ef54bd4a8dfaffee6e8c12770."

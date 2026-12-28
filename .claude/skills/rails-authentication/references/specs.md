@@ -46,6 +46,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 
 **EmailAddress**
 - `EmailAddress.for(email)` creates exactly one row per canonicalized address; a second call with different case/whitespace (`" X@Y.com "`) returns the **same** row, not a duplicate
+- `EmailAddress.for` returns the row another request created first. This fails if `hmac` gains a uniqueness validation, which raises before the index does.
 - `EmailAddress.lookup(email)` finds an existing row without creating one, and returns `nil` for an unknown address (proves gate checks don't populate the table)
 - `address` round-trips through Rails `encrypts` (stored ciphertext ≠ plaintext; `.address` decrypts)
 - `verify!` / `disable!(reason:)` / `reenable!` flip the timestamps and are idempotent (second call is a no-op)
@@ -147,6 +148,7 @@ The wrapper's own unit specs should cover both states of the flag explicitly:
 - 4 × `POST /signup` from the same IP within an hour → 4th gets throttled
 - `AUTO_BAN[:maxretry]` throttled requests → an ordinary request gets 403 until `bantime` has passed
 - A throttled address loads `/rate_limited` more than `AUTO_BAN[:maxretry]` times → 429 each time, no redirect, and no ban afterwards
+- A throttled `GET /signup/verify?secret_token=...` is logged by path only, without the token
 
 ### Log filtering — non-negotiable
 
