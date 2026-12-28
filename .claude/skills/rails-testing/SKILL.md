@@ -77,6 +77,13 @@ Development differs in ways that change what a check sees:
 - **The database holds your working data**, not a schema-loaded fixture. A
   check that introspects rows rather than schema gets a different answer per
   machine.
+- **Prepared statements are off**, because `query_log_tags_enabled = true` in
+  `development.rb` turns them off (Rails 8.1.4.1). A `?` in raw SQL becomes the
+  value itself. In test and production Postgres gets the value separately and
+  has to work out its type, which it can't in date arithmetic:
+  `where("due_on >= week_end + ?", 42)` works in the development console and
+  raises `PG::AmbiguousFunction` in a spec. Cast the value:
+  `week_end + ?::integer`.
 
 So a green development run is not evidence about CI. **If a check passes only
 in development, that difference is the finding — chase it rather than adopting
@@ -262,6 +269,7 @@ starts up.
 | `Unable to find visible css "h4" with text "Foo"`, but the element is plainly in `page.html` | CSS `text-transform`; Capybara matches rendered text. Use `text: /foo/i` | `rails-turbo/system-specs.md` |
 | A system spec failed and the log names a `[Screenshot Image]` PNG | Read it only as an image-capable Anthropic model; otherwise dump `page.html` | `troubleshooting.md` |
 | `wrong number of arguments` from `expect(x).to match(...)`, `include(...)` or `eq(...)` | A helper method in the spec has the matcher's name | `rspec-patterns.md` § matcher |
+| `PG::AmbiguousFunction: operator is not unique: date + unknown`, from a query that works in the development console | A `?` in date arithmetic needs a cast, `?::integer`; development hides this because its prepared statements are off | § "CI runs its checks in `RAILS_ENV=test`" above |
 | Can't `update!(state: :archived)` because state machine blocks it | Use `update_column` to bypass validations for test setup | `rspec-patterns.md` |
 | Cross-state validator blocks a record you need in a specific state | `record.save!(validate: false)` | `rspec-patterns.md` |
 | `email_address` factory collides when one example creates two users | Static value instead of `sequence(:email_address)` | `factories.md` |
