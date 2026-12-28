@@ -88,6 +88,11 @@ gem "pagy"
 gem "rails_semantic_logger"
 gem "strong_migrations"
 
+# Overrides the version built into Ruby 4.0.10, which has GHSA-cc8r-2g8f-7gh9,
+# GHSA-g66p-mmhj-j648 and GHSA-jq8v-72r3-49jr.
+# Remove once .ruby-version names a Ruby that ships 5.5.4 or later.
+gem "psych", ">= 5.5.4"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
