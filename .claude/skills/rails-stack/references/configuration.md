@@ -689,15 +689,20 @@ the exception itself.** `log.exception` is the same object that is then
 re-raised, so shortening its backtrace in place shortens it for everything that
 reads it later: in a failing job, Sentry's capture runs after the log line and
 would get only what the log kept (checked 2026-12-21, Rails 8.1.4.1,
-semantic_logger 5.1.0, sentry-rails 7.0.0). `set_backtrace` also raises
-`FrozenError` on an exception something has frozen.
+semantic_logger 5.1.0, sentry-rails 7.0.0).
 
-The working shape is: `dup` the exception, `set_backtrace` on *that*, and
-assign it back to `log.exception`. Don't build
-a new one with `exception.class.new(message)`: some classes' `initialize` takes
-no message (`ActiveJob::DeserializationError`) or something else
-(`ActionView::Template::Error`), and the new one loses its cause. A `dup` keeps
-the cause with its whole backtrace, so shorten that too.
+The working shape is: `dup` the exception, define `backtrace` and `cause` on the
+copy, and assign it back to `log.exception`. Two shapes that look equivalent
+aren't:
+
+- `exception.class.new(message)`: some classes' `initialize` takes no message
+  (`ActiveJob::DeserializationError`) or something else
+  (`ActionView::Template::Error`), and the new one loses its cause.
+- `set_backtrace` on the copy has no effect on `ActionView::Template::Error`,
+  which reads its backtrace from the exception it wraps (Rails 8.1.4.1, checked
+  2026-12-28).
+
+A `dup` keeps the cause with its whole backtrace, so shorten that too.
 `config/initializers/semantic_logger.rb` in this repo already does it that way
 — read the file rather than reconstructing it from this description.
 

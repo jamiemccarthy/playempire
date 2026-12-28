@@ -56,6 +56,21 @@ RSpec.describe "Logging of exceptions" do
     expect(result.cause.backtrace.size).to be <= 3
   end
 
+  # ActionView::Template::Error reads its backtrace from the error it wraps.
+  it "shortens an error raised in a page template, and leaves the original alone" do
+    original = raised { ApplicationController.renderer.render(inline: "<%= Integer('x') %>") }
+    lines = original.backtrace.size
+
+    result = logged(original)
+
+    expect(lines).to be > 3
+    expect(result).to be_an(ActionView::Template::Error)
+    expect(result.message).to eq(original.message)
+    expect(result.backtrace.size).to be <= 3
+    expect(result.cause.backtrace.size).to be <= 3
+    expect(original.backtrace.size).to eq(lines)
+  end
+
   it "leaves an exception that was never raised without a backtrace" do
     expect(logged(RuntimeError.new("boom")).backtrace).to be_nil
   end
@@ -63,5 +78,16 @@ RSpec.describe "Logging of exceptions" do
   it "drops the backtrace of a page or record that wasn't found" do
     expect(logged(raised { raise ActionController::RoutingError, "No route matches" }).backtrace).to be_nil
     expect(logged(raised { raise ActiveRecord::RecordNotFound, "Couldn't find Game" }).backtrace).to be_nil
+  end
+
+  it "drops the cause of a record that wasn't found" do
+    original = raised do
+      Integer("x")
+    rescue ArgumentError
+      raise ActiveRecord::RecordNotFound, "Couldn't find Game"
+    end
+
+    expect(original.cause).to be_an(ArgumentError)
+    expect(logged(original).cause).to be_nil
   end
 end

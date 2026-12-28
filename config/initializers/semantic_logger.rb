@@ -7,15 +7,17 @@
 # to Sentry, which should get the whole backtrace. It isn't a new exception
 # built from the message, because some classes' initialize takes something else:
 # ActiveJob::DeserializationError takes nothing, ActionView::Template::Error a
-# template.
+# template. The copy gets its own backtrace method, not set_backtrace, because
+# ActionView::Template::Error reads its backtrace from the error it wraps.
 shorten_exception = lambda do |exception|
   cause = exception.cause && shorten_exception.call(exception.cause)
   cleaner = Rails.backtrace_cleaner
+  backtrace = exception.backtrace&.then do |lines|
+    (cleaner.clean(lines).presence || cleaner.clean(lines, :all)).first(3)
+  end
 
   exception.dup.tap do |copy|
-    if (lines = exception.backtrace)
-      copy.set_backtrace((cleaner.clean(lines).presence || cleaner.clean(lines, :all)).first(3))
-    end
+    copy.define_singleton_method(:backtrace) { backtrace }
     copy.define_singleton_method(:cause) { cause }
   end
 end
@@ -24,7 +26,11 @@ SemanticLogger.on_log do |log|
   next unless log.exception
 
   if [ ActionController::RoutingError, ActiveRecord::RecordNotFound ].any? { |k| log.exception.class <= k }
-    log.exception = log.exception.class.new(log.exception.message)
+    # Mostly scanners. The message is enough.
+    log.exception = log.exception.dup.tap do |copy|
+      copy.define_singleton_method(:backtrace) { nil }
+      copy.define_singleton_method(:cause) { nil }
+    end
     next
   end
 
