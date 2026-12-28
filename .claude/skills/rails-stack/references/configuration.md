@@ -716,27 +716,21 @@ present and `config/master.key` moved out of the tree entirely, a
 
 ## Logging
 
-**The `semantic_logger.rb` initializer must shorten a copy of an exception, not
-the exception itself.** `log.exception` is the same object that is then
-re-raised, so shortening its backtrace in place shortens it for everything that
-reads it later: in a failing job, Sentry's capture runs after the log line and
-would get only what the log kept (checked 2026-12-21, Rails 8.1.4.1,
-semantic_logger 5.1.0, sentry-rails 7.0.0).
+**Production's log lines are written by `ShortExceptionFormatter`**
+(`lib/short_exception_formatter.rb`), a `SemanticLogger::Formatters::Json` that
+keeps three backtrace lines for an exception and for each cause under it, and
+only the name and message of a `RoutingError` or `RecordNotFound`. Development
+uses semantic_logger's color formatter and prints whole backtraces.
 
-The working shape is: `dup` the exception, define `backtrace` and `cause` on the
-copy, and assign it back to `log.exception`. Two shapes that look equivalent
-aren't:
-
-- `exception.class.new(message)`: some classes' `initialize` takes no message
-  (`ActiveJob::DeserializationError`) or something else
-  (`ActionView::Template::Error`), and the new one loses its cause.
-- `set_backtrace` on the copy has no effect on `ActionView::Template::Error`,
-  which reads its backtrace from the exception it wraps (Rails 8.1.4.1, checked
-  2026-12-28).
-
-A `dup` keeps the cause with its whole backtrace, so shorten that too.
-`config/initializers/semantic_logger.rb` in this repo already does it that way
-— read the file rather than reconstructing it from this description.
+- **Trim the formatter's hash, never the exception.** `log.exception` is the same
+  object that is then re-raised, so shortening it shortens it for everything that
+  reads it later: in a failing job, Sentry's capture runs after the log line
+  (checked 2026-12-21, Rails 8.1.4.1, semantic_logger 5.1.0, sentry-rails 7.0.0).
+  Copying it first has traps of its own: some classes can't be rebuilt from a
+  message, a copy keeps its cause, and `ActionView::Template::Error` ignores
+  `set_backtrace`.
+- **`config/application.rb` requires the file by hand,** because the logger is
+  built before Rails can autoload anything.
 
 ### Log volume
 

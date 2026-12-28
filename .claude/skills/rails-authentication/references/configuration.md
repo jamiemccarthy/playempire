@@ -258,7 +258,7 @@ Copy `rails-stack` `references/cloudflare_real_ip_spec.rb` to `spec/middleware/c
 
 ## Logging (rails_semantic_logger)
 
-This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — is already done here: `config/initializers/semantic_logger.rb` is the lasting copy, and `rails-stack`'s `references/configuration.md` § Logging describes the parts that are easy to get wrong. this section covers only what the **auth** layer depends on.
+This skill assumes `rails_semantic_logger`, shipping JSON to stdout in production. The full setup — adding the gem, the `config.rails_semantic_logger.appenders` block with its `add_server`/`add` split, and the per-environment (`development.rb` / `production.rb`) tuning — is already done here, in `config/application.rb`, the environment files and `lib/short_exception_formatter.rb`, and `rails-stack`'s `references/configuration.md` § Logging describes the parts that are easy to get wrong. this section covers only what the **auth** layer depends on.
 
 ### `secret_token` redaction must survive the log pipeline
 

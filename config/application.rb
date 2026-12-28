@@ -7,6 +7,9 @@ require_relative "../app/middleware/cloudflare_real_ip"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+# By hand, because the logger is built before Rails can autoload it.
+require_relative "../lib/short_exception_formatter"
+
 module Playempire
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
@@ -66,7 +69,7 @@ module Playempire
       else
         # Created in every context, so Solid Queue jobs and rake tasks reach
         # Vector and BetterStack too.
-        appenders.add(io: $stdout, formatter: :json)
+        appenders.add(io: $stdout, formatter: ShortExceptionFormatter.new)
       end
     end
   end

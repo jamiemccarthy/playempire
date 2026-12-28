@@ -381,8 +381,9 @@ available, not always emitting. An app that calls none sends none.
 
 ### rails_semantic_logger
 
-`config/initializers/semantic_logger.rb` is the lasting copy — read it
-rather than reconstructing it, and see `references/configuration.md` § Logging
+The setup is in `config/application.rb` and `lib/short_exception_formatter.rb`.
+Read them rather than reconstructing them, and see
+`references/configuration.md` § Logging
 for the part that is easy to get wrong. Don't shortcut the setup: the
 `appenders` block's `add` vs `add_server` choice (which controls whether specs
 and rake tasks stay quiet) matters, and the production.rb cleanup (deleting the
