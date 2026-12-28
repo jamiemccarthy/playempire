@@ -88,3 +88,12 @@ sentry:
       detect: 'config/initializers/sentry.rb has "Sentry.init"'
     not-used:
       detect: 'config/initializers/sentry.rb lacks "Sentry.init"'
+
+exception_log:
+  about: Whether production's log shortens exceptions (rails-setup D2.1, under "Skip Sentry")
+  values:
+    shortened:
+      terms: ["ShortExceptionFormatter"]
+      detect: 'config/application.rb has "ShortExceptionFormatter"'
+    full:
+      detect: 'config/application.rb lacks "ShortExceptionFormatter"'

@@ -721,6 +721,7 @@ present and `config/master.key` moved out of the tree entirely, a
 keeps three backtrace lines for an exception and for each cause under it, and
 only the name and message of a `RoutingError` or `RecordNotFound`. Development
 uses semantic_logger's color formatter and prints whole backtraces.
+<!-- forty-dollar-claim: config/application.rb has "ShortExceptionFormatter.new" when lib/short_exception_formatter.rb exists -->
 
 - **Trim the formatter's hash, never the exception.** `log.exception` is the same
   object that is then re-raised, so shortening it shortens it for everything that
@@ -730,7 +731,7 @@ uses semantic_logger's color formatter and prints whole backtraces.
   message, a copy keeps its cause, and `ActionView::Template::Error` ignores
   `set_backtrace`.
 - **`config/application.rb` requires the file by hand,** because the logger is
-  built before Rails can autoload anything.
+  built before Rails can autoload anything. An edit to it needs a server restart.
 
 ### Log volume
 

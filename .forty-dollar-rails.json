@@ -1,7 +1,7 @@
 {
   "upstream": "https://github.com/jamiemccarthy/forty-dollar-rails",
   "synced_to": {
-    "commit": "2ee9ac6fc61bdf3eab782cec870a9cb8c652d91d",
+    "commit": "f066f08ce98d13c32e20ac875ec62151542ee78c",
     "date": "2026-12-28"
   },
   "options": {
@@ -12,7 +12,8 @@
     "ai": "not-used",
     "image_processor": "vips",
     "storage": "r2",
-    "sentry": "used"
+    "sentry": "used",
+    "exception_log": "shortened"
   },
   "adaptations": {
     "Postgres 18 with pgvector": "Same as upstream. Production is Neon, Frankfurt.",
@@ -29,7 +30,7 @@
     "Dev web port picked at random": "3000, fixed in bin/dev and config/puma.rb.",
     "/up/jobs lists the failed checks": "Answers a bare 503 and logs the problem at error level.",
     "CLAUDE.md, README.md and docs/PROJECT_ADR.md are the template's": "Rewritten for this project. Read upstream's changes, take only what is true here.",
-    "config/initializers/semantic_logger.rb shortens a copy of the exception": "No such initializer. ShortExceptionFormatter (lib/) trims the JSON formatter's output instead, in production only."
+    "ShortExceptionFormatter's spec is spec/lib/short_exception_formatter_spec.rb": "Same class in lib/; the spec is spec/config/exception_logging_spec.rb."
   },
   "decisions": [
     {
