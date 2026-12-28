@@ -15,7 +15,8 @@ Run all of these, even if an early one fails.
 ```bash
 git fetch origin && git status -sb          # is main behind, or ahead with an unpushed fix?
 bin/bundler-audit check --update            # gems in Gemfile.lock
-bundle exec ruby .claude/skills/rails-stack/scripts/audit-built-in-gems.rb   # Ruby, and gems built into it
+bundle exec ruby .claude/skills/rails-stack/scripts/audit-built-in-gems.rb   # Ruby, gems built into it, and Bundler
+cat tmp/security-fixes-waiting              # fixes the user chose to wait for; usually no such file
 bin/brakeman-ensure-latest
 bin/importmap audit
 gh pr list --author app/dependabot --json number,title,url
@@ -36,6 +37,8 @@ touch tmp/last-security-check
   run audits what was on GitHub that day. `gh run view <id> --json headSha` gives
   the commit, and a later commit may already have the fix.
 - **If `main` has a security fix that isn't pushed**, tell the user to push it.
+- **If a fix in `tmp/security-fixes-waiting` is past its date**, install it as
+  below, then delete its line.
 
 If nothing needs fixing, go on with the user's request without comment.
 
@@ -74,25 +77,64 @@ Then read the result:
 1. **Run `bin/bundler-audit check` again.** If a gem is still reported, find out
    which of these is holding it back:
    - *The cooldown.* Bundler prints "skipped by the cooldown setting" and names
-     the version. See § "When the cooldown blocks the fix".
+     the version, if `BUNDLED WITH` in `Gemfile.lock` is 4.0.19 or later. See
+     § "When the cooldown blocks the fix".
    - *The fix is only in a new major version.* Drop `--minor`, loosen the
      `Gemfile` constraint if there is one, and do the matching check in
      `references/gems.md` § "After a gem's major version changes".
    - *Another gem requires the old version.* Find which, and update both
      together: `grep -E '^    \S|^      <gem> ' Gemfile.lock | grep -B1 '^      <gem> '`
-2. **Read `git diff Gemfile.lock`.** Every changed line should be a gem you named
+2. **Look for a newer version than the one you installed, even if the audit now
+   passes.** The advisory database can be days behind a gem's own notices. For
+   each gem you upgraded, run `bundle outdated <gem>`, which marks a version
+   still in its cooldown, and read the changelog up to the newest version. Then
+   list the notices the gem's own repository has published:
+
+   ```bash
+   gh api 'repos/<owner>/<repo>/security-advisories?state=published' --jq '.[] | "\(.published_at) \(.severity) \(.ghsa_id) \(.summary) (fixed in \([.vulnerabilities[].patched_versions] | join(", ")))"'
+   ```
+
+   If a version you didn't install fixes a vulnerability, find out why it wasn't
+   installed, from the list in step 1. If it was the cooldown, follow § "When the
+   cooldown blocks the fix".
+3. **Read `git diff Gemfile.lock`.** Every changed line should be a gem you named
    or one it needs. Check for major version changes, which `--minor` doesn't rule
    out.
-3. **If a gem went past the version the advisory names, read its changelog for
+4. **If a gem went past the version the advisory names, read its changelog for
    the versions in between.** Look for changed defaults, dropped Ruby versions, and
    anything this app uses. If those changes look fine, going further is fine. Tell
    the user what you found in one line.
-4. **Run the specs and linters** (the `rails-testing` skill).
+5. **Run the specs and linters** (the `rails-testing` skill).
+
+### Upgrading Bundler itself
+
+`bundle update <gem>` doesn't change Bundler. Name the version:
+
+```bash
+bundle update --bundler=4.0.26
+```
+
+Use the newest version in the series the project is on (4.0.x here). Without a
+version, the command can move to a new minor series. **Bundler's cooldown doesn't
+apply to this command** (read in Bundler 4.0.26's source, 2026-12-28), so check
+the release date at https://rubygems.org/gems/bundler/versions. If it is less
+than 3 days old, follow the next section.
+
+`git diff Gemfile.lock` should show only `BUNDLED WITH` and the `bundler` line
+under `CHECKSUMS`. Production needs nothing else: `bundle install` in the Docker
+build switches to the version in `Gemfile.lock`.
+
+Update Bundler now and then even without a notice. The steps here rely on
+messages that older versions don't print.
 
 ## When the cooldown blocks the fix
 
-The user decides whether to install a version that is still in its cooldown
-(`references/gems.md` § "Supply-chain cooldown"). Bring them:
+This applies whenever a version that fixes a vulnerability exists and wasn't
+installed because of the cooldown. It makes no difference whether the audit
+passes, or whether you installed an older version that fixes something else.
+Mentioning the newer version in your report isn't enough: the user decides
+whether to install it (`references/gems.md` § "Supply-chain cooldown"), and needs
+the facts and a question. Bring them:
 
 1. **The vulnerability:** what it allows, whether this app uses the affected
    part, and when the cooldown ends. Bundler prints "available in N days".
@@ -115,12 +157,17 @@ Name only the blocked gem in that command. It installs the newest version, so
 check that it is the one you described to the user. CI installs a version from
 `Gemfile.lock` even during its cooldown (checked 2026-12-27 with Bundler 4.0.20).
 
+If the user would rather wait, add a line to `tmp/security-fixes-waiting`, which
+git ignores: the gem, the version, the date it leaves its cooldown, and the
+advisory. The daily check reads that file. Without the line nothing would raise
+the fix again, because the audit can't report a notice its database lacks.
+
 ## When the vulnerable gem came with Ruby
 
 Ruby includes some gems of its own, such as `psych`, `json` and `openssl`. The
 app loads Ruby's copy unless `Gemfile.lock` has another version.
 `bin/bundler-audit` reads only the lockfile, so `audit-built-in-gems.rb` checks
-the rest.
+the rest. It checks Bundler too, whose upgrade is § "Upgrading Bundler itself".
 
 **Override the built-in copy from the `Gemfile`.** This is almost always the
 right fix, and it doesn't change Ruby:
@@ -162,6 +209,8 @@ changed: usually `Gemfile.lock`, sometimes `Gemfile`.
 Before going back to the original request, tell the user:
 
 - what was vulnerable and what you upgraded,
+- any security fix you know of and didn't install, with the facts and the question
+  from § "When the cooldown blocks the fix",
 - anything they have to do themselves,
 - that they should push it now,
 - what they had originally asked for, and that you'll continue when they say so.

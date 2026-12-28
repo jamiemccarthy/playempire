@@ -74,7 +74,7 @@ file for a gem or service lands in the right reference.
   aws-sdk-s3, bullet and `strict_loading`, brakeman, rubocop, dotenv-rails;
   opt-in: ahoy_matey, pghero, rails-pg-extras, refrigerator, seed_dump, rotp.
   Also the publish cooldown and `Gemfile.lock` platforms.
-- **`security-updates.md`** — bundler-audit, Dependabot, gems built into Ruby
+- **`security-updates.md`** — bundler-audit, Dependabot, gems built into Ruby, Bundler itself
   (psych, json, openssl), overriding the cooldown for a fix, malware alerts.
 - **`configuration.md`** — Active Storage and R2, assets in the Docker build,
   background jobs, `database.yml` vs `DATABASE_URL`, `force_ssl` / `config.hosts`
