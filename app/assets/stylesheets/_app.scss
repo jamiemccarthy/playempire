@@ -45,7 +45,7 @@ h3 { font-size: var(--pe-text-xl); }
 h4, h5, h6 {
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
-  font-weight: 600;
+  font-weight: var(--pe-weight-mono-bold);
   text-transform: uppercase;
   letter-spacing: var(--pe-tracking-label);
   color: var(--pe-text-secondary);
@@ -137,7 +137,7 @@ a {
   border-radius: var(--pe-radius-sm);
   font-family: var(--pe-font-mono);
   font-size: var(--pe-text-sm);
-  font-weight: 600;
+  font-weight: var(--pe-weight-mono-bold);
   text-transform: uppercase;
   letter-spacing: var(--pe-tracking-label);
   text-decoration: none;
@@ -1261,7 +1261,7 @@ textarea {
 
 .pe-prompt__badge {
   color: var(--pe-status-warning);
-  font-weight: 600;
+  font-weight: var(--pe-weight-mono-bold);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1546,7 +1546,9 @@ textarea {
 // Text color on a table cell, background on the legend's own swatch —
 // the same token either way, just which property reads it that differs.
 .pe-map__cell {
-  width: 1.5ch;
+  // 0.9em in Inconsolata, whose characters are half an em wide. With the height,
+  // that keeps sectors about as far apart across as a hex grid's should be.
+  width: 1.8ch;
   height: 1.5em;
   text-align: center;
   color: var(--pe-text-primary);
@@ -1560,7 +1562,7 @@ textarea {
   background-color: color-mix(in srgb, var(--pe-text-accent) var(--pe-layer-fill), transparent);
 }
 
-.pe-map__cell--own { color: var(--pe-allegiance-own); font-weight: bold; }
+.pe-map__cell--own { color: var(--pe-allegiance-own); font-weight: var(--pe-weight-mono-bold); }
 .pe-map__cell--sighted { color: var(--pe-text-primary); }
 .pe-map__cell--remembered { color: var(--pe-text-secondary); }
 .pe-map__cell--empty { color: var(--pe-text-disabled); }
@@ -1637,7 +1639,7 @@ textarea {
     font-size: 9px;
     fill: var(--pe-ink);
     stroke: none;
-    transform: translateY(3.2px);
+    transform: translateY(2.8px);
   }
 
   &[data-glyph="."] {
@@ -1675,8 +1677,8 @@ textarea {
 
 .pe-world__name {
   font-size: 8px;
-  transform: translateY(2.8px); // the middle of the letters, not their foot
-  font-weight: bold;
+  transform: translateY(2.5px); // the middle of the letters, not their foot
+  font-weight: var(--pe-weight-mono-bold);
   fill: color-mix(in srgb, var(--pe-world-ink) 35%, var(--pe-owner));
   stroke: var(--pe-world-sea-deep);
   stroke-width: 2.5;
@@ -2073,7 +2075,7 @@ textarea {
 }
 
 .pe-manual__entry-name {
-  font-weight: 600;
+  font-weight: var(--pe-weight-mono-bold);
   white-space: nowrap;
 }
 
@@ -2312,7 +2314,7 @@ textarea {
   &--current {
     code {
       color: var(--pe-text-accent);
-      font-weight: 600;
+      font-weight: var(--pe-weight-mono-bold);
     }
   }
 
@@ -2324,7 +2326,7 @@ textarea {
 
     code {
       color: var(--pe-status-danger);
-      font-weight: 600;
+      font-weight: var(--pe-weight-mono-bold);
     }
   }
 

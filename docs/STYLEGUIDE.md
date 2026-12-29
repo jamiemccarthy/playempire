@@ -48,7 +48,7 @@ particular game. Magenta comes from the subject rather than from the genre.
 | Role | Face | Why |
 |---|---|---|
 | Display | **Spectral**, weight 600 | A serif drawn for screens, with crisp wedge serifs. The *Empire* half. Chosen over a high-contrast face such as Bodoni, whose hairline-thin strokes break up at small sizes on a dark ground. |
-| Everything else | **IBM Plex Mono** | IBM is the mainframe signifier, and the era is right. A game whose original interface was a character grid should be set in a face that assumes one. |
+| Everything else | **Inconsolata**, bold at 800 (`--pe-weight-mono-bold`) | A monospace drawn for code listings. A game whose original interface was a character grid should be set in a face that assumes one. Its characters are half an em wide, narrower than most monospaces, so more of a wide Empire table fits on a line. |
 
 The pairing is the whole idea, so **neither may drift into the other's
 territory**: no serif in the interface, no monospace in a page title. Headings

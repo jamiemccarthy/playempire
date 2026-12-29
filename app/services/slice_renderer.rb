@@ -20,7 +20,7 @@ class SliceRenderer
   FRAME_MS = 500
 
   # Debian's libvips package brings DejaVu; the first is used where it exists.
-  FONT = "IBM Plex Mono, DejaVu Sans Mono, monospace"
+  FONT = "Inconsolata, DejaVu Sans Mono, monospace"
   LETTER_SIZE = 9
   NAME_SIZE = 8
   CAPTION_SIZE = 6.5

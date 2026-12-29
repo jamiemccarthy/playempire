@@ -132,13 +132,18 @@
   --pe-world-country-8:   var(--pe-palette-rose);
 
   // ── Type ────────────────────────────────────────────────────────────────
-  // Two families, one job each. Spectral is the printed title of the piece;
-  // IBM Plex Mono is the machine the game was first played on. The pairing is
-  // the whole idea, so neither may drift toward the other's territory: no
-  // serif in the interface, no mono in a page title.
+  // The Spectral font family is for page titles. The Inconsolata family is for
+  // everything else: Empire laid out its maps and tables on a grid of
+  // equal-width characters, so the interface uses a monospaced font. Neither
+  // may drift toward the other's territory: no serif in the interface, no mono
+  // in a page title.
   --pe-font-display: Spectral, Georgia, "Times New Roman", serif;
   --pe-weight-display: 600;
-  --pe-font-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --pe-font-mono:    Inconsolata, ui-monospace, "SF Mono", Menlo, monospace;
+  // Inconsolata's 600 and 700 are hard to tell from its regular weight at map
+  // size. The layout loads only 400 and this, so a browser's default bold (a
+  // table heading, <strong>) is drawn at this weight too.
+  --pe-weight-mono-bold: 800;
 
   // Scale is a fourth (1.333). Wide enough that two adjacent sizes never look
   // like a mistake, tight enough to stay on one grid.
